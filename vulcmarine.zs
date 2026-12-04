@@ -13,7 +13,7 @@ class VulcanetteMarine:VulcanetteZombie{
 	override void postbeginplay(){
 		super.postbeginplay();
 		A_SetTranslation("SquadVulcRed");
-		givearmour(1.,0.15,-0.4); //15% battle on any IWAD, like our other marines (HD gives its Vulcanette zombie 6% on Doom)
+		givearmour(1.,0.12,-0.4); //12% battle on any IWAD, like our other marines (HD gives its Vulcanette zombie 6% on Doom)
 		SquadStockFrags();
 		squadcpos=GetSpriteIndex("CPOS");
 		squadaly6=GetSpriteIndex("ALY6");

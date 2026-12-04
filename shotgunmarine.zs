@@ -67,7 +67,7 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 		sprite=squadskin;
 		int m=random(1,3);
 		A_SetTranslation(m==1?"WhiteEnforcer":m==3?"BlackEnforcer":"BrownEnforcer"); //HD's Hunter operator colours
-		givearmour(1.,0.15,0.6); //like our other marines
+		givearmour(1.,0.12,0.6); //like our other marines
 	}
 	states{
 	gib:

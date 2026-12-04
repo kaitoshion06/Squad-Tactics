@@ -998,9 +998,9 @@ OPERATOR += [
      "\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n"
      "\t\t#### E 0 A_SetTics(wep==HDMW_ROCKET&&!squadraised&&(self is \"RocketMarine\")?11:0); //Squad Tactics: rocket launcher marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
     ("\t\t\tif(targdist>800)wep=HDMW_ROCKET;\n", "\t\t\tif(targdist>((self is \"RocketMarine\")?HDCONST_ONEMETRE*8:800))wep=HDMW_ROCKET; //Squad Tactics: rocket launcher marine: pistol only within 8 m\n"),
-    # our marines: 15% battle armour instead of garrison (HD's operators keep 12%); chainsaw marine 50% in chainsaw.zs
+    # our marines: 12% battle armour instead of garrison, same as HD's operators; chainsaw marine 50% in chainsaw.zs
     ("\t\tgivearmour(1.,0.12,0.6);\n",
-     "\t\tgivearmour(1.,(self is \"BFGMarine\")?1.:(self is \"ThunderMarine\"||self is \"RocketMarine\"||self is \"ZM66Marine\"||self is \"SMGMarine\")?0.15:0.12,0.6); //Squad Tactics: BFG marine always battle armour\n"),
+     "\t\tgivearmour(1.,(self is \"BFGMarine\")?1.:0.12,0.6); //Squad Tactics: BFG marine always battle armour\n"),
 ]
 # ZM66 marine = its own hostile class ZM66Marine (fields stay 0 on every other operator = vanilla):
 # 1 in 5 has the grenade launcher; fire (squadzmfire): 1 in 5 the gun's 3-round burst (2), rest auto bursts of 3 (half), 5 (3 in 8) or 10 (1 in 8) rounds (1), never semi
@@ -2012,13 +2012,13 @@ AI_MENU = [
     # per marine type, set once at spawn (SquadRushHandler.SquadStats in quickreact.zs); defaults = the class defaults
     # (flinch = painchance/25.6; armour = each class's givearmour; fearless = +nofear)
     ("Health, armour, fear", ["All marines", ("sqai_saves", 1, 0, 20, 1, "Death saves: a killing hit leaves 5 health, times per marine, refilled when healed over half (HD: no limit)")] + [r for k, name, hp, fl, bat, fear in (
-        # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., ZM66/SMG/Rocket/Thunder 0.15), shotgunmarine.zs,
-        # chainsaw.zs, vulcmarine.zs (0.15); flinch given as the class painchance
-        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.5, 0.0), ("smg", "SMG marine", (100, 130), 120, 1.5, 0.0),
-        ("sg", "Shotgun marine", (100, 130), 100, 1.5, 0.0), ("rocket", "Rocket marine", (110, 140), 120, 1.5, 0.0),
-        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.5, 0.0), ("vulc", "Vulcanette marine", (130, 160), 85, 1.5, 0.0),
+        # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., others 0.12), shotgunmarine.zs,
+        # chainsaw.zs, vulcmarine.zs (0.12); flinch given as the class painchance
+        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.0), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.0),
+        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.0), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.0),
+        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.0), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.0),
         ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.0), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
-        ("shade", "ShellShade marine", (100, 130), 100, 1.5, 0.0))
+        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.0))
         for r in (name,
                   (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
                   (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
