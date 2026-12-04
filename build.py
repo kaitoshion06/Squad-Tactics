@@ -1981,6 +1981,7 @@ AI_MENU = [
         ("sqai_shove1", 5.0, 0, 20, 0.5, "Thunderbuster / BFG shove again after, longest (s)"),
         ("sqai_sawleap", 5.0, 0, 10, 0.5, "Chainsaw leap chance (in 10)"),
         ("sqai_sawleaprange", 12.0, 0, 30, 1, "Chainsaw leaps at you within (metres)"),
+        ("sqai_sawjump", 3.5, 0, 6, 0.5, "Chainsaw jumps up ledges this high (metres), 0 = off"),
         ("sqai_bfgcrowd", 2, 0, 10, 1, "BFG holds fire with this many marines in the way, 0 = never"),
         ("sqai_bfgnext0", 3.0, 0, 20, 0.5, "BFG shots apart, shortest (s)"),
         ("sqai_bfgnext1", 5.0, 0, 20, 0.5, "BFG shots apart, longest (s)"),

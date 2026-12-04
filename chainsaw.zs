@@ -68,6 +68,7 @@ class ChainsawMarine:HDHumanoid{
 		if(SquadGapJump())return; //gap jump (quickreact.zs)
 		if(SquadFumbleStep())return; //saw knocked out of its hands by a fall: back to it after 1.6 s
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
+		if(SquadSawUp())return; //target up a ledge: jump up onto it
 		if(target&&target.health>0){
 			if(!screamat&&target.player&&checksight(target))screamat=level.time+9; //250 ms
 			double d=distance3d(target);
@@ -92,6 +93,41 @@ class ChainsawMarine:HDHumanoid{
 			}
 		}
 		A_HDChase(missilestate:null);
+	}
+	//target on a higher floor: at a ledge 1 step to sqai_sawjump m high within 1.5 m toward it (or ahead), straight up, then over onto it
+	bool SquadSawUp(){
+		let t=target;
+		double m=HDCONST_ONEMETRE,maxup=sqai_sawjump*m;
+		if(!t||t.health<1||IsFriend(t)||maxup<=0||level.time<squadgapcd||pos.z>floorz+1||t.floorz-floorz<=maxstepheight||Distance2D(t)>20*m)return false;
+		return SquadSawUpTry(AngleTo(t),maxup)||SquadSawUpTry(angle,maxup);
+	}
+	bool SquadSawUpTry(double a,double maxup){
+		vector2 dir=AngleToVector(a);
+		double z0=floorz,edge=-1,top=0;
+		for(double s=0;s<=1.5*HDCONST_ONEMETRE+radius;s+=4){
+			double fz=SquadFloorAt(pos.xy+dir*s);
+			if(fz<z0-maxstepheight)return false; //a drop first
+			if(fz>z0+maxstepheight){edge=s;top=fz;break;}
+		}
+		if(edge<0||top-z0>maxup||top>target.floorz+maxstepheight)return false; //too high, or higher than its target stands
+		double apex=top+20,g=GetGravity();
+		double land=edge+radius+4;
+		for(double s=edge;s<=land+radius;s+=4){ //room to land and stand on top
+			vector2 p=pos.xy+dir*s;
+			if(abs(SquadFloorAt(p)-top)>8||SquadCeilAt(p)<top+height)return false;
+		}
+		if(SquadCeilAt(pos.xy)<apex+height)return false; //headroom for the jump
+		let tr=new("SquadWalkTracer"); //no wall or monster-blocking line between it and the landing spot, just above the ledge
+		tr.Trace((pos.xy,top+2),level.PointInSector(pos.xy),(dir,0),land,0);
+		if(tr.blocked)return false;
+		double vz=sqrt(2*g*(apex-z0)),z=z0,v=vz;int above=0;
+		for(int i=0;i<200&&(v>0||z>top);i++){z+=v;v-=g;if(z>=top+2)above++;}
+		angle=a;
+		vel=(0,0,vz);
+		squadgapcd=level.time+TICRATE; //no frog hops after a jump that fell short
+		squadgapfly=new("SquadGapLand");squadgapfly.mob=self;
+		squadgapfly.upz=top+2;squadgapfly.updir=dir;squadgapfly.upspd=min(land/max(above-2,1),24.);
+		return true;
 	}
 	void A_SawLeap(){
 		A_FaceTarget(0,0);

@@ -651,8 +651,10 @@ class SquadLadderClimb:Thinker{
 }
 class SquadGapLand:Thinker{ //stops the gap jump's slide on landing
 	actor mob;int age;bool undrop; //undrop: the jump down let it off the ledge (+dropoff), taken back on landing
+	double upz,upspd;vector2 updir; //jump up (chainsaw.zs SquadSawUp): straight up till above upz, then over the ledge
 	override void Tick(){
 		age++;
+		if(upspd>0&&mob&&mob.pos.z>mob.floorz)mob.vel.xy=mob.pos.z>=upz?updir*upspd:(0,0);
 		if(!mob||mob.health<1||age>70){if(mob&&undrop)mob.bdropoff=false;Destroy();return;}
 		if(age>2&&(mob.pos.z<=mob.floorz||mob.bonmobj)){mob.vel.xy=(0,0);if(undrop)mob.bdropoff=false;Destroy();}
 	}
