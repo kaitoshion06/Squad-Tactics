@@ -2,7 +2,7 @@
 A later-loaded pk3 with the same path (zscript/x.zs) overrides HD's #include, so the patches
 are re-applied to the current HD source on every build. Each patch must match exactly once.
 Usage: python -I build.py [--no-install]"""
-import os, re, sys, zipfile
+import glob, os, re, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
@@ -2132,18 +2132,8 @@ def main():
         out.write(os.path.join(here, "sounds", "sqsawidl.lmp"), "sounds/sqsawidl.lmp")  # DOOM2.WAD's own saw sounds (z_HDaddon replaces the DSSAW* lumps)
         out.write(os.path.join(here, "sounds", "sqsawful.lmp"), "sounds/sqsawful.lmp")
         out.write(os.path.join(here, "sounds", "sqsawhit.lmp"), "sounds/sqsawhit.lmp")
-        out.write(os.path.join(here, "insulated.zs"), "zscript/squad_insulated.zs")  # insulated armour
-        out.write(os.path.join(here, "pushresist.zs"), "zscript/squad_pushresist.zs")  # encumbrance knockback resistance
-        out.write(os.path.join(here, "quickreact.zs"), "zscript/squad_quickreact.zs")  # marines attack first on sight
-        for n in ("marinenades", "marinecover", "marineherp", "marinederp", "marinegap"):  # marine AI split by topic out of quickreact.zs
-            out.write(os.path.join(here, n + ".zs"), f"zscript/squad_{n}.zs")
-        out.write(os.path.join(here, "operator.zs"), "zscript/squad_operator.zs")  # HDOperator additions + Rocket/ZM66/SMG marines
-        out.write(os.path.join(here, "shotgunmarine.zs"), "zscript/squad_shotgunmarine.zs")  # shotgun marine
-        out.write(os.path.join(here, "thunder.zs"), "zscript/squad_thunder.zs")  # Thunderbuster marine
-        out.write(os.path.join(here, "chainsaw.zs"), "zscript/squad_chainsaw.zs")  # chainsaw marine
-        out.write(os.path.join(here, "vulcmarine.zs"), "zscript/squad_vulcmarine.zs")  # Vulcanette marine
-        out.write(os.path.join(here, "bfgmarine.zs"), "zscript/squad_bfgmarine.zs")  # BFG marine
-        out.write(os.path.join(here, "smggl.zs"), "zscript/squad_smggl.zs")  # SMG with grenade launcher
+        for f in sorted(glob.glob(os.path.join(here, "zscript", "*", "*.zs"))):  # our code: zscript/ai, marines, misc
+            out.write(f, "zscript/squad_" + os.path.basename(f))
         for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
             out.write(os.path.join(here, "sounds", f"sqbfglf{i}.ogg"), f"sounds/sqbfglf{i}.ogg")
         out.writestr("LANGUAGE", LANGUAGE)
