@@ -274,11 +274,14 @@ class SquadMarineCapHandler:EventHandler{
 	array<actor> marines;
 	array<class<actor> > originclass;
 	array<class<actor> > pending;
+	array<class<actor> > pendcls; //what each pending replacement became: spawned this tic, not yet counted by WorldThingSpawned (fires on their first tic)
+	array<int> pendtic;
 	static bool capped(class<actor> c){return c=="BFGMarine"||c=="ChainsawMarine";}
 	int cap(class<actor> c){int per=max(1,sqai_capper);return (level.total_monsters*(c=="BFGMarine"?sqai_capbfg:sqai_capsaw)+per/2)/per;}
 	int alive(class<actor> c){
 		int n=0;
 		for(int i=0;i<marines.size();i++)if(marines[i]&&marines[i].GetClass()==c&&marines[i].health>0)n++;
+		for(int i=0;i<pendcls.size();i++)if(pendcls[i]==c)n++; //a burst in one tic counts toward the cap at once
 		return n;
 	}
 	//natural spawns, no HDCoreLib needed: turns HD's pick into a marine at these odds; final, so HDCoreLib (runs after us) keeps it
@@ -296,7 +299,7 @@ class SquadMarineCapHandler:EventHandler{
 		if(r=='ShellShade'){e.replacement="ShellShadeMarine";e.isfinal=true;return;} //every HD ShellShade spawn (its odds stay HD's)
 		class<actor> m=Marine(r);
 		if(m&&(!loaded||!capped(m)||alive(m)<cap(m))){e.replacement=m;e.isfinal=true;} //over the cap: keep the other pick
-		if(e.replacement&&capped(e.replacement))pending.push(e.replacee);
+		if(e.replacement&&capped(e.replacement)){pending.push(e.replacee);pendcls.push(e.replacement);pendtic.push(level.time);}
 	}
 	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (Zombieman mix: ZM66/SMG/Shotgun 7 each, Vulcanette/Rocket/Thunder 3 each; Chaingunner mix: Vulcanette 3, Thunder 1, Rocket 1)
 	static class<actor> Marine(name r,bool force=false){
@@ -325,7 +328,7 @@ class SquadMarineCapHandler:EventHandler{
 		if(!e.thing||!capped(e.thing.GetClass()))return;
 		marines.push(e.thing);
 		originclass.push(pending.size()?pending[0]:null);
-		if(pending.size())pending.delete(0);
+		if(pending.size()){pending.delete(0);pendcls.delete(0);pendtic.delete(0);}
 	}
 	override void WorldLoaded(WorldEvent e){
 		loaded=true;
@@ -347,6 +350,7 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	bool nearwep;
 	override void WorldTick(){
+		while(pendtic.size()&&level.time-pendtic[0]>2){pending.delete(0);pendcls.delete(0);pendtic.delete(0);} //a replacement that never spawned stops counting
 		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();CellThunder();TopUp();} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
 	}
 	//map-start monster -> c in its place (same facing, ambush, tag, special)
