@@ -55,7 +55,7 @@ mixin class SquadQuickReact{
 	//sqai_tellmax marines per shout (nearest links first), at most once per sqai_tellcd seconds per shooter.
 	int squadtellat;
 	override void SquadFired(){
-		squadtacfired=level.time; //tactical reload: last shot
+		squadtacfired=level.time; //tactical reload: last shot (also the leash's no-shot check)
 		if(squadselfish||SquadZed()||health<1||!target||!target.player||target.health<1||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
 		squadtellat=level.time+max(1,int(sqai_tellcd*TICRATE));
 		double r=sqai_tellrange*HDCONST_ONEMETRE;
@@ -137,6 +137,7 @@ mixin class SquadQuickReact{
 	//reserved marines: player in sight = stay within 4 m of where it (re)gained sight, HD's chase would walk at them; out of sight = free to move far
 	vector2 squadanchor;
 	int squadanchorsaw; //last tic it saw the player
+	int squadsawsince,squadleashfree,squadstarewait; //sight (re)gained at; leash off till (level.time); no-shot wait (tics, 2-3 s)
 	void SquadReanchor(){squadanchor=pos.xy;squadanchorsaw=level.time;} //its spot moves with it (else the leash pulls it straight back: ping-pong)
 	int SquadLeash(int flags){
 		if(flags&CHF_FLEE||squadladph){SquadReanchor();return flags;} //fleeing / backing off / ladder trip
@@ -147,9 +148,14 @@ mixin class SquadQuickReact{
 			return flags|CHF_DONTCHANGEMOVEPOS;
 		}
 		if(sqai_leash<=0||!checksight(target))return flags;
-		if(level.time-squadanchorsaw>TICRATE)squadanchor=pos.xy; //sight regained after 1 s+: new spot
+		if(level.time-squadanchorsaw>TICRATE){squadanchor=pos.xy;squadsawsince=level.time;squadstarewait=SquadAI.Secs(2,3);} //sight regained after 1 s+: new spot
 		if(squadgapseen!=squadgapcd){squadgapseen=squadgapcd;squadanchor=pos.xy;} //just gap-jumped: its spot is where it landed, not back across
 		squadanchorsaw=level.time;
+		if(level.time<squadleashfree){squadanchor=pos.xy;return flags;}
+		if(level.time-max(squadsawsince,squadtacfired)>squadstarewait){ //sees the player but no shot from this spot for 2-3 s: HD's chase finds a new one for 3 s
+			squadleashfree=level.time+3*TICRATE;squadanchor=pos.xy;squadsawsince=squadleashfree;squadstarewait=SquadAI.Secs(2,3);
+			return flags;
+		}
 		if(level.Vec2Diff(squadanchor,pos.xy).length()<sqai_leash*HDCONST_ONEMETRE)return flags;
 		movepos.xy=squadanchor; //strayed out: walk back (HD's blocked-path turns and threat dodging still apply)
 		return flags|CHF_DONTCHANGEMOVEPOS;
