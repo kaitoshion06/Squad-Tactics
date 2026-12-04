@@ -117,7 +117,7 @@ extend class HDOperator{
 	}
 }
 
-//rocket launcher marine: rocket mode only (straight shot, never lobbed), 300 ms more aim, gray-black suit (Rocketeer checks in mob_operator.zs)
+//rocket launcher marine: rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's brown Rocketeer suit (Rocketeer checks in mob_operator.zs)
 class RocketMarine:Rocketeer{ //(summon)
 	default{-friendly; health 200; painchance 120;} //tough marine: 2x HD's health, half its painchance
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)

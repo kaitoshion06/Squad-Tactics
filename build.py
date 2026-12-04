@@ -990,9 +990,8 @@ OPERATOR += [
     ("\tshootgl:\n", "\tshootgl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
 ]
 # Rocket launcher marine = its own hostile class RocketMarine (Rocketeer subclass, HD's Rocketeers stay vanilla):
-# rocket mode only (straight shot, never lobbed), 300 ms more aim, gray-black suit
+# rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's own brown Rocketeer suit
 OPERATOR += [
-    ("trnsl=\"Rocketeer\";\n", "trnsl=(self is \"RocketMarine\")?\"Rocketgrey\":\"Rocketeer\"; //Squad Tactics: rocket launcher marine, gray-black suit\n"),
     ("\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0)\n",
      "\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0&&!(self is \"RocketMarine\")) //Squad Tactics: rocket launcher marine never lobs, rocket mode only\n"),
     ("\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n\t\t//fallthrough to shoot\n",
@@ -1224,10 +1223,9 @@ INSULATED_AIM = [("\t\t\t&&HDArmourWorn.Find(target)\n",
 TINT = "0:255=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"  # garrison sprite's median shade -> A35912 (163,89,18)
 TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite itself, tinted
 THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
-ROCKETGREY = '"112:127=%[0,0,0]:[0.5,0.5,0.55]"'  # rocket launcher marine (HD's Rocketeer): gray-black suit
 SILVER = '"112:127=%[0.15,0.15,0.17]:[1.15,1.17,1.25]"'  # BFG marine: silver suit (top was 1.75 = too white)
 PINK = '"112:127=%[0.15,0.03,0.08]:[1.5,0.65,1.05]"'  # BFG marine, 1 in 5: pink suit
-for name, suit in (("Thunderer", THUNDER), ("Rocketgrey", ROCKETGREY), ("Silverer", SILVER), ("Pinker", PINK)):
+for name, suit in (("Thunderer", THUNDER), ("Silverer", SILVER), ("Pinker", PINK)):
     TRNSLATE += (f'White{name}={suit}\n'
                  f'Brown{name}={suit},"48:79=61:79","18:21=63:63","213:213=63:63"\n'
                  f'Black{name}={suit},"48:79=66:79","18:21=68:68","213:213=66:66"\n')
