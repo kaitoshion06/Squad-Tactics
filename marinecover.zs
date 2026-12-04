@@ -687,6 +687,7 @@ mixin class SquadCover{
 	int squadzerkroll;
 	bool SquadZerk(bool attacking,int flags){
 		if(squadzerkend){
+			if(level.time<squadzerkgo){vel.xy*=0.5;setstatelabel("squadzerkinj");return true;} //still injecting (back from a knockdown)
 			let t=target;
 			if(!t||t.health<1){vel.xy*=0.8;return true;}
 			bool low=t.pos.z+t.height<pos.z+height*0.6; //downed: step in closer for the kick
@@ -717,14 +718,17 @@ mixin class SquadCover{
 		let s=spawn("SpentZerk",pos+(0,0,height*0.5),ALLOW_REPLACE);
 		if(s){s.target=self;s.angle=angle;s.vel=(RotateVector((2,0),angle+frandom(-60,60)),2);s.A_StartSound("misc/stimdrop",CHAN_VOICE);}
 		deathdrop(); //HD's own gun drop (sets bhasdropped, so death only drops the leftovers)
+		let it=BlockThingsIterator.Create(self,radius+32);
+		while(it.Next()){let w=HDWeapon(it.thing);if(w&&!w.owner&&w.GetAge()<1)w.vel=(vel.xy+RotateVector((frandom(2,5),0),angle+frandom(-70,70)),frandom(1,3));} //tossed aside 1-3 m (HD's drop barely moves it)
 		bsolid=true; //the shotgunner's deathdrop starts with A_NoBlocking
 		if(self is "ShotgunMarine")squadskin=GetSpriteIndex("ALY1");
 		squadselfish=true; //no cover, helping, ladders, DERP kicks or rushes (the ShellShade gates)
 		health=spawnhealth();bloodloss=0;stunned=0;bnopain=true;bfrightened=false;
-		squadzerkend=level.time+SquadAI.Secs(sqai_zerktime0,sqai_zerktime1);
+		squadzerkgo=level.time+random(39,49); //stands still 1.1-1.4 s injecting
+		squadzerkend=squadzerkgo+SquadAI.Secs(sqai_zerktime0,sqai_zerktime1);
 		let z=new("SquadZerkTimer");z.mob=self;
 		squadnadeat=0;squadholdtil=-1;squadrushtil=0;squadderpgo=null;squadwndstate=0; //drop every other plan
-		setstatelabel("see"); //out of whatever aim/fire state called the chase
+		vel.xy*=0.2;setstatelabel("squadzerkinj"); //out of whatever aim/fire state called the chase
 		return true;
 	}
 	void SquadZerkPunch(){ //each aimed at its part (a Rocket/Thunder marine still holds its launcher's downward aim)
@@ -736,6 +740,9 @@ mixin class SquadCover{
 		A_HumanoidMeleeAttack(hh,(low?1.4:1.)*sqai_zerkpunch);
 	}
 	states{
+	squadzerkinj:
+		#### A 1{vel.xy*=0.5;if(level.time>=squadzerkgo)setstatelabel("see");}
+		loop;
 	squadzerk: //HD's humanoid punch frames
 		#### B 3 A_FaceTarget(0,0);
 		#### CD 2;
@@ -825,6 +832,7 @@ class SquadReloadTime:Thinker{
 //hose: a full-auto marine (rolled in its beginplay, sqai_hose) stands and fires burst after burst, a short pause between, until its target dies or is out of sight.
 //Two 0-tic hook states after each burst (build.py HOSE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
+	int squadzerkgo; //berserk run starts then (level.time), before it stands injecting
 	int squadzerkend; //last stand berserk: drops dead then (level.time), 0 = not berserk (SquadCover.SquadZerk)
 	bool squadselfish; //ShellShade + chainsaw marines (+ berserk): no cover, no helping or being helped, no spotting tells, no ladders, no DERP kicks, no rushes (crossfire sidestep stays); shoves teammates out of its way
 	int squadshoveat;
@@ -870,7 +878,7 @@ class SquadZerkTimer:Thinker{
 			mob.DamageMobj(null,null,max(1,blood-mob.bloodloss)+1,"bleedout",DMG_FORCED|DMG_NO_ARMOR|DMG_THRUSTLESS); //HD's bleed-out death, no last-second incap
 		}else{
 			mob.bfrightened=false;mob.threat=null;mob.stunned=0;
-			static const statelabel ZERKOK[]={"see","squadzerk","falldown","standup"}; //anything else (aim, fire, reload, shove) = gun code: back to the run
+			static const statelabel ZERKOK[]={"see","squadzerk","squadzerkinj","falldown","standup"}; //anything else (aim, fire, reload, shove) = gun code: back to the run
 			bool ok=false;for(int i=0;i<ZERKOK.size()&&!ok;i++){let st=mob.FindState(ZERKOK[i]);ok=st&&mob.InStateSequence(mob.curstate,st);}
 			if(!ok)mob.setstatelabel("see");
 			if(level.time>=yell){

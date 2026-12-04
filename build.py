@@ -1865,7 +1865,7 @@ AI_MENU = [
         ("sqai_stimnopain", 120.0, 0, 600, 10, "Stim: no pain flinch for (s)"),
         "Last stand berserk",
         ("sqai_zerkhp", 5.0, 0, 10, 0.5, "Bleeding and below this much health (tenths)"),
-        ("sqai_zerkrange", 50.0, 0, 100, 5, "You within (metres)"),
+        ("sqai_zerkrange", 25.0, 0, 100, 5, "You within (metres)"),
         ("sqai_zerkroll", 10.0, 0.5, 60, 0.5, "Rolls every (s)"),
         ("sqai_zerkchance", 0.7, 0, 10, 0.1, "Chance (in 10)"),
         ("sqai_zerkchance2", 2.0, 0, 10, 0.1, "Vulcanette and rocket marines: chance (in 10)"),
