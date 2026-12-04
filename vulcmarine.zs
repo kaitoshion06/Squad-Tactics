@@ -12,7 +12,7 @@ class VulcanetteMarine:VulcanetteZombie{
 		//$Category "Monsters/Hideous Destructor"
 		//$Title "Vulcanette Marine"
 		//$Sprite "ALY6A1"
-		health 240; //tough marine: 2x HD's Chaingunner, half its painchance
+		health 130; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 85;
 	}
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)

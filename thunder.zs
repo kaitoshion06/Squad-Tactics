@@ -3,7 +3,7 @@
 class ThunderMarine:HDOperator{
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
 	default{
-		health 200; //tough marine: 2x HD's, half its painchance
+		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;
 		//$Category "Monsters/Hideous Destructor/Operators"
 		//$Title "Thunderbuster Marine"

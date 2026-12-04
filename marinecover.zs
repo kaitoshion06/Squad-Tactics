@@ -831,7 +831,7 @@ class SquadReloadTime:Thinker{
 	}
 }
 //hose: a full-auto marine (rolled in its beginplay, sqai_hose) stands and fires burst after burst, a short pause between, until its target dies or is out of sight.
-//Two 0-tic hook states after each burst (build.py HOSE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
+//Two 0-tic hook states after each burst (build.py, "hose" hooks in OPERATOR and SHOTGUN_MARINE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
 	//marines after a live player: a teammate's stray shots never turn them on it (hits from other monsters keep HD's retarget rolls)
 	override bool OkayToSwitchTarget(actor other){

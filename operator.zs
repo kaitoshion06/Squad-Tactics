@@ -119,12 +119,12 @@ extend class HDOperator{
 
 //rocket launcher marine: rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's brown Rocketeer suit (Rocketeer checks in mob_operator.zs)
 class RocketMarine:Rocketeer{ //(summon)
-	default{-friendly; health 200; painchance 120;} //tough marine: 2x HD's health, half its painchance
+	default{-friendly; health 110; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
 }
 //ZM66 marine: 1 in 5 has the grenade launcher; fire: 1 in 5 the gun's 3-round burst, rest auto bursts of 3 (half), 5 (3 in 8) or 10 (1 in 8) rounds, never semi
 class ZM66Marine:HDOperator{ //(summon)
-	default{-friendly; hdoperator.user_weapon HDMW_ZM66; health 200; painchance 120;}
+	default{-friendly; hdoperator.user_weapon HDMW_ZM66; health 100; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;
 	override void beginplay(){
 		squadnogl=!SquadAI.Roll(sqai_zmgl); //rolled first: super.beginplay stocks the pockets
@@ -137,7 +137,7 @@ class ZM66Marine:HDOperator{ //(summon)
 }
 //SMG marine: 1 in 4 has a grenade launcher, half of those as the GL SMG instead of a Blooper; 3 in 10 fire 3-round bursts (squadzmfire 2), rest HD's own SMG operator fire
 class SMGMarine:Infiltrator{ //(summon)
-	default{-friendly; health 200; painchance 120;}
+	default{-friendly; health 100; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;
 	override void beginplay(){
 		squadnogl=!SquadAI.Roll(sqai_smggl); //rolled first: super.beginplay stocks the pockets

@@ -1049,8 +1049,6 @@ VULC_MARINE = [
     ("\t\t\tburstcount<1\n\t\t\t||noammo()\n", "\t\t\tSquadVulcEnd() //Squad Tactics: Vulcanette marine longer bursts at range\n\t\t\t||noammo()\n"),
     ("\t\tburstcount--;\n\t\tchambers--;\n", "\t\tburstcount--;squadvshots++; //Squad Tactics\n\t\tchambers--;\n"),
     ("\t\t\tburstcount=random(3,5);\n", "\t\t\tburstcount=SquadVulcBurst(); //Squad Tactics: Vulcanette marine burst length\n"),
-    ("\tpostshot:\n\tconsidercover:\n",
-     "\tpostshot:\n\t\tCPOS E 0 SquadHosePause(!noammo()); //Squad Tactics: hose (marinecover.zs)\n\t\tCPOS E 0{if(SquadHoseFire(!noammo(),\"shoot\"))burstcount=random(4,20);}\n\tconsidercover:\n"),
     ("}class VulcanetteZombie:HDHumanoid{\n", '}\n#include "zscript/squad_vulcmarine.zs"\nclass VulcanetteZombie:HDHumanoid{\n'),
     ("\t\t\tA_StartAim(rate:0.92,maxtics:random(20,30));\n\t\t}\n\t\t//fallthrough to shoot\n",
      "\t\t\tA_StartAim(rate:0.92,maxtics:random(20,30));\n\t\t}\n"
@@ -1065,7 +1063,7 @@ NO_SPRINT = [("\t\t\t//hurry up!\n\t\t\tspeedmult*=1.7;\n",
 # Shotgun marine = own hostile class ShotgunMarine (ZombieShotgunner subclass, Doomguy body like the helmeted jackboot):
 # 70% Hunter, 30% Slayer, full side saddles. squadsg: 0 = HD's shotgunners (vanilla), 1 pump, 2 semi, 3 full auto, 4 Slayer.
 # Slayer: both barrels 1 in 5 (HD 1 in 6). Full auto: 1 in 5 attacks = 3 shots 6 tics apart (the player's auto rate).
-# Semi (and auto single shots): 7-13 tics after a shot, tuned so attacks come 20% faster than the pump marine's. Fire mode never flips (HD's shotgunners flip semi/pump).
+# Hunter marines pace their shots like the ZM66 marine (below); when hosing, semi/auto waits 7-13 tics between shots. Fire mode never flips (HD's shotgunners flip semi/pump).
 SHOTGUN_MARINE = [
     # Hunter marine paces its attacks like the ZM66 marine (shotgunmarine.zs SquadAfterShot + minmissilechance 24): after a shot back to chasing with you in view
     # (else 60% fires again at your last spot), keeps chasing while it sees you, operator aim timing. The hose path (marinecover.zs) is untouched.
@@ -1247,8 +1245,8 @@ BFGZAP = [  # BFG ball zaps read their shooter: a removed shooter (marine) = VM 
     ("\tvoid A_BFGBallSplodeZap(){\n", "\tvoid A_BFGBallSplodeZap(){\n\t\tif(!target)return; //Squad Tactics: shooter gone\n"),
 ]
 
-# Tough marines (SquadTough() true via SquadQuickReact on every gun marine + chainsaw.zs): health 2x and painchance
-# halved in each class's defaults; here: half the stun per hit, stun wears off 2x faster, stunned = 85% speed
+# Tough marines (SquadTough() true via SquadQuickReact on every gun marine + chainsaw.zs): health and painchance
+# come from the menu (SquadStats); here: half the stun per hit, stun wears off 2x faster, stunned = 85% speed
 # (HD: 40%, random lurches), lasting injury strength rolled per injury (worst kept): never slower than 13-8 of 16 speed, aim shake 2-6 at most (HD 0.1 speed, 10),
 # pain = cry and fire straight back (no sidestep/flee). Pain cries while stunned stay HD's.
 TOUGH_DAMAGE = [
@@ -1970,7 +1968,7 @@ AI_MENU = [
         ("sqai_smgburst", 3.0, 0, 10, 0.5, "SMG marine fires bursts (in 10)"),
         ("sqai_slayer", 3.0, 0, 10, 0.5, "Shotgun marine has a Slayer (in 10)"),
         ("sqai_hunterauto", 2.0, 0, 10, 0.5, "Hunter on full auto (in 10)"),
-        "Standing full-auto fire (ZM66, SMG, Vulcanette, auto Hunter)",
+        "Standing full-auto fire (ZM66, SMG, semi + auto Hunter)",
         ("sqai_hose", 1.0, 0, 10, 0.5, "Stands and fires until you die or hide (in 10)"),
         ("sqai_hose0", 0.2, 0, 2, 0.05, "Pause between bursts, shortest (s)"),
         ("sqai_hose1", 0.5, 0, 2, 0.05, "Pause between bursts, longest (s)"),

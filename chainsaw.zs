@@ -12,7 +12,7 @@ class ChainsawMarine:HDHumanoid{
 		+quicktoretaliate
 		+nofear
 		+hdmobbase.hashelmet
-		health 200; //2x HD's marines (HDHumanoid's 100)
+		health 200; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		speed 15;
 		painchance 16; //1 in 16 hits staggers him
 		meleerange 40; //+ target radius*1.41 = Doom's 64-unit saw reach

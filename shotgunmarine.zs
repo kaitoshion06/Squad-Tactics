@@ -1,7 +1,7 @@
 //Squad Tactics: shotgun marine (packed as zscript/squad_shotgunmarine.zs, included from mob_zomshotgun.zs).
 //Own hostile class ShotgunMarine (ZombieShotgunner subclass, Doomguy body like the helmeted jackboot): 70% Hunter, 30% Slayer, full side saddles.
 //Slayer: both barrels 1 in 5 (HD 1 in 6). Full auto: 1 in 5 attacks = 3 shots 6 tics apart (the player's auto rate).
-//Semi (and auto single shots): 7-13 tics after a shot, 20% faster attacks than the pump marine. Fire mode never flips (HD's shotgunners flip semi/pump).
+//Hunter marines pace their shots like the ZM66 marine (SquadAfterShot below); when hosing, semi/auto waits 7-13 tics between shots. Fire mode never flips (HD's shotgunners flip semi/pump).
 //The fire-mode checks sit in HD's ZombieShotgunner states (SHOTGUN_MARINE in build.py); squadsg 0 = HD's shotgunners, vanilla.
 extend class ZombieShotgunner{
 	int squadsg; //shotgun marine gun, 0 HD's, 1 pump, 2 semi, 3 auto, 4 Slayer
@@ -21,7 +21,7 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 		//$Title "Shotgun Marine"
 		//$Sprite "ALY5A1"
 		accuracy 1;
-		health 200; //tough marine: 2x HD's, half its painchance
+		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 100;
 	}
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)

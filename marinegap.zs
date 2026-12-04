@@ -3,7 +3,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	int squadgapcd; //gap jump allowed again at this level.time
 	int squadgapseen; //squadgapcd the leash last saw (a new value = it jumped)
 	SquadGapLand squadgapfly; //mid gap jump
-	//gap jump: at a ledge with a same-height floor across, jump it (widest gap: Vulcanette/Rocket/BFG 3.5 m, SMG 6 m, rest 5 m), 5-8 s cooldown
+	//gap jump: at a ledge with a same-height floor across, jump it (widest gap: Vulcanette/Rocket/BFG 3.5 m, SMG/Chainsaw 6 m, rest 5 m), 5-8 s cooldown
 	//true = mid-jump or just jumped: the caller skips the rest of its chase
 	bool SquadGapJump(bool hold=false){
 		if(squadgapfly)return true;
@@ -177,7 +177,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		return true;
 	}
 	//---- marine ladder: its own kind, stood up from below onto a platform 1 step to 16 m higher.
-	//Goes up when another marine stands on a higher platform within 40 m with fewer than 4 marines on it (or heading up),
+	//Goes up when another marine stands on a platform 1.5 m+ higher within 40 m with fewer than 4 marines on it (or heading up),
 	//or when its ammo/gun goal is up there. Uses a ladder already up there (or being set up) first; BFG carries none, Chainsaw never climbs.
 	//The owner climbs first, waits on top till everyone heading up it is up (3 s at least), then takes it back.
 	SquadLadder squadlad; //ladder it is going to / climbing / waiting at
@@ -251,7 +251,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		squadladscan=level.time+2*TICRATE;
 		return SquadLadderPlan((dest.pos.xy,dest.floorz))&&SquadLadderGo();
 	}
-	//another marine standing 1 step to 16 m higher within 40 m, fewer than 4 marines on (or heading up to) that height
+	//another marine standing 1.5 m to 16 m higher within 40 m, fewer than 4 marines on (or heading up to) that height
 	bool SquadLadderAlly(){
 		if(squadselfish||level.time<squadladnoup)return false; //selfish: no joining teammates; just came down chasing
 		if(squadladchase){if(target&&target.health>0)return false;squadladchase=false;}

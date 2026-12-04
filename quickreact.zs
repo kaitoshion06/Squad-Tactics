@@ -11,7 +11,7 @@ mixin class SquadQuickReact{
 		super.OnAlert(dostate);
 		//heard the player (no sight): a roll to stay put, gun ready; 15-40 s within 25 m, 40-100 s within 55 m, 50-140 s beyond
 		if(!squadholdtil&&!squadraised&&target&&target.player&&!targetinsight){
-			if(SquadAI.Roll(cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)){ //1 in 10 in a sector darker than 144, else 1 in 24
+			if(SquadAI.Roll(cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)){ //1 in 10 in a sector darker than 144, else 1 in 25
 				double dm=distance3d(target)/HDCONST_ONEMETRE;
 				squadholdtil=level.time+(dm<=sqai_holdneard?SquadAI.Secs(sqai_holdnear0,sqai_holdnear1):dm<=sqai_holdmidd?SquadAI.Secs(sqai_holdmid0,sqai_holdmid1):SquadAI.Secs(sqai_holdfar0,sqai_holdfar1));
 				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.5-0.7 s (SquadReactFirst)
