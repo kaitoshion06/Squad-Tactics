@@ -222,14 +222,15 @@ mixin class SquadCover{
 		return true;
 	}
 	//own legs, gun up, HD's chase may still shoot. 0 blocked, 1 moving, 2 there, 3 went to attack (or pain)
-	int SquadTcMove(vector2 at,statelabel missilestate,int flags,double speedmult){
+	int SquadTcMove(vector2 at,statelabel missilestate,int flags,double speedmult,bool run=false){ //run = walk frames, facing where it goes
 		state before=curstate;
 		super.A_HDChase("squadnomelee",missilestate,flags|CHF_DONTMOVE,speedmult);
 		squadwndknown=lasttargetpos;
 		if(curstate!=before)return 3;
-		SquadHoldPose(before);
 		vector2 to=level.Vec2Diff(pos.xy,at);
 		double l=to.length();
+		if(!run)SquadHoldPose(before);
+		else if(l>0)angle+=clamp(deltaangle(angle,VectorAngle(to.x,to.y)),-20,20);
 		if(l<=radius){vel.xy*=0.5;return 2;}
 		to/=l;
 		if(!SquadStepOk(pos.xy+to*min(l,radius+8),0)){vel.xy=(0,0);return 0;} //no slide over a ledge
@@ -395,8 +396,10 @@ mixin class SquadCover{
 		if(SquadZed()||health<1)return false;
 		bool seen=target&&target.player&&target.health>0&&checksight(target);
 		if(seen)squadwndsaw=squadwndheard=level.time;
-		else if(level.Vec3Diff(squadwndknown,lasttargetpos).length()>8&&level.Vec3Diff(pos,lasttargetpos).length()<level.Vec3Diff(pos,squadwndknown).length())squadwndheard=level.time;
-		if(seen||level.Vec3Diff(squadwndknown,lasttargetpos).length()>8)squadtcknew=level.time; //cover: saw or heard the player
+		//heard = the last known spot jumped 2 m+ (a sound or a teammate's tell); HD drifts an unseen spot a few units every tic, that isn't hearing
+		bool jumped=level.Vec3Diff(squadwndknown,lasttargetpos).length()>2*HDCONST_ONEMETRE;
+		if(!seen&&jumped&&level.Vec3Diff(pos,lasttargetpos).length()<level.Vec3Diff(pos,squadwndknown).length())squadwndheard=level.time;
+		if(seen||jumped)squadtcknew=level.time; //cover: saw or heard the player
 		squadwndknown=lasttargetpos;
 		if(!sqai_wounded){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
 		if(
@@ -591,12 +594,16 @@ mixin class SquadCover{
 	//Flanking: it saw the player within 3 s, a teammate of ours within sqai_flankrange sees them now, nobody near is flanking already:
 	//roll every 10-20 s; walk (no shooting, one turn allowed, up to sqai_flankwalk) to the nearest spot 4 m+ from the player, no farther than now,
 	//at least sqai_flankangle round from the teammate, with a clear shot. The teammate holds still meanwhile. There, blocked or late = HD's AI.
+	//Nobody near sees the player (or it hasn't for 3 s): same walk round its last known spot if it saw/heard them within sqai_flanklast s,
+	//the teammate keeps moving in (pincer); seeing them mid-walk ends it.
 	int squadfl; //0 none, 1 to the corner, 2 to the spot
 	vector2 squadflspot,squadflvia;
 	int squadflgive,squadflnext; //give up then, next try (level.time)
 	HDMobBase squadflpin;
 	double squadflroute;
-	int squadflend; //why the last one ended (tests): 1 there, 2 late, 3 teammate down
+	int squadflend; //why the last one ended (tests): 1 there, 2 late, 3 teammate down, 4 saw the player (last-known flank)
+	bool squadflblind; //flanking the last known spot
+	vector3 squadflknown;int squadflheard; //lasttargetpos last call, last time it jumped 2 m+
 	override bool SquadFlanking(){return squadfl&&health>0&&level.time<squadflgive;} //downed mid-walk: its chase stops, so the give-up time ends the claim
 	override bool SquadFlankPin(int til){ //true = one of ours, free to hold the player's attention
 		if(health<1||squadfl||squadselfish||SquadZed())return false;
@@ -604,19 +611,19 @@ mixin class SquadCover{
 		return true;
 	}
 	bool SquadFlankOk(vector2 np,double pa,vector3 aim,double far){
-		vector2 d=level.Vec2Diff(target.pos.xy,np);
+		vector2 d=level.Vec2Diff(aim.xy,np);
 		double td=d.length();
 		if(td<4*HDCONST_ONEMETRE||td>far||absangle(pa,VectorAngle(d.x,d.y))<sqai_flankangle)return false;
 		return !SquadLineFrom((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+gunheight),aim,target);
 	}
 	//walk 12 ways to where it's blocked, then 8 turns from each end (like SquadTcTurn); shortest route to a flank spot wins
 	bool SquadFlankFind(actor pin){
-		vector2 d=level.Vec2Diff(target.pos.xy,pin.pos.xy);
+		vector3 aim=squadflblind?lasttargetpos+(0,0,lasttargetheight*0.67):target.pos+(0,0,target.height*0.67);
+		vector2 d=level.Vec2Diff(aim.xy,pin.pos.xy);
 		double pa=VectorAngle(d.x,d.y);
-		d=level.Vec2Diff(target.pos.xy,pos.xy);
+		d=level.Vec2Diff(aim.xy,pos.xy);
 		if(absangle(pa,VectorAngle(d.x,d.y))>=sqai_flankangle)return false; //already off its teammate's line
 		double far=max(d.length(),8*HDCONST_ONEMETRE);
-		vector3 aim=target.pos+(0,0,target.height*0.67);
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
 		maxdropoffheight=maxstepheight;
@@ -651,20 +658,28 @@ mixin class SquadCover{
 		return squadflroute>0;
 	}
 	bool SquadFlank(int flags,double speedmult){
-		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!target||!target.player||target.health<1){squadfl=0;return false;}
+		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!target||!target.player||target.health<1||HDBleedingWound.findbiggest(self)){squadfl=0;return false;} //hurt is fine, bleeding (unpatched) is not, also mid-walk
+		if(squadflknown!=(0,0,0)&&level.Vec3Diff(squadflknown,lasttargetpos).length()>2*HDCONST_ONEMETRE)squadflheard=level.time; //HD's drift of an unseen spot is a few units a tic: not "heard"
+		squadflknown=lasttargetpos;
 		if(!squadfl){
-			if(level.time<squadflnext||(level.time-squadwndsaw>TICRATE*3&&!checksight(target)))return false; //wndsaw only runs with wounded marines on
+			bool sees=checksight(target),fresh=sees||level.time-squadwndsaw<=TICRATE*3;
+			bool known=sqai_flanklast>0&&level.time-max(squadwndsaw,squadflheard)<=sqai_flanklast*TICRATE;
+			if(level.time<squadflnext||!(fresh||known))return false;
 			squadflnext=level.time+TICRATE; //look again in 1 s
 			double r=sqai_flankrange*HDCONST_ONEMETRE;
-			HDMobBase pin=null;
+			HDMobBase pin=null,blind=null; //blind = a teammate after the player that doesn't see them
 			let it=BlockThingsIterator.Create(self,r);
 			while(it.next()){
 				let m=HDMobBase(it.thing);
 				if(!m||m==self||m.health<1||distance3d(m)>r)continue;
 				if(m.SquadFlanking())return false; //one flanker at a time (its target may have switched mid-walk, e.g. to a teammate its splash hit)
-				if(m.target!=target)continue;
-				if(!pin&&m.checksight(target)&&m.SquadFlankPin(0))pin=m;
+				if(m.target!=target||(pin&&blind)||!m.SquadFlankPin(0))continue;
+				if(m.checksight(target)){if(!pin)pin=m;}else if(!blind)blind=m;
 			}
+			if(sees&&!pin)return false; //it's the one seeing the player
+			squadflblind=!pin||!fresh;
+			if(squadflblind&&!known)return false;
+			if(!pin)pin=blind;
 			if(!pin)return false;
 			squadflnext=level.time+SquadAI.Secs(sqai_flankwait0,sqai_flankwait1);
 			if(!SquadAI.Roll(sqai_flankchance)||!SquadFlankFind(pin)){squadfl=0;return false;}
@@ -672,11 +687,16 @@ mixin class SquadCover{
 			squadflgive=level.time+SquadRunTics(squadflroute)*2+TICRATE*2;
 		}
 		if(level.time>=squadflgive||!squadflpin||squadflpin.health<1){squadflend=level.time>=squadflgive?2:3;squadfl=0;return false;} //late or teammate down
-		squadflpin.SquadFlankPin(level.time+10);
-		int r=SquadTcMove(squadfl==1?squadflvia:squadflspot,null,flags,speedmult*1.7);
+		if(squadflblind&&checksight(target)){squadflend=4;squadfl=0;return false;} //came round onto the player: HD's AI fights
+		if(!squadflblind)squadflpin.SquadFlankPin(level.time+10); //last known spot: the teammate keeps closing in too (pincer)
+		int r=SquadTcMove(squadfl==1?squadflvia:squadflspot,null,flags,speedmult*1.7,true);
 		SquadReanchor(); //leash: its spot moves with it
 		if(r==2&&squadfl==1)squadfl=2;
-		else if(r==2){squadflend=1;squadfl=0;return false;} //there: HD's AI shoots from here
+		else if(r==2){ //there: turn back to the player (it ran facing its way) and HD's AI shoots from here
+			vector2 d=level.Vec2Diff(pos.xy,checksight(target)?target.pos.xy:lasttargetpos.xy);
+			angle=VectorAngle(d.x,d.y);
+			squadflend=1;squadfl=0;return false;
+		}
 		else if(!r)return false; //someone in the way: HD's chase steps round this call, on with the walk next one
 		return true;
 	}

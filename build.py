@@ -1773,6 +1773,7 @@ AI_MENU = [
         ("sqai_flankwait1", 20.0, 1, 120, 1, "Tries to flank again after, longest (s)"),
         ("sqai_flankwalk", 20.0, 2, 60, 1, "Flanking walk, longest (m)"),
         ("sqai_flankangle", 60.0, 20, 180, 5, "Comes at you this far round from its teammate (degrees)"),
+        ("sqai_flanklast", 15.0, 0, 60, 1, "Flanks your last known spot after losing you, for (s), 0 = off"),
         ("sqai_sidestep", True, "Steps aside when a teammate blocks its shot"),
         ("sqai_leash", 4.0, 0, 20, 0.5, "Keeps its spot while it sees you, within (m), 0 = off"),
         ("sqai_teamgl", 8.0, 0, 20, 0.5, "No grenade/rocket this close to a teammate (m)"),
