@@ -1,4 +1,4 @@
-// Squad Tactics: marines attack the player on first sight after their own reaction time, 0.9-1.1 s (no loitering,
+// Squad Tactics: marines attack the player on first sight after their own reaction time, 0.25-0.35 s like HD's operator (no loitering,
 // no flinching from gunfire), then HD's normal AI. 1 in 4 marines keep HD's normal AI from the start.
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
 mixin class SquadQuickReact{
@@ -14,9 +14,9 @@ mixin class SquadQuickReact{
 			if(SquadAI.Roll(cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)){ //1 in 10 in a sector darker than 144, else 1 in 25
 				double dm=distance3d(target)/HDCONST_ONEMETRE;
 				squadholdtil=level.time+(dm<=sqai_holdneard?SquadAI.Secs(sqai_holdnear0,sqai_holdnear1):dm<=sqai_holdmidd?SquadAI.Secs(sqai_holdmid0,sqai_holdmid1):SquadAI.Secs(sqai_holdfar0,sqai_holdfar1));
-				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.5-0.7 s (SquadReactFirst)
+				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.1-0.2 s (SquadReactFirst)
 					squadqr=1;
-					squadreact=SquadAI.Secs(sqai_holdreact0,sqai_holdreact1)+SquadExtraAim();
+					squadreact=SquadAI.Secs(sqai_holdsight0,sqai_holdsight1)+SquadExtraAim();
 				}
 			}else squadholdtil=-1;
 		}
@@ -160,7 +160,7 @@ mixin class SquadQuickReact{
 		movepos.xy=squadanchor; //strayed out: walk back (HD's blocked-path turns and threat dodging still apply)
 		return flags|CHF_DONTCHANGEMOVEPOS;
 	}
-	int SquadExtraAim(){return (self is "VulcanetteMarine"||self is "RocketMarine")?int(sqai_heavyaim*TICRATE):0;}
+	int SquadExtraAim(){return (self is "VulcanetteMarine"||self is "RocketMarine")?int(sqai_heavysight*TICRATE):0;}
 	//a live monster on its side (not itself, not its target) within r of an explosive's spot. Detonator 11 m, GL/rocket 8 m, frag 10 m
 	//shortcut: plain distance, ignores walls between (holds an explosive a bit more often than needed)
 	override bool SquadBlastTeam(vector3 spot,double r){
@@ -173,7 +173,7 @@ mixin class SquadQuickReact{
 	}
 	bool SquadQuick(){ //still on its first attack
 		if(!squadqr)squadqr=SquadAI.Roll(sqai_qrnormal)?2:1;
-		if(!squadreact)squadreact=SquadAI.Secs(sqai_react0,sqai_react1)+SquadExtraAim(); //0.9-1.1 s + the marine's own extra aim time
+		if(!squadreact)squadreact=SquadAI.Secs(sqai_sight0,sqai_sight1)+SquadExtraAim(); //+ the menu extra aim time for Vulcanette/Rocket marines (default 0)
 		return squadqr==1&&!squadraised;
 	}
 	//explosive follow-up: grenade/rocket (HD's shootgl aims at the ground by the last seen spot) or the Thunder Buster's detonator

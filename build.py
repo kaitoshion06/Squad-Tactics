@@ -1716,17 +1716,17 @@ def patched(hd, root, path, reps):
 # or (cvar, True/False, label); a plain string = a heading. Optional last item on a slider row = a subtitle line under it. Python int default = int cvar, float = float cvar.
 AI_MENU = [
     ("First sight", [
-        ("sqai_react0", 0.9, 0, 3, 0.05, "Reaction time, shortest (seconds)"),
-        ("sqai_react1", 1.1, 0, 3, 0.05, "Reaction time, longest (seconds)"),
-        ("sqai_heavyaim", 11/35, 0, 2, 0.05, "Extra aim time, Vulcanette + Rocket marines (s)"),
+        ("sqai_sight0", 0.25, 0, 3, 0.05, "Reaction time, shortest (seconds)"),
+        ("sqai_sight1", 0.35, 0, 3, 0.05, "Reaction time, longest (seconds)"),
+        ("sqai_heavysight", 0.0, 0, 2, 0.05, "Extra aim time, Vulcanette + Rocket marines (s)"),
         ("sqai_qrnormal", 2.5, 0, 10, 0.5, "Chance to skip the quick first shot (in 10)"),
     ]),
     ("Ambush on hearing you", [
         ("sqai_holddark", 1.0, 0, 10, 0.1, "Chance to hold still, dark room (in 10)"),
         ("sqai_holdlit", 0.4, 0, 10, 0.1, "Chance to hold still, lit room (in 10)"),
         ("sqai_holddarklight", 144, 0, 256, 8, "A room is dark below light level"),
-        ("sqai_holdreact0", 0.5, 0, 3, 0.05, "Shoots when it sees you after, shortest (s)"),
-        ("sqai_holdreact1", 0.7, 0, 3, 0.05, "Shoots when it sees you after, longest (s)"),
+        ("sqai_holdsight0", 0.1, 0, 3, 0.05, "Shoots when it sees you after, shortest (s)"),
+        ("sqai_holdsight1", 0.2, 0, 3, 0.05, "Shoots when it sees you after, longest (s)"),
         "You close",
         ("sqai_holdneard", 25.0, 0, 100, 1, "Close means within (metres)"),
         ("sqai_holdnear0", 15.0, 0, 300, 5, "Holds for, shortest (s)"),
