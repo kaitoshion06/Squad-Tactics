@@ -1292,11 +1292,12 @@ PUSH_BLAST = [("extend class HDActor{", '#include "zscript/squad_pushresist.zs"\
 PUSH_ARMOUR = [("victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage;", "victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage*SquadPushResist.Mult(victim);"),
                ("hitactor.vel+=vu*0.001*hitheight*mass;", "hitactor.vel+=vu*0.001*hitheight*mass*SquadPushResist.Mult(hitactor);")]
 PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPushResist.Mult(victim);")]
+ROLL_FUMBLE = [("&&hdw.bweaponbusy\n\t\t\t\t&&!random(0,40)", "&&hdw.bweaponbusy\n\t\t\t\t&&frandom(0,41)<sqai_rollfumble")]
 PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
-           "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP,
+           "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE,
            "zscript/mob.zs": SCAV_MOB, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT,
@@ -2025,6 +2026,7 @@ AI_MENU = [
         ("sqai_vulcstrap", True, "Vulcanette harness on altfire (off: altfire switches speed)"),
         ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt and lodge in enemies"),
+        ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Dropping your gun when rolling (x HD's chance)", "A roll lowers your gun and it can slip while going down: about 1 roll in 4 at 1. 0 = never, 2 = twice as often"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)", "Full knockback up to 600 bulk. 10 = always full"),
         "Items",
         ("sqai_shorty", 2.5, 0, 10, 0.5, "Slayers that spawn as Super Shorties (in 10)"),

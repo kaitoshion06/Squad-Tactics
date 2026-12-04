@@ -68,6 +68,7 @@ and many more smaller things!
 - The Vulcanette has a harness like the BFG
 - New insulant armor that resists fire and some electricity, it spawns alongside the normal ones
 - A key to toggle your scope on and off
+- A slider for how often your gun slips out of your hands when you roll
 
 ---
 
