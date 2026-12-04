@@ -833,6 +833,11 @@ class SquadReloadTime:Thinker{
 //hose: a full-auto marine (rolled in its beginplay, sqai_hose) stands and fires burst after burst, a short pause between, until its target dies or is out of sight.
 //Two 0-tic hook states after each burst (build.py HOSE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
+	//marines after a live player: a teammate's stray shots never turn them on it (hits from other monsters keep HD's retarget rolls)
+	override bool OkayToSwitchTarget(actor other){
+		if(target&&target.player&&target.health>0&&other&&other.bfriendly==bfriendly&&SquadLadder.IsMarine(self)&&SquadLadder.IsMarine(other))return false;
+		return super.OkayToSwitchTarget(other);
+	}
 	int squadzerkgo; //berserk run starts then (level.time), before it stands injecting
 	int squadzerkend; //last stand berserk: drops dead then (level.time), 0 = not berserk (SquadCover.SquadZerk)
 	bool squadselfish; //ShellShade + chainsaw marines (+ berserk): no cover, no helping or being helped, no spotting tells, no ladders, no DERP kicks, no rushes (crossfire sidestep stays); shoves teammates out of its way
