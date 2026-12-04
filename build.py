@@ -559,7 +559,7 @@ SCAV_FIELDS = """
 			let mo=it.thing;
 			if(squadskip.find(mo)<squadskip.size()||squadnever.find(mo)<squadnever.size())continue;
 			double dd=distance3d(mo);
-			bool seen=mo==squadgoal||checksight(mo); //keeps its current pick when a ledge hides it
+			bool seen=mo==squadgoal||checksight(mo)||SquadSeeBelow(mo); //keeps its current pick when a ledge hides it; marines look over ledges
 			if(dd<ammod&&SquadIsAmmo(mo)&&seen){
 				ammo=mo;
 				ammod=dd;

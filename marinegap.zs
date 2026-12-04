@@ -260,6 +260,25 @@ mixin class SquadGap{ //every marine class mixes this in
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE)return false;
 		return SquadJumpPlan((t.pos.xy,t.floorz),floorz,t.floorz)&&SquadLadderGo();
 	}
+	//a ledge hides the floor below it: items 1 step to 16 m lower are looked for from the edge (it leans over), the ladder or a jump down fetches them
+	override bool SquadSeeBelow(actor mo){
+		if(squadselfish||pos.z>floorz+1)return false;
+		double m=HDCONST_ONEMETRE,dn=floorz-mo.floorz;
+		if(dn<=maxstepheight||dn>sqai_ladheight*m)return false;
+		vector2 d=level.Vec2Diff(pos.xy,mo.pos.xy);
+		double l=d.length();
+		d/=max(l,1.);
+		for(double s=8;s<min(l,4*m);s+=8){
+			if(SquadFloorAt(pos.xy+d*s)>=floorz-maxstepheight)continue;
+			s+=8; //clear of the edge line (a trace starting on it still uses the ledge's floor)
+			double eye=height*0.8;
+			vector3 to=level.Vec3Diff((pos.xy+d*s,floorz+eye),mo.pos+(0,0,mo.height*0.5));
+			double tl=to.length();
+			FLineTraceData t;
+			return !LineTrace(VectorAngle(to.x,to.y),tl,-asin(to.z/max(tl,1.)),TRF_THRUACTORS,eye,s,data:t)||t.Distance>=tl-mo.radius-4;
+		}
+		return false;
+	}
 	double SquadFloorAt(vector2 p){return level.PointInSector(p).floorplane.ZAtPoint(p);}
 	double SquadCeilAt(vector2 p){return level.PointInSector(p).ceilingplane.ZAtPoint(p);}
 	//way up/down to the floor at "at": a ladder already there (either way), else its own on the edge nearest to it
@@ -567,3 +586,4 @@ class SquadGapLand:Thinker{ //stops the gap jump's slide on landing
 		if(age>2&&(mob.pos.z<=mob.floorz||mob.bonmobj)){mob.vel.xy=(0,0);if(undrop)mob.bdropoff=false;Destroy();}
 	}
 }
+extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}} //marines only (SquadGap)
