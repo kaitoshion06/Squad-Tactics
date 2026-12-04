@@ -207,7 +207,7 @@ mixin class SquadGap{ //every marine class mixes this in
 			if(abs(fz-prev)>maxstepheight||SquadCeilAt(p)-fz<height)return false;
 			prev=fz;
 		}
-		let tr=new("SquadWalkTracer");
+		let tr=new("SquadWalkTracer");tr.monok=bnoblockmonst;
 		vector2 sd=(u.y,-u.x)*(radius-2);
 		for(int i=-1;i<=1;i++){
 			vector3 e=(pos.xy+sd*i,floorz+maxstepheight+2);
@@ -501,12 +501,12 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 }
 class SquadWalkTracer:LineTracer{ //SquadLadReach: hits a wall a monster can't walk through (heights come from its floor samples)
-	bool blocked;
+	bool blocked,monok; //monok: the walker has +noblockmonst (chainsaw marine after the player)
 	override ETraceStatus TraceCallback(){
 		if(results.HitType==TRACE_HitActor)return TRACE_Skip;
 		if(results.HitType!=TRACE_HitWall)return TRACE_Stop;
 		let l=results.HitLine;
-		if(!l.sidedef[1]||(l.flags&(Line.ML_BLOCKING|Line.ML_BLOCKMONSTERS|Line.ML_BLOCKEVERYTHING))){blocked=true;return TRACE_Stop;}
+		if(!l.sidedef[1]||(l.flags&(Line.ML_BLOCKING|Line.ML_BLOCKEVERYTHING|(monok?0:Line.ML_BLOCKMONSTERS)))){blocked=true;return TRACE_Stop;}
 		return TRACE_Skip;
 	}
 }
@@ -656,7 +656,11 @@ class SquadGapLand:Thinker{ //stops the gap jump's slide on landing
 		age++;
 		if(upspd>0&&mob&&mob.pos.z>mob.floorz)mob.vel.xy=mob.pos.z>=upz?updir*upspd:(0,0);
 		if(!mob||mob.health<1||age>70){if(mob&&undrop)mob.bdropoff=false;Destroy();return;}
-		if(age>2&&(mob.pos.z<=mob.floorz||mob.bonmobj)){mob.vel.xy=(0,0);if(undrop)mob.bdropoff=false;Destroy();}
+		if(age>2&&(mob.pos.z<=mob.floorz||mob.bonmobj)){
+			mob.vel.xy=(0,0);if(undrop)mob.bdropoff=false;
+			let cm=ChainsawMarine(mob);if(cm&&upspd>0&&mob.floorz<upz-10)cm.squadgapcd=level.time+8*TICRATE; //jump-up fell short: no retry for 8 s (HD's pathing meanwhile)
+			Destroy();
+		}
 	}
 }
 extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}} //marines only (SquadGap)

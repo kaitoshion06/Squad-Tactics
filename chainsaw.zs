@@ -45,6 +45,7 @@ class ChainsawMarine:HDHumanoid{
 		super.Tick();
 		if(!self||isfrozen())return;
 		bfrightened=false;
+		bnoblockmonst=target&&target.player&&target.health>0; //after the player: monster-blocking map lines don't hold it in (they do otherwise)
 		if(screamat&&!screamed&&level.time>=screamat&&health>0){
 			screamed=true;
 			A_StartSound("squad/kamikaze",CHAN_VOICE,attenuation:0.5);
@@ -94,40 +95,86 @@ class ChainsawMarine:HDHumanoid{
 		}
 		A_HDChase(missilestate:null);
 	}
-	//target on a higher floor: at a ledge 1 step to sqai_sawjump m high within 1.5 m toward it (or ahead), straight up, then over onto it
+	//jump up after its target (1 step to sqai_sawjump m higher, within 20 m): picks a ledge edge toward it with room to land, walks to the
+	//take-off spot in front of it, then jumps (no re-checks; only something in the way mid-air stops it). Walk fails = spot banned 60 s (SquadLadReach)
+	int sawup; //1 = walking to its take-off spot
+	int sawscan; //plan again from (level.time)
+	vector2 sawfoot,sawland;double sawtop,sawapex;
 	bool SquadSawUp(){
 		let t=target;
 		double m=HDCONST_ONEMETRE,maxup=sqai_sawjump*m;
-		if(!t||t.health<1||IsFriend(t)||maxup<=0||level.time<squadgapcd||pos.z>floorz+1||t.floorz-floorz<=maxstepheight||Distance2D(t)>20*m)return false;
-		return SquadSawUpTry(AngleTo(t),maxup)||SquadSawUpTry(angle,maxup);
+		if(sawup){
+			if(!t||t.health<1||IsFriend(t)||t.floorz<sawtop-maxstepheight||floorz>sawtop-maxstepheight){sawup=0;return false;} //target came down / it is up that ledge already
+			if(pos.z>floorz+1)return false; //pushed / falling: wait
+			if(level.Vec2Diff(pos.xy,sawfoot).length()>12){
+				if(SquadLadderWalkTo(sawfoot))return true;
+				sawup=0;squadladbad=sawfoot;squadladbadtil=level.time+60*TICRATE;sawscan=level.time+TICRATE;
+				return false;
+			}
+			//at the take-off spot: straight up till above the ledge, then over to the landing spot (SquadGapLand)
+			sawup=0;
+			vector2 to=level.Vec2Diff(pos.xy,sawland);double l=to.length();
+			double g=GetGravity(),vz=sqrt(2*g*max(sawapex-floorz,1.)),z=floorz,v=vz;int above=0;
+			for(int i=0;i<200&&(v>0||z>sawtop);i++){z+=v;v-=g;if(z>=sawtop+2)above++;}
+			angle=VectorAngle(to.x,to.y);
+			vel=(0,0,vz);
+			squadgapcd=level.time+TICRATE;
+			squadgapfly=new("SquadGapLand");squadgapfly.mob=self;
+			squadgapfly.upz=sawtop+2;squadgapfly.updir=to/max(l,1.);squadgapfly.upspd=min(l/max(above-2,1),24.);
+			bnodropoff=false; //as the gap jump: HD's no-ledge rule also stops a mid-air move across the ledge's edge
+			if(!bdropoff){bdropoff=true;squadgapfly.undrop=true;}
+			return true;
+		}
+		if(!t||t.health<1||IsFriend(t)||maxup<=0||level.time<squadgapcd||level.time<sawscan||pos.z>floorz+1||t.floorz-floorz<=maxstepheight||Distance2D(t)>20*m)return false;
+		sawscan=level.time+TICRATE;
+		if(!SquadSawUpPlan(t,maxup))return false;
+		sawup=1;squadladt=level.time;squadladbest=1e9; //SquadLadderWalkTo's 3 s no-progress timer
+		return SquadSawUp();
 	}
-	bool SquadSawUpTry(double a,double maxup){
-		vector2 dir=AngleToVector(a);
-		double z0=floorz,edge=-1,top=0;
-		for(double s=0;s<=1.5*HDCONST_ONEMETRE+radius;s+=4){
-			double fz=SquadFloorAt(pos.xy+dir*s);
-			if(fz<z0-maxstepheight)return false; //a drop first
-			if(fz>z0+maxstepheight){edge=s;top=fz;break;}
+	//from its target's spot, out in 12 directions (toward the marine first) to the platform's edge: rise 1 step to maxup above the marine's floor,
+	//room to land (the engine's own move check at ledge height: its square box, wall ends, monster-blocking lines), straight walk to the take-off spot; nearest wins
+	bool SquadSawUpPlan(actor t,double maxup){
+		double m=HDCONST_ONEMETRE,pz=t.floorz,gz=floorz,best=40*m,z1=pos.z;
+		vector2 hp=t.pos.xy;
+		double a0=VectorAngle(pos.x-hp.x,pos.y-hp.y);
+		for(int k=0;k<12;k++){
+			vector2 d=AngleToVector(a0+((k+1)/2)*(k%2?30.:-30.));
+			//down from its target's floor, ledge by ledge, to the marine's floor: the last drop is the one to jump (a step in between = a later jump from there)
+			double edge=-1,cur=pz,ez=pz;
+			for(double s=8;s<=40*m;s+=8){
+				vector2 p=hp+d*s;
+				double fz=SquadFloorAt(p);
+				if(SquadCeilAt(p)<=fz+1)break; //shut (IsPointInLevel answers wrong over a floor that has moved)
+				if(fz>cur+maxstepheight){edge=-1;break;} //wall
+				if(fz<cur-maxstepheight){edge=s;ez=cur;}
+				cur=fz;
+				if(edge>0&&abs(fz-gz)<=maxstepheight)break;
+			}
+			if(edge<0||abs(cur-gz)>maxstepheight)continue;
+			double lo=edge-8,hi=edge;
+			for(int i=0;i<4;i++){double md=(lo+hi)*0.5;if(SquadFloorAt(hp+d*md)<ez-maxstepheight)hi=md;else lo=md;}
+			vector2 e=hp+d*hi,foot=e+d*(radius+0.5*m); //take-off: half a metre out from the wall
+			double top=SquadFloorAt(hp+d*lo),lz=SquadFloorAt(foot);
+			if(abs(lz-gz)>maxstepheight||abs(SquadFloorAt(e+d)-lz)>8||top-lz<=maxstepheight||top-lz>maxup)continue;
+			double fd=level.Vec2Diff(pos.xy,foot).length();
+			if(fd>=best)continue;
+			//landing: furthest in up to a body length with its box on the ledge (shallow shelf: centre may stay over the drop, as in Doom); path clear at ledge height
+			double cz=SquadCeilAt(foot),land=-1;
+			FCheckPosition tm;
+			SetZ(top+2);
+			for(double s=radius+4;s>=2;s-=2){
+				if(CheckMove(e-d*s,PCM_NOACTORS,tm)&&abs(tm.floorz-top)<=8){land=s;cz=min(cz,tm.ceilingz);break;}
+			}
+			bool clear=land>=0;
+			vector2 lp=e-d*land;
+			double pl=level.Vec2Diff(foot,lp).length();
+			for(double s=4;clear&&s<pl;s+=4){clear=CheckMove(foot-d*s,PCM_NOACTORS,tm);cz=min(cz,tm.ceilingz);}
+			SetZ(z1);
+			double apex=min(top+20,cz-height-1); //arc under the lowest ceiling on the way (low alcove: its head would hit and it drops back)
+			if(!clear||apex<top+4||!SquadLadReach(foot))continue;
+			best=fd;sawfoot=foot;sawland=lp;sawtop=top;sawapex=apex;
 		}
-		if(edge<0||top-z0>maxup||top>target.floorz+maxstepheight)return false; //too high, or higher than its target stands
-		double apex=top+20,g=GetGravity();
-		double land=edge+radius+4;
-		for(double s=edge;s<=land+radius;s+=4){ //room to land and stand on top
-			vector2 p=pos.xy+dir*s;
-			if(abs(SquadFloorAt(p)-top)>8||SquadCeilAt(p)<top+height)return false;
-		}
-		if(SquadCeilAt(pos.xy)<apex+height)return false; //headroom for the jump
-		let tr=new("SquadWalkTracer"); //no wall or monster-blocking line between it and the landing spot, just above the ledge
-		tr.Trace((pos.xy,top+2),level.PointInSector(pos.xy),(dir,0),land,0);
-		if(tr.blocked)return false;
-		double vz=sqrt(2*g*(apex-z0)),z=z0,v=vz;int above=0;
-		for(int i=0;i<200&&(v>0||z>top);i++){z+=v;v-=g;if(z>=top+2)above++;}
-		angle=a;
-		vel=(0,0,vz);
-		squadgapcd=level.time+TICRATE; //no frog hops after a jump that fell short
-		squadgapfly=new("SquadGapLand");squadgapfly.mob=self;
-		squadgapfly.upz=top+2;squadgapfly.updir=dir;squadgapfly.upspd=min(land/max(above-2,1),24.);
-		return true;
+		return best<40*m;
 	}
 	void A_SawLeap(){
 		A_FaceTarget(0,0);
