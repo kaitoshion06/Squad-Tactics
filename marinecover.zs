@@ -206,7 +206,9 @@ mixin class SquadCover{
 		if(squadtc==3){
 			if(squadtcshot||level.time>=squadtcpeekend){squadtc=1;squadtcgive=level.time+TICRATE*3;} //shot (or nothing to shoot): back to cover
 			else{
-				int r=SquadTcMove(squadtcpeekspot,missilestate,flags,speedmult);
+				statelabel ms=missilestate;
+				if(!SquadGunClear())ms=null; //eyes round the corner before the gun: no shot into the cover
+				int r=SquadTcMove(squadtcpeekspot,ms,flags,speedmult);
 				if(r==3)squadtcshot=true;
 				else if(r==0)squadtcpeekend=0;
 				return true;
@@ -233,6 +235,16 @@ mixin class SquadCover{
 		if(!SquadStepOk(pos.xy+to*min(l,radius+8),0)){vel.xy=(0,0);return 0;} //no slide over a ledge
 		vel.xy=to*min(vel.xy.length()+speed*speedmult*0.16,l*0.12); //HD's own push per chase call, eased in
 		return 1;
+	}
+	override bool SquadWallShot(double d){return d<sqai_wallm*HDCONST_ONEMETRE;}
+	bool SquadWallNear(vector3 at){
+		if(sqai_wallm<=0)return false;
+		vector3 dd=level.Vec3Diff(pos+(0,0,gunheight),at);
+		return LineTrace(VectorAngle(dd.x,dd.y),sqai_wallm*HDCONST_ONEMETRE,-VectorAngle(dd.xy.length(),dd.z),TRF_THRUACTORS,gunheight);
+	}
+	bool SquadGunClear(){
+		vector3 at=checksight(target)?target.pos+(0,0,target.height*0.6):lasttargetpos+(0,0,lasttargetheight*0.7);
+		return SquadLineFrom(pos+(0,0,gunheight),at,target)==0;
 	}
 	//nearest spot within 3 m of the cover (8 ways, HD's step check) with a clear line from its gun to where it last knew the player's head
 	bool SquadTcPeekFind(){
@@ -485,7 +497,7 @@ mixin class SquadCover{
 		return true;
 	}
 	//hose stops for a teammate in the line (it skips HD's friendly check and the sidestep) and while running to cover or peeking (one burst, then back)
-	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+(0,0,gunheight),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)==1);}
+	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+(0,0,gunheight),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)!=0);} //teammate or wall in the line
 	bool SquadCfLine(){return !SquadLineFrom(pos+(0,0,gunheight),lasttargetpos+(0,0,lasttargetheight*0.67),target);} //not into a wall or a teammate
 	bool SquadCoverFire(statelabel missilestate,int flags,double speedmult){
 		if(sqai_cfrange<=0||squadtc==1||squadtc==3||squadfl||squadrushtil||!target||!target.player||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}

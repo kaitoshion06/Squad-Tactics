@@ -227,6 +227,7 @@ mixin class SquadQuickReact{
 	//Ally in the line: step sideways (1.5-3.5 m, away from the ally's side first) to a spot with a clear line, then HD's chase shoots
 	actor squadblocker; //ally the last SquadLineFrom hit
 	int squadsidetil; //this sidestep spot is given up then (picks again)
+	int squadwallno; //close-wall sidestep found no spot: none till then (level.time)
 	vector2 squadsidespot;
 	//0 clear (or reached want), 1 an ally (live monster on its side) in the way, 2 wall/floor in the way
 	//lane: half width of extra parallel lines either side (bursts don't recheck the line between bullets, spread hit allies the centre line missed)
@@ -252,14 +253,17 @@ mixin class SquadQuickReact{
 	}
 	bool SquadSidestep(statelabel missilestate,int flags,double speedmult){
 		vector3 aim=target?target.pos+(0,0,target.height*0.6):pos;
-		if(!sqai_sidestep||!missilestate||!target||target.health<1||!checksight(target)||SquadLineFrom(pos+(0,0,gunheight),aim,target,0.5*HDCONST_ONEMETRE)!=1){squadsidetil=0;return false;}
+		int lf=(!missilestate||!target||target.health<1||!checksight(target))?0:SquadLineFrom(pos+(0,0,gunheight),aim,target,0.5*HDCONST_ONEMETRE);
+		bool wall=lf==2&&level.time>=squadwallno&&SquadWallNear(aim); //eyes see it, gun hits a close wall: HD refuses the shot and it would aim forever
+		if(!(lf==1&&sqai_sidestep)&&!wall){squadsidetil=0;return false;}
 		if(level.time>=squadsidetil||level.Vec2Diff(pos.xy,squadsidespot).length()<=radius){
 			vector2 to=level.Vec2Diff(pos.xy,target.pos.xy);
 			if(to==(0,0))return false;
 			to=to.unit();
 			vector2 rt=(to.y,-to.x);
-			double s=(level.Vec2Diff(pos.xy,squadblocker.pos.xy) dot rt)>0?-1:1;
+			double s=!squadblocker?randompick(-1,1):(level.Vec2Diff(pos.xy,squadblocker.pos.xy) dot rt)>0?-1:1;
 			squadsidespot=pos.xy+rt*s*2*HDCONST_ONEMETRE; //no clear spot: step away anyway, picks again on the way
+			bool found=false;
 			for(int i=0;i<6;i++){
 				double sd=(i&1)?-s:s,d=(1.5+(i>>1))*HDCONST_ONEMETRE;
 				vector2 c=pos.xy+rt*sd*d;
@@ -268,9 +272,10 @@ mixin class SquadQuickReact{
 				vector2 c2=pos.xy+rt*sd*(d+radius);
 				if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c2,pos.z+maxstepheight+2))!=0)continue; //wall or ally on the way
 				if(SquadLineFrom((c,fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE)!=0)continue;
-				squadsidespot=c;
+				squadsidespot=c;found=true;
 				break;
 			}
+			if(wall&&!found){squadwallno=level.time+TICRATE*3;squadsidetil=0;return false;} //no spot clears the wall (low cover): HD's AI 3 s, no dance
 			squadsidetil=level.time+TICRATE*3/2;
 		}
 		//own legs, strafing: HD's chase would turn it to walk there and lower the gun

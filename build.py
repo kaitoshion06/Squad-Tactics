@@ -1275,7 +1275,11 @@ RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
-RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n")]
+RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n")]
+# no shot into a wall right in front of the gun (peeking from cover): HD lets any wall hit pass (TS_GEOMETRYOK)
+WALL_SHOT = [("\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n\t\tif(",
+              "\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n"
+              "\t\tif(hdm&&flt.hittype!=Trace_HitNone&&flt.hittype!=Trace_HitActor&&hdm.SquadWallShot(flt.distance))return false;\n\t\tif(")]
 # SMG with an underbarrel grenade launcher (smggl.zs, packed as zscript/squad_smggl.zs; pickup art sprites/SGLN*, SGLS* from smgglart.py)
 SMGGL = [("class HDSMGRandom:IdleDummy{", '#include "zscript/squad_smggl.zs"\nclass HDSMGRandom:IdleDummy{'),
          ('let lll=HDSMG(spawn("HDSMG",pos,ALLOW_REPLACE));', 'let lll=HDSMG(spawn(SquadSMGGL.SquadWorldSMG(),pos,ALLOW_REPLACE)); //Squad Tactics: 1 in 4 world SMGs have the GL')]
@@ -1302,7 +1306,7 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE,
            "zscript/mob.zs": SCAV_MOB, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT,
+           "zscript/mob_ai.zs": NO_SPRINT, "zscript/mob_ai_static.zs": WALL_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN if z == "shotgun" else VULC_MARINE if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
 
@@ -1815,6 +1819,7 @@ AI_MENU = [
         ("sqai_peek0", 1.0, 0, 10, 0.5, "Peeks out after, shortest (s)"),
         ("sqai_peek1", 3.0, 0, 10, 0.5, "Peeks out after, longest (s)"),
         ("sqai_peekrange", 3.0, 0, 10, 0.5, "Steps out up to (metres) to peek"),
+        ("sqai_wallm", 3.0, 0, 10, 0.5, "Never fires into a wall closer than (metres), 0 = off"),
         ("sqai_coverforget0", 35.0, 0, 300, 5, "Leaves cover after losing you for, shortest (s)"),
         ("sqai_coverforget1", 60.0, 0, 300, 5, "Leaves cover after losing you for, longest (s)"),
     ]),
