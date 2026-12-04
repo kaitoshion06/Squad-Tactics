@@ -692,7 +692,7 @@ mixin class SquadCover{
 			if(!t||t.health<1){vel.xy*=0.8;return true;}
 			bool low=t.pos.z+t.height<pos.z+height*0.6; //downed: step in closer for the kick
 			if(distance2d(t)<(low?meleerange*0.8:meleerange)+t.radius&&abs(t.pos.z-pos.z)<height){vel.xy*=0.2;setstatelabel("squadzerk");return true;} //flat reach (a target below a ledge it won't step off still gets hit); brake: a trace started inside the target misses
-			double sm=1.7; //HD's hurry, like the DERP rush run
+			double sm=1.7*1.35; //HD's hurry (like the DERP rush run), 35% faster
 			vector2 to=level.Vec2Diff(pos.xy,t.pos.xy);
 			double l=max(to.length(),1.);
 			to/=l;
@@ -744,9 +744,10 @@ mixin class SquadCover{
 		#### A 1{vel.xy*=0.5;if(level.time>=squadzerkgo)setstatelabel("see");}
 		loop;
 	squadzerk: //HD's humanoid punch frames
-		#### B 3 A_FaceTarget(0,0);
-		#### CD 2;
-		#### E 4 SquadZerkPunch();
+		#### B 2 A_FaceTarget(0,0); //8 tics a punch (HD's 11, 35% faster)
+		#### C 1;
+		#### D 2;
+		#### E 3 SquadZerkPunch();
 		#### A 0 setstatelabel("see");
 	squadreloadrun:
 		#### ABCD 3 SquadReloadRunStep();
