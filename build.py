@@ -1,0 +1,2123 @@
+"""Build SquadTactics.pk3: patched copies of Hideous Destructor's own script files.
+A later-loaded pk3 with the same path (zscript/x.zs) overrides HD's #include, so the patches
+are re-applied to the current HD source on every build. Each patch must match exactly once.
+Usage: python -I build.py [--no-install]"""
+import os, re, sys, zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
+HD_ZIP = os.path.join(DOOM, r"Hideous Destructor\HideousDestructor-main.zip")
+OUT = os.path.join(HERE, "build", "SquadTactics.pk3")
+INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS\SquadTactics.pk3")
+
+STRAP = "invoker.weaponstatus[0]&VULCF_STRAPPED"
+HM = "double hm=" + STRAP + "?0.1:1.; //harness: a tenth of the climb, like the BFG"
+
+# Vulcanette harness, ported from the BFG's (wep_bfg.zs togglestrap).
+VULC = [
+    ("\tVULCF_DIRTYMAG=16,\n", "\tVULCF_DIRTYMAG=16,\n\tVULCF_STRAPPED=32,\n"),
+    # harness comes off on death or when the gun leaves your hands; strapped = 0.4x bob
+    ("""		drainheat(VULCS_HEAT,18);
+	}""", """		drainheat(VULCS_HEAT,18);
+		if(
+			owner
+			&&(
+				owner.health<1
+				||!owner.player
+				||(
+					owner.player.readyweapon!=self
+					&&!NullWeapon(owner.player.readyweapon)
+				)
+			)
+		)weaponstatus[0]&=~VULCF_STRAPPED;
+		double hb=weaponstatus[0]&VULCF_STRAPPED?0.4:1.;
+		bobrangex=default.bobrangex*hb;
+		bobrangey=default.bobrangey*hb;
+	}"""),
+    # no droop while strapped
+    ("\t\t\t\t&&hdp.pitch<frandom(5,8)\n",
+     "\t\t\t\t&&hdp.pitch<frandom(5,8)\n\t\t\t\t&&!(weaponstatus[0]&VULCF_STRAPPED)\n"),
+    # dropping a strapped gun unstraps it instead
+    ("""	override inventory createtossable(){
+""", """	override inventory createtossable(){
+		if(weaponstatus[0]&VULCF_STRAPPED){
+			if(
+				owner
+				&&owner.player
+				&&owner.player.readyweapon==self
+			)owner.player.setpsprite(PSP_WEAPON,findstate("togglestrap"));
+			return null;
+		}
+"""),
+    # same mass/bulk trade-off as the BFG harness, 4 lighter to swing, but only 40 bulkier (BFG: 160)
+    ("double amt=10+(weaponstatus[VULCS_BATTERY]<0?0:1);",
+     "double amt=10+(weaponstatus[VULCS_BATTERY]<0?0:1)-(weaponstatus[0]&VULCF_STRAPPED?4:0);"),
+    ("double blx=200+(weaponstatus[VULCS_BATTERY]>=0?ENC_BATTERY_LOADED:0);",
+     "double blx=200+(weaponstatus[VULCS_BATTERY]>=0?ENC_BATTERY_LOADED:0)+(weaponstatus[0]&VULCF_STRAPPED?40:0);"),
+    # BFG's strap icon, moved left of the zoom number
+    ("""			Font.CR_DARKGRAY
+		);
+	}
+	override string gethelptext(){""", """			Font.CR_DARKGRAY
+		);
+		if(hdw.weaponstatus[0]&VULCF_STRAPPED){
+			sb.drawrect(-52,-17,10,1);
+			sb.drawrect(-50,-20,8,1);
+			sb.drawrect(-47,-23,5,1);
+		}
+	}
+	override string gethelptext(){"""),
+    ("\t\tLWPHELP_FIRESHOOT\n",
+     "\t\tLWPHELP_FIRESHOOT\n\t\t..LWPHELP_ALTFIRE..StringTable.Localize(\"$BFGWH_ALTFIRE\")\n"),
+    # select clears the strap; switching away unstraps first
+    ("""	select0:
+		GTLG A 0 A_CheckDefaultReflexReticle(VULCS_DOT);
+		goto select0bfg;
+	deselect0:
+		GTLG A 0;
+		goto deselect0bfg;
+""", """	select0:
+		GTLG A 0{
+			if(!countinv("NulledWeapon"))invoker.weaponstatus[0]&=~VULCF_STRAPPED;
+			A_CheckDefaultReflexReticle(VULCS_DOT);
+		}
+		goto select0bfg;
+	deselect0:
+		GTLG A 0 A_JumpIf(
+			""" + STRAP + """
+			&&!countinv("NulledWeapon")
+			,"togglestrap"
+		);
+		goto deselect0bfg;
+
+	altfire:
+		GTLG A 0 A_JumpIf(!sqai_vulcstrap,"nope");
+	togglestrap:
+		GTLG A 3{
+			A_WeaponBusy();
+			if(""" + STRAP + """){
+				A_SetTics(6);
+				A_StartSound("weapons/bfgclick",8);
+			}
+		}
+		GTLG A 1 offset(0,WEAPONTOP+1);
+		GTLG A 1 offset(0,WEAPONTOP+2);
+		GTLG A 1 offset(0,WEAPONTOP+4);
+		GTLG A 1 offset(0,WEAPONTOP+12);
+		GTLG A 1 offset(0,WEAPONTOP+20);
+		GTLG A 1 offset(0,WEAPONTOP+30);
+		GTLG A 1 offset(0,WEAPONTOP+38);
+		GTLG A 4{
+			invoker.weaponstatus[0]^=VULCF_STRAPPED;
+			if(""" + STRAP + """){
+				A_SetTics(6);
+				A_StartSound("weapons/bfgclick",8,CHANF_OVERLAP);
+			}
+			A_StartSound("weapons/bfglock",8);
+			A_AddBlackout(196,96,72);
+		}
+		GTLG A 1 offset(0,WEAPONTOP+38);
+		GTLG A 1 offset(0,WEAPONTOP+30);
+		GTLG A 1 offset(0,WEAPONTOP+22);
+		GTLG A 1 offset(0,WEAPONTOP+11);
+		GTLG A 1 offset(0,WEAPONTOP+7);
+		GTLG A 1 offset(0,WEAPONTOP+4);
+		GTLG A 1 offset(0,WEAPONTOP+2);
+		GTLG A 1 offset(0,WEAPONTOP+1);
+		goto nope;
+"""),
+    # altfire now straps; firemode alone switches speed
+    ("else if(justpressed(BT_FIREMODE|BT_ALTFIRE)){", "else if(justpressed(BT_FIREMODE)||(!sqai_vulcstrap&&justpressed(BT_ALTFIRE))){"),
+    # strapped recoil: per-shot climb and spin-down torque
+    ("""			A_MuzzleClimb(0,0,-frandom(0.1,0.3),-frandom(0.4,0.8));
+""", "\t\t\t" + HM + """
+			A_MuzzleClimb(0,0,-frandom(0.1,0.3)*hm,-frandom(0.4,0.8)*hm);
+"""),
+    ("""			A_MuzzleClimb(frandom(0.4,0.6),-frandom(0.4,0.6));
+""", "\t\t\t" + HM + """
+			A_MuzzleClimb(frandom(0.4,0.6)*hm,-frandom(0.4,0.6)*hm);
+"""),
+]
+
+# DERPs and HERPs vs Revenant missiles (BoneDrone): a real bullet, aimed with lead and drop so it lands,
+# and any DERP/HERP bullet that hits one destroys it. They also skip their aim pause / spin-up for missiles.
+# Aim help is auto mode only: manual control (DERP cmd idle, HERP bnowallbouncesnd) aims as normal.
+DRONESHOT = """
+
+// shared by DERPs and HERPs: dead-on aim at Revenant missiles
+class SquadDroneShot play{
+	// invisible missile-only scan: nearest live hostile Revenant missile in sight within range and within
+	// halfangle of the bot's facing sideways, at any height (a vertical slice, no scan dot)
+	static BoneDrone Scan(actor bot,double range,double halfangle){
+		if(!sqai_dronemissile)return null;
+		BoneDrone best=null,bd;
+		let it=ThinkerIterator.Create("BoneDrone");
+		while(bd=BoneDrone(it.Next())){
+			if(bd.health<1||!bd.bshootable||!bot.isHostile(bd))continue;
+			double dist=bot.distance3d(bd);
+			if(dist>range||bot.absangle(bot.angle,bot.angleto(bd))>halfangle||!bot.checksight(bd))continue;
+			range=dist;best=bd;
+		}
+		return best;
+	}
+	// turns the shooter straight at its BoneDrone target from muzzle height zofs; true if nothing is in the way
+	static bool Aim(actor shooter,double zofs){
+		let bd=BoneDrone(shooter.target);
+		if(!bd||bd.health<1||!sqai_dronemissile)return false;
+		vector3 d=level.vec3diff(shooter.pos+(0,0,zofs),bd.pos+(0,0,bd.height*0.5));
+		shooter.angle=atan2(d.y,d.x);
+		shooter.pitch=-atan2(d.z,d.xy.length());
+		flinetracedata lt;
+		shooter.linetrace(shooter.angle,4096,shooter.pitch,offsetz:zofs,data:lt);
+		return lt.hitactor==bd;
+	}
+	// re-aims a just-fired bullet at where the missile will be when the bullet gets there.
+	// HD bullets fly straight for their speed each tic, then drop by gravity; the bullet is the newest
+	// thinker so it moves last, and the missile moves before its first trace unless it already did this
+	// tic (prev is reset to pos at the start of every tic). If a fast missile would slip between two tics
+	// of flight, the bullet goes up to 15% faster to land on it.
+	// shortcut: assumes the missile keeps its current velocity (its homing adds up to ~5 units over a
+	// HERP's longest 4-tic shot, the missile is 24 wide); model its homing if far shots still miss.
+	static void Guide(HDBulletActor b,actor shooter){
+		let bd=BoneDrone(shooter.target);
+		if(!b||!bd||bd.health<1||!sqai_dronemissile)return;
+		int moved=bd.pos==bd.prev?1:0;
+		int k=0;vector3 aim;double dist;
+		do{
+			k++;
+			aim=bd.pos+bd.vel*(k-1+moved)+(0,0,bd.height*0.5);
+			dist=level.vec3diff(b.pos,aim).length();
+		}while(k<8&&dist>k*b.speed*1.15);
+		b.speed=max(b.speed,dist/k); // the bullet caps each tic's flight at speed, so raise both
+		double f=clamp((dist-(k-1)*b.speed)/b.speed,0.,1.);
+		aim.z+=b.getgravity()*((k-1)*(k-2)*0.5+f*(k-1));
+		vector3 d=level.vec3diff(b.pos,aim);
+		b.vel=d.unit()*b.speed;
+		b.angle=atan2(d.y,d.x);
+		b.pitch=-atan2(d.z,d.xy.length());
+		shooter.angle=b.angle;
+		shooter.pitch=b.pitch;
+	}
+}"""
+
+DERP = [
+    ("\t\tflinetracedata dlt;\n\t\tlinetrace(\n\t\t\tangle,DERP_RANGE,pitch,",
+     "\t\tSquadDroneShot.Aim(self,2);\n\t\tflinetracedata dlt;\n\t\tlinetrace(\n\t\t\tangle,DERP_RANGE,pitch,"),
+    ("\t\tHDBulletActor.FireBullet(self,\"HDB_9\",zofs:2,spread:2.,speedfactor:frandom(0.97,1.03));\n",
+     "\t\tlet shot=HDBulletActor.FireBullet(self,\"HDB_9\",zofs:2,spread:2.,speedfactor:frandom(0.97,1.03));\n"
+     "\t\tif(cmd!=DERP_IDLE)SquadDroneShot.Guide(shot,self);\n\t\tsquadsecret=false;\n"),
+    # missile in a clear line: straight to aim instead of 3 tics of turning
+    ("\t\tDERP AAA 1 A_FaceTarget(20,20,0,0,FAF_TOP,-4);\n",
+     "\t\tDERP AAA 1{\n\t\t\tif(cmd!=DERP_IDLE&&SquadDroneShot.Aim(self,2))setstatelabel(\"aim\");\n"
+     "\t\t\telse A_FaceTarget(20,20,0,0,FAF_TOP,-4);\n\t\t}\n"),
+    # and no 2-tic pause before the first shot
+    ("\t\tDERP A 2 A_JumpIf(!DerpTargetCheck(),\"noshot\");\n",
+     "\t\tDERP A 2{\n\t\t\tif(!DerpTargetCheck())setstatelabel(\"noshot\");\n"
+     "\t\t\telse if(sqai_dronemissile&&BoneDrone(target))A_SetTics(0);\n\t\t}\n"),
+    # every look also runs the vertical missile scan over its front half; a missile beats any monster
+    ("\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n",
+     "\t\tlet sbd=SquadDroneShot.Scan(self,DERP_RANGE,90);\n"
+     "\t\tif(sbd){target=sbd;setstatelabel(\"missile\");return;}\n"
+     "\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n"),
+    ("\n\n\n//usable has separate actors to preserve my own sanity",
+     DRONESHOT + "\n\n\n//usable has separate actors to preserve my own sanity"),
+    # hacked DERP stays secret until its first shot: its crawling doesn't call enemies onto it
+    ("\tint ammo;\n\tint botid;\n",
+     "\tint ammo;\n\tint botid;\n\tbool squadsecret; //hacked off the enemy: they don't know until it shoots\n"),
+    ("\t\tif(bfriendly&&!random(0,50))A_AlertMonsters(0,AMF_TARGETEMITTER);\n",
+     "\t\tif(bfriendly&&!squadsecret&&!random(0,50))A_AlertMonsters(0,AMF_TARGETEMITTER);\n"),
+    ("\t\t\t\t\tif(owner.player)mo.bfriendly=true;else mo.bfriendly=owner.bfriendly;\n",
+     "\t\t\t\t\tmo.squadsecret=sqai_hacksecret&&!!owner.player&&!mo.bfriendly;\n"
+     "\t\t\t\t\tif(owner.player)mo.bfriendly=true;else mo.bfriendly=owner.bfriendly;\n"),
+]
+
+HERP = [
+    # vertical missile scan: a thin slice at the sweep's angle, floor to ceiling, before the visible 5-line scan
+    ("\t\tif(!random(0,8192))battery--;\n\t\tA_ClearTarget();\n",
+     "\t\tif(!random(0,8192))battery--;\n\t\tA_ClearTarget();\n"
+     "\t\tlet sbd=SquadDroneShot.Scan(self,4096,3);\n"
+     "\t\tif(sbd){\n\t\t\ttarget=sbd;\n\t\t\tsetstatelabel(\"ready\");\n"
+     "\t\t\tmessage(Stringtable.Localize(\"$HERP_ENEMY\"));\n\t\t\treturn;\n\t\t}\n"),
+    # no half-second spin-up for missiles
+    ("\t\tHERP A 12 A_StartSound(\"weapons/vulcanup\",CHAN_BODY,CHANF_OVERLAP);\n",
+     "\t\tHERP A 12{\n\t\t\tA_StartSound(\"weapons/vulcanup\",CHAN_BODY,CHANF_OVERLAP);\n"
+     "\t\t\tif(sqai_dronemissile&&BoneDrone(target))setstatelabel(\"aim\");\n\t\t}\n"),
+    ("\t\tHERP A 1 A_FaceTarget(3.,3.,0,0,FAF_TOP,-4);\n",
+     "\t\tHERP A 1{if(!SquadDroneShot.Aim(self,6))A_FaceTarget(3.,3.,0,0,FAF_TOP,-4);}\n"),
+    ("\t\t\tHDBulletActor.FireBullet(self,\"HDB_426\",zofs:6,spread:1,distantsound:\"world/herpfar\");\n",
+     "\t\t\tlet shot=HDBulletActor.FireBullet(self,\"HDB_426\",zofs:6,spread:1,distantsound:\"world/herpfar\");\n"
+     "\t\t\tif(!bnowallbouncesnd)SquadDroneShot.Guide(shot,self);\n\t\t\tsquadsecret=false;\n"),
+    # hacked HERP stays secret until its first shot: enemies treat its laser dot as their own, as before the hack
+    ("\tint botid;\n\n\toverride bool cancollidewith",
+     "\tint botid;\n\tbool squadsecret; //hacked off the enemy: they don't know until it shoots\n\n\toverride bool cancollidewith"),
+    ("\t\t\thdmobai.frighten(self,128,mst,HDMobAI.FRIGHT_HOSTILEONLY);\n",
+     "\t\t\tif(!(HERPBot(mst)&&HERPBot(mst).squadsecret))hdmobai.frighten(self,128,mst,HDMobAI.FRIGHT_HOSTILEONLY);\n"),
+    ("\t\t\t\t\tif(owner.player)mo.bfriendly=true;else mo.bfriendly=owner.bfriendly;\n",
+     "\t\t\t\t\tmo.squadsecret=sqai_hacksecret&&!!owner.player&&!mo.bfriendly;\n"
+     "\t\t\t\t\tif(owner.player)mo.bfriendly=true;else mo.bfriendly=owner.bfriendly;\n"),
+]
+
+BONER = [
+    ("\toverride bool cancollidewith(actor other,bool passive){\n\t\treturn\n\t\t\tbhitowner",
+     """	// any DERP or HERP bullet that hits a Revenant missile destroys it
+	override int DamageMobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
+		if(sqai_dronemissile&&(DERPBot(source)||HERPBot(source))){
+			damage=health+10; // ends at -10 so the HERP's shoot-the-corpse check lets go
+			flags|=DMG_FORCED;
+		}
+		return super.DamageMobj(inflictor,source,damage,mod,flags,angle);
+	}
+	override bool cancollidewith(actor other,bool passive){\n\t\treturn\n\t\t\tbhitowner"""),
+    # hovering within 5 m of one spot for over 3 s: blows up (A_Die, same as its 10-minute self-destruct)
+    ("\t\t\tA_FaceMovementDirection();\n\t\t}\n\t}\n",
+     """			A_FaceMovementDirection();
+			if(squadsetoff&&health>0)A_Die();
+			if(health>0&&sqai_bonerloiter){
+				if(
+					squadstill<1
+					||level.vec3diff(squadspot,pos).length()>HDCONST_ONEMETRE*5
+				){
+					squadspot=pos;
+					squadstill=1;
+				}else if(++squadstill>TICRATE*3)A_Die();
+			}
+		}
+	}
+	vector3 squadspot;int squadstill; //where it's been hanging around, and for how many tics
+	bool squadsetoff; //caught in an explosion: full blast wherever it is
+"""),
+    ("\t\t\tif(\n\t\t\t\t!target\n", "\t\t\tif(!squadsetoff)if(\n\t\t\t\t!target\n"),
+]
+
+# Ninja Pirate flees when hurt like vanilla, but only for 3-10 s per pain, then comes back at you
+PIRATE = [
+    ("\tbool cloaked;\n", "\tbool cloaked;\n\tint squadcoward; //tics of running away left\n"),
+    # vanilla: runs the whole time it's cloaked under 90 health
+    ("\t\tbfrightened=health<90;\n",
+     "\t\tif(squadcoward>0)squadcoward--;\n\t\tbfrightened=health<90&&(squadcoward>0||!sqai_pirate);\n"),
+    # pain (cloak state): start a 3-10 s run, not extended by more hits
+    ("\t\t\tbfrightened=true;\n",
+     "\t\t\tbfrightened=true;\n\t\t\tif(health<90&&squadcoward<1)squadcoward=random(3*TICRATE,10*TICRATE);\n"),
+]
+
+# Backpack: holding reload/unload on loose rounds speeds up, 1x to 3x over 2 s of continuous hold.
+# Vanilla cycle = 2-tic insert/extract + 8-tic wait; we shorten the wait. Letting go resets.
+PACK = [
+    ("\tarray<string> items;\n\tdouble itembulk;\n", """	array<string> items;
+	double itembulk;
+	int squadstart,squadlast,squadwait;
+	void SquadPace(){
+		int i=weaponstatus[SISTAT_SELINDEX];
+		string s=i>=0&&selectableitems.size()>i?selectableitems[i]:"";
+		if(level.maptime-squadlast>2)squadstart=level.maptime; //key was let go: back to normal speed
+		double spd=1.;
+		if(sqai_packfast&&((class<HDRoundAmmo>)(s)||(class<FourMilAmmo>)(s)))spd+=min(level.maptime-squadstart,70)/35.;
+		squadwait=max(1,int(10/spd+0.5)-2);
+	}
+"""),
+    ("\treload:\n\t\tTNT1 A 2{\n", "\treload:\n\t\tTNT1 A 2{\n\t\t\tinvoker.SquadPace();\n"),
+    ("\tunload:\n\t\tTNT1 A 2{\n", "\tunload:\n\t\tTNT1 A 2{\n\t\t\tinvoker.SquadPace();\n"),
+]
+for key in ("Reload", "Unload"):
+    PACK.append(("\t\tTNT1 AAAAAAAA 1 A_JumpIf(!Pressing%s(),\"nope\");\n\t\tgoto readyend;\n" % key, """		TNT1 A 1{
+			if(!Pressing%s())return resolvestate("nope");
+			if(--invoker.squadwait>0)return resolvestate(null);
+			invoker.squadlast=level.maptime;
+			return resolvestate("readyend");
+		}wait;
+""" % key))
+
+# Mag manager: filling and emptying mags/clips takes half the time per round (rounded up, never 0)
+MAGS = [
+    ("A_SetTics(invoker.thismag.inserttime);", "A_SetTics(sqai_magfast?(invoker.thismag.inserttime+1)/2:invoker.thismag.inserttime);"),
+    ("A_SetTics(invoker.thismag.extracttime);", "A_SetTics(sqai_magfast?(invoker.thismag.extracttime+1)/2:invoker.thismag.extracttime);"),
+]
+
+# Rocket grenades hitting an enemy before they arm (first 3 tics) land about 600 points of blunt force:
+# magic shields soak it first (a Hell Knight's whole 500), small unarmoured enemies (<=150 spawn health) die,
+# everything else takes heavy damage and a bleeding wound; Hell Knight weight (mass 1000) and lighter get staggered.
+# Unarmed never explodes (vanilla: 1 hit in 21 did). No bounce off monsters: Babuins and healer imps always get pierced (the grenade flies on), anything lighter than
+# the Chaingunner (mass 200) 1 in 4 (never our marines); otherwise the grenade lodges in them: 1 in 3 smokes and explodes inside them 1.8-2.2 s later, else it is gone.
+ROCKET = [
+    ("\t\tif(!primed&&random(0,20)){\n",
+     "\t\tif(!primed&&(sqai_glimpact||random(0,20))){\n\t\t\tif(sqai_glimpact&&blockingobject&&SquadImpact(blockingobject))return;\n"),
+    ("""	states{
+	spawn:
+		ROCQ A 3;
+""", """	actor squadpassed;
+	override bool CanCollideWith(actor other,bool passive){
+		return other!=squadpassed;
+	}
+	bool SquadImpact(actor victim){
+		if(
+			!victim.bismonster
+			||victim.player
+			||!victim.bshootable
+			||victim.health<1
+		)return false;
+		bool through=victim is "Babuin"||victim is "HealerImp"||(victim.mass<200&&!SquadLadder.IsMarine(victim)&&!random(0,3));
+		victim.A_StartSound("misc/punch",CHAN_AUTO,CHANF_OVERLAP);
+		double punch=600;
+		let shl=HDMagicShield(victim.findinventory("HDMagicShield"));
+		if(shl&&shl.amount>0){
+			punch-=shl.amount;
+			HDMagicShield.Deplete(victim,600,shl);
+		}
+		if(punch>0){
+			let arm=HDArmourWorn.Find(victim);
+			//forced: marines would otherwise often survive on 5 health
+			if(!arm&&victim.spawnhealth()<=150)victim.damagemobj(self,target,victim.health+random(10,30),"melee",DMG_FORCED);
+			else{
+				victim.damagemobj(self,target,int(punch*frandom(0.2,0.3)*(arm?0.5:1.)),"melee",DMG_NO_ARMOR);
+				if(victim)HDBleedingWound.inflict(
+					victim,punch*frandom(0.025,0.04),punch*frandom(0.008,0.012),
+					source:target,damagetype:"bashing",hitlocation:pos
+				);
+			}
+		}
+		if(victim&&victim.mass<=1000)hdmobbase.forcepain(victim);
+		if(through){
+			squadpassed=victim;
+			bmissile=true;
+			vel*=frandom(0.5,0.8);
+		}else if(!random(0,victim.mass<200&&!SquadLadder.IsMarine(victim)?2:3)){
+			//lodged: 1 in 4 per hit for every enemy (1 in 3 on the ones pierced 1 in 4) smokes out of them and goes off 1.8-2.2 s later
+			squadlodged=victim;
+			squadfuse=random(63,77);
+			bnointeraction=true;
+			binvisible=true;
+			vel=(0,0,0);
+		}else destroy();
+		return true;
+	}
+	actor squadlodged;
+	int squadfuse;
+	override void Tick(){
+		if(!squadfuse){super.Tick();return;}
+		if(squadlodged)setorigin(squadlodged.pos+(0,0,squadlodged.height*0.5),true);
+		if(!(squadfuse%3)){
+			let smk=spawn("HDSmoke",pos,ALLOW_REPLACE);
+			if(smk){
+				smk.scale*=0.4;
+				smk.vel+=(frandom(-1,1),frandom(-1,1),frandom(0.3,1.));
+			}
+		}
+		if(--squadfuse)return;
+		primed=true;
+		bnointeraction=false;
+		ExplodeSlowMissile(null,squadlodged);
+	}
+	states{
+	spawn:
+		ROCQ A 3;
+"""),
+]
+
+# Scavenger zombies: a human zombie raised after dropping its gun comes back unarmed and runs the
+# squad* states on HDHumanoid (mob.zs): melee within 5 m, else walk to its lost gun, else the nearest
+# usable gun in sight (30 m). Own ammo type = endless reloads like vanilla; another ammo type = only
+# what's loaded plus mags/shells it collects while its target isn't in its view cone; dry = kept until
+# it reaches ammo or a loaded gun (searched every 2 s, idle or not). A held gun is destroyed on pickup
+# (weaponstatus kept) and re-dropped on death with the rounds left. Vulcanettes: Chaingunners only, and
+# Chaingunners take nothing else. Bodies keep their own sprite (no whole-body swaps), except
+# own-body gun art: shotgunners with a rifle/SMG/pistol (SGRF, gunart.py), zombiemen with a pistol (PSZM,
+# pistolart.py) or a shotgun (SGZM, sgzmart.py).
+SCAV_FIELDS = """
+	//Squad Tactics scavengers (see the squad* states below)
+	bool squadraised;
+	class<HDWeapon> squadgun; //held gun: the actor is destroyed while held, its weaponstatus lives here
+	int squadws[HDWEP_STATUSSLOTS];
+	int squadtype,squadkind,squadmag,squadcap,squadburst,squadlook,squadstuck,squadidle,squadchasetic;
+	class<HDAmmo> squadammo; //mag or shell class that reloads the held gun
+	array<int> squadspare; //rounds per collected mag, or shells per collected pile
+	actor squadgoal;
+	HDWeapon squadknocked; //last gun a player dropped nearby: fetched before anything else, even instead of punching
+	double squadbest;
+	array<actor> squadskip; //items it got stuck walking to, all ignored until squadskiptil
+	array<actor> squadfailed,squadnever; //items it ever got stuck on / stuck on twice (ignored for good: no 13 s walk-into-the-wall loop)
+	int squadskiptil;
+	int squadskin; //sprite index forced every tic (gun art), 0 = the class's own
+	TranslationID squadtrans; //own translation, saved at a zombieman's first pickup
+	bool squadtransset;
+
+	enum SquadGuns{SHG_NONE,SHG_PISTOL,SHG_SMG,SHG_ZM66,SHG_VULC,SHG_HUNTER,SHG_SLAYER}
+	enum SquadKinds{SHK_NONE,SHK_9MM,SHK_426,SHK_12GA}
+	static int SquadGunType(actor w){
+		if(w is "HDPistol")return SHG_PISTOL;
+		if(w is "HDSMG")return SHG_SMG;
+		if(w is "ZM66AssaultRifle")return SHG_ZM66;
+		if(w is "Vulcanette")return SHG_VULC;
+		if(w is "Hunter")return SHG_HUNTER;
+		if(w is "Slayer")return SHG_SLAYER;
+		return SHG_NONE;
+	}
+	static int SquadAmmoKind(int type){
+		if(type==SHG_PISTOL||type==SHG_SMG)return SHK_9MM;
+		if(type==SHG_ZM66||type==SHG_VULC)return SHK_426;
+		if(type==SHG_HUNTER||type==SHG_SLAYER)return SHK_12GA;
+		return SHK_NONE;
+	}
+	//weaponstatus slot of the magazine (-1 there = none inserted); -1 for tube/break-action guns
+	static int SquadMagSlot(int type){
+		if(type==SHG_PISTOL)return PISS_MAG;
+		if(type==SHG_SMG)return SMGS_MAG;
+		if(type==SHG_ZM66)return ZM66S_MAG;
+		if(type==SHG_VULC)return VULCS_MAG1;
+		return -1;
+	}
+	//4.26 mags: 51 = sealed 50, +100 = dirty
+	static int SquadMag426(int m){return m<0?0:min(m%100,50);}
+	//rounds ready to fire: magazine/tube plus a live chamber
+	static int SquadRounds(HDWeapon w,int type){
+		switch(type){
+		case SHG_PISTOL:return max(w.weaponstatus[PISS_MAG],0)+(w.weaponstatus[PISS_CHAMBER]==2?1:0);
+		case SHG_SMG:return max(w.weaponstatus[SMGS_MAG],0)+(w.weaponstatus[SMGS_CHAMBER]==2?1:0);
+		case SHG_ZM66:return SquadMag426(w.weaponstatus[ZM66S_MAG])+((w.weaponstatus[0]&ZM66F_CHAMBER)?1:0);
+		case SHG_VULC:return SquadMag426(w.weaponstatus[VULCS_MAG1]);
+		case SHG_HUNTER:return max(w.weaponstatus[HUNTS_TUBE],0)+(w.weaponstatus[HUNTS_CHAMBER]==2?1:0);
+		case SHG_SLAYER:return (w.weaponstatus[SLAYS_CHAMBER1]==2?1:0)+(w.weaponstatus[SLAYS_CHAMBER2]==2?1:0);
+		}
+		return 0;
+	}
+	static void SquadSetRounds(HDWeapon w,int type,int r){
+		int slot=SquadMagSlot(type);
+		bool hasmag=slot>=0&&w.weaponstatus[slot]>=0;
+		switch(type){
+		case SHG_PISTOL:
+			w.weaponstatus[PISS_CHAMBER]=r>0?2:0;
+			if(hasmag||r>1)w.weaponstatus[PISS_MAG]=max(r-1,0);
+			break;
+		case SHG_SMG:
+			w.weaponstatus[SMGS_CHAMBER]=r>0?2:0;
+			if(hasmag||r>1)w.weaponstatus[SMGS_MAG]=max(r-1,0);
+			break;
+		case SHG_ZM66:
+			if(r>0)w.weaponstatus[0]|=ZM66F_CHAMBER;else w.weaponstatus[0]&=~ZM66F_CHAMBER;
+			if(hasmag||r>1)w.weaponstatus[ZM66S_MAG]=max(r-1,0);
+			break;
+		case SHG_VULC:
+			if(hasmag||r>0)w.weaponstatus[VULCS_MAG1]=r;
+			break;
+		case SHG_HUNTER:
+			w.weaponstatus[HUNTS_CHAMBER]=r>0?2:0;
+			w.weaponstatus[HUNTS_TUBE]=max(r-1,0);
+			break;
+		case SHG_SLAYER:
+			w.weaponstatus[SLAYS_CHAMBER1]=r>0?2:0;
+			w.weaponstatus[SLAYS_CHAMBER2]=r>1?2:0;
+			break;
+		}
+	}
+	bool SquadWantsGun(HDWeapon w){
+		if(!w||w.owner)return false;
+		int type=SquadGunType(w);
+		if(type==SHG_NONE||(type==SHG_ZM66&&(w.weaponstatus[0]&ZM66F_CHAMBERBROKEN)))return false;
+		if((type==SHG_VULC)!=(self is "VulcanetteZombie"))return false;
+		return SquadAmmoKind(type)==squadorig||SquadRounds(w,type)>0;
+	}
+	//pickup priority: its original gun type first, then strongest to weakest
+	int SquadRank(int type){
+		static const int STRENGTH[]={9,6,5,2,1,4,3}; //SHG_*: Vulcanette, ZM66, Slayer, Hunter, SMG, pistol
+		return type==squadorigtype?0:STRENGTH[type];
+	}
+	//target seen inside the view cone: its own FOV if set, else Doom's 180 degrees
+	bool SquadTargetInView(){
+		return target&&target.health>0
+			&&absangle(angle,angleto(target))<(seefov>0?seefov:90.)
+			&&checksight(target);
+	}
+	//held foreign gun with nothing loaded and no spares (own-kind guns reload from pockets forever)
+	bool SquadDry(){
+		return squadgun&&squadkind!=squadorig&&squadmag<1&&squadspare.size()<1;
+	}
+	bool SquadIsAmmo(actor mo){
+		if(!squadgun||mo.getclass()!=squadammo||Inventory(mo).owner)return false;
+		let mm=HDMagAmmo(mo);
+		if(!mm)return Inventory(mo).amount>0;
+		mm.SyncAmount();
+		for(int i=0;i<mm.mags.size();i++)if(mm.mags[i]>0)return true;
+		return false;
+	}
+	bool SquadCanFetch(HDWeapon w,double range){
+		return SquadWantsGun(w)&&distance3d(w)<range&&squadskip.find(w)==squadskip.size()&&squadnever.find(w)==squadnever.size();
+	}
+	//unarmed or dry: a gun it knocked out of a player's hands first.
+	//Unarmed: its lost gun, else the best usable gun (SquadRank, then nearest; keeps its pick on a tie). Dry: ammo for its gun, else a usable gun.
+	//Armed with a foreign gun and no target in view: ammo for it.
+	actor SquadFindGoal(){
+		double range=30*HDCONST_ONEMETRE;
+		if(level.time>=squadskiptil)squadskip.clear();
+		bool dry=SquadDry();
+		if((!squadgun||dry)&&SquadCanFetch(squadknocked,range))return squadknocked;
+		if(!squadgun){
+			if(SquadCanFetch(squadlost,range))return squadlost;
+		}else if(!dry&&(squadkind==squadorig||SquadTargetInView()))return null;
+		actor ammo=null,gun=null;
+		double ammod=range,gunsc=1e9;
+		let it=BlockThingsIterator.Create(self,range);
+		while(it.next()){
+			let mo=it.thing;
+			if(squadskip.find(mo)<squadskip.size()||squadnever.find(mo)<squadnever.size())continue;
+			double dd=distance3d(mo);
+			bool seen=mo==squadgoal||checksight(mo); //keeps its current pick when a ledge hides it
+			if(dd<ammod&&SquadIsAmmo(mo)&&seen){
+				ammo=mo;
+				ammod=dd;
+			}else if((!squadgun||dry)&&dd<range&&SquadWantsGun(HDWeapon(mo))&&seen){
+				double sc=SquadRank(SquadGunType(mo))*range+(mo==squadgoal?0.:dd);
+				if(sc<gunsc){
+					gun=mo;
+					gunsc=sc;
+				}
+			}
+		}
+		return ammo?ammo:gun;
+	}
+	void A_SquadChase(){
+		//once per tic: a blocked shot (A_TurnToAim -> see -> squadsee) lands back here the same tic and recursed till the game crashed
+		if(squadchasetic==level.time)return;
+		squadchasetic=level.time;
+		if(SquadDryReact())return; //dry marine: stims, frags, kamikaze, grenade flee/throw-back, DERP kicks (quickreact.zs)
+		if(!target)A_HDLook(LOF_NOJUMP); //walking to an item while idle: still notice players
+		if(squadgoal&&Inventory(squadgoal)&&Inventory(squadgoal).owner)squadgoal=null;
+		if(--squadlook<1){
+			squadlook=18; //called every 4 tics: rescan every 2 s
+			let ng=SquadFindGoal();
+			if(ng!=squadgoal){
+				squadgoal=ng;
+				squadstuck=0;
+				squadbest=ng?distance2d(ng):0.;
+			}
+		}
+		bool armed=squadgun&&!SquadDry();
+		//a gun with rounds (or reloads) left: shoot whenever it can see its target, never punch (squadfire reloads or goes dry)
+		if(armed&&target&&target.health>0&&checksight(target)){
+			setstatelabel("squadmissile");
+			return;
+		}
+		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (quickreact.zs)
+		if(
+			!armed
+			&&target
+			&&target.health>0
+			&&distance3d(target)<5*HDCONST_ONEMETRE
+			&&checksight(target) //behind a wall: fetch the gun instead of chasing round the corner
+			&&(!squadgoal||(squadgoal!=squadknocked&&distance3d(squadgoal)>=distance3d(target))) //a gun or ammo nearer than the target comes first
+		){
+			A_HDChase("melee",null);
+			return;
+		}
+		if(squadgoal){
+			if(
+				distance2d(squadgoal)<radius+squadgoal.radius+8
+				&&abs(squadgoal.pos.z-pos.z)<height*0.5
+			){
+				setstatelabel("squadtake");
+				return;
+			}
+			SquadWalk(squadgoal);
+			return;
+		}
+		if(armed)A_HDChase("melee","squadmissile");
+		else A_HDChase("melee",null);
+	}
+	void SquadWalk(actor dest){
+		if(SquadLadderWalk(dest))return; //goal on a platform above: marine ladder (quickreact.zs)
+		vector2 to=Vec2To(dest);
+		double dd=to.length();
+		if(dd<squadbest-4){
+			squadbest=dd;
+			squadstuck=0;
+		}else if(++squadstuck>26){ //3 s without getting closer: ignore it (and every other one it failed) for 10 s
+			squadskip.push(dest);
+			if(squadfailed.find(dest)<squadfailed.size())squadnever.push(dest);else squadfailed.push(dest);
+			squadskiptil=level.time+10*35;
+			squadgoal=null;
+			squadlook=0;
+			return;
+		}
+		to/=max(dd,1.);
+		vector2 dir=to;
+		for(int i=0;i<5;i++){ //straight, else veer 45 then 90 degrees around what's in the way
+			dir=rotatevector(to,((i+1)/2)*(i%2==1?45.:-45.));
+			if(checkmove(pos.xy+dir*radius*2,PCM_DROPOFF))break;
+		}
+		angle+=clamp(deltaangle(angle,atan2(dir.y,dir.x)),-30,30);
+		vel.xy+=dir*speed*0.16;
+		CheckFootStepSound();
+	}
+	void A_SquadTake(){
+		let inv=Inventory(squadgoal);
+		squadgoal=null;
+		squadlook=0;
+		if(!inv||inv.owner||distance2d(inv)>radius+inv.radius+16)return;
+		let w=HDWeapon(inv);
+		if(w){
+			if(!SquadWantsGun(w)||(squadgun&&!SquadDry()))return;
+			SquadDropGun(); //the empty one in its hands, only now that it has a loaded one
+			squadgun=w.getclass();
+			for(int i=0;i<HDWEP_STATUSSLOTS;i++)squadws[i]=w.weaponstatus[i];
+			squadtype=SquadGunType(w);
+			squadkind=SquadAmmoKind(squadtype);
+			squadmag=SquadRounds(w,squadtype);
+			squadburst=0;
+			if(squadtype==SHG_PISTOL){squadcap=15;squadammo="HD9mMag15";}
+			else if(squadtype==SHG_SMG){squadcap=30;squadammo="HD9mMag30";}
+			else if(squadtype==SHG_HUNTER){squadcap=squadws[HUNTS_TUBESIZE]+1;squadammo="HDShellAmmo";}
+			else if(squadtype==SHG_SLAYER){squadcap=2;squadammo="HDShellAmmo";}
+			else{squadcap=50;squadammo="HD4mMag";}
+			//a foreign Vulcanette's other four mags are its only reloads
+			if(squadtype==SHG_VULC&&squadkind!=squadorig){
+				for(int i=VULCS_MAG2;i<=VULCS_MAG5;i++){
+					if(squadws[i]>0)squadspare.push(SquadMag426(squadws[i]));
+					squadws[i]=-1;
+				}
+			}
+			w.destroy();
+			SquadDrawGun();
+			return;
+		}
+		if(!SquadIsAmmo(inv))return;
+		let mm=HDMagAmmo(inv);
+		if(mm){
+			mm.SyncAmount();
+			for(int i=mm.mags.size()-1;i>=0;i--){
+				if(mm.mags[i]<1)continue; //empties stay on the floor
+				squadspare.push(min(mm.mags[i],squadcap));
+				mm.mags.delete(i);
+			}
+			mm.amount=mm.mags.size();
+			if(mm.amount<1)mm.destroy();
+		}else{
+			squadspare.push(inv.amount);
+			inv.destroy();
+		}
+	}
+	void A_SquadShoot(){
+		switch(squadtype){
+		case SHG_PISTOL:
+			HDBulletActor.FireBullet(self,"HDB_9",spread:3.,speedfactor:frandom(0.97,1.03));
+			A_StartSound("weapons/pistol",CHAN_WEAPON);
+			A_EjectPistolCasing();
+			break;
+		case SHG_SMG:
+			HDBulletActor.FireBullet(self,"HDB_9",speedfactor:1.1);
+			A_StartSound("weapons/smg",CHAN_WEAPON);
+			A_EjectSMGCasing();
+			break;
+		case SHG_ZM66:
+			HDBulletActor.FireBullet(self,"HDB_426");
+			A_StartSound("weapons/rifle",CHAN_WEAPON);
+			break;
+		case SHG_VULC:
+			HDBulletActor.FireBullet(self,"HDB_426",spread:2,distantsound:"world/vulcfar");
+			A_StartSound("weapons/vulcanette",CHAN_WEAPON,CHANF_OVERLAP);
+			break;
+		case SHG_HUNTER:
+			Hunter.Fire(self,squadws[HUNTS_CHOKE]);
+			break;
+		case SHG_SLAYER:
+			Slayer.Fire(self,squadmag<2,squadws[squadmag<2?SLAYS_CHOKE2:SLAYS_CHOKE1]);
+			A_StartSound("weapons/slayersingle",CHAN_WEAPON);
+			break;
+		}
+		if(self is "HoopBubble")frame=6; //the SS sprite fires on G, the others on F
+		A_MonsterMuzzleClimb(frandom(-0.05,0.3),frandom(-0.05,0.2));
+		squadmag--;
+		if(squadburst<1){
+			if(squadtype==SHG_SMG)squadburst=random(2,8);
+			else if(squadtype==SHG_ZM66)squadburst=random(1,5);
+			else if(squadtype==SHG_VULC)squadburst=random(4,20);
+			else squadburst=1;
+		}
+		squadburst--;
+		if(squadmag<1)squadburst=0;
+	}
+	void A_SquadAfterShot(){
+		if(squadburst>0){
+			A_SetTics(squadtype==SHG_VULC?0:1);
+			return;
+		}
+		if(squadtype==SHG_HUNTER){
+			A_StartSound("weapons/huntrackbak",8);
+			A_SpawnItemEx("HDSpentShell",
+				cos(pitch)*8,0,height-7-sin(pitch)*8,
+				vel.x+cos(pitch)*cos(angle-random(86,90))*6,
+				vel.y+cos(pitch)*sin(angle-random(86,90))*6,
+				vel.z+sin(pitch)*random(5,7),0,
+				SXF_ABSOLUTEMOMENTUM|SXF_NOCHECKPOSITION|SXF_TRANSFERPITCH
+			);
+			A_SetTics(random(8,14));
+		}else A_SetTics(random(4,12));
+	}
+	void A_SquadReload(){
+		int slot=SquadMagSlot(squadtype);
+		if(slot>=0){
+			if(squadws[slot]>=0)HDMagAmmo.SpawnMag(self,squadammo,0); //drop the empty
+			squadws[slot]=0;
+			A_StartSound("weapons/rifleload",8);
+		}else A_StartSound("weapons/huntreload",8);
+		if(squadkind==squadorig)squadmag=squadcap; //own ammo type: endless pockets, like vanilla
+		else if(slot>=0){
+			squadmag=squadspare[0];
+			squadspare.delete(0);
+		}else{
+			while(squadmag<squadcap&&squadspare.size()>0){
+				squadmag++;
+				squadspare[0]--;
+				if(squadspare[0]<1)squadspare.delete(0);
+			}
+		}
+	}
+	void SquadDropGun(){
+		if(!squadgun)return;
+		let w=DropNewWeapon(squadgun);
+		if(w){
+			for(int i=0;i<HDWEP_STATUSSLOTS;i++)w.weaponstatus[i]=squadws[i];
+			SquadSetRounds(w,squadtype,squadmag);
+		}
+		bool mags=SquadMagSlot(squadtype)>=0;
+		for(int i=0;i<squadspare.size();i++){
+			if(mags)HDMagAmmo.SpawnMag(self,squadammo,squadspare[i]);
+			else{
+				let s=Inventory(DropNewItem(squadammo));
+				if(s)s.amount=squadspare[i];
+			}
+		}
+		squadspare.clear();
+		squadgun=null;
+	}
+	override void SquadDeathDrop(){SquadDropGun();}
+	override void SquadRaise(){
+		if(
+			sqai_scavenge
+			&&bhasdropped
+			&&squadorig>0
+			&&(
+				self is "ZombieStormtrooper"
+				||self is "ZombieShotgunner"
+				||self is "UndeadHomeboy"
+				||self is "VulcanetteZombie"
+				||self is "HoopBubble"
+				||(self is "HDOperator"&&!(self is "BotBot"))
+			)
+		){
+			squadraised=true;
+			squaddried=false; //a marine that ran dry and died: plain scavenger now (ranked picks, AMMO_FIELDS)
+			squadhurry=false;
+			squadgoal=null;
+			squadlook=0;
+			squadskip.clear();
+			if((bhashelmet&&self is "ZombieShotgunner")||self is "VulcanetteZombie"||self is "ShotgunMarine")SquadDrawGun(); //jackboot/Chaingunner: fists until it has a gun
+		}
+	}
+	//own body, held gun drawn: zombieman and shotgunner sprites only (Doom art; Freedoom and other bodies unchanged)
+	void SquadDrawGun(){
+		if(!bplayingid)return;
+		bool shotgun=squadtype==SHG_HUNTER||squadtype==SHG_SLAYER;
+		if((bhashelmet&&self is "ZombieShotgunner")||self is "ShotgunMarine"||self is "ChainsawMarine"){ //helmeted jackboot / shotgun / sawless chainsaw marine (Doomguy body): Allied Marines art
+			int t=squadgun?squadtype:SHG_NONE;
+			squadskin=GetSpriteIndex(t==SHG_NONE?"ALY1":t==SHG_PISTOL?"ALY2":t==SHG_HUNTER?"ALY5":t==SHG_SLAYER?"AL11":"ALY3");
+			return;
+		}
+		if(sprite==GetSpriteIndex("POSS")||sprite==GetSpriteIndex("PSZM")||sprite==GetSpriteIndex("SGZM")){ //zombieman: pistol or shotgun art
+			if(!squadtransset){squadtransset=true;squadtrans=translation;}
+			//the SMG zombie's colours blacken palette 92-111, the shotgun's steel: rifle-zombie colours instead
+			if(shotgun&&self is "ZombieStormtrooper")A_SetTranslation("ZombieRifle");
+			else translation=squadtrans;
+			squadskin=GetSpriteIndex(squadtype==SHG_PISTOL?"PSZM":shotgun?"SGZM":"POSS");
+		}
+		else if(sprite==GetSpriteIndex("SPOS")||sprite==GetSpriteIndex("SGRF"))squadskin=GetSpriteIndex(shotgun?"SPOS":"SGRF");
+		else if(sprite==GetSpriteIndex("CPOS")||sprite==GetSpriteIndex("VBRS"))squadskin=GetSpriteIndex(squadgun?"CPOS":"VBRS"); //unarmed Chaingunner: Berserker Commando art
+	}
+	bool SquadInOwnStates(){
+		return instatesequence(curstate,resolvestate("squadsee"))
+			||instatesequence(curstate,resolvestate("squadtake"))
+			||instatesequence(curstate,resolvestate("squadaim"));
+	}
+	override void Tick(){
+		super.Tick();
+		if(!self||isfrozen())return;
+		if(squadskin)sprite=squadskin; //class states re-set their own sprite (spawn); kept through death
+		if(!squadraised)return;
+		//idle (no target): still looks for a gun or ammo every 2 s
+		if(--squadidle<1){
+			squadidle=70;
+			if(
+				!target
+				&&inpainablesequence(self)
+				&&!instatesequence(curstate,resolvestate("standup"))
+				&&!SquadInOwnStates()
+				&&(!squadgun||SquadDry()||squadkind!=squadorig)
+				&&SquadFindGoal()
+			){
+				squadlook=0;
+				setstatelabel("squadsee");
+			}
+		}
+	}
+"""
+SCAV_STATES = """	squadsee:
+		#### ABCD 4 A_SquadChase();
+		loop;
+	squadtake:
+		#### E 10 A_StartSound("weapons/pocket",9);
+		#### E 6 A_SquadTake();
+		---- A 0 setstatelabel("squadsee");
+	squadmissile:
+		#### ABCD 3 A_TurnToAim(40,shootstate:"squadaim");
+		loop;
+	squadaim:
+		#### E 3 A_FaceLastTargetPos(30);
+		#### E 1 A_StartAim(maxtics:random(0,35),leadtype:SAL_LEAD_RANDOM,inaccuracy:10);
+	squadfire:
+		#### E 0 A_JumpIf(squadmag<1,"squadreload");
+		#### F 1 bright light("SHOT") A_SquadShoot();
+		#### E 1 A_SquadAfterShot();
+		#### E 0 A_JumpIf(squadburst>0,"squadfire");
+		#### E 0 A_JumpIf(squadmag<1,"squadreload");
+		#### E 0 A_JumpIf(random(0,2)&&target&&checksight(target),"squadaim");
+		---- A 0 setstatelabel("squadsee");
+	squadreload:
+		#### A 0 A_JumpIf(squadkind!=squadorig&&squadspare.size()<1,"squaddry");
+		#### ABCD 3 A_HDChase("melee",null,CHF_FLEE);
+		#### E 10 A_StartSound("weapons/pocket",9);
+		#### E 8 A_SquadReload();
+		---- A 0 setstatelabel("squadsee");
+	squaddry:
+		#### E 8{squadlook=0;} //foreign gun, nothing left: keep it, search for ammo or a loaded gun
+		---- A 0 setstatelabel("squadsee");
+		stop; //ends the state chain for SquadInOwnStates
+	squadsprites: //never entered: GetSpriteIndex only finds sprites some state names (else -1 = crash when drawn)
+		PSZM A 0;
+		SGZM A 0;
+		SGRF A 0;
+		ALY1 A 0;
+		ALY2 A 0;
+		ALY3 A 0;
+		ALY5 A 0;
+		ALY8 A 0;
+		AL10 A 0;
+		ALY9 A 0;
+		AL11 A 0;
+		VBRS A 0;
+		stop;
+"""
+SCAV_MOB = [
+    ("\tHDWeapon DropNewWeapon(class<hdweapon> type){\n\t\tlet www=HDWeapon(DropNewItem(type,256));\n",
+     "\tHDWeapon squadlost; //Squad Tactics: the gun this mob dropped last\n"
+     "\tint squadorig; //ammo kind of the first gun it dropped (HDHumanoid.SHK_*)\n"
+     "\tint squadorigtype; //type of that gun (HDHumanoid.SHG_*): top of its pickup priority list\n"
+     "\tHDWeapon DropNewWeapon(class<hdweapon> type){\n\t\tlet www=HDWeapon(DropNewItem(type,256));\n"
+     "\t\tif(www){\n\t\t\tsquadlost=www;\n"
+     "\t\t\tif(!squadorig){\n\t\t\t\tsquadorigtype=HDHumanoid.SquadGunType(www);\n"
+     "\t\t\t\tsquadorig=HDHumanoid.SquadAmmoKind(squadorigtype);\n\t\t\t}\n\t\t}\n"),
+    ("\tbool jammed;\n", "\tbool jammed;\n" + SCAV_FIELDS),
+    ("\tmelee:\n", SCAV_STATES + "\tmelee:\n"),
+    # an unarmed scavenger's melee never chains into an aimed shot
+    ('findstate("aiming",true)\n', 'findstate("aiming",true)&&!squadraised\n'),
+]
+SCAV_DAMAGE = [
+    ("\tvirtual void deathdrop(){}\n",
+     "\tvirtual void deathdrop(){}\n\tvirtual void SquadDeathDrop(){}\n\tvirtual void SquadRaise(){}\n"),
+    # held gun drops even when a half-raised corpse skips deathdrop()
+    ("\t\t\t\t\tbfloatbob=false;\n", "\t\t\t\t\tbfloatbob=false;\n\t\t\t\t\tSquadDeathDrop();\n"),
+    ("\t\taff.master=self;aff.ticker=0;\n", "\t\taff.master=self;aff.ticker=0;\n\t\tSquadRaise();\n"),
+]
+# The player drops the gun in hand on death (HD keeps it on the corpse); same rules as HD's Disarm. OnDrop below marks it for scavengers.
+DEATH_DROP = [("\t\t\tif(www)www.OnPlayerDeathOrIncap();\n\t\t\tif(player.attacker is \"HDFire\")",
+               "\t\t\tif(www)www.OnPlayerDeathOrIncap();\n"
+               "\t\t\tif(sqai_deathdrop&&www&&www.owner==self&&!www.bdontdisarm)DropInventory(www); //Squad Tactics\n"
+               "\t\t\tif(player.attacker is \"HDFire\")")]
+
+# Any gun a player drops (knocked loose, incapacitated, fumbled, fall, or dropped by hand): every raised scavenger
+# within 30 m makes it its first pick, used while unarmed or dry, even instead of punching (SquadFindGoal, A_SquadChase)
+DROPPED = [("\toverride void OnDrop(Actor dropper){\n\t\tif(bjustchucked&&target){\n",
+            "\toverride void OnDrop(Actor dropper){\n"
+            "\t\tif(dropper&&dropper.player&&HDHumanoid.SquadGunType(self)){ //Squad Tactics\n"
+            "\t\t\tlet it=BlockThingsIterator.Create(dropper,30*HDCONST_ONEMETRE);\n"
+            "\t\t\twhile(it.next()){\n"
+            "\t\t\t\tlet zzz=HDHumanoid(it.thing);\n"
+            "\t\t\t\tif(zzz&&zzz.squadraised&&zzz.health>0){\n"
+            "\t\t\t\t\tzzz.squadknocked=self;\n\t\t\t\t\tzzz.squadlook=0;\n\t\t\t\t}\n"
+            "\t\t\t}\n\t\t}\n"
+            "\t\tif(bjustchucked&&target){\n")]
+
+# every way into a scavenger's native gun code goes through see/missile/shoot; it rescans for guns at once
+SCAV_JUMP = [("\n\t" + l + ":\n", "\n\t" + l + ":\n\t\t#### A 0{if(squadraised){squadlook=0;setstatelabel(\"squadsee\");}}\n")
+             for l in ("see", "missile", "shoot")]
+
+# Pistol zombie drawn with a pistol in Doom (Leviathan's sprites, sprites/PSZM* from pistolart.py).
+# nodelay: the action also runs on spawn, later frames are #### and keep the sprite.
+PISTOL_LOOK = [("\t\tPOSS E 1{\n\t\t\tA_HDLook();\n",
+                "\t\tPOSS E 1 nodelay{\n\t\t\tif(bplayingid)sprite=getspriteindex(\"PSZM\");\n\t\t\tA_HDLook();\n")]
+
+# Doomguy-body marines drawn with the Allied Marines set for the gun in hand (sprites/ALY*, marineart.py), Doom only.
+# HD's own translations (Rifleman, Enforcer, Redshirt, HattedJackboot...) recolour them like PLAY.
+OPERATOR = [
+    # our HDOperator code lives in operator.zs (extend class): fields, scavenger raise, sprite swap, ammo, resupply
+    ("\t\tA_SetTranslation(trnsl);\n\t}\n", "\t\tA_SetTranslation(trnsl);\n\t\tSquadSprInit(); //Squad Tactics\n\t}\n"),
+    ("\t\tif(messagetimer>0)messagetimer--;\n", "\t\tif(messagetimer>0)messagetimer--;\n\t\tSquadSprTick(); //Squad Tactics\n"),
+    # a scavenger has nothing of its own to reload, no rocket range rule, and shoots whatever it picked up
+    ("\t\tif(!threat){\n", "\t\tif(!threat&&!squadraised){\n"),
+    ("\t\tif(wep==HDMW_ROCKET)meleethreshold=-800;\n", "\t\tif(wep==HDMW_ROCKET&&!squadraised)meleethreshold=(self is \"RocketMarine\")?-HDCONST_ONEMETRE*8:-800; //Squad Tactics: rocket launcher marine backs off and holds fire within 8 m (HD: 800 units, ~22 m)\n"),
+    ("\t\tout statelabel missilestate\n\t){\n",
+     "\t\tout statelabel missilestate\n\t){\n\t\tif(squadraised)return super.CanDoMissile(targsight,targdist,missilestate);\n"),
+    # raised, it goes back for its main gun, not the pistol dropped after it (rocket launcher: not usable, pistol stays)
+    ("\t\t\t//drop the pistol\n\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n",
+     "\t\t\t//drop the pistol\n\t\t\tlet squadmain=squadlost;\n\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n"
+     "\t\t\tif(SquadGunType(squadmain))squadlost=squadmain;\n"),
+]
+# Thunderbuster marine (thunder.zs, packed as zscript/squad_thunder.zs): HDMW_THUNDER = 5, gunloaded = battery charge
+OPERATOR += [
+    ("\t\tHDMW_ROCKET=4,\n", "\t\tHDMW_ROCKET=4,\n\t\tHDMW_THUNDER=5, //Squad Tactics: Thunderbuster marine\n\t\tHDMW_BFG=6, //Squad Tactics: BFG marine\n"),
+    ("\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);", "\t\telse if(wep==HDMW_THUNDER)gunmax=20;\n\t\telse if(wep==HDMW_BFG)gunmax=random(3,4); //Squad Tactics: BFG marine: 3-4 shots, never reloaded\n\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);"),
+    ("\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n", "\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n\t\t\telse if(wep==HDMW_THUNDER)trnsl=\"Thunderer\";\n\t\t\telse if(wep==HDMW_BFG)trnsl=random(1,5)==1?\"Pinker\":\"Silverer\"; //Squad Tactics: 1 in 5 BFG marines pink\n"),
+    ("\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n",
+     "\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_THUNDER //Squad Tactics\n\t\t\t\t\t&&gunloaded<1\n"),
+    ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
+    ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
+     "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\nclass Rifleman:HDOperator{\n'),
+] + SCAV_JUMP
+# Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
+# GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
+OPERATOR += [
+    ("\tshootrl:\n", "\tshootrl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
+    ("\tshootgl:\n", "\tshootgl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
+]
+# Rocket launcher marine = its own hostile class RocketMarine (Rocketeer subclass, HD's Rocketeers stay vanilla):
+# rocket mode only (straight shot, never lobbed), 300 ms more aim, gray-black suit
+OPERATOR += [
+    ("trnsl=\"Rocketeer\";\n", "trnsl=(self is \"RocketMarine\")?\"Rocketgrey\":\"Rocketeer\"; //Squad Tactics: rocket launcher marine, gray-black suit\n"),
+    ("\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0)\n",
+     "\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0&&!(self is \"RocketMarine\")) //Squad Tactics: rocket launcher marine never lobs, rocket mode only\n"),
+    ("\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n\t\t//fallthrough to shoot\n",
+     "\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n"
+     "\t\t#### E 0 A_SetTics(wep==HDMW_ROCKET&&!squadraised&&(self is \"RocketMarine\")?11:0); //Squad Tactics: rocket launcher marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
+    ("\t\t\tif(targdist>800)wep=HDMW_ROCKET;\n", "\t\t\tif(targdist>((self is \"RocketMarine\")?HDCONST_ONEMETRE*8:800))wep=HDMW_ROCKET; //Squad Tactics: rocket launcher marine: pistol only within 8 m\n"),
+    # our marines: 15% battle armour instead of garrison (HD's operators keep 12%); chainsaw marine 50% in chainsaw.zs
+    ("\t\tgivearmour(1.,0.12,0.6);\n",
+     "\t\tgivearmour(1.,(self is \"BFGMarine\")?1.:(self is \"ThunderMarine\"||self is \"RocketMarine\"||self is \"ZM66Marine\"||self is \"SMGMarine\")?0.15:0.12,0.6); //Squad Tactics: BFG marine always battle armour\n"),
+]
+# ZM66 marine = its own hostile class ZM66Marine (fields stay 0 on every other operator = vanilla):
+# 1 in 5 has the grenade launcher; fire (squadzmfire): 1 in 5 the gun's 3-round burst (2), rest auto bursts of 3 (half), 5 (3 in 8) or 10 (1 in 8) rounds (1), never semi
+OPERATOR += [
+    ("\t\t#### E 0{gunspent=min(gunloaded,randompick(1,1,1,1,1,3));}\n",
+     "\t\t#### E 0{gunspent=min(gunloaded,squadzmfire==1?randompick(3,3,3,3,5,5,5,10):squadzmfire==2?3:randompick(1,1,1,1,1,3));} //Squad Tactics: ZM66 marine fire mode\n"),
+    ("\tfirezm66end:\n",
+     "\t\t#### F 0 A_JumpIf(gunspent>0,\"firezm66\"); //Squad Tactics: ZM66 marine bursts longer than 3 rounds\n\tfirezm66end:\n"),
+    ("\t\t\t\tif(glloaded)dropped.weaponstatus[0]|=ZM66F_GRENADELOADED;\n",
+     "\t\t\t\tif(glloaded)dropped.weaponstatus[0]|=ZM66F_GRENADELOADED;\n"
+     "\t\t\t\tif(squadnogl)dropped.weaponstatus[0]|=ZM66F_NOLAUNCHER; //Squad Tactics: ZM66 marine\n"
+     "\t\t\t\tif(self is \"ZM66Marine\")dropped.weaponstatus[ZM66S_AUTO]=squadzmfire==2?2:1;\n"),
+    ("\t\t\t\t\tawp==HDMW_ZM66\n\t\t\t\t\t&&(\n\t\t\t\t\t\t!glloaded\n",
+     "\t\t\t\t\tawp==HDMW_ZM66\n\t\t\t\t\t&&(\n\t\t\t\t\t\t(!glloaded&&!squadnogl) //Squad Tactics\n"),
+    ("\t\t\t\tglloaded=true;\n\t\t\t\tpistolloaded=15;\n", "\t\t\t\tglloaded=!squadnogl; //Squad Tactics\n\t\t\t\tpistolloaded=15;\n"),
+]
+# hose (marinecover.zs): full-auto marines stand and fire burst after burst until the target dies or hides
+OPERATOR += [
+    ("\t\t#### E 0 A_CheckKeepShooting(\"pullzm66\");\n",
+     "\t\t#### E 0 SquadHosePause(gunloaded>0); //Squad Tactics: hose\n\t\t#### E 0 SquadHoseFire(gunloaded>0,\"shootzm66\");\n\t\t#### E 0 A_CheckKeepShooting(\"pullzm66\");\n"),
+    ("\t\t#### E 0 A_CheckKeepShooting(\"firesmg\");\n",
+     "\t\t#### E 0 SquadHosePause(gunloaded>0); //Squad Tactics: hose\n\t\t#### E 0 SquadHoseFire(gunloaded>0,\"shootsmg\");\n\t\t#### E 0 A_CheckKeepShooting(\"firesmg\");\n"),
+]
+# SMG marine = its own hostile class SMGMarine (Infiltrator subclass): 1 in 4 has the grenade launcher (half of those as the GL SMG, no Blooper); 3 in 10 fire 3-round bursts (squadzmfire 2), rest HD's own SMG operator fire
+OPERATOR += [
+    ("\tshootsmg:\n\t\t#### E 1;\n", "\tshootsmg:\n\t\t#### E 1{squadsmgburst=0;} //Squad Tactics: SMG marine burst count\n"),
+    ("\t\t#### E 0 A_JumpIf(\n\t\t\tgunloaded>0\n\t\t\t&&random(0,2)\n\t\t\t&&checksight(target)\n\t\t,\"firesmg\");\n\tfiresmgend:\n",
+     "\t\t#### E 0{\n\t\t\tif(squadzmfire==2){if(gunloaded>0&&++squadsmgburst<3)setstatelabel(\"firesmg\");} //Squad Tactics: SMG marine 3-round burst\n"
+     "\t\t\telse if(gunloaded>0&&random(0,2)&&checksight(target))setstatelabel(\"firesmg\");\n\t\t}\n\tfiresmgend:\n\t\t#### E 0{squadsmgburst=0;}\n"),
+    ("\t\t\t\t\tdropped.weaponstatus[SMGS_CHAMBER]=0;\n\t\t\t\t}\n",
+     "\t\t\t\t\tdropped.weaponstatus[SMGS_CHAMBER]=0;\n\t\t\t\t}\n"
+     "\t\t\t\tif(self is \"SMGMarine\")dropped.weaponstatus[SMGS_AUTO]=squadzmfire==2?1:2; //Squad Tactics: SMG marine: burst or auto\n"
+     "\t\t\t\tif(squadsmggl){if(glloaded)dropped.weaponstatus[0]|=SGLF_GRENADELOADED;else dropped.weaponstatus[0]&=~SGLF_GRENADELOADED;}\n"),
+    ("\t\t\t\tdropped=DropNewWeapon(\"HDSMG\");\n",
+     "\t\t\t\tdropped=DropNewWeapon(squadsmggl?(class<HDWeapon>)(\"SquadSMGGL\"):(class<HDWeapon>)(\"HDSMG\")); //Squad Tactics: SMG marine with the GL SMG\n"),
+    # launcherless SMG marine: never reloads or drops a grenade launcher (same rules as the ZM66 marine)
+    ("\t\t\t\t\tawp==HDMW_SMG\n\t\t\t\t\t&&(\n\t\t\t\t\t\t!glloaded\n",
+     "\t\t\t\t\tawp==HDMW_SMG\n\t\t\t\t\t&&(\n\t\t\t\t\t\t(!glloaded&&!squadnogl) //Squad Tactics\n"),
+    ("\t\t\tif(wep!=HDMW_SMG&&wep!=HDMW_HUNTER)return;\n",
+     "\t\t\tif((wep!=HDMW_SMG&&wep!=HDMW_HUNTER)||squadnogl||squadsmggl)return; //Squad Tactics: no launcher or the GL SMG, no Blooper\n"),
+]
+
+# Vulcanette marine (vulcmarine.zs, packed as zscript/squad_vulcmarine.zs): VulcanetteZombie subclass, these hooks only touch it
+VULC_MARINE = [
+    ("\tpostshot:\n\tconsidercover:\n",
+     "\tpostshot:\n\t\tCPOS E 0 SquadHosePause(!noammo()); //Squad Tactics: hose (marinecover.zs)\n\t\tCPOS E 0{if(SquadHoseFire(!noammo(),\"shoot\"))burstcount=random(4,20);}\n\tconsidercover:\n"),
+    ("}class VulcanetteZombie:HDHumanoid{\n", '}\n#include "zscript/squad_vulcmarine.zs"\nclass VulcanetteZombie:HDHumanoid{\n'),
+    ("\t\t\tA_StartAim(rate:0.92,maxtics:random(20,30));\n\t\t}\n\t\t//fallthrough to shoot\n",
+     "\t\t\tA_StartAim(rate:0.92,maxtics:random(20,30));\n\t\t}\n"
+     "\t\tCPOS E 0 A_SetTics((self is \"VulcanetteMarine\")?11:0); //Squad Tactics: Vulcanette marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
+    ('HDBulletActor.FireBullet(self,"HDB_426",spread:2,',
+     'HDBulletActor.FireBullet(self,"HDB_426",spread:2+((self is "VulcanetteMarine"&&target)?max(0,distance3d(target)-HDCONST_ONEMETRE*20)/(HDCONST_ONEMETRE*10):0),'
+     ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
+]
+NO_SPRINT = [("\t\t\t//hurry up!\n\t\t\tspeedmult*=1.7;\n",
+              "\t\t\t//hurry up!\n\t\t\tif(!(self is \"VulcanetteMarine\"))speedmult*=1.7; //Squad Tactics: Vulcanette marine never sprints\n")]
+
+# Shotgun marine = own hostile class ShotgunMarine (ZombieShotgunner subclass, Doomguy body like the helmeted jackboot):
+# 70% Hunter, 30% Slayer, full side saddles. squadsg: 0 = HD's shotgunners (vanilla), 1 pump, 2 semi, 3 full auto, 4 Slayer.
+# Slayer: both barrels 1 in 5 (HD 1 in 6). Full auto: 1 in 5 attacks = 3 shots 6 tics apart (the player's auto rate).
+# Semi (and auto single shots): 7-13 tics after a shot, tuned so attacks come 20% faster than the pump marine's. Fire mode never flips (HD's shotgunners flip semi/pump).
+SHOTGUN_MARINE = [
+    # Hunter marine paces its attacks like the ZM66 marine (shotgunmarine.zs SquadAfterShot + minmissilechance 24): after a shot back to chasing with you in view
+    # (else 60% fires again at your last spot), keeps chasing while it sees you, operator aim timing. The hose path (marinecover.zs) is untouched.
+    ("\t\t#### E 0 A_Jump(127,\"see\");\n\t\t#### E 0 A_Jump(32,\"aiming\");\n",
+     "\t\t#### E 0 SquadAfterShot(); //Squad Tactics: Hunter marine paces like the ZM66 marine\n\t\t#### E 0 A_Jump(127,\"see\");\n\t\t#### E 0 A_Jump(32,\"aiming\");\n"),
+    ("\t\t#### E 1 A_SetTics(random(3,8));\n\t\t#### E 0 A_Jump(127,\"see\");\n\t\tgoto roam;\n",
+     "\t\t#### E 1 A_SetTics(squadsg?2:random(3,8)); //Squad Tactics: Hunter marine: ZM66 marine's 2-tic wait\n\t\t#### E 0 SquadAfterShot();\n\t\t#### E 0 A_Jump(127,\"see\");\n\t\tgoto roam;\n"),
+    ("\t\t#### A 0 A_Jump(116,\"roam\",\"roam\",\"roam\",\"roam2\",\"roam2\");\n",
+     "\t\t#### A 0 A_JumpIf(squadsg>0&&squadsg<4&&targetinsight,\"see\"); //Squad Tactics: Hunter marine keeps chasing while it sees you, like the ZM66 marine\n\t\t#### A 0 A_Jump(116,\"roam\",\"roam\",\"roam\",\"roam2\",\"roam2\");\n"),
+    ("\t\t#### E 1 A_StartAim(rate:0.94,maxtics:random(3,40),leadtype:SAL_LEAD_RANDOM,inaccuracy:13);\n",
+     "\t\t#### E 1{ //Squad Tactics: Hunter marine aims as long as the ZM66 marine\n\t\t\tif(squadsg>0&&squadsg<4)A_StartAim(rate:0.88,mintics:random(0,timesdied),leadtype:SAL_LEAD_RANDOM,inaccuracy:13);\n\t\t\telse A_StartAim(rate:0.94,maxtics:random(3,40),leadtype:SAL_LEAD_RANDOM,inaccuracy:13);\n\t\t}\n"),
+    ("\t\t\tif(wep==-1)setstatelabel(\"shootzm66\");\n",
+     "\t\t\tif(lastinginjury>0){ //Squad Tactics: operator-style aim shake (tough cap 2-6)\n\t\t\t\tdouble lic=min(lastinginjury,2+4*squadinj);\n\t\t\t\tangle+=frandom(-0.4,0.4)*lic;\n\t\t\t\tpitch+=frandom(-0.5,0.2)*lic;\n\t\t\t}\n"
+     "\t\t\tif(wep==-1)setstatelabel(\"shootzm66\");\n"),
+    ("\t\t\telse setstatelabel(\"shootsg\");\n",
+     "\t\t\telse{\n\t\t\t\tsquadsgburst=(squadsg==3&&!random(0,4))?2:0; //Squad Tactics: auto marine: 1 in 5 attacks fire 3 shots\n\t\t\t\tsetstatelabel(\"shootsg\");\n\t\t\t}\n"),
+    ("\t\t\tif(gunloaded>1&&!random(0,5)){\n",
+     "\t\t\tif(gunloaded>1&&!random(0,squadsg?4:5)){ //Squad Tactics: Slayer marine 1 in 5\n"),
+    ("\t\t\tif(Hunter.Fire(self,choke)<=Hunter.HUNTER_MINSHOTPOWER)semi=false;\n",
+     "\t\t\tif(Hunter.Fire(self,choke)<=Hunter.HUNTER_MINSHOTPOWER&&!squadsg)semi=false; //Squad Tactics: marine keeps its mode\n"),
+    ("\t\t\t\tif(!random(0,7))semi=false;\n", "\t\t\t\tif(!random(0,7)&&!squadsg)semi=false; //Squad Tactics\n"),
+    ("\t\t\tif(!random(0,7))semi=true;\n", "\t\t\tif(!random(0,7)&&!squadsg)semi=true; //Squad Tactics\n"),
+    ("\t\t#### E 1{\n\t\t\tif(gunspent)setstatelabel(\"chambersg\");\n\t\t\telse A_SetTics(random(3,8));\n\t\t}\n",
+     "\t\t#### E 1{\n\t\t\tif(gunspent)setstatelabel(\"chambersg\");\n"
+     "\t\t\telse if(squadsg==3&&squadsgburst>0&&gunloaded>0)A_SetTics(5); //Squad Tactics: burst, a shot every 6 tics\n"
+     "\t\t\telse if(squadsg==2||squadsg==3)A_SetTics(SquadHoseOk(gunloaded>0)?random(7,13):2); //Squad Tactics: ZM66 marine's 2-tic wait after a burst; the hose keeps its 7-13\n"
+     "\t\t\telse A_SetTics(random(3,8));\n\t\t}\n"
+     "\t\t#### E 0{if(squadsg==3&&squadsgburst>0&&gunloaded>0){squadsgburst--;setstatelabel(\"shootsg\");}} //Squad Tactics\n"
+     "\t\t#### E 0 SquadHosePause(gunloaded>0); //Squad Tactics: hose (marinecover.zs)\n\t\t#### E 0 SquadHoseFire(gunloaded>0,\"shoot\");\n"),
+    ("\t\t\t\t\twp.weaponstatus[HUNTS_FIREMODE]=semi?1:0;\n",
+     "\t\t\t\t\twp.weaponstatus[HUNTS_FIREMODE]=squadsg?squadsg-1:semi?1:0; //Squad Tactics: marine's mode\n"),
+    ("\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=random(0,12);\n\t\t\t\t\twp.weaponstatus[0]&=~HUNTF_CANFULLAUTO;\n",
+     "\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=squadsg?SquadTakeRounds(\"HDShellAmmo\",12):random(0,12); //Squad Tactics: marine: saddle = shells left in its pockets, max 12\n"
+     "\t\t\t\t\tif(squadsg==3)wp.weaponstatus[0]|=HUNTF_CANFULLAUTO;\n\t\t\t\t\telse wp.weaponstatus[0]&=~HUNTF_CANFULLAUTO;\n"),
+    ("\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=random(0,12);\n\t\t\t\t\twp.weaponstatus[SLAYS_CHOKE1]",
+     "\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=squadsg?SquadTakeRounds(\"HDShellAmmo\",12):random(0,12); //Squad Tactics: marine: saddle = shells left in its pockets, max 12\n\t\t\t\t\twp.weaponstatus[SLAYS_CHOKE1]"),
+    ("class DeadJackboot:DeadZombieShotgunner{", '#include "zscript/squad_shotgunmarine.zs"\nclass DeadJackboot:DeadZombieShotgunner{'),
+]
+
+JACKBOOT_LOOK = [("\t\t\tsprite=GetSpriteIndex(\"PLAYA1\");\n",
+                  "\t\t\tsprite=GetSpriteIndex(\"PLAYA1\");\n"
+                  "\t\t\tif(bplayingid)squadskin=GetSpriteIndex(\"ALY3\"); //Squad Tactics: ZM66 = Allied Marines machine gun\n")]
+GHOST_LOOK = [("\t\t#### E 20 A_SetScale(frandom(0.9,1.1));\n",
+               "\t\t#### E 20{\n\t\t\tif(bplayingid&&sprite==GetSpriteIndex(\"PLAY\"))sprite=GetSpriteIndex(\"ALY3\"); //Squad Tactics\n"
+               "\t\t\tA_SetScale(frandom(0.9,1.1));\n\t\t}\n")]
+
+# Super Shorty: a Slayer with no stock (so no side saddle), sprites/SSHYA0.lmp from shortyart.py.
+# 25% of world Slayers (map spawners, random backpacks); zombie drops stay Slayers.
+SHORTY_CLASS = """// Squad Tactics: shorter, lighter, faster hands, more kick and spread
+class SuperShorty:Slayer{
+	default{
+		//$Category "Weapons/Hideous Destructor"
+		//$Title "Super Shorty"
+		//$Sprite "SSHYA0"
+		+hdweapon.norandombackpackspawn //backpacks roll it from their Slayers instead
+		inventory.pickupmessage "You got the Super Shorty!";
+		tag "Super Shorty";
+		hdweapon.refid "ssl"; //HD reads 3 letters, so loadout "ssla" = "ssl" + an ignored "a"
+		hdweapon.barrelsize 20,1,1; //Slayer 26, about -20%
+	}
+	override string,double getpickupsprite(bool usespare){return "SSHYA0",1.;}
+	override string gethelptext(){ //Slayer's without the side saddle lines
+		LocalizeHelp();
+		return
+		LWPHELP_FIRE..StringTable.Localize("$SLAWH_FIRE")..weaponstatus[SLAYS_CHOKE1]..")
+"
+		..LWPHELP_ALTFIRE..StringTable.Localize("$SLAWH_ALTFIRE")..weaponstatus[SLAYS_CHOKE2]..")
+"
+		..LWPHELP_RELOAD.."  Reload
+"
+		..LWPHELP_FIREMODE..StringTable.Localize("$SLAWH_FMODE")
+		..LWPHELP_USE.."+"..LWPHELP_UNLOAD..StringTable.Localize("$SLAWH_UPUNL")
+		..LWPHELP_UNLOADUNLOAD
+		;
+	}
+	override double gunmass(){return 4;} //Slayer 6, about -30%
+	override double weaponbulk(){return 70;} //Slayer 100, -30%
+	override void InitializeWepStats(bool idfa){
+		super.InitializeWepStats(idfa);
+		weaponstatus[SHOTS_SIDESADDLE]=0;
+	}
+	override void Consolidate(){ //the Slayer's fills a side saddle: those shells go back to the pockets
+		super.Consolidate();
+		if(owner&&weaponstatus[SHOTS_SIDESADDLE]>0)owner.A_GiveInventory("HDShellAmmo",weaponstatus[SHOTS_SIDESADDLE]);
+		weaponstatus[SHOTS_SIDESADDLE]=0;
+	}
+	double shortyskip;
+	override void DoEffect(){ //reload/unload faster: 39 tics from pockets (Slayer 69)
+		super.DoEffect();
+		let psp=owner&&owner.player&&owner.player.readyweapon==self?owner.player.FindPSprite(PSP_WEAPON):null;
+		if(
+			!psp||!psp.curstate
+			||!(psp.curstate.InStateSequence(FindState("reloadstart"))||psp.curstate.InStateSequence(FindState("unloadend")))
+		){
+			shortyskip=0;
+			return;
+		}
+		shortyskip+=0.85; //tuned on the state chain: 1-tic frames cannot shrink
+		while(shortyskip>=1&&psp.tics>1){
+			psp.tics--;
+			shortyskip--;
+		}
+	}
+	states{
+	select0: //Slayer: ready 7 tics in, this 5
+		SH2G A 0{invoker.swapbarrels=cvar.getcvar("hd_swapbarrels",player);}
+		---- A 1 A_JumpIfInventory("NulledWeapon",1,"select1small");
+		---- A 0 A_TakeInventory("NulledWeapon");
+		---- A 1 A_Raise(14);
+		---- A 1 A_Raise(40);
+		---- A 1 A_Raise(30);
+		---- A 1 A_Raise(10);
+		---- A 1 A_Raise(2);
+		wait;
+	deselect0: //Slayer: gone 8 tics in, this 5
+		SH2G A 0 A_JumpIfInventory("NulledWeapon",1,"deselect1small");
+		---- A 1 A_Lower(1);
+		---- A 1 A_Lower(3);
+		---- A 1 A_Lower(8);
+		---- A 1 A_Lower(24);
+		---- A 1 A_Lower(36);
+		---- A 1 A_Lower(24);
+		wait;
+	spawn:
+		SSHY A -1;
+		stop;
+	}
+}
+
+"""
+SHORTY = [
+    # the gun in hand, not the first Slayer in the inventory (findinventory is exact-class: a Shorty is never found)
+    ('\t\tlet sss=Slayer(caller.findinventory("Slayer"));\n',
+     '\t\tlet sss=caller.player?Slayer(caller.player.readyweapon):null; //Squad Tactics\n'
+     '\t\tif(!sss)sss=Slayer(caller.findinventory("Slayer"));\n'),
+    # the stored shotpower only drives the muzzle climb: Shorty +30% recoil
+    ("\t\t\tsss.shotpower=shotpower;\n", '\t\t\tsss.shotpower=shotpower*(sss is "SuperShorty"?1.3:1.);\n'),
+    ("\t\tspread*=shotpower;\n", '\t\tspread*=shotpower;\n\t\tif(sss is "SuperShorty")spread*=1.2;\n'),
+    # no side saddle to load
+    ('A_JumpIf(invoker.weaponstatus[SHOTS_SIDESADDLE]>=12,"nope");',
+     'A_JumpIf(invoker.weaponstatus[SHOTS_SIDESADDLE]>=12||invoker is "SuperShorty","nope");'),
+    ('\t\t\tlet ggg=Slayer(spawn("Slayer",pos,ALLOW_REPLACE));\n',
+     '\t\t\tlet ggg=Slayer(spawn(SquadAI.Roll(sqai_shorty)?"SuperShorty":"Slayer",pos,ALLOW_REPLACE));\n'),
+    ("class SlayerRandom:IdleDummy{\n", SHORTY_CLASS + "class SlayerRandom:IdleDummy{\n"),
+]
+SHORTY_PACK = [("\t\t\t\tclass<inventory> addthis=(class<inventory>)(allactorclasses[si.randomizables[random(0,si.randomizables.size()-1)]]);\n",
+                "\t\t\t\tclass<inventory> addthis=(class<inventory>)(allactorclasses[si.randomizables[random(0,si.randomizables.size()-1)]]);\n"
+                "\t\t\t\tif(addthis==\"Slayer\"&&SquadAI.Roll(sqai_shorty))addthis=\"SuperShorty\"; //Squad Tactics\n")]
+
+# Blur Sphere loadout code "blr" (free in HD + installed add-ons); any refid also lists it in the loadout editor
+BLUR = [('\t\ttag "$TAG_BLURSPHERE";\n', '\t\ttag "$TAG_BLURSPHERE";\n\t\thdpickup.refid "blr"; //Squad Tactics\n')]
+
+# Insulated armour (insulated.zs, packed as zscript/squad_insulated.zs): fire 20%, electricity 70%, no bullet/claw
+# protection, burning 40% shorter; garrison sprite tinted (TINT); handler puts one beside 1 in 5 map armours. Enemies don't aim around it.
+INSULATED = [("class GarrisonArmour:HDArmour replaces GreenArmor{\n",
+              '#include "zscript/squad_insulated.zs"\nclass GarrisonArmour:HDArmour replaces GreenArmor{\n')]
+INSULATED_AIM = [("\t\t\t&&HDArmourWorn.Find(target)\n",
+                  '\t\t\t&&HDArmourWorn.Find(target)\n\t\t\t&&!(HDArmourWorn.Find(target) is "SquadInsulatedArmourWorn") //Squad Tactics: stops no bullets\n')]
+TINT = "0:255=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"  # garrison sprite's median shade -> A35912 (163,89,18)
+TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite itself, tinted
+THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
+ROCKETGREY = '"112:127=%[0,0,0]:[0.5,0.5,0.55]"'  # rocket launcher marine (HD's Rocketeer): gray-black suit
+SILVER = '"112:127=%[0.15,0.15,0.17]:[1.15,1.17,1.25]"'  # BFG marine: silver suit (top was 1.75 = too white)
+PINK = '"112:127=%[0.15,0.03,0.08]:[1.5,0.65,1.05]"'  # BFG marine, 1 in 5: pink suit
+for name, suit in (("Thunderer", THUNDER), ("Rocketgrey", ROCKETGREY), ("Silverer", SILVER), ("Pinker", PINK)):
+    TRNSLATE += (f'White{name}={suit}\n'
+                 f'Brown{name}={suit},"48:79=61:79","18:21=63:63","213:213=63:63"\n'
+                 f'Black{name}={suit},"48:79=66:79","18:21=68:68","213:213=66:66"\n')
+TRNSLATE += 'SquadVulcRed="112:127=%[0,0,0]:[1.35,0.2,0.15]"\n'  # Vulcanette marine: red suit (ALY6 = Doomguy palette)
+TRNSLATE += 'SquadSawGreen="112:127=%[0,0,0]:[0.3,0.6,0.25]"\n'  # chainsaw marine: dark-ish green suit (ALY7 = Doomguy palette)
+TEXTURES = "".join(f'sprite {n},35,22{{\n\toffset {o}\n\tpatch ARMSA0,0,0{{translation "{TINT}"}}\n}}\n'
+                   for n, o in (("ARMFA0", "18,22"), ("ARMFB0", "0,-8")))  # same tint for the HUD icons (no translation param there)
+LANGUAGE = ('[enu]\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWORN="insulated armor (worn)";\n'
+            'PICKUP_SQUADINSULATED="Picked up the insulated armor.";\n'
+            '[en enc eng eni ena enz default]\nTAG_SQUADINSULATED="insulated armour";\nTAG_SQUADINSULATEDWORN="insulated armour (worn)";\n'
+            'PICKUP_SQUADINSULATED="Picked up the insulated armour.";\n')
+
+BFGZAP = [  # BFG ball zaps read their shooter: a removed shooter (marine) = VM abort
+    ("\tvoid A_BFGBallZap(){\n", "\tvoid A_BFGBallZap(){\n\t\tif(!target)return; //Squad Tactics: shooter gone\n"),
+    ("\tvoid A_BFGBallSplodeZap(){\n", "\tvoid A_BFGBallSplodeZap(){\n\t\tif(!target)return; //Squad Tactics: shooter gone\n"),
+]
+
+# Tough marines (SquadTough() true via SquadQuickReact on every gun marine + chainsaw.zs): health 2x and painchance
+# halved in each class's defaults; here: half the stun per hit, stun wears off 2x faster, stunned = 85% speed
+# (HD: 40%, random lurches), lasting injury strength rolled per injury (worst kept): never slower than 13-8 of 16 speed, aim shake 2-6 at most (HD 0.1 speed, 10),
+# pain = cry and fire straight back (no sidestep/flee). Pain cries while stunned stay HD's.
+TOUGH_DAMAGE = [
+    ("\tvirtual void deathdrop(){}\n", "\tvirtual void deathdrop(){}\n\tvirtual bool SquadTough(){return false;}\n"),
+    ("stunned+=(damage<<(inpain?3:2));", "stunned+=(damage<<(inpain?3:2))>>(SquadTough()?1:0);"),
+    ("stunned+=(damage>>(inpain?2:3));", "stunned+=(damage>>((inpain?2:3)+(SquadTough()?1:0)));"),
+    ("stunned-=max(1,(spawnhealth()>>7));", "stunned-=max(SquadTough()?2:1,(spawnhealth()>>7));"),
+    ("speed=frandom(0,default.speed*3.);", "speed=SquadTough()?default.speed*0.85:frandom(0,default.speed*3.);"),
+    ("}else speed=default.speed*0.4;", "}else speed=default.speed*(SquadTough()?0.85:0.4);"),
+]
+TOUGH_OPERATOR = [
+    # injury strength rolled per injury (worst kept): slowest 13 down to 8 of 16 speed, aim shake cap 2 to 6
+    ('lastinginjury+=max((mod=="bashing"?0:1),(damage>>5));',
+     'lastinginjury+=max((mod=="bashing"?0:1),(damage>>5));\n\t\t\tsquadinj=max(squadinj,frandom(0,1));'),
+    ("speed=max(0.1,16-lastinginjury*frandom(0.5,1.));", "speed=max(SquadTough()?13.-5*squadinj:0.1,16-lastinginjury*frandom(0.5,1.));"),
+    ("double lic=min(lastinginjury,10);", "double lic=min(lastinginjury,SquadTough()?2+4*squadinj:10);"),
+    ('\t\t#### G 3 A_HDMPain();\n\t\t#### G 0 A_Jump(100,"see");\n',
+     '\t\t#### G 3 A_HDMPain();\n\t\t#### G 0 A_JumpIf(SquadTough(),"squadpainfire");\n\t\t#### G 0 A_Jump(100,"see");\n'),
+    ("\tdeath.bleedout:\n", "\tsquadpainfire:\n\t\t#### G 0 A_CPosRefire();\n\t\t#### E 0 A_Jump(256,\"missile\");\n\tdeath.bleedout:\n"),
+]
+TOUGH_SHOTGUN = [('if(target&&distance3d(target)<100)setstatelabel("see");',
+                  'if(SquadTough()||(target&&distance3d(target)<100))setstatelabel("see");')]
+
+# Marine rush (quickreact.zs): a bullet that reaches the player's body tells the shooting mob (before armour, so a hit it "saw")
+RUSH_HIT = [("\t\t//determine bullet resistance\n",
+             "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\t//determine bullet resistance\n"),
+            ("\t\t\tbbb.target=source?source:caller;\n",
+             "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
+RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n")]
+# SMG with an underbarrel grenade launcher (smggl.zs, packed as zscript/squad_smggl.zs; pickup art sprites/SGLN*, SGLS* from smgglart.py)
+SMGGL = [("class HDSMGRandom:IdleDummy{", '#include "zscript/squad_smggl.zs"\nclass HDSMGRandom:IdleDummy{'),
+         ('let lll=HDSMG(spawn("HDSMG",pos,ALLOW_REPLACE));', 'let lll=HDSMG(spawn(SquadSMGGL.SquadWorldSMG(),pos,ALLOW_REPLACE)); //Squad Tactics: 1 in 4 world SMGs have the GL')]
+
+# Encumbrance knockback resistance (pushresist.zs, packed as zscript/squad_pushresist.zs): every push on the player scaled by SquadPushResist.Mult
+PUSH_BLAST = [("extend class HDActor{", '#include "zscript/squad_pushresist.zs"\nextend class HDActor{'),
+              ("if(push.length()>0)it.vel+=push;", "if(push.length()>0)it.vel+=push*SquadPushResist.Mult(it);"),
+              # a Revenant missile within sqai_blastbonerm metres of a blast (damage or shrapnel, not plain fire)
+              # that the blast can see goes off next tic, full blast; the search reaches at least that far
+              ("\t\t\timmolateradius\n\t\t);\n",
+               "\t\t\timmolateradius\n\t\t);\n"
+               "\t\tif(sqai_blastboner&&(blastdamage>0||fragradius>0))bigradius=max(bigradius,sqai_blastbonerm*HDCONST_ONEMETRE);\n"),
+              ("\t\t\tif(!tiers)continue;\n",
+               "\t\t\tif(!tiers)continue;\n"
+               "\t\t\tif(sqai_blastboner&&BoneDrone(it)&&(blastdamage>0||fragradius>0)&&dist<=sqai_blastbonerm*HDCONST_ONEMETRE)BoneDrone(it).squadsetoff=true;\n")]
+PUSH_ARMOUR = [("victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage;", "victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage*SquadPushResist.Mult(victim);"),
+               ("hitactor.vel+=vu*0.001*hitheight*mass;", "hitactor.vel+=vu*0.001*hitheight*mass*SquadPushResist.Mult(hitactor);")]
+PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPushResist.Mult(victim);")]
+PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+           "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
+           "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
+           "zscript/wep_rocket.zs": ROCKET,
+           "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP,
+           "zscript/mob.zs": SCAV_MOB, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT,
+           "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR, "zscript/mob_squadghost.zs": GHOST_LOOK,
+           "zscript/mob_ai.zs": NO_SPRINT,
+           **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN if z == "shotgun" else VULC_MARINE if z == "vulc" else [])
+              for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
+
+
+# ---- Enemy ammo reserves (AMMO, applied after PATCHES on the same files) ----
+# Gun enemies get limited spare ammo (pockets); dry with none: walk to fitting ammo within 30 m (takes up to 4 mags,
+# 16 shells or 4 rocket grenades), else every gun dry = scavenge a gun like a raised zombie (empties stay slung, dropped on death).
+# Picked-up ammo not loaded falls out on death. Own ammo kind no longer reloads endlessly for raised scavengers either.
+AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or per pile of loose rounds
+	array<class<HDAmmo> > squadpc;
+	array<int> squadpn;
+	array<bool> squadpp; //picked up from the map: falls out on death unless loaded
+	bool squadinf; //never runs out (BotBot)
+	array<class<HDAmmo> > squadneeds; //ammo it walks out for (its own dry guns)
+	int squadrestil; //after a search found nothing: no new one before this level.time
+	bool squaddried; //scavenging because its own guns went dry (not raised)
+	bool squadhurry; //went dry with the target in view: keeps its nearest ammo/gun pick (even facing away), then fights
+	bool squadfight; //took that ammo: no collecting until it has fired (rounds loaded drop below squadpeak)
+	int squadpeak;
+	static bool SquadIsMag(class<HDAmmo> c){return (class<HDMagAmmo>)(c)!=null;}
+	//pickups stop here: 16 shells, else 4 (mags, rocket grenades)
+	static int SquadMin(class<HDAmmo> c){
+		class<HDAmmo> sh="HDShellAmmo";
+		return c==sh?16:4;
+	}
+	static class<HDAmmo> SquadAmmoClass(int type){
+		if(type==SHG_PISTOL)return "HD9mMag15";
+		if(type==SHG_SMG)return "HD9mMag30";
+		if(type==SHG_ZM66||type==SHG_VULC)return "HD4mMag";
+		return "HDShellAmmo";
+	}
+	//mags of that class, or loose rounds
+	int SquadHas(class<HDAmmo> c){
+		if(squadinf)return 999;
+		bool mag=SquadIsMag(c);
+		int n=0;
+		for(int i=0;i<squadpc.size();i++)if(squadpc[i]==c)n+=mag?1:squadpn[i];
+		return n;
+	}
+	int SquadBestMag(class<HDAmmo> c){
+		if(squadinf)return 999;
+		int n=0;
+		for(int i=0;i<squadpc.size();i++)if(squadpc[i]==c)n=max(n,squadpn[i]);
+		return n;
+	}
+	void SquadPocket(class<HDAmmo> c,int n,bool picked=false){
+		if(n<1)return;
+		squadpc.push(c);
+		squadpn.push(n);
+		squadpp.push(picked);
+	}
+	void SquadStockMags(class<HDAmmo> c,int mags,int rounds){
+		for(int i=0;i<mags;i++)SquadPocket(c,rounds);
+	}
+	void SquadUnpocket(int i){
+		squadpc.delete(i);
+		squadpn.delete(i);
+		squadpp.delete(i);
+	}
+	//fullest mag of that class: its rounds, -1 if none
+	int SquadTakeMag(class<HDAmmo> c,int full){
+		if(squadinf)return full;
+		int b=-1;
+		for(int i=0;i<squadpc.size();i++)if(squadpc[i]==c&&(b<0||squadpn[i]>squadpn[b]))b=i;
+		if(b<0)return -1;
+		int n=squadpn[b];
+		SquadUnpocket(b);
+		return n;
+	}
+	//up to n loose rounds
+	int SquadTakeRounds(class<HDAmmo> c,int n){
+		if(squadinf)return n;
+		int got=0;
+		for(int i=squadpc.size()-1;i>=0&&got<n;i--){
+			if(squadpc[i]!=c)continue;
+			int t=min(n-got,squadpn[i]);
+			got+=t;
+			squadpn[i]-=t;
+			if(squadpn[i]<1)SquadUnpocket(i);
+		}
+		return got;
+	}
+	//picked-up ammo still in the pockets falls out on death
+	void SquadDropPicked(){
+		for(int i=squadpc.size()-1;i>=0;i--){
+			if(!squadpp[i])continue;
+			if(SquadIsMag(squadpc[i]))HDMagAmmo.SpawnMag(self,squadpc[i],squadpn[i]);
+			else{
+				let s=Inventory(DropNewItem(squadpc[i]));
+				if(s)s.amount=squadpn[i];
+			}
+			SquadUnpocket(i);
+		}
+	}
+	void A_SquadStartResupply(){
+		squadgoal=null;
+		squadlook=0;
+		setstatelabel("squadresupply");
+	}
+	//native reload with nothing for it in the pockets: walk out for fitting ammo
+	void A_SquadReserve(class<HDAmmo> c){
+		if(SquadHas(c))return;
+		squadneeds.clear();
+		squadneeds.push(c);
+		A_SquadStartResupply();
+	}
+	//rounds it can still fire (HDOperator's SquadAllDry also counts its pockets)
+	int SquadLoaded(){
+		let sg=ZombieShotgunner(self);
+		if(sg)return sg.gunloaded;
+		let st=ZombieStormtrooper(self);
+		if(st)return max(st.mag,0);
+		let hb=UndeadHomeboy(self);
+		if(hb)return max(hb.thismag,0)+(hb.chamber==2?1:0);
+		let vz=VulcanetteZombie(self);
+		if(vz)return max(vz.thismag,0)+vz.mags;
+		let ss=HoopBubble(self);
+		if(ss)return max(ss.gunloaded-1,0); //reloads below 2
+		let op=HDOperator(self);
+		if(op)return max(op.gunloaded,0)+max(op.pistolloaded,0);
+		return 0;
+	}
+	//one-gun enemies: dry = nothing in the gun and none of what it searches for in the pockets
+	virtual bool SquadAllDry(){
+		if(SquadLoaded()>0)return false;
+		for(int i=0;i<squadneeds.size();i++)if(SquadHas(squadneeds[i]))return false;
+		return true;
+	}
+	//every gun dry, no fitting ammo within 30 m: the empties stay slung (dropped on death), it scavenges like a raised zombie
+	void SquadScavenge(){
+		squadraised=true;
+		squaddried=true;
+		squadhurry=false;
+		squadneeds.clear();
+		squadgoal=null;
+		squadlook=0;
+		squadskip.clear();
+		if((bhashelmet&&self is "ZombieShotgunner")||self is "VulcanetteZombie"||self is "ShotgunMarine"||self is "ChainsawMarine")SquadDrawGun(); //fists until it has a gun
+		setstatelabel("squadsee");
+	}
+	//walks to fitting ammo within 30 m (squadneeds, via SquadFindGoal), item after item up to the cap;
+	//none (left): every gun dry = scavenge, else back to its gun (no new search for 5 s)
+	void A_SquadResupply(){
+		if(SquadDryReact())return; //marine reactions (quickreact.zs)
+		if(GetAge()<1)return; //woken on its spawn tic (boss cube spawns): HD loads the gun and the pockets are stocked on its first tic, judge 4 tics later
+		if(!target)A_HDLook(LOF_NOJUMP);
+		bool alldry=SquadAllDry();
+		if(alldry&&SquadTargetInView())squadhurry=true;
+		if(!alldry&&SquadTargetInView()){ //something to shoot with and the target in view: fight, back to collecting once it's out of view (Tick)
+			setstatelabel("see");
+			return;
+		}
+		if(squadgoal&&!SquadIsAmmo(squadgoal)){
+			squadgoal=null;
+			squadlook=0;
+		}
+		if(--squadlook<1){
+			squadlook=18; //called every 4 tics: rescan every 2 s
+			let ng=SquadFindGoal();
+			if(ng!=squadgoal){
+				squadgoal=ng;
+				squadstuck=0;
+				squadbest=ng?distance2d(ng):0.;
+			}
+			if(!squadgoal){
+				squadneeds.clear();
+				if(alldry)SquadScavenge();
+				else{
+					squadrestil=level.time+5*TICRATE;
+					setstatelabel("see");
+				}
+				return;
+			}
+		}
+		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (quickreact.zs)
+		if(alldry&&target&&target.health>0&&distance3d(target)<5*HDCONST_ONEMETRE){
+			A_HDChase("melee",null);
+			return;
+		}
+		if(!squadgoal)return;
+		if(
+			distance2d(squadgoal)<radius+squadgoal.radius+8
+			&&abs(squadgoal.pos.z-pos.z)<height*0.5
+		){
+			setstatelabel("squadtake");
+			return;
+		}
+		SquadWalk(squadgoal);
+	}
+"""
+AMMO_MOB = [
+    ("\tstatic int SquadGunType(actor w){\n", AMMO_FIELDS + "\tstatic int SquadGunType(actor w){\n"),
+    ("\t\treturn squadgun&&squadkind!=squadorig&&squadmag<1&&squadspare.size()<1;\n",
+     "\t\treturn squadgun&&squadmag<1&&SquadHas(squadammo)<1;\n"),
+    ("\t\treturn SquadAmmoKind(type)==squadorig||SquadRounds(w,type)>0;\n",
+     "\t\treturn SquadRounds(w,type)>0||SquadHas(SquadAmmoClass(type))>0;\n"),
+    # held gun's ammo, or (native) the ammo of its own dry guns; never past the pickup cap
+    ("\t\tif(!squadgun||mo.getclass()!=squadammo||Inventory(mo).owner)return false;\n",
+     "\t\tclass<HDAmmo> c=(class<HDAmmo>)(mo.getclass());\n"
+     "\t\tif(\n\t\t\t!c\n\t\t\t||!(squadgun?c==squadammo:(!squadraised&&squadneeds.find(c)<squadneeds.size()))\n"
+     "\t\t\t||Inventory(mo).owner\n\t\t\t||SquadHas(c)>=SquadMin(c)\n\t\t)return false;\n"),
+    # a living enemy out for ammo never takes guns (that comes after SquadScavenge)
+    ("\t\tif((!squadgun||dry)&&SquadCanFetch(squadknocked,range))return squadknocked;\n",
+     "\t\tif(squadraised&&(!squadgun||dry)&&SquadCanFetch(squadknocked,range))return squadknocked;\n"),
+    ("\t\t\tif(SquadCanFetch(squadlost,range))return squadlost;\n\t\t}else if(!dry&&(squadkind==squadorig||SquadTargetInView()))return null;\n",
+     "\t\t\tif(squadraised&&SquadCanFetch(squadlost,range))return squadlost;\n\t\t}else if(!dry&&SquadTargetInView())return null;\n"),
+    ("\t\t\t}else if((!squadgun||dry)&&dd<range&&SquadWantsGun(HDWeapon(mo))&&seen){\n",
+     "\t\t\t}else if((squadraised||hurry)&&(!squadgun||dry)&&dd<range&&SquadWantsGun(HDWeapon(mo))&&seen){\n"),
+    # went dry with the target in view: nearest ammo or usable gun, whichever is closer, then shoot back.
+    # Any dry scavenger: its best usable gun beats ammo that's farther away
+    ("\t\tbool dry=SquadDry();\n",
+     "\t\tbool dry=SquadDry();\n\t\tbool hurry=(SquadTargetInView()||squadhurry)&&(squadraised?squaddried&&(!squadgun||dry):SquadAllDry());\n"),
+    ("\t\t\t\tdouble sc=SquadRank(SquadGunType(mo))*range+(mo==squadgoal?0.:dd);\n",
+     "\t\t\t\tdouble sc=(hurry?0.:SquadRank(SquadGunType(mo))*range)+(mo==squadgoal?0.:dd);\n"),
+    ("\t\treturn ammo?ammo:gun;\n", "\t\tif((hurry||dry)&&gun&&ammo&&distance3d(gun)<ammod)return gun;\n\t\treturn ammo?ammo:gun;\n"),
+    # a living enemy that takes a gun fights with it from then on (its empties stay slung)
+    ("\t\t\tw.destroy();\n\t\t\tSquadDrawGun();\n", "\t\t\tw.destroy();\n\t\t\tif(!squadraised)SquadScavenge();\n\t\t\tSquadDrawGun();\n"),
+    ("\t\t\t//a foreign Vulcanette's other four mags are its only reloads\n\t\t\tif(squadtype==SHG_VULC&&squadkind!=squadorig){\n"
+     "\t\t\t\tfor(int i=VULCS_MAG2;i<=VULCS_MAG5;i++){\n\t\t\t\t\tif(squadws[i]>0)squadspare.push(SquadMag426(squadws[i]));\n",
+     "\t\t\t//a picked-up Vulcanette's other four mags go to the pockets (they fall out on death unless loaded)\n\t\t\tif(squadtype==SHG_VULC){\n"
+     "\t\t\t\tfor(int i=VULCS_MAG2;i<=VULCS_MAG5;i++){\n\t\t\t\t\tif(squadws[i]>0)SquadPocket(\"HD4mMag\",SquadMag426(squadws[i]),true);\n"),
+    ("""		let mm=HDMagAmmo(inv);
+		if(mm){
+			mm.SyncAmount();
+			for(int i=mm.mags.size()-1;i>=0;i--){
+				if(mm.mags[i]<1)continue; //empties stay on the floor
+				squadspare.push(min(mm.mags[i],squadcap));
+				mm.mags.delete(i);
+			}
+			mm.amount=mm.mags.size();
+			if(mm.amount<1)mm.destroy();
+		}else{
+			squadspare.push(inv.amount);
+			inv.destroy();
+		}
+""", """		class<HDAmmo> c=(class<HDAmmo>)(inv.getclass());
+		let mm=HDMagAmmo(inv);
+		if(mm){
+			mm.SyncAmount();
+			for(int i=mm.mags.size()-1;i>=0&&SquadHas(c)<SquadMin(c);i--){ //only up to the pickup cap
+				if(mm.mags[i]<1)continue; //empties stay on the floor
+				SquadPocket(c,mm is "HD4mMag"?SquadMag426(mm.mags[i]):mm.mags[i],true);
+				mm.mags.delete(i);
+			}
+			mm.amount=mm.mags.size();
+			if(mm.amount<1)mm.destroy();
+		}else{
+			int n=min(inv.amount,SquadMin(c)-SquadHas(c));
+			SquadPocket(c,n,true);
+			inv.amount-=n;
+			if(inv.amount<1)inv.destroy();
+		}
+"""),
+    ("""		if(squadkind==squadorig)squadmag=squadcap; //own ammo type: endless pockets, like vanilla
+		else if(slot>=0){
+			squadmag=squadspare[0];
+			squadspare.delete(0);
+		}else{
+			while(squadmag<squadcap&&squadspare.size()>0){
+				squadmag++;
+				squadspare[0]--;
+				if(squadspare[0]<1)squadspare.delete(0);
+			}
+		}
+""", "\t\tif(slot>=0)squadmag=max(SquadTakeMag(squadammo,squadcap),0); //out of the pockets, any ammo kind\n"
+     "\t\telse squadmag+=SquadTakeRounds(squadammo,squadcap-squadmag);\n"),
+    ("\toverride void SquadDeathDrop(){SquadDropGun();}\n",
+     "\toverride void SquadDeathDrop(){\n\t\tSquadDropGun();\n\t\tSquadDropPicked();\n\t}\n"),
+    ("\t\t\t\t&&(!squadgun||SquadDry()||squadkind!=squadorig)\n", ""),  # idle: any gun collects ammo up to the cap
+    ("\t\t#### A 0 A_JumpIf(squadkind!=squadorig&&squadspare.size()<1,\"squaddry\");\n",
+     "\t\t#### A 0 A_JumpIf(SquadHas(squadammo)<1,\"squaddry\");\n"),
+    ("\t\t#### E 6 A_SquadTake();\n\t\t---- A 0 setstatelabel(\"squadsee\");\n",
+     "\t\t#### E 6 A_SquadTake();\n\t\t---- A 0{bool h=squadhurry;squadhurry=false;if(squadraised)setstatelabel(\"squadsee\");else if(h){squadfight=true;squadpeak=0;setstatelabel(\"see\");}else A_SquadStartResupply();} //living: under fire shoots back first, else more up to the cap\n"),
+    ("\tsquadsprites:", "\tsquadresupply:\n\t\t#### ABCD 4 A_SquadResupply();\n\t\tloop;\n\tsquadsprites:"),
+    # went dry, still short of the pickup cap: back to collecting whenever it's chasing with the target out of view
+    ("\t\tif(!squadraised)return;\n\t\t//idle (no target)",
+     "\t\tif(squadfight){ //after a dry grab under fire: shoots back before collecting more, unless it loses sight of the target\n"
+     "\t\t\tint l=SquadLoaded();\n\t\t\tif(l<squadpeak||!target||target.health<1||!checksight(target))squadfight=false;\n\t\t\telse squadpeak=l;\n\t\t}\n"
+     "\t\tif(\n\t\t\t!squadraised\n\t\t\t&&!squadfight\n\t\t\t&&squadneeds.size()\n\t\t\t&&level.time>=squadrestil\n"
+     "\t\t\t&&(instatesequence(curstate,resolvestate(\"see\"))||instatesequence(curstate,resolvestate(\"spawn\"))) //chasing or idle\n\t\t\t&&!SquadTargetInView()\n"
+     "\t\t)A_SquadStartResupply(); //Squad Tactics\n\t\tif(!squadraised)return;\n\t\t//idle (no target)"),
+]
+AMMO_PIST = [
+    ("\t\tthismag=random(1,15);\n\t\tchamber=2;\n",
+     "\t\tthismag=random(1,15);\n\t\tchamber=2;\n\t\tSquadStockMags(\"HD9mMag15\",random(4,7),15); //Squad Tactics\n"),
+    ("\t\tthismag=15;\n", "\t\tthismag=max(SquadTakeMag(\"HD9mMag15\",15),0); //Squad Tactics: out of the pockets\n"),
+    ("\treload:\n\t\t#### ABCD 4 A_HDChase(\"melee\",null,CHF_FLEE);\n",
+     "\treload:\n\t\t#### A 0 A_SquadReserve(\"HD9mMag15\"); //Squad Tactics\n\t\t#### ABCD 4 A_HDChase(\"melee\",null,CHF_FLEE);\n"),
+]
+AMMO_RIFLE = [
+    ("\t\t\tmag=random(1,30);\n", "\t\t\tmag=random(1,30);\n"
+     "\t\t\tSquadStockMags(\"HD9mMag30\",random(4,7),30); //Squad Tactics\n\t\t\tSquadPocket(\"HDFragGrenadeAmmo\",random(1,3));\n"),
+    ("\t\t\tmag=random(1,50);\n", "\t\t\tmag=random(1,50);\n\t\t\tSquadStockMags(\"HD4mMag\",random(4,7),50); //Squad Tactics\n"),
+    ("\t\t\t\t&&dt<1000\n\t\t\t)setstatelabel(\"frag\");\n",
+     "\t\t\t\t&&dt<1000\n\t\t\t\t&&SquadTakeRounds(\"HDFragGrenadeAmmo\",1)>0 //Squad Tactics: 1-3 grenades, never searched for\n"
+     "\t\t\t)setstatelabel(\"frag\");\n"),
+    ("\treload:\n\t\t---- A 0 A_JumpIf(mag<0,\"unloadedreload\");\n",
+     "\treload:\n\t\t---- A 0{if(firemode==-2)A_SquadReserve(\"HD9mMag30\");else A_SquadReserve(\"HD4mMag\");} //Squad Tactics\n"
+     "\t\t---- A 0 A_JumpIf(mag<0,\"unloadedreload\");\n"),
+    ("\t\t\tif(firemode==-2)mag=30;else mag=50;\n",
+     "\t\t\tif(firemode==-2)mag=max(SquadTakeMag(\"HD9mMag30\",30),0);else mag=max(SquadTakeMag(\"HD4mMag\",50),0); //Squad Tactics\n"),
+]
+AMMO_SHOTGUN = [
+    ("\t\t\tHDMagAmmo.SpawnMag(self,\"HD4mMag\",gunloaded);\n",
+     "\t\t\tif(gunloaded>0)SquadPocket(\"HD4mMag\",gunloaded); //Squad Tactics: part-used mag (tactical reload) goes in a pocket\n\t\t\telse HDMagAmmo.SpawnMag(self,\"HD4mMag\",gunloaded);\n"),
+    ("\t\tsemi=randompick(0,0,1);\n\t}\n", "\t\tsemi=randompick(0,0,1);\n"
+     "\t\tif(wep<0)SquadStockMags(\"HD4mMag\",random(4,7),50); //Squad Tactics\n\t\telse SquadPocket(\"HDShellAmmo\",random(16,28));\n\t}\n"),
+    ("\treload:\n\t\t#### A 0{\n\t\t\tif(wep==-1)setstatelabel(\"reloadzm66\");\n",
+     "\treload:\n\t\t#### A 0{if(wep<0)A_SquadReserve(\"HD4mMag\");else A_SquadReserve(\"HDShellAmmo\");} //Squad Tactics\n"
+     "\t\t#### A 0{\n\t\t\tif(wep==-1)setstatelabel(\"reloadzm66\");\n"),
+    ("\t\t\tA_StartSound(\"weapons/rifleclick2\");\n\t\t\tgunloaded=50;\n",
+     "\t\t\tA_StartSound(\"weapons/rifleclick2\");\n\t\t\tgunloaded=max(SquadTakeMag(\"HD4mMag\",50),0); //Squad Tactics\n"),
+    ("\t\t\tA_StartSound(\"weapons/sshotc\",8);\n\t\t\tgunloaded=2;\n",
+     "\t\t\tA_StartSound(\"weapons/sshotc\",8);\n\t\t\tgunloaded=SquadTakeRounds(\"HDShellAmmo\",2); //Squad Tactics\n"),
+] + [(f"\t\t#### {f} 0{{\n\t\t\tgunloaded++;\n",
+      f"\t\t#### {f} 0{{\n\t\t\tif(SquadTakeRounds(\"HDShellAmmo\",1)<1){{setstatelabel(\"reloadsgend\");return;}} //Squad Tactics\n\t\t\tgunloaded++;\n")
+     for f in "BCD"]
+AMMO_VULC = [
+    ("\t\tmags=4;\n\t\tthismag=50;\n", "\t\tmags=4;\n\t\tthismag=50;\n\t\tSquadStockMags(\"HD4mMag\",(self is \"VulcanetteMarine\")?4:random(4,8),50); //Squad Tactics: Vulcanette marine 4 spare mags\n"),
+    ("\treload:\n\t\tCPOS A 0 A_JumpIf(!target||!checksight(target),\"loadamag\");\n",
+     "\treload:\n\t\tCPOS A 0 A_SquadReserve(\"HD4mMag\"); //Squad Tactics\n\t\tCPOS A 0 A_JumpIf(!target||!checksight(target),\"loadamag\");\n"),
+    ("\t\t\tif(thismag<0)thismag=50;\n\t\t\telse if(mags<4)mags++;\n",
+     "\t\t\tif(!SquadHas(\"HD4mMag\")){ //Squad Tactics: pockets empty\n\t\t\t\tsetstatelabel(\"see\");\n\t\t\t\treturn;\n\t\t\t}\n"
+     "\t\t\tif(thismag<0)thismag=SquadTakeMag(\"HD4mMag\",50);\n\t\t\telse if(mags<4){\n"
+     "\t\t\t\tSquadTakeMag(\"HD4mMag\",50); //shortcut: the gun counts its spare mags as full, so a part-used pocket mag loads as 50\n"
+     "\t\t\t\tmags++;\n\t\t\t}\n"),
+]
+AMMO_NAZI = [
+    ("\t\tgunloaded=31;\n\t\tgivearmour(1.);\n", "\t\tgunloaded=31;\n\t\tgivearmour(1.);\n\t\tSquadStockMags(\"HD9mMag30\",random(4,7),30); //Squad Tactics\n"),
+    ("\treload:\n\t\tSSWV A 3 A_HDChase(\"melee\",null,CHF_FLEE);\n",
+     "\treload:\n\t\tSSWV A 0 A_SquadReserve(\"HD9mMag30\"); //Squad Tactics\n\t\tSSWV A 3 A_HDChase(\"melee\",null,CHF_FLEE);\n"),
+    ("\t\t\tgunloaded+=30;\n", "\t\t\tgunloaded+=max(SquadTakeMag(\"HD9mMag30\",30),0); //Squad Tactics\n"),
+    # HD drops the SS's SMG with random rounds: a dry SS would hand out a loaded gun
+    ("\t\t\t\twp.weaponstatus[SMGS_MAG]=random(0,30);\n\t\t\t\twp.weaponstatus[SMGS_CHAMBER]=2;\n",
+     "\t\t\t\twp.weaponstatus[SMGS_MAG]=max(gunloaded-1,0); //Squad Tactics: the rounds it really has\n"
+     "\t\t\t\twp.weaponstatus[SMGS_CHAMBER]=gunloaded>0?2:0;\n"),
+]
+AMMO_OPERATOR = [
+    ("\t\t\t\t\twep==HDMW_SMG\n\t\t\t\t\t&&gunloaded>0\n",
+     "\t\t\t\t\t(wep==HDMW_SMG||(wep==HDMW_ZM66&&!jammed)) //Squad Tactics: a part-used ZM66 mag (tactical reload) is pocketed too\n\t\t\t\t\t&&gunloaded>0\n"),
+    ("\t\tgunloaded=gunmax;\n\n", "\t\tgunloaded=gunmax;\n\t\tSquadStockOperator(); //Squad Tactics\n\n"),
+    ("\tbool ReloadNow(double dist){\n", "\tbool ReloadNowHD(double dist){ //Squad Tactics: ours in operator.zs\n"),
+    ("\tbool LeaveToReload(double dist){\n", "\tbool LeaveToReloadHD(double dist){\n"),
+    ("\t\t//reload if possible\n", "\t\tif(SquadResupply(meleestate!=NULL))return; //Squad Tactics\n\t\t//reload if possible\n"),
+    # reload state: only what the pockets hold; the pistol first when the main gun can't be reloaded
+    ("\t\t\t\tpistolloaded<15\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n",
+     "\t\t\t\tpistolloaded<15\n\t\t\t\t&&SquadBestMag(\"HD9mMag15\")>pistolloaded //Squad Tactics\n"
+     "\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n\t\t\t\t\t||!SquadCanMain()\n"),
+    ("\t\t\t\tif(gunloaded<1)setstatelabel(\"reloadmag\");\n\t\t\t\telse if(!glloaded)setstatelabel(\"reloadgl\");\n",
+     "\t\t\t\tif(SquadCanMain())setstatelabel(\"reloadmag\");\n\t\t\t\telse if(SquadCanGL())setstatelabel(\"reloadgl\");\n"),
+    ("\t\t\t\tif(gunloaded<gunmax)setstatelabel(\"reloadsg\");\n\t\t\t\telse if(!glloaded)setstatelabel(\"reloadgl\");\n",
+     "\t\t\t\tif(SquadCanMain())setstatelabel(\"reloadsg\");\n\t\t\t\telse if(SquadCanGL())setstatelabel(\"reloadgl\");\n"),
+    ("\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"reloadrl\");\n", "\t\t\telse if(wep==HDMW_ROCKET&&SquadCanMain())setstatelabel(\"reloadrl\");\n"
+     "\t\t\telse if(wep==HDMW_THUNDER&&SquadCanMain())setstatelabel(\"reloadthunder\"); //Squad Tactics\n"),
+    # reloadsgloop also serves the rocket launcher (HD's reloadrl jumps into it): main gun's ammo
+    ("\t\t\tif(gunloaded<gunmax){\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/sshotl\",8);\n",
+     "\t\t\tif(gunloaded<gunmax&&SquadTakeRounds(SquadMainAmmo(),1)>0){ //Squad Tactics\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/sshotl\",8);\n"),
+    ("\t\t\tgunloaded>=gunmax\n\t\t\t||(\n\t\t\t\tgunloaded>0\n\t\t\t\t&&CheckTargetInSight()\n",
+     "\t\t\tgunloaded>=gunmax\n\t\t\t||SquadHas(SquadMainAmmo())<1\n\t\t\t||(\n\t\t\t\tgunloaded>0\n\t\t\t\t&&CheckTargetInSight()\n"),
+    ("\t\t\tif(gunloaded<gunmax){\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/rockreload\"",
+     "\t\t\tif(gunloaded<gunmax&&SquadTakeRounds(\"HDRocketAmmo\",1)>0){ //Squad Tactics\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/rockreload\""),
+    ("\t\t#### A 0 A_JumpIf(gunloaded<gunmax,\"reloadsgloop\");\n",
+     "\t\t#### A 0 A_JumpIf(gunloaded<gunmax&&SquadHas(\"HDRocketAmmo\")>0,\"reloadsgloop\");\n"),
+    ("\t\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n\t\t\t\treturn;\n",
+     "\t\t\t\tif(wep<0)SquadPocket(\"HD9mMag15\",pistolloaded); //Squad Tactics: the part-used mag goes back in the pockets\n"
+     "\t\t\t\telse SquadPocket(SquadMainAmmo(),gunloaded);\n\t\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n\t\t\t\treturn;\n"),
+    ("\t\t\tif(wep<0)pistolloaded=15;\n\t\t\telse gunloaded=gunmax;\n",
+     "\t\t\tif(wep<0)pistolloaded=max(SquadTakeMag(\"HD9mMag15\",15),0); //Squad Tactics: fullest pocket mag\n"
+     "\t\t\telse gunloaded=max(SquadTakeMag(SquadMainAmmo(),gunmax),0);\n"),
+    ("\t\t\tglloaded=1;\n", "\t\t\tglloaded=SquadTakeRounds(\"HDRocketAmmo\",1)>0; //Squad Tactics\n"),
+]
+AMMO = {"zscript/mob.zs": AMMO_MOB, "zscript/mob_zompist.zs": AMMO_PIST, "zscript/mob_zomrifle.zs": AMMO_RIFLE,
+        "zscript/mob_zomshotgun.zs": AMMO_SHOTGUN, "zscript/mob_zomvulc.zs": AMMO_VULC, "zscript/mob_zomnazi.zs": AMMO_NAZI,
+        "zscript/mob_operator.zs": AMMO_OPERATOR}
+
+# ---- Natural spawns (SPAWNS, applied last): no Undead Operators or ZM66 Burst Guys from map monsters ----
+# Without HDCoreLib HD's RandomSpawners pick the monster. With it, its tables still list both: SquadMarineCapHandler (bfgmarine.zs) swaps
+# those picks for HD's patched spawner, and Plutonia's DECORATE chaingunner replacer for a copy without them (PLUTO_CHAIN must still match HD's file).
+SPAWNS = {
+    "zscript/mob_zomvulc.zs": [('\t\tdropitem "UndeadRifleman",256,2;\n', "")],
+    "zscript/mob_zomshotgun.zs": [('\t\tdropitem "UndeadJackbootman",256,60;\n', ""),
+                                  # stealth shotgun guys: plain ZombieShotgunner rolled the ZM66 1 in 4
+                                  ("if(!accuracy){wep=random(0,1)-random(0,1);", "if(!accuracy){wep=!random(0,2); //Squad Tactics: no ZM66")],
+}
+PLUTO_CHAIN = ('actor plutochaingunner:randomspawner replaces chaingunguy{\n\tdropitem "vulcanettezombie",256,2\n'
+               '\tdropitem "undeadjackbootman",256,2\n\tdropitem "zombiestormtrooper",256,2\n\tdropitem "undeadrifleman",256,1\n'
+               '\tdropitem "enemyherp",256,1\n\tdropitem "enemyderp",256,1\n}')
+
+
+BROKEN = []  # every patch that no longer fits HD, listed together at the end of the build
+
+
+def patched(hd, root, path, reps):
+    src = hd.read(root + path).decode("utf8").replace("\r\n", "\n")
+    for old, new in reps:
+        n = src.count(old)
+        if n != 1:
+            BROKEN.append(f"{path}: patch matches {n} times, HD changed here:\n{old[:200]}")
+            continue
+        src = src.replace(old, new)
+    return src
+
+
+# In-game marine AI menu (HD options > Squad Tactics AI, below HD's add-on menu). One row = one server cvar the .zs code reads
+# by name (SquadAI in quickreact.zs: chances "x in 10", times in seconds). Row: (cvar, default, min, max, step, label)
+# or (cvar, True/False, label); a plain string = a heading. Optional last item on a slider row = a subtitle line under it. Python int default = int cvar, float = float cvar.
+AI_MENU = [
+    ("First sight", [
+        ("sqai_react0", 0.9, 0, 3, 0.05, "Reaction time, shortest (seconds)"),
+        ("sqai_react1", 1.1, 0, 3, 0.05, "Reaction time, longest (seconds)"),
+        ("sqai_heavyaim", 11/35, 0, 2, 0.05, "Extra aim time, Vulcanette + Rocket marines (s)"),
+        ("sqai_qrnormal", 2.5, 0, 10, 0.5, "Chance to skip the quick first shot (in 10)"),
+    ]),
+    ("Ambush on hearing you", [
+        ("sqai_holddark", 1.0, 0, 10, 0.1, "Chance to hold still, dark room (in 10)"),
+        ("sqai_holdlit", 0.4, 0, 10, 0.1, "Chance to hold still, lit room (in 10)"),
+        ("sqai_holddarklight", 144, 0, 256, 8, "A room is dark below light level"),
+        ("sqai_holdreact0", 0.5, 0, 3, 0.05, "Shoots when it sees you after, shortest (s)"),
+        ("sqai_holdreact1", 0.7, 0, 3, 0.05, "Shoots when it sees you after, longest (s)"),
+        "You close",
+        ("sqai_holdneard", 25.0, 0, 100, 1, "Close means within (metres)"),
+        ("sqai_holdnear0", 15.0, 0, 300, 5, "Holds for, shortest (s)"),
+        ("sqai_holdnear1", 40.0, 0, 300, 5, "Holds for, longest (s)"),
+        "You further",
+        ("sqai_holdmidd", 55.0, 0, 200, 1, "Further means within (metres)"),
+        ("sqai_holdmid0", 40.0, 0, 300, 5, "Holds for, shortest (s)"),
+        ("sqai_holdmid1", 100.0, 0, 300, 5, "Holds for, longest (s)"),
+        "You far away",
+        ("sqai_holdfar0", 50.0, 0, 300, 5, "Holds for, shortest (s)"),
+        ("sqai_holdfar1", 140.0, 0, 300, 5, "Holds for, longest (s)"),
+    ]),
+    ("Rushing you", [
+        ("sqai_rushchance", 5.0, 0, 10, 0.5, "Chance to rush after a hit on you (in 10)"),
+        ("sqai_rushwindow", 3.0, 0, 10, 0.5, "If you break line of sight within (s)"),
+        ("sqai_rushtime0", 10.0, 0, 60, 1, "Rush lasts, shortest (s)"),
+        ("sqai_rushtime1", 18.0, 0, 60, 1, "Rush lasts, longest (s)"),
+        ("sqai_rushspeed", 1.7, 0.5, 3, 0.1, "Rush speed (times walking speed)"),
+        ("sqai_rushnocover", 5.0, 0, 30, 0.5, "No taking cover after a rush for (s)"),
+        ("sqai_boomdelay0", 2.0, 0, 10, 0.5, "After an explosive hit: fires another after, shortest (s)"),
+        ("sqai_boomdelay1", 3.0, 0, 10, 0.5, "After an explosive hit: fires another after, longest (s)"),
+        "Second Flesh",
+        ("sqai_fleshhear", 15.0, 0, 50, 1, "Hears you use it within (metres)"),
+        ("sqai_fleshchance", 5.0, 0, 10, 0.5, "Chance to rush you then (in 10)"),
+    ]),
+    ("Teamwork", [
+        ("sqai_tellrange", 30.0, 0, 100, 1, "Tells teammates where you are within (m), 0 = off"),
+        ("sqai_tellhops", 2, 0, 10, 1, "Passed on, steps (0 = off)",
+         "1 = only teammates near the shooter, 2 = they pass it on too"),
+        ("sqai_tellmax", 4, 0, 20, 1, "Teammates told per shout, most"),
+        ("sqai_tellcd", 1.0, 0, 10, 0.5, "Shouts again after (s)"),
+        ("sqai_cfrange", 20.0, 0, 100, 1, "Covering fire for a reloading/healing teammate within (m), 0 = off"),
+        ("sqai_cfgap0", 0.5, 0, 10, 0.5, "Covering fire, bursts every, shortest (s)"),
+        ("sqai_cfgap1", 1.5, 0, 10, 0.5, "Covering fire, bursts every, longest (s)"),
+        ("sqai_helprange", 15.0, 0, 100, 1, "Helps a downed teammate up within (m), 0 = off"),
+        ("sqai_helpchance", 10.0, 0, 10, 0.5, "Helps a downed teammate, chance (in 10)"),
+        ("sqai_helpwait", 0.5, 0, 5, 0.1, "Waits beside it before treating (s)"),
+        ("sqai_helpdose", 1.4, 0.1, 10, 0.1, "Second Flesh on the teammate, per wound (s)"),
+        ("sqai_helpstim", True, "Gives the downed teammate one of its own stims"),
+        ("sqai_helpgiveup", 3.0, 0.5, 20, 0.5, "Gives up after not getting closer for (s)"),
+        ("sqai_flankrange", 20.0, 0, 100, 1, "Flanks you with a teammate within (m), 0 = off"),
+        ("sqai_flankchance", 4.0, 0, 10, 0.5, "Flanks, chance per try (in 10)"),
+        ("sqai_flankwait0", 10.0, 1, 120, 1, "Tries to flank again after, shortest (s)"),
+        ("sqai_flankwait1", 20.0, 1, 120, 1, "Tries to flank again after, longest (s)"),
+        ("sqai_flankwalk", 20.0, 2, 60, 1, "Flanking walk, longest (m)"),
+        ("sqai_flankangle", 60.0, 20, 180, 5, "Comes at you this far round from its teammate (degrees)"),
+        ("sqai_sidestep", True, "Steps aside when a teammate blocks its shot"),
+        ("sqai_leash", 4.0, 0, 20, 0.5, "Keeps its spot while it sees you, within (m), 0 = off"),
+        ("sqai_teamgl", 8.0, 0, 20, 0.5, "No grenade/rocket this close to a teammate (m)"),
+        ("sqai_teamfrag", 10.0, 0, 20, 0.5, "No thrown frag this close to a teammate (m)"),
+    ]),
+    ("Dodging your aim", [
+        ("sqai_dodgerange", 40.0, 0, 200, 5, "Notices your aim within (metres), 0 = off"),
+        ("sqai_dodgecone", 6.0, 0, 30, 1, "Your aim is on it within (degrees across, plus its body)"),
+        ("sqai_dodgedelay", 0.5, 0, 3, 0.1, "Notices your aim after (s)"),
+        ("sqai_dodgefirst0", 1.5, 0, 10, 0.25, "Chance to dodge when your aim lands on it, lowest (in 10)", "Each marine rolls once how dodgy it is between lowest and highest"),
+        ("sqai_dodgefirst1", 3.0, 0, 10, 0.25, "Chance to dodge when your aim lands on it, highest (in 10)"),
+        ("sqai_dodgethen0", 0.25, 0, 10, 0.25, "Then chance every half second, lowest (in 10)"),
+        ("sqai_dodgethen1", 0.5, 0, 10, 0.25, "Then chance every half second, highest (in 10)"),
+        ("sqai_dodgerise0", 0.5, 0, 10, 0.25, "Plus this much per second your aim stays on it, lowest (in 10)"),
+        ("sqai_dodgerise1", 1.0, 0, 10, 0.25, "Plus this much per second your aim stays on it, highest (in 10)"),
+        ("sqai_dodgem0", 0.75, 0, 5, 0.25, "Dodge distance, shortest (metres)"),
+        ("sqai_dodgem1", 1.5, 0, 5, 0.25, "Dodge distance, longest (metres)"),
+        ("sqai_dodget0", 0.25, 0, 2, 0.05, "Dodge takes, shortest (s)"),
+        ("sqai_dodget1", 0.35, 0, 2, 0.05, "Dodge takes, longest (s)"),
+        ("sqai_dodgewait0", 2.0, 0, 10, 0.5, "No dodge again for, shortest (s)"),
+        ("sqai_dodgewait1", 3.0, 0, 10, 0.5, "No dodge again for, longest (s)"),
+        "SMG marines",
+        ("sqai_dodgesmgfirst0", 2.0, 0, 10, 0.25, "Chance to dodge when your aim lands on it, lowest (in 10)"),
+        ("sqai_dodgesmgfirst1", 3.5, 0, 10, 0.25, "Chance to dodge when your aim lands on it, highest (in 10)"),
+        ("sqai_dodgesmgthen0", 0.25, 0, 10, 0.25, "Then chance every half second, lowest (in 10)"),
+        ("sqai_dodgesmgthen1", 0.75, 0, 10, 0.25, "Then chance every half second, highest (in 10)"),
+        ("sqai_dodgesmgrise0", 0.5, 0, 10, 0.25, "Plus this much per second your aim stays on it, lowest (in 10)"),
+        ("sqai_dodgesmgrise1", 1.25, 0, 10, 0.25, "Plus this much per second your aim stays on it, highest (in 10)"),
+        ("sqai_dodgesmgm0", 1.0, 0, 5, 0.25, "Dodge distance, shortest (metres)"),
+        ("sqai_dodgesmgm1", 1.75, 0, 5, 0.25, "Dodge distance, longest (metres)"),
+        ("sqai_dodgesmgt0", 0.2, 0, 2, 0.05, "Dodge takes, shortest (s)"),
+        ("sqai_dodgesmgt1", 0.25, 0, 2, 0.05, "Dodge takes, longest (s)"),
+    ]),
+    ("Fighting from cover", [
+        ("sqai_coverrange", 16.0, 0, 40, 1, "Looks for cover within (metres), 0 = off"),
+        ("sqai_coverengaged", 3.0, 0, 20, 0.5, "Only if it saw you in the last (s)"),
+        ("sqai_coverleash", 3.0, 0, 10, 0.5, "Stays within (metres) of its cover"),
+        ("sqai_reloadcover", 10.0, 0, 40, 1, "Runs to cover to reload, within (metres), 0 = off"),
+        ("sqai_tacreload", True, "Swaps a part-used mag for a fuller one when quiet"),
+        ("sqai_tacunseen", 5.0, 0, 60, 1, "Quiet: hasn't seen you for (s)"),
+        ("sqai_tacquiet", 5.0, 0, 60, 1, "Quiet: hasn't fired for (s)"),
+        ("sqai_tacshot", 8.0, 0, 60, 1, "Quiet: you haven't shot at it for (s)"),
+        ("sqai_tacnear", 12.0, 0, 60, 1, "Quiet: you are farther than (metres)"),
+        ("sqai_tacfull", 7.5, 1, 10, 0.5, "Only if its mag is under (tenths full)"),
+        ("sqai_peek0", 1.0, 0, 10, 0.5, "Peeks out after, shortest (s)"),
+        ("sqai_peek1", 3.0, 0, 10, 0.5, "Peeks out after, longest (s)"),
+        ("sqai_peekrange", 3.0, 0, 10, 0.5, "Steps out up to (metres) to peek"),
+        ("sqai_coverforget0", 35.0, 0, 300, 5, "Leaves cover after losing you for, shortest (s)"),
+        ("sqai_coverforget1", 60.0, 0, 300, 5, "Leaves cover after losing you for, longest (s)"),
+    ]),
+    ("Reload times (0 = Hideous Destructor's own speed)", [
+        ("sqai_rlmag0", 2, 0, 10, 0.1, "ZM66 + SMG magazine, shortest (s)"),
+        ("sqai_rlmag1", 3, 0, 10, 0.1, "ZM66 + SMG magazine, longest (s)"),
+        ("sqai_rlpis0", 1, 0, 10, 0.1, "Pistol, shortest (s)"),
+        ("sqai_rlpis1", 1.2, 0, 10, 0.1, "Pistol, longest (s)"),
+        ("sqai_rlgl0", 2, 0, 10, 0.1, "Grenade launcher, shortest (s)"),
+        ("sqai_rlgl1", 3, 0, 10, 0.1, "Grenade launcher, longest (s)"),
+        ("sqai_rlthun0", 2, 0, 10, 0.1, "Thunderbuster battery, shortest (s)"),
+        ("sqai_rlthun1", 3, 0, 10, 0.1, "Thunderbuster battery, longest (s)"),
+        ("sqai_rlrock0", 1.2, 0, 10, 0.1, "Rocket, single-shot launcher, shortest (s)"),
+        ("sqai_rlrock1", 1.4, 0, 10, 0.1, "Rocket, single-shot launcher, longest (s)"),
+        ("sqai_rlrock60", 2.8, 0, 10, 0.1, "Rocket, 6-shot launcher, empty to full, shortest (s)"),
+        ("sqai_rlrock61", 3.3, 0, 10, 0.1, "Rocket, 6-shot launcher, empty to full, longest (s)"),
+        ("sqai_rlhunt0", 2.3, 0, 10, 0.1, "Hunter, empty to full, shortest (s)"),
+        ("sqai_rlhunt1", 2.8, 0, 10, 0.1, "Hunter, empty to full, longest (s)"),
+        ("sqai_rlslay0", 1.1, 0, 10, 0.1, "Slayer, shortest (s)"),
+        ("sqai_rlslay1", 1.3, 0, 10, 0.1, "Slayer, longest (s)"),
+        ("sqai_rlvulc0", 4, 0, 10, 0.1, "Vulcanette, empty to full, shortest (s)"),
+        ("sqai_rlvulc1", 5, 0, 10, 0.1, "Vulcanette, empty to full, longest (s)"),
+    ]),
+    ("Wounded marines", [
+        ("sqai_wounded", True, "Wounded marines flee, stim and heal"),
+        ("sqai_wndfar", 15.0, 0, 50, 1, "You count as far away past (metres)"),
+        "You far away",
+        ("sqai_wndfarhp", 6.0, 0, 10, 0.5, "Counts as hurt below this much health (tenths)"),
+        ("sqai_wndflee", 5.0, 0, 10, 0.5, "Chance to flee (in 10)"),
+        ("sqai_wndfleet0", 2.5, 0, 10, 0.5, "Still seen after this long = stims and fights, shortest (s)"),
+        ("sqai_wndfleet1", 3.5, 0, 10, 0.5, "Still seen after this long = stims and fights, longest (s)"),
+        ("sqai_wndhidden", 1.0, 0, 10, 0.5, "Escaped once out of your sight for (s)"),
+        ("sqai_wndaway0", 5.0, 0, 40, 1, "Then backs off a further, shortest (metres)"),
+        ("sqai_wndaway1", 15.0, 0, 40, 1, "Then backs off a further, longest (metres)"),
+        "You close",
+        ("sqai_wndnearhp", 7.0, 0, 10, 0.5, "Counts as hurt below this much health (tenths)"),
+        ("sqai_wndstim", 3.0, 0, 10, 0.5, "Chance to stim at once (in 10)"),
+        "Healing",
+        ("sqai_quietheard", 5.0, 0, 60, 1, "Seals wounds once it hasn't heard you come closer for (s)"),
+        ("sqai_quietseen", 10.0, 0, 60, 1, "or hasn't seen you for (s)"),
+        ("sqai_stims", 2, 0, 10, 1, "Stims carried"),
+        ("sqai_stimheal", 8.0, 0, 50, 1, "Stim heals per second"),
+        ("sqai_stimtime", 20.0, 0, 120, 1, "Stim heals for (s)"),
+        ("sqai_stimnopain", 120.0, 0, 600, 10, "Stim: no pain flinch for (s)"),
+    ]),
+    ("Grenades", [
+        ("sqai_campfragchance", 4.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
+        ("sqai_campfrags0", 1, 0, 5, 1, "Frags carried, fewest"),
+        ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),
+        "Flushing you out",
+        ("sqai_camprad", 6.0, 0, 20, 0.5, "You are camping while you stay within (metres)"),
+        ("sqai_campknow", 8.0, 0, 60, 1, "Once it knows you camp there for (s)"),
+        ("sqai_camproll", 3.0, 0.5, 20, 0.5, "Rolls to throw every (s)"),
+        ("sqai_campchance", 3.3, 0, 10, 0.1, "Chance to throw (in 10)"),
+        ("sqai_campmin", 8.0, 0, 50, 1, "Throws from at least (metres)"),
+        ("sqai_campmax", 30.0, 0, 50, 1, "Throws from at most (metres)"),
+        "Kamikaze",
+        ("sqai_kamihealth", 2.5, 0, 10, 0.5, "Below this much health (tenths)"),
+        ("sqai_kamirange", 12.0, 0, 40, 1, "You within (metres)"),
+        ("sqai_kamiroll", 4.0, 0.5, 20, 0.5, "Rolls every (s)"),
+        ("sqai_kamichance", 1.5, 0, 10, 0.5, "Chance (in 10)"),
+        "Your grenades",
+        ("sqai_pinhear", 15.0, 0, 50, 1, "Hears you pull a pin within (metres)"),
+        ("sqai_pinrush", 8.0, 0, 50, 1, "Rushes you if that close, else runs away (metres)"),
+        ("sqai_throwhear", 10.0, 0, 50, 1, "Hears your throw and rushes you within (metres)"),
+        ("sqai_pinrushtime", 5.0, 0, 30, 1, "That rush lasts up to (s)"),
+        ("sqai_pinfleespeed", 1.7, 0.5, 3, 0.1, "Runs away at (times walking speed)"),
+        ("sqai_throwbackr", 10.0, 0, 30, 1, "Tries to throw your frag back within (m), 0 = off"),
+        ("sqai_throwbackreact0", 0.25, 0, 2, 0.05, "Throw-back reaction, shortest (s)"),
+        ("sqai_throwbackreact1", 0.4, 0, 2, 0.05, "Throw-back reaction, longest (s)"),
+        ("sqai_fuzeguess0", 0.75, 0, 3, 0.05, "Fuze guess, lowest (1 = guesses right)"),
+        ("sqai_fuzeguess1", 1.6, 0, 3, 0.05, "Fuze guess, highest (1 = guesses right)"),
+    ]),
+    ("DERPs and HERPs", [
+        ("sqai_kickr", 1.5, 0, 5, 0.1, "Kicks your DERP within (metres), 0 = off"),
+        ("sqai_kickkill", 5.0, 0, 10, 0.5, "Chance a lone kick wrecks it (in 10)"),
+        ("sqai_kickpass", 5.0, 0, 10, 0.5, "Chance to pass it to a teammate (in 10)"),
+        ("sqai_passr", 10.0, 0, 30, 1, "Passes to teammates within (metres)"),
+        ("sqai_kickdist0", 6.0, 0, 30, 1, "Kick distance, shortest (metres)"),
+        ("sqai_kickdist1", 10.0, 0, 30, 1, "Kick distance, longest (metres)"),
+        ("sqai_derprush", 12.0, 0, 40, 1, "Runs at a DERP shooting a teammate within (m), 0 = off"),
+        ("sqai_derpgroup", 10.0, 0, 40, 1, "Prefers marines within (metres) of that teammate"),
+        ("sqai_derprushtime", 10.0, 0, 60, 1, "Gives up that run after (s)"),
+        "HERPs",
+        ("sqai_herp", True, "Hides from and blows up your HERP"),
+        ("sqai_herpsee", 40.0, 0, 100, 1, "Spots your HERP within (metres)"),
+        ("sqai_herpretry0", 3.0, 0, 20, 0.5, "Tries an explosive at it again after, shortest (s)"),
+        ("sqai_herpretry1", 5.0, 0, 20, 0.5, "Tries an explosive at it again after, longest (s)"),
+        ("sqai_herpfrag", 8.0, 0, 20, 0.5, "No frag at your HERP this close to a teammate (m)"),
+        ("sqai_herpunhit", 3.25, 0, 20, 0.25, "Stops hiding when not hit for (s)"),
+        ("sqai_herpgiveup", 5.0, 0, 30, 0.5, "Stops hiding after (s) anyway"),
+    ]),
+    ("Jumping, ladders, falls", [
+        ("sqai_gap", 5.0, 0, 10, 0.5, "Widest gap it jumps (metres), 0 = never"),
+        ("sqai_gaplight", 6.0, 0, 10, 0.5, "SMG + Chainsaw marines (metres)"),
+        ("sqai_gapheavy", 3.5, 0, 10, 0.5, "Vulcanette, Rocket + BFG marines (metres)"),
+        ("sqai_gapcd0", 5.0, 0, 30, 1, "Waits between jumps, shortest (s)"),
+        ("sqai_gapcd1", 8.0, 0, 30, 1, "Waits between jumps, longest (s)"),
+        "Ladders",
+        ("sqai_ladheight", 16.0, 0, 40, 1, "Highest platform (metres), 0 = never"),
+        ("sqai_ladrange", 40.0, 0, 100, 1, "Platforms within (metres)"),
+        ("sqai_ladcrowd", 4, 1, 10, 1, "No climb up when this many marines are up there"),
+        "Falls",
+        ("sqai_falldmg", 1.0, 0, 3, 0.1, "Fall damage (1 = same as yours)"),
+        ("sqai_fumble", 3.3, 0, 10, 0.1, "Chance a hard landing knocks its gun away (in 10)"),
+        ("sqai_fumbletime", 1.6, 0, 10, 0.1, "Picks it back up after (s)"),
+    ]),
+    ("Loadouts and drops", [
+        ("sqai_mags0", 4, 0, 15, 1, "ZM66 / SMG spare mags, fewest"),
+        ("sqai_mags1", 7, 0, 15, 1, "ZM66 / SMG spare mags, most"),
+        ("sqai_shells0", 16, 0, 60, 1, "Shotgun shells, fewest"),
+        ("sqai_shells1", 28, 0, 60, 1, "Shotgun shells, most"),
+        ("sqai_rockets0", 2, 0, 15, 1, "Rocket grenades with a launcher, fewest"),
+        ("sqai_rockets1", 5, 0, 15, 1, "Rocket grenades with a launcher, most"),
+        ("sqai_rmrockets0", 5, 0, 20, 1, "Rocket marine rockets, fewest"),
+        ("sqai_rmrockets1", 9, 0, 20, 1, "Rocket marine rockets, most"),
+        ("sqai_tbbat0", 2, 0, 10, 1, "Thunderbuster batteries, fewest"),
+        ("sqai_tbbat1", 3, 0, 10, 1, "Thunderbuster batteries, most"),
+        "Pistol mags",
+        ("sqai_zm66pmags0", 4, 0, 15, 1, "Rifle (ZM66) marine, fewest"),
+        ("sqai_zm66pmags1", 7, 0, 15, 1, "Rifle (ZM66) marine, most"),
+        ("sqai_smgpmags0", 4, 0, 15, 1, "SMG marine, fewest"),
+        ("sqai_smgpmags1", 7, 0, 15, 1, "SMG marine, most"),
+        ("sqai_rocketpmags0", 5, 0, 15, 1, "Rocket marine, fewest"),
+        ("sqai_rocketpmags1", 5, 0, 15, 1, "Rocket marine, most"),
+        ("sqai_thunderpmags0", 1, 0, 15, 1, "Thunder Buster marine, fewest"),
+        ("sqai_thunderpmags1", 1, 0, 15, 1, "Thunder Buster marine, most"),
+        ("sqai_bfgpmags0", 5, 0, 15, 1, "BFG marine, fewest"),
+        ("sqai_bfgpmags1", 5, 0, 15, 1, "BFG marine, most"),
+        "Guns",
+        ("sqai_zmgl", 2.0, 0, 10, 0.5, "ZM66 marine has a grenade launcher (in 10)"),
+        ("sqai_zmgunburst", 2.0, 0, 10, 0.5, "ZM66 marine uses the gun's 3-round burst (in 10)"),
+        ("sqai_smggl", 2.5, 0, 10, 0.5, "SMG marine has a grenade launcher (in 10)"),
+        ("sqai_smgglsmg", 5.0, 0, 10, 0.5, "That launcher is on the SMG, not a Blooper (in 10)"),
+        ("sqai_smgburst", 3.0, 0, 10, 0.5, "SMG marine fires bursts (in 10)"),
+        ("sqai_slayer", 3.0, 0, 10, 0.5, "Shotgun marine has a Slayer (in 10)"),
+        ("sqai_hunterauto", 2.0, 0, 10, 0.5, "Hunter on full auto (in 10)"),
+        "Standing full-auto fire (ZM66, SMG, Vulcanette, auto Hunter)",
+        ("sqai_hose", 1.0, 0, 10, 0.5, "Stands and fires until you die or hide (in 10)"),
+        ("sqai_hose0", 0.2, 0, 2, 0.05, "Pause between bursts, shortest (s)"),
+        ("sqai_hose1", 0.5, 0, 2, 0.05, "Pause between bursts, longest (s)"),
+        "On death",
+        ("sqai_sparedrop", 1.0, 0, 10, 0.5, "Chance a spare mag falls out (in 10)"),
+        ("sqai_fraglost", 5.0, 0, 10, 0.5, "Chance its unthrown frags are lost (in 10)"),
+    ]),
+    ("Special marines", [
+        ("sqai_tbkami", 1.0, 0, 10, 0.5, "Thunderbuster kamikaze chance (in 10)"),
+        ("sqai_tbkamirange", 7.0, 0, 20, 0.5, "Thunderbuster kamikaze, you within (metres)"),
+        ("sqai_shove0", 3.0, 0, 20, 0.5, "Thunderbuster / BFG shove again after, shortest (s)"),
+        ("sqai_shove1", 5.0, 0, 20, 0.5, "Thunderbuster / BFG shove again after, longest (s)"),
+        ("sqai_sawleap", 5.0, 0, 10, 0.5, "Chainsaw leap chance (in 10)"),
+        ("sqai_sawleaprange", 12.0, 0, 30, 1, "Chainsaw leaps at you within (metres)"),
+        ("sqai_bfgcrowd", 2, 0, 10, 1, "BFG holds fire with this many marines in the way, 0 = never"),
+        ("sqai_bfgnext0", 3.0, 0, 20, 0.5, "BFG shots apart, shortest (s)"),
+        ("sqai_bfgnext1", 5.0, 0, 20, 0.5, "BFG shots apart, longest (s)"),
+        ("sqai_capbfg", 3, 0, 1000, 1, "Most BFG marines on a map, per the enemy count below"),
+        ("sqai_capsaw", 3, 0, 1000, 1, "Most chainsaw marines on a map, per the enemy count below"),
+        ("sqai_capper", 400, 50, 2000, 50, "Enemy count for those two limits"),
+        ("sqai_nearbfg", 0.5, 0, 10, 0.1, "Map start: monster near a map BFG turns BFG marine (in 10)"),
+        ("sqai_nearbfgrange", 25.0, 0, 100, 1, "Map start: near a map BFG means within (metres)"),
+        ("sqai_nearsaw", 0.5, 0, 10, 0.1, "Map start: monster near a map chainsaw turns chainsaw marine (in 10)"),
+        ("sqai_nearsawrange", 25.0, 0, 100, 1, "Map start: near a map chainsaw means within (metres)"),
+        ("sqai_cellthunder", 1.0, 0, 10, 0.1, "Map start: Thunder marine on a cell pile (in 10)"),
+        ("sqai_cellpile", 5, 1, 20, 1, "Map start: a cell pile is at least this many cells"),
+        ("sqai_cellpilerange", 5.0, 1, 30, 1, "Map start: cell pile cells within (metres)"),
+        ("sqai_cellmax", 2, 0, 10, 1, "Map start: cell pile Thunder marines at most, per area"),
+        ("sqai_cellarea", 200.0, 10, 500, 10, "Map start: that area is (metres)"),
+        ("sqai_shadesphere", 7.5, 0, 10, 0.5, "ShellShade marine drops its Blur Sphere on death (in 10)"),
+    ]),
+    # per marine type, set once at spawn (SquadRushHandler.SquadStats in quickreact.zs); defaults = the class defaults
+    # (flinch = painchance/25.6; armour = each class's givearmour; fearless = +nofear)
+    ("Health, armour, fear", [r for k, name, hp, fl, bat, fear in (
+        # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., ZM66/SMG/Rocket/Thunder 0.15), shotgunmarine.zs,
+        # chainsaw.zs, vulcmarine.zs (0.15); flinch given as the class painchance
+        ("zm66", "Rifle (ZM66) marine", 200, 120, 1.5, 0.0), ("smg", "SMG marine", 200, 120, 1.5, 0.0),
+        ("sg", "Shotgun marine", 200, 100, 1.5, 0.0), ("rocket", "Rocket marine", 200, 120, 1.5, 0.0),
+        ("thunder", "Thunder Buster marine", 200, 120, 1.5, 0.0), ("vulc", "Vulcanette marine", 240, 85, 1.5, 0.0),
+        ("bfg", "BFG marine", 200, 120, 10.0, 0.0), ("saw", "Chainsaw marine", 200, 16, 5.0, 10.0),
+        ("shade", "ShellShade marine", 140, 100, 1.5, 0.0))
+        for r in (name,
+                  (f"sqai_{k}hp", hp, 10, 1000, 10, "Health"),
+                  (f"sqai_{k}flinch", fl/25.6, 0, 10, 0.1, "Flinches when hit, chance (in 10)"),
+                  (f"sqai_{k}armour", 10.0, 0, 10, 0.5, "Wears armour, chance (in 10)"),
+                  (f"sqai_{k}battle", bat, 0, 10, 0.1, "Armour is battle armour, chance (in 10)"),
+                  (f"sqai_{k}fearless", fear, 0, 10, 0.5, "Fearless: never runs from grenades or fire (in 10)"))]),
+    # not marine AI: player gear, items, robots, other enemies
+    ("Miscellaneous", [
+        "Your gear",
+        ("sqai_magfast", True, "Mag manager fills and empties mags twice as fast"),
+        ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
+        ("sqai_vulcstrap", True, "Vulcanette harness on altfire (off: altfire switches speed)"),
+        ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
+        ("sqai_glimpact", True, "Unarmed launcher grenades hurt and lodge in enemies"),
+        ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)", "Full knockback up to 600 bulk. 10 = always full"),
+        "Items",
+        ("sqai_shorty", 2.5, 0, 10, 0.5, "Slayers that spawn as Super Shorties (in 10)"),
+        ("sqai_insulated", 2.0, 0, 10, 0.5, "Insulated armour beside map armour (in 10)"),
+        "Robots",
+        ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
+        ("sqai_hacksecret", True, "Hacked DERPs and HERPs stay hidden until they fire"),
+        "Enemies",
+        ("sqai_bonerloiter", True, "Revenant missiles blow up when they hover in one spot"),
+        ("sqai_blastboner", True, "Explosions set off Revenant missiles near them"),
+        ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Distance an explosion sets off Revenant missiles (m)"),
+        ("sqai_pirate", True, "Ninja Pirates come back after running 3 to 10 s"),
+        ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
+    ]),
+]
+
+
+def ai_menu_lumps():
+    """CVARINFO, MENUDEF, KEYCONF (reset alias) from AI_MENU."""
+    cv, menus, subs, names = [], [], [], []
+    for title, rows in AI_MENU:
+        mn = "SquadAI_" + re.sub(r"\W", "", title)
+        subs.append(f'\tSubmenu "{title}", "{mn}"')
+        m = [f'OptionMenu "{mn}"{{', f'\tTitle "{title}"']
+        for r in rows:
+            if isinstance(r, str):
+                m += ['\tStaticText " "', f'\tStaticText "{r}", 1']
+                continue
+            n, d = r[0], r[1]
+            assert n not in names, n
+            names.append(n)
+            if isinstance(d, bool):
+                cv.append(f"server bool {n}={str(d).lower()};")
+                m.append(f'\tSquadOption "{r[2]}", "{n}", "OnOff"')  # gold when changed (quickreact.zs)
+                continue
+            lo, hi, st, label, *sub = r[2:]
+            assert lo <= d <= hi, n
+            cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
+            dec = len(f"{st:g}".partition(".")[2])
+            m.append(f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}')
+            m += [f'\tStaticText "{t}"' for t in sub]
+        menus.append("\n".join(m) + "\n}\n")
+    top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
+           'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
+           '\tStaticText " "\n' + "\n".join(subs) + '\n\tStaticText " "\n\tSafeCommand "Reset everything to defaults", "sqai_reset"\n}\n')
+    keyconf = 'alias sqai_reset "' + ";".join("resetcvar " + n for n in names) + '"\n'
+    # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
+    keyconf += ('alias squad_scope "toggle hd_noscope"\n'
+                'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n')
+    return "\n".join(cv) + "\n", top + "\n".join(menus), keyconf
+
+
+def install(src, dst):
+    # Never rewrite in place: a running game reads lumps lazily from the old bytes -> "corrupt zlib".
+    # The swap fails while the game has the pk3 open, so a running game is left untouched.
+    tmp = dst + ".new"
+    with open(src, "rb") as f, open(tmp, "wb") as g:
+        g.write(f.read())
+    try:
+        os.replace(tmp, dst)
+    except PermissionError:
+        os.remove(tmp)
+        sys.exit(f"NOT installed: the game has {os.path.basename(dst)} open. Close it and rerun build.py.")
+    print("installed", dst)
+
+
+def main():
+    hd = zipfile.ZipFile(HD_ZIP)
+    root = hd.namelist()[0].split("/")[0] + "/"  # zip's single top folder, stripped by the engine
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as out:
+        for path in {**PATCHES, **AMMO, **SPAWNS}:
+            out.writestr(path, patched(hd, root, path, PATCHES.get(path, []) + AMMO.get(path, []) + SPAWNS.get(path, [])))
+        if PLUTO_CHAIN not in hd.read(root + "filter/doom.id.doom2.plutonia/decorate.txt").decode("utf8").replace("\r\n", "\n"):
+            sys.exit("Plutonia chaingunner replacer changed in HD: update SquadPlutoChaingunner in bfgmarine.zs + PLUTO_CHAIN")
+        out.write(os.path.join(os.path.dirname(os.path.abspath(__file__)), "README.txt"), "README.txt")
+        art = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sprites")  # gunart.py, pistolart.py, sgzmart.py, marineart.py
+        for f in sorted(os.listdir(art)):
+            out.write(os.path.join(art, f), "sprites/" + f)
+        here = os.path.dirname(os.path.abspath(__file__))  # brightmaps for the unarmed Chaingunner's sprites
+        out.write(os.path.join(here, "GLDEFS"), "GLDEFS")
+        out.write(os.path.join(here, "sounds", "sqsawidl.lmp"), "sounds/sqsawidl.lmp")  # DOOM2.WAD's own saw sounds (z_HDaddon replaces the DSSAW* lumps)
+        out.write(os.path.join(here, "sounds", "sqsawful.lmp"), "sounds/sqsawful.lmp")
+        out.write(os.path.join(here, "sounds", "sqsawhit.lmp"), "sounds/sqsawhit.lmp")
+        out.write(os.path.join(here, "insulated.zs"), "zscript/squad_insulated.zs")  # insulated armour
+        out.write(os.path.join(here, "pushresist.zs"), "zscript/squad_pushresist.zs")  # encumbrance knockback resistance
+        out.write(os.path.join(here, "quickreact.zs"), "zscript/squad_quickreact.zs")  # marines attack first on sight
+        for n in ("marinenades", "marinecover", "marineherp", "marinederp", "marinegap"):  # marine AI split by topic out of quickreact.zs
+            out.write(os.path.join(here, n + ".zs"), f"zscript/squad_{n}.zs")
+        out.write(os.path.join(here, "operator.zs"), "zscript/squad_operator.zs")  # HDOperator additions + Rocket/ZM66/SMG marines
+        out.write(os.path.join(here, "shotgunmarine.zs"), "zscript/squad_shotgunmarine.zs")  # shotgun marine
+        out.write(os.path.join(here, "thunder.zs"), "zscript/squad_thunder.zs")  # Thunderbuster marine
+        out.write(os.path.join(here, "chainsaw.zs"), "zscript/squad_chainsaw.zs")  # chainsaw marine
+        out.write(os.path.join(here, "vulcmarine.zs"), "zscript/squad_vulcmarine.zs")  # Vulcanette marine
+        out.write(os.path.join(here, "bfgmarine.zs"), "zscript/squad_bfgmarine.zs")  # BFG marine
+        out.write(os.path.join(here, "smggl.zs"), "zscript/squad_smggl.zs")  # SMG with grenade launcher
+        for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
+            out.write(os.path.join(here, "sounds", f"sqbfglf{i}.ogg"), f"sounds/sqbfglf{i}.ogg")
+        out.writestr("LANGUAGE", LANGUAGE)
+        for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), ai_menu_lumps()):  # marine AI menu
+            out.writestr(lump, text)
+        out.writestr("TRNSLATE", TRNSLATE)
+        out.writestr("TEXTURES", TEXTURES)
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler"\n}\n')
+        out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle sqsawidl\nsquad/sawfull sqsawful\nsquad/sawhit sqsawhit\n"
+                     + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
+        for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):
+            out.write(os.path.join(here, "brightmaps", f), "brightmaps/" + f)
+    if BROKEN:
+        sys.exit(f"{len(BROKEN)} patch(es) no longer fit HD, NOT installed:\n\n" + "\n\n".join(BROKEN))
+    print("built", OUT)
+    if "--no-install" not in sys.argv:
+        install(OUT, INSTALL)
+
+
+if __name__ == "__main__":
+    main()

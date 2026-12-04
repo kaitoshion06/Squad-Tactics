@@ -1,0 +1,88 @@
+# Squad Tactics: Improved AI for Hideous Destructor
+
+Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideous_Destructor) with the goal of adding complex and fun behaviors to enemies.
+
+---
+
+## New, never-before-seen behaviors for enemy marines!
+
+- They coordinate flanking maneuvers with each other
+- They react fast when they first see you & might rush you if they score a direct hit
+- While one reloads, heals or flees, a nearby teammate will provide cover fire
+- A marine that shoots at you tells nearby allies where you are
+- They scoot & shoot to cover and peek for potshots
+- They reload out of your sight when they can, and top off half-empty mags when things calm down
+- Some of them like to just stand there and hose you down on full auto
+- Wounded marines flee, find cover, use stims and heal from a safe distance
+- They patch up downed teammates and stim them back on their feet
+- Crossfire: they step out of each other's line of fire and won't use explosives near teammates
+- They may hide still in ambush position when they hear you coming >:)
+- They can hear certain actions from the player and act accordingly
+- They carry a limited amount of ammo, and search for new weapons and ammo when dry
+- If they knock you out, they might grab your own gun to finish you off with it
+- They may shove you away to get some distance... or just say fuck it
+- Hurt marines might try to KAMIKAZE with grenades or otherwise!
+- Others go out with a stim or a berserk before rushing you down
+- They may flush you out with nades if you stay in one area too long
+- They try to throw your nades back... often unsuccessfully
+- If they hear a pin they either rush you or flee, based on distance
+- They kick DERPs and rush them when outta their view, and even like to play football
+- They listen and avoid HERPs, and prefer to use explosives against them
+- They're tougher in general, closer to how tough you are
+
+and many more smaller things!
+
+---
+
+## New marine types!
+
+- Thunderbuster, Rocketeer, Vulcanette, Chainsaw and BFG
+- SMG marines with an underbarrel grenade launcher
+- Reworked invisible ShellShade marines that only look out for themselves
+
+---
+
+## New movement!
+
+- They leap across platforms
+- They may attempt to dodge your shots
+- They may place and climb ladders up and down for several reasons, and prefer to take high ground
+- They take fall damage and may drop their gun in a fall
+- They won't walk off high ledges... except for one psychotic type
+
+---
+
+## New weapons!
+
+- SMG with an underbarrel grenade launcher
+- Sawn-off Slayer (Super Shorty)
+
+---
+
+## Other stuff (QoL)
+
+- Zombies that lose their gun get back up and go looking for another one, yours included
+- Unarmed grenades from grenade launchers now actually hurt, and can go through enemies or get stuck inside them and blow up shortly after
+- Robots are much better at shooting down Revenant missiles, nearby explosions detonate them, and they blow up on their own if they hover the same spot for too long
+- Ninja Pirates vary in how cowardly or aggressive they get once hurt, instead of always running away
+- The Vulcanette has a harness like the BFG
+- New insulant armor that resists fire and some electricity, it spawns alongside the normal ones
+- A key to toggle your scope on and off
+
+---
+
+## [Download the latest release here!](https://github.com/kaitoshion06/Squad-Tactics/releases/latest)
+
+Everything is configurable in-game! Literally every possible value! Go nuts!!!
+
+The long-term plan is to improve and/or expand on AI behavior for all enemies.
+
+Load `SquadTactics.pk3` after Hideous Destructor.
+
+---
+
+## Art credits
+
+- Pistol zombieman sprites by Leviathan
+- Shotgun zombieman sprites by Retraux Squid
+- Allied Marines Pack by DBJ87

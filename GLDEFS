@@ -1,0 +1,19 @@
+// unarmed Chaingunner (Berserker Commando sprites)
+BrightMap Sprite VBRSA1 { Map "brightmaps/VBRSA1.png" }
+BrightMap Sprite VBRSA2A8 { Map "brightmaps/VBRSA2A8.png" }
+BrightMap Sprite VBRSA3A7 { Map "brightmaps/VBRSA3A7.png" }
+BrightMap Sprite VBRSB1 { Map "brightmaps/VBRSB1.png" }
+BrightMap Sprite VBRSB2B8 { Map "brightmaps/VBRSB2B8.png" }
+BrightMap Sprite VBRSB3B7 { Map "brightmaps/VBRSB3B7.png" }
+BrightMap Sprite VBRSC1 { Map "brightmaps/VBRSC1.png" }
+BrightMap Sprite VBRSC2C8 { Map "brightmaps/VBRSC2C8.png" }
+BrightMap Sprite VBRSC3C7 { Map "brightmaps/VBRSC3C7.png" }
+BrightMap Sprite VBRSD1 { Map "brightmaps/VBRSD1.png" }
+BrightMap Sprite VBRSD2D8 { Map "brightmaps/VBRSD2D8.png" }
+BrightMap Sprite VBRSD3D7 { Map "brightmaps/VBRSD3D7.png" }
+BrightMap Sprite VBRSE1 { Map "brightmaps/VBRSE1.png" }
+BrightMap Sprite VBRSE2E8 { Map "brightmaps/VBRSE2E8.png" }
+BrightMap Sprite VBRSE3E7 { Map "brightmaps/VBRSE3E7.png" }
+BrightMap Sprite VBRSF1 { Map "brightmaps/VBRSF1.png" }
+BrightMap Sprite VBRSF2F8 { Map "brightmaps/VBRSF2F8.png" }
+BrightMap Sprite VBRSF3F7 { Map "brightmaps/VBRSF3F7.png" }

@@ -1,0 +1,109 @@
+//Squad Tactics: shotgun marine (packed as zscript/squad_shotgunmarine.zs, included from mob_zomshotgun.zs).
+//Own hostile class ShotgunMarine (ZombieShotgunner subclass, Doomguy body like the helmeted jackboot): 70% Hunter, 30% Slayer, full side saddles.
+//Slayer: both barrels 1 in 5 (HD 1 in 6). Full auto: 1 in 5 attacks = 3 shots 6 tics apart (the player's auto rate).
+//Semi (and auto single shots): 7-13 tics after a shot, 20% faster attacks than the pump marine. Fire mode never flips (HD's shotgunners flip semi/pump).
+//The fire-mode checks sit in HD's ZombieShotgunner states (SHOTGUN_MARINE in build.py); squadsg 0 = HD's shotgunners, vanilla.
+extend class ZombieShotgunner{
+	int squadsg; //shotgun marine gun, 0 HD's, 1 pump, 2 semi, 3 auto, 4 Slayer
+	int squadsgburst; //auto shots left in this burst
+	int lastinginjury; double squadinj; //shotgun marine limp + aim shake like HD's operators (ShotgunMarine only)
+	//Hunter marine after a shot (build.py SHOTGUN_MARINE): what the ZM66 marine does after a burst (HD's A_CheckKeepShooting):
+	//you in view = back to chasing; else 60% fires again at your last spot; Slayer and HD's shotgunners keep HD's flow
+	void SquadAfterShot(){
+		if(squadsg<1||squadsg>3)return;
+		if(threat||CheckTargetInSight()||!target||gunloaded<1||frandom(0,1)>=0.6)setstatelabel("see");
+		else setstatelabel("shoot");
+	}
+}
+class ShotgunMarine:ZombieShotgunner{ //(summon)
+	default{
+		//$Category "Monsters/Hideous Destructor"
+		//$Title "Shotgun Marine"
+		//$Sprite "ALY5A1"
+		accuracy 1;
+		health 200; //tough marine: 2x HD's, half its painchance
+		painchance 100;
+	}
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
+	//HD's operator lasting injury (mob_operator.zs damagemobj): a hit that would kill may leave it on 5 health with an injury instead
+	override int damagemobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
+		if(
+			health>0
+			&&!(flags&DMG_FORCED)
+			&&damage<TELEFRAG_DAMAGE
+			&&damage>=health
+			&&mod!="raisedrop"
+			&&mod!="spawndead"
+			&&damage<random(12,300-(lastinginjury<<1))
+			&&((mod=="bleedout"&&random(0,12))||random(0,2))
+		){
+			lastinginjury+=max((mod=="bashing"?0:1),(damage>>5));
+			squadinj=max(squadinj,frandom(0,1));
+			damage=health-5;
+		}
+		return super.damagemobj(inflictor,source,damage,mod,flags,angle);
+	}
+	//operator limp scaled to this body's speed (HD operator 16, floor 13 down to 8 for tough marines); heals like theirs, per chase call
+	void SquadLimp(){
+		if(lastinginjury<1)return;
+		double f=default.speed/16.;
+		speed=min(speed,max((13.-5*squadinj)*f,default.speed-lastinginjury*frandom(0.5,1.)*f));
+		if(!random(0,50+lastinginjury))lastinginjury--;
+	}
+	override void beginplay(){
+		super.beginplay();
+		wep=!(self is "ShellShadeMarine")&&SquadAI.Roll(sqai_slayer)?1:0; //30% Slayer, 70% Hunter; ShellShade marine: Hunter only
+		squadsg=wep?4:SquadAI.Roll(sqai_hunterauto)?3:random(1,2); //Hunter: 1 in 5 full auto, else pump or semi 50/50
+		squadhose=(squadsg==2||squadsg==3)&&SquadAI.Roll(sqai_hose); //semi or full-auto Hunter
+		if(squadsg<4)minmissilechance=24; //Hunter: shoots as readily as the ZM66 marine (HD operator value)
+
+		SquadStockFrags();
+	}
+	override void postbeginplay(){
+		super.postbeginplay();
+		semi=squadsg==2||squadsg==3;
+		squadskin=GetSpriteIndex(wep?"AL11":"ALY5"); //Allied Marines shotgun / SSG marine, forced every tic by HDHumanoid.Tick
+		sprite=squadskin;
+		int m=random(1,3);
+		A_SetTranslation(m==1?"WhiteEnforcer":m==3?"BlackEnforcer":"BrownEnforcer"); //HD's Hunter operator colours
+		givearmour(1.,0.15,0.6); //like our other marines
+	}
+	states{
+	gib:
+		#### O 0;
+		goto gib2; //Doomguy-body gib frames, like the helmeted jackboot
+	}
+}
+//ShellShade marine: takes every HD ShellShade spawn (SquadMarineCapHandler.CheckReplacement), so HD's odds stay.
+//A Hunter marine with HD's ShellShade invisibility; selfish (squadselfish): no cover, no helping teammates, no ladders,
+//no DERP kicks, no rushes. Still steps out of teammates' line of fire.
+class ShellShadeMarine:ShotgunMarine{ //(summon)
+	default{
+		//$Category "Monsters/Hideous Destructor"
+		//$Title "Shellshade Marine"
+		//$Sprite "ALY5A1"
+		tag "$TAG_BLURSPHEREZOMBIE";
+	}
+	int invisticker;
+	override void beginplay(){squadselfish=true;super.beginplay();squadhose=false;} //no standing full-auto fire
+	override void postbeginplay(){super.postbeginplay();bshadow=true;}
+	override void deathdrop(){ //HD's ShellShade: its Blur Sphere drops (HD 3 in 4, menu sqai_shadesphere)
+		super.deathdrop();
+		A_SetRenderStyle(1,STYLE_Normal);
+		if(bshadow){
+			if(SquadAI.Roll(sqai_shadesphere))A_DropItem("HDBlurSphere");
+			bshadow=false;
+		}
+	}
+	override void Tick(){ //HD's ShellShade: unseen standing still, flickers on the move, shows for 8 tics after a shot (frame F)
+		super.Tick();
+		if(isFrozen()||!bshadow)return;
+		if(frame==5)invisticker=8;
+		else if(invisticker>0)invisticker--;
+		bool invis=!invisticker&&(level.time&(1|2|4));
+		if(!invisticker&&frame<5&&abs(vel.x)<2&&abs(vel.y)<2)invis=true;
+		bspecialfiredamage=invis;
+		if(invis)A_SetRenderStyle(0,STYLE_None);
+		else A_SetRenderStyle(1,STYLE_Fuzzy);
+	}
+}
