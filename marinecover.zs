@@ -312,7 +312,7 @@ mixin class SquadCover{
 	HDMobBase squadhelp,squadhelpdone; int squadhelptil,squadhelplook,squadhelpgive; double squadhelpbest; //helper side
 	actor squadhelpby; int squadhelpbyat; //patient side: who helps it; the claim lapses then (level.time)
 	override bool SquadDownedFor(actor by){
-		if(health<1||SquadZed()||!InStateSequence(curstate,ResolveState("falldown")))return false;
+		if(squadselfish||health<1||SquadZed()||!InStateSequence(curstate,ResolveState("falldown")))return false;
 		let hb=HDMobBase(squadhelpby); //one helper at a time: its claim holds till it gives up, even while busy with something else
 		if(hb&&hb!=by&&hb.health>0&&(level.time<squadhelpbyat||hb.SquadHelpTarget()==self))return false;
 		squadhelpby=by;squadhelpbyat=level.time+TICRATE;
@@ -477,7 +477,7 @@ mixin class SquadCover{
 	actor squadcfby; int squadcfbyat; //needy side: who covers it; the claim lapses then (level.time)
 	HDMobBase squadcffor; int squadcfend,squadcflook,squadcfshot; //covering side
 	override bool SquadNeedsCover(actor by){
-		if(health<1||SquadZed())return false;
+		if(squadselfish||health<1||SquadZed())return false;
 		bool need=squadwndstate||squadhelp||InStateSequence(curstate,ResolveState("squadreloadrun"));
 		for(int i=0;!need&&i<15;i++)need=InStateSequence(curstate,ResolveState(SQUADNOKICK[i])); //reload + chamber states
 		if(!need||(squadcfby&&squadcfby!=by&&squadcfby.health>0&&level.time<squadcfbyat))return false;
@@ -814,7 +814,26 @@ class SquadReloadTime:Thinker{
 //Two 0-tic hook states after each burst (build.py HOSE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
 	int squadzerkend; //last stand berserk: drops dead then (level.time), 0 = not berserk (SquadCover.SquadZerk)
-	bool squadselfish; //ShellShade marine: no cover, no helping teammates, no ladders, no DERP kicks, no rushes (crossfire sidestep stays)
+	bool squadselfish; //ShellShade + chainsaw marines (+ berserk): no cover, no helping or being helped, no spotting tells, no ladders, no DERP kicks, no rushes (crossfire sidestep stays); shoves teammates out of its way
+	int squadshoveat;
+	//selfish: a teammate standing in its path within touching distance slides 1-1.5 m sideways off it (once per 0.5 s); called at the top of its chase
+	void SquadSelfishShove(){
+		if(!squadselfish||health<1||level.time<squadshoveat)return;
+		vector2 fwd=AngleToVector(angle);
+		let it=BlockThingsIterator.Create(self,radius+64);
+		while(it.next()){
+			let a=HDMobBase(it.thing);
+			if(!a||a==self||a.health<1||a.bfriendly!=bfriendly||a.bdontthrust||a.pos.z>pos.z+height||pos.z>a.pos.z+a.height)continue;
+			vector2 d=level.Vec2Diff(pos.xy,a.pos.xy);
+			double ahead=d dot fwd,side=fwd.x*d.y-fwd.y*d.x; //side > 0 = on its left
+			if(ahead<=0||ahead>radius+a.radius+16||abs(side)>=radius+a.radius)continue;
+			vector2 away=side>=0?(-fwd.y,fwd.x):(fwd.y,-fwd.x);
+			a.vel.xy=(away+fwd*0.3).unit()*frandom(1.,1.5)*HDCONST_ONEMETRE*SquadShove.SLIDE;
+			A_StartSound("weapons/smack",CHAN_WEAPON,CHANF_OVERLAP,0.6);
+			squadshoveat=level.time+TICRATE/2;
+			return;
+		}
+	}
 	bool squadhose,squadhoseon;
 	bool SquadHoseOk(bool ammo){return squadhose&&!squadzerkend&&ammo&&!threat&&target&&target.health>0&&checksight(target)&&!SquadHoseStop();}
 	void SquadHosePause(bool ammo){

@@ -205,7 +205,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	override void SquadLadderIdle(){
 		if(health<1||!(InStateSequence(curstate,SpawnState)||InStateSequence(curstate,FindState("idle"))))return;
 		if(squadfumbled){setstatelabel("see");return;} //its gun on the floor: go get it (chase hook)
-		if(self is "ChainsawMarine")return; //no ladders, no reload
+		if(squadselfish)return; //selfish: no ladders (chainsaw: no reload either)
 		let op=HDOperator(self); //lost its target with an empty gun (e.g. after fetching mags up a ladder): HD reloads only in its chase
 		if(op&&op.gunloaded<1&&!threat&&level.time>=squadrestil&&op.ReloadNow(2048)){setstatelabel("reload");return;}
 		if(!squadladph){
@@ -217,7 +217,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//scavenging/resupply hook (SquadWalk): goal on a higher or lower platform = ladder up/down to it
 	override bool SquadLadderWalk(actor dest){
-		if(self is "ChainsawMarine")return false; //takes no interest in ladders
+		if(squadselfish)return false; //selfish: no ladders
 		if(squadladph)return SquadLadderGo();
 		if(!dest||level.time<squadladscan||pos.z>floorz+1)return false;
 		double up=abs(dest.floorz-floorz);
@@ -227,13 +227,13 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//another marine standing 1 step to 16 m higher within 40 m, fewer than 4 marines on (or heading up to) that height
 	bool SquadLadderAlly(){
-		if(level.time<squadladnoup)return false; //just came down chasing
+		if(squadselfish||level.time<squadladnoup)return false; //selfish: no joining teammates; just came down chasing
 		if(squadladchase){if(target&&target.health>0)return false;squadladchase=false;}
 		double m=HDCONST_ONEMETRE;
 		let it=BlockThingsIterator.Create(self,sqai_ladrange*m);
 		while(it.Next()){
 			let a=it.thing;
-			if(a==self||a.health<1||a.bfriendly!=bfriendly||!SquadLadder.IsMarine(a)||a is "ChainsawMarine"||a.pos.z>a.floorz+1)continue;
+			if(a==self||a.health<1||a.bfriendly!=bfriendly||!SquadLadder.IsMarine(a)||HDMobBase(a).squadselfish||a.pos.z>a.floorz+1)continue;
 			double up=a.floorz-floorz;
 			if(up<=maxstepheight||up>sqai_ladheight*m||distance2d(a)>sqai_ladrange*m)continue;
 			if(SquadLadder.OnPlatform(a.floorz,pos,sqai_ladrange*m)>=sqai_ladcrowd)continue;
@@ -460,13 +460,13 @@ class SquadLadder:Actor{
 		name n=a.GetClassName();
 		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine";
 	}
-	//marines standing at floor height pz within r of c (not Chainsaw), plus marines heading up a ladder to that height
+	//marines standing at floor height pz within r of c (not selfish ones), plus marines heading up a ladder to that height
 	static int OnPlatform(double pz,vector3 c,double r){
 		int n=0;
 		let it=BlockThingsIterator.CreateFromPos(c.x,c.y,c.z,0,r,false);
 		while(it.Next()){
 			let a=it.thing;
-			if(a.health>0&&IsMarine(a)&&!(a is "ChainsawMarine")&&a.pos.z<=a.floorz+1&&abs(a.floorz-pz)<=8)n++; //Chainsaw marines don't count
+			if(a.health>0&&IsMarine(a)&&!HDMobBase(a).squadselfish&&a.pos.z<=a.floorz+1&&abs(a.floorz-pz)<=8)n++;
 		}
 		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
 		while(l=SquadLadder(ti.Next()))if(abs(l.top.z-pz)<=8)for(int i=0;i<l.users.size();i++)if(l.users[i]&&l.users[i].pos.z<pz-8)n++; //down users up top are counted above

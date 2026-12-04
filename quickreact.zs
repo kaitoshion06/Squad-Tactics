@@ -74,7 +74,7 @@ mixin class SquadQuickReact{
 		}
 	}
 	override bool SquadTold(actor p,vector3 spot){
-		if(SquadZed())return false;
+		if(squadselfish||SquadZed())return false;
 		if(!targetinsight)lasttargetpos=spot; //HD's chase heads there; cover/wounded count it as hearing the player
 		return true;
 	}
@@ -348,6 +348,7 @@ mixin class SquadQuickChase{
 	){
 		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
+		SquadSelfishShove(); //selfish: teammates in its way get shoved aside (marinecover.zs)
 		if(SquadZerk(!!missilestate,flags))return; //last stand berserk: rolling, or running at the player punching (marinecover.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		let sgm=ShotgunMarine(self);if(sgm)sgm.SquadLimp(); //operators limp in their own chase

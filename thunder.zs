@@ -98,6 +98,7 @@ class ThunderMarine:HDOperator{
 	){
 		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
+		SquadSelfishShove(); //berserk Thunder: teammates in its way get shoved aside (marinecover.zs)
 		if(SquadZerk(!!missilestate,flags))return; //last stand berserk (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (quickreact.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)

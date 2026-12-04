@@ -1,6 +1,6 @@
 // Squad Tactics: chainsaw marine (summon ChainsawMarine). Own HDHumanoid, Allied Marines ALY7 sprites (Doomguy frame layout),
 // dark green suit (TRNSLATE SquadSawGreen). Always sprints, death scream 250 ms after first seeing the player, saw idles nonstop,
-// in reach = full rev then a kill after 1 s, 50% leap (up to 5 m) on coming within 12 m, fearless, 1 in 16 hits staggers him (stops dead 0.5-0.8 s, cancels a rev).
+// in reach = full rev then a kill after 1 s, 50% leap (up to 5 m) on coming within 12 m, fearless, selfish, 1 in 16 hits staggers him (stops dead 0.5-0.8 s, cancels a rev).
 class ChainsawMarine:HDHumanoid{
 	mixin SquadGap; //gap jumps (quickreact.zs)
 	default{
@@ -35,7 +35,7 @@ class ChainsawMarine:HDHumanoid{
 	double leapdist; //planned leap length
 	vector2 leapfrom;
 	override bool SquadTough(){return true;} //half stun, stays fast when hurt (build.py TOUGH_DAMAGE)
-	override bool SquadTold(actor p,vector3 spot){if(squadraised&&!squaddried)return false;if(!targetinsight)lasttargetpos=spot;return true;} //shared spotting (quickreact.zs SquadFired)
+	override void beginplay(){squadselfish=true;super.beginplay();} //selfish (marinecover.zs): ignores teammates, shoves them out of its way
 	override void postbeginplay(){
 		super.postbeginplay();
 		A_SetTranslation("SquadSawGreen");
@@ -64,6 +64,7 @@ class ChainsawMarine:HDHumanoid{
 		}
 	}
 	void A_SawChase(){
+		SquadSelfishShove();
 		if(SquadGapJump())return; //gap jump (quickreact.zs)
 		if(SquadFumbleStep())return; //saw knocked out of its hands by a fall: back to it after 1.6 s
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
