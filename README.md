@@ -8,31 +8,49 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 ## New, never-before-seen behaviors for enemy marines!
 
+### Flanks, Ambushes and Teamwork
+
 - They coordinate flanking maneuvers with each other
 - They react fast when they first see you & might rush you if they score a direct hit
-- While one reloads, heals or flees, a nearby teammate will provide cover fire
 - A marine that shoots at you tells nearby allies where you are
+- They patch up downed teammates and stim them back on their feet
+- They may hide still in ambush position when they hear you coming >:)
+  
+### Cover-fire and Cross-fire
+
 - They scoot & shoot to cover and peek for potshots
+- Crossfire: they step out of each other's line of fire and won't use explosives near teammates
+- While one reloads, heals or flees, a nearby teammate will provide cover fire
 - They reload out of your sight when they can, and top off half-empty mags when things calm down
+  
+### Unique Behaviors
+
 - Some of them like to just stand there and hose you down on full auto
 - Wounded marines flee, find cover, use stims and heal from a safe distance
-- They patch up downed teammates and stim them back on their feet
-- Crossfire: they step out of each other's line of fire and won't use explosives near teammates
-- They may hide still in ambush position when they hear you coming >:)
 - They can hear certain actions from the player and act accordingly
+- May flush you out with nades if you stay in one area too long
+- Hurt marines might try to KAMIKAZE with grenades or otherwise!
+- Some go out with a stim or a berserk before rushing you down
+
+### Scavenging and Self-Defense
+
 - They carry a limited amount of ammo, and search for new weapons and ammo when dry
 - If they knock you out, they might grab your own gun to finish you off with it
 - They may shove you away to get some distance... or just say fuck it
-- Hurt marines might try to KAMIKAZE with grenades or otherwise!
-- Others go out with a stim or a berserk before rushing you down
-- They may flush you out with nades if you stay in one area too long
 - They try to throw your nades back... often unsuccessfully
 - If they hear a pin they either rush you or flee, based on distance
 - They kick DERPs and rush them when outta their view, and even like to play football
 - They listen and avoid HERPs, and prefer to use explosives against them
-- They're tougher in general, closer to how tough you are
 
-and many more smaller things!
+### Advanced Movement
+
+- They leap across platforms
+- They may attempt to dodge your shots
+- They may place and climb ladders up and down for several reasons, and prefer to take high ground
+- They take fall damage and may drop their gun in a fall
+- They won't walk off high ledges... except for one psychotic type
+  
+#### and many more, smaller things!
 
 ---
 
@@ -41,16 +59,6 @@ and many more smaller things!
 - Thunderbuster, Rocketeer, Vulcanette, Chainsaw and BFG
 - SMG marines with an underbarrel grenade launcher
 - Reworked invisible ShellShade marines that only look out for themselves
-
----
-
-## Advanced marine movement!
-
-- They leap across platforms
-- They may attempt to dodge your shots
-- They may place and climb ladders up and down for several reasons, and prefer to take high ground
-- They take fall damage and may drop their gun in a fall
-- They won't walk off high ledges... except for one psychotic type
 
 ---
 
