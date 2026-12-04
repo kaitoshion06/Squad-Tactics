@@ -6,7 +6,7 @@
 extend class ZombieShotgunner{
 	int squadsg; //shotgun marine gun, 0 HD's, 1 pump, 2 semi, 3 auto, 4 Slayer
 	int squadsgburst; //auto shots left in this burst
-	int lastinginjury; double squadinj; //shotgun marine limp + aim shake like HD's operators (ShotgunMarine only)
+	int lastinginjury,squadsaves; double squadinj; //shotgun marine limp + aim shake like HD's operators (ShotgunMarine only)
 	//Hunter marine after a shot (build.py SHOTGUN_MARINE): what the ZM66 marine does after a burst (HD's A_CheckKeepShooting):
 	//you in view = back to chasing; else 60% fires again at your last spot; Slayer and HD's shotgunners keep HD's flow
 	void SquadAfterShot(){
@@ -36,6 +36,7 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 			&&mod!="spawndead"
 			&&damage<random(12,300-(lastinginjury<<1))
 			&&((mod=="bleedout"&&random(0,12))||random(0,2))
+			&&squadsaves++<CVar.FindCVar("sqai_saves").GetInt() //death save limit, menu sqai_saves
 		){
 			lastinginjury+=max((mod=="bashing"?0:1),(damage>>5));
 			squadinj=max(squadinj,frandom(0,1));
@@ -72,6 +73,10 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 	gib:
 		#### O 0;
 		goto gib2; //Doomguy-body gib frames, like the helmeted jackboot
+	}
+	override void Tick(){
+		super.Tick();
+		if(squadsaves&&health>SpawnHealth()>>1)squadsaves=0; //healed over half: death saves refill
 	}
 }
 //ShellShade marine: takes every HD ShellShade spawn (SquadMarineCapHandler.CheckReplacement), so HD's odds stay.

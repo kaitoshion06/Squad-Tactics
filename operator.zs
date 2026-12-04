@@ -7,6 +7,8 @@ extend class HDOperator{
 	int squadzmfire; //ZM66/SMG marine fire mode, 0 HD's, 1 ZM66 auto bursts, 2 3-round burst
 	int squadsmgburst; //SMG marine rounds fired this burst
 	double squadinj; //tough marine injury strength 0-1
+	int squadsaves; //HD's lasting-injury death saves used (build.py TOUGH_OPERATOR hook)
+	bool SquadSave(){return !SquadTough()||squadsaves++<CVar.FindCVar("sqai_saves").GetInt();}
 
 	//raised after dropping its guns = scavenger (HDHumanoid squad* code); a map corpse never dropped one
 	override void SquadRaise(){
@@ -23,6 +25,7 @@ extend class HDOperator{
 	}
 	//states re-set PLAY (spawn, raise): show the held gun; POSS (turning zombie) and PLYC corpses stay untouched
 	void SquadSprTick(){
+		if(squadsaves&&health>SpawnHealth()>>1)squadsaves=0; //healed over half: death saves refill
 		if(!bplayingid)return;
 		int k=-1;
 		for(int i=0;i<9;i++)if(sprite==squadspr[i])k=i;

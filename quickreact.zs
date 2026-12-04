@@ -427,9 +427,8 @@ class SquadRushHandler:EventHandler{
 			:m is "VulcanetteMarine"?"vulc":m is "BFGMarine"?"bfg":m is "ChainsawMarine"?"saw":"";
 		if(k=="")return;
 		k="sqai_"..k;
-		double r=double(m.health)/m.SpawnHealth(); //keeps HD's size roll on health
-		m.StartHealth=CVar.FindCVar(k.."hp").GetInt();
-		m.A_SetHealth(max(1,int(m.SpawnHealth()*r)));
+		m.StartHealth=SquadAI.Rnd(CVar.FindCVar(k.."hplo").GetInt(),CVar.FindCVar(k.."hphi").GetInt()); //rolled between the menu's lowest and highest
+		m.A_SetHealth(m.StartHealth);
 		m.PainChance=int(round(CVar.FindCVar(k.."flinch").GetFloat()*25.6));
 		m.bNOFEAR=SquadAI.Roll(CVar.FindCVar(k.."fearless").GetFloat());
 		m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,CVar.FindCVar(k.."battle").GetFloat()/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's

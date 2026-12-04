@@ -1262,6 +1262,7 @@ TOUGH_OPERATOR = [
     ('lastinginjury+=max((mod=="bashing"?0:1),(damage>>5));',
      'lastinginjury+=max((mod=="bashing"?0:1),(damage>>5));\n\t\t\tsquadinj=max(squadinj,frandom(0,1));'),
     ("speed=max(0.1,16-lastinginjury*frandom(0.5,1.));", "speed=max(SquadTough()?13.-5*squadinj:0.1,16-lastinginjury*frandom(0.5,1.));"),
+    ('\t\t\t\t||(random(0,2))\n\t\t\t)\n\t\t){', '\t\t\t\t||(random(0,2))\n\t\t\t)\n\t\t\t&&SquadSave()\n\t\t){'), # death save limit (operator.zs)
     ("double lic=min(lastinginjury,10);", "double lic=min(lastinginjury,SquadTough()?2+4*squadinj:10);"),
     ('\t\t#### G 3 A_HDMPain();\n\t\t#### G 0 A_Jump(100,"see");\n',
      '\t\t#### G 3 A_HDMPain();\n\t\t#### G 0 A_JumpIf(SquadTough(),"squadpainfire");\n\t\t#### G 0 A_Jump(100,"see");\n'),
@@ -2012,16 +2013,17 @@ AI_MENU = [
     ]),
     # per marine type, set once at spawn (SquadRushHandler.SquadStats in quickreact.zs); defaults = the class defaults
     # (flinch = painchance/25.6; armour = each class's givearmour; fearless = +nofear)
-    ("Health, armour, fear", [r for k, name, hp, fl, bat, fear in (
+    ("Health, armour, fear", ["All marines", ("sqai_saves", 1, 0, 20, 1, "Death saves: a killing hit leaves 5 health, times per marine, refilled when healed over half (HD: no limit)")] + [r for k, name, hp, fl, bat, fear in (
         # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., ZM66/SMG/Rocket/Thunder 0.15), shotgunmarine.zs,
         # chainsaw.zs, vulcmarine.zs (0.15); flinch given as the class painchance
-        ("zm66", "Rifle (ZM66) marine", 200, 120, 1.5, 0.0), ("smg", "SMG marine", 200, 120, 1.5, 0.0),
-        ("sg", "Shotgun marine", 200, 100, 1.5, 0.0), ("rocket", "Rocket marine", 200, 120, 1.5, 0.0),
-        ("thunder", "Thunder Buster marine", 200, 120, 1.5, 0.0), ("vulc", "Vulcanette marine", 240, 85, 1.5, 0.0),
-        ("bfg", "BFG marine", 200, 120, 10.0, 0.0), ("saw", "Chainsaw marine", 200, 16, 5.0, 10.0),
-        ("shade", "ShellShade marine", 140, 100, 1.5, 0.0))
+        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.5, 0.0), ("smg", "SMG marine", (100, 130), 120, 1.5, 0.0),
+        ("sg", "Shotgun marine", (100, 130), 100, 1.5, 0.0), ("rocket", "Rocket marine", (110, 140), 120, 1.5, 0.0),
+        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.5, 0.0), ("vulc", "Vulcanette marine", (130, 160), 85, 1.5, 0.0),
+        ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.0), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
+        ("shade", "ShellShade marine", (100, 130), 100, 1.5, 0.0))
         for r in (name,
-                  (f"sqai_{k}hp", hp, 10, 1000, 10, "Health"),
+                  (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
+                  (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
                   (f"sqai_{k}flinch", fl/25.6, 0, 10, 0.1, "Flinches when hit, chance (in 10)"),
                   (f"sqai_{k}armour", 10.0, 0, 10, 0.5, "Wears armour, chance (in 10)"),
                   (f"sqai_{k}battle", bat, 0, 10, 0.1, "Armour is battle armour, chance (in 10)"),
