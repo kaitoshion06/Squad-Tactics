@@ -64,6 +64,11 @@ class ChainsawMarine:HDHumanoid{
 			A_StartSound("squad/sawidle",SAWIDLE);
 		}
 	}
+	//after a live player: stray hits from monsters (a zombie's missed shots) never turn it around
+	override bool OkayToSwitchTarget(actor other){
+		if(target&&target.player&&target.health>0&&!(other&&other.player))return false;
+		return super.OkayToSwitchTarget(other);
+	}
 	void A_SawChase(){
 		SquadSelfishShove();
 		if(SquadGapJump())return; //gap jump (quickreact.zs)
