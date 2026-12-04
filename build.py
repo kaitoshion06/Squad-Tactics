@@ -1923,6 +1923,7 @@ AI_MENU = [
         ("sqai_gapcd0", 5.0, 0, 30, 1, "Waits between jumps, shortest (s)"),
         ("sqai_gapcd1", 8.0, 0, 30, 1, "Waits between jumps, longest (s)"),
         "Ladders",
+        ("sqai_ladmin", 1.5, 0, 16, 0.5, "Joins teammates on platforms at least (metres) up"),
         ("sqai_ladheight", 16.0, 0, 40, 1, "Highest platform (metres), 0 = never"),
         ("sqai_ladrange", 40.0, 0, 100, 1, "Platforms within (metres)"),
         ("sqai_ladcrowd", 4, 1, 10, 1, "No climb up when this many marines are up there"),
