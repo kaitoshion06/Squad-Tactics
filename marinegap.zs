@@ -37,6 +37,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		FLineTraceData lt;
 		if(LineTrace(a,land+radius,0,TRF_THRUACTORS,height*0.5,data:lt)&&lt.HitType==TRACE_HitWall)return false;
 		if(!CheckPosition(lp))return false;
+		if(target&&Distance2D(target)-level.Vec2Diff(lp,target.pos.xy).length()<land*0.5)return false; //only real progress toward its target (sideways/away hops made it bounce across one gap)
 		angle=a;
 		vel=(dir*land/12.,GetGravity()*6.); //12 tics in the air
 		squadgapcd=level.time+SquadAI.Secs(sqai_gapcd0,sqai_gapcd1);
