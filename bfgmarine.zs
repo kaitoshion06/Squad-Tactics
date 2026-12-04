@@ -298,22 +298,20 @@ class SquadMarineCapHandler:EventHandler{
 		if(m&&(!loaded||!capped(m)||alive(m)<cap(m))){e.replacement=m;e.isfinal=true;} //over the cap: keep the other pick
 		if(e.replacement&&capped(e.replacement))pending.push(e.replacee);
 	}
-	//chance in 1000 that a map monster becomes a marine, then which one (Zombieman mix: ZM66/SMG/Shotgun 7 each, Vulcanette/Rocket/Thunder 3 each; Chaingunner mix: Vulcanette 3, Thunder 1, Rocket 1)
-	static class<actor> Marine(name r){
-		int c=0,mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG
+	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (Zombieman mix: ZM66/SMG/Shotgun 7 each, Vulcanette/Rocket/Thunder 3 each; Chaingunner mix: Vulcanette 3, Thunder 1, Rocket 1)
+	static class<actor> Marine(name r,bool force=false){
+		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG
 		switch(r){
-			case 'ZombieMan':case 'ShotgunGuy':c=167;break;
-			case 'DoomImp':c=180;break;
-			case 'ChaingunGuy':c=200;mix=1;break;
-			case 'Demon':c=51;mix=2;break; //7% of Ninja Pirates, 5% of Babuins
-			case 'Spectre':c=52;mix=2;break;
-			case 'StealthDemon':c=62;mix=2;break;
-			case 'HellKnight':c=40;mix=2;break;
-			case 'Arachnotron':case 'Fatso':case 'BaronOfHell':c=50;mix=3;break;
-			case 'ArchVile':c=80;mix=3;break;
+			case 'ZombieMan':case 'ShotgunGuy':c=sqai_spzombie;break;
+			case 'DoomImp':c=sqai_spimp;break;
+			case 'ChaingunGuy':c=sqai_spchain;mix=1;break;
+			case 'Demon':case 'Spectre':case 'StealthDemon':c=sqai_sppinky;mix=2;break; //Demon: 7% of Ninja Pirates, 5% of Babuins at 0.5
+			case 'HellKnight':c=sqai_spknight;mix=2;break;
+			case 'Arachnotron':case 'Fatso':case 'BaronOfHell':c=sqai_spbig;mix=3;break;
+			case 'ArchVile':c=sqai_spvile;mix=3;break;
 			default:return null;
 		}
-		if(random(1,1000)>c)return null;
+		if(!force&&!SquadAI.Roll(c))return null;
 		name n;
 		if(mix==2)n='ChainsawMarine';
 		else if(mix==3)n='BFGMarine';
@@ -349,7 +347,7 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	bool nearwep;
 	override void WorldTick(){
-		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();CellThunder();} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
+		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();CellThunder();TopUp();} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
 	}
 	//map-start monster -> c in its place (same facing, ambush, tag, special)
 	static actor Swap(actor m,class<actor> c,int flags){
@@ -362,6 +360,24 @@ class SquadMarineCapHandler:EventHandler{
 		}
 		m.Destroy();
 		return n;
+	}
+	//top-up: under sqai_topup marines per 100 enemies at map start, random zombies / imps turn marine (their usual mix) until it's reached; never on MAP07, the gimmick slot of every wad
+	void TopUp(){
+		if(sqai_topup<=0||level.mapname~=="MAP07")return;
+		int total=0,mar=0;array<actor> cand;array<name> from;
+		let it=ThinkerIterator.Create("Actor");actor a;
+		while(a=actor(it.Next())){
+			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1)continue;
+			total++;
+			if(SquadLadder.IsMarine(a)){mar++;continue;}
+			name r=(a is "ZombieStormtrooper"||a is "UndeadHomeboy")?'ZombieMan':(a is "ZombieShotgunner")?'ShotgunGuy':(a is "VulcanetteZombie"||a is "UndeadRifleman")?'ChaingunGuy':(a is "FighterImp")?'DoomImp':'None';
+			if(r!='None'){cand.push(a);from.push(r);}
+		}
+		for(int need=(total*sqai_topup+99)/100-mar;need>0&&cand.size();){
+			int i=random(0,cand.size()-1);
+			if(Swap(cand[i],Marine(from[i],true),NO_REPLACE))need--;
+			cand.delete(i);from.delete(i);
+		}
 	}
 	//map-placed BFG / chainsaw: each monster within sqai_near*range metres of one has a sqai_near* in 10 chance (menu, default 25 m, 0.5) to become that marine at map start, cap still counts
 	void NearWeapons(){

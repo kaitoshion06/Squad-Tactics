@@ -27,6 +27,7 @@ class VulcanetteMarine:VulcanetteZombie{
 		//CPOS A-T -> ALY6: E aim = F, F flash = G, G pain = H, death H-N = I-O, gib O-S = P-T, gib corpse T = X
 		static const int TOALY6[]={0,1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,23};
 		int f=min(curstate.frame,19);
+		if(squadzerkend&&(sprite==squadcpos||sprite==squadaly6))sprite=squadvbrs; //last stand berserk: unarmed set
 		if(sprite==squadcpos||sprite==squadaly6){sprite=squadaly6;frame=TOALY6[f];}
 		else if(sprite==squadvbrs||sprite==squadaly1){sprite=squadaly1;frame=f==19?22:f;} //Doomguy layout: gib corpse = W
 	}

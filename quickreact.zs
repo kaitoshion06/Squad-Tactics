@@ -92,7 +92,7 @@ mixin class SquadQuickReact{
 	//(DERP-rush run, till 2 m or 5 s); pin pulled farther out = flee from them till 4 s (HD's 140 tic fuze) after the pin last was out
 	int squadpinfleetil;
 	override void SquadHeardNade(actor p,bool thrown){
-		if(SquadZed()||health<1||squadheld||(squadderpgo&&!squadderpgo.player))return; //busy with a DERP or a frag
+		if(SquadZed()||squadzerkend||health<1||squadheld||(squadderpgo&&!squadderpgo.player))return; //busy with a DERP or a frag
 		lastheard=p;
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
@@ -297,7 +297,7 @@ mixin class SquadQuickReact{
 		return roll?frandom(min(a,b),max(a,b)):a+(b-a)*squaddodgeskill;
 	}
 	override void SquadAimedAt(actor p,bool on){
-		if(self is "BFGMarine"||self is "VulcanetteMarine")return;
+		if(squadzerkend||self is "BFGMarine"||self is "VulcanetteMarine")return;
 		if(on&&(target!=p||!checksight(p)))on=false; //doesn't know it's being aimed at
 		if(!on){if(level.time-squadaimlast>TICRATE){squadaimt=0;squadaimfirst=false;}return;} //off it a second: the next aim is a fresh one
 		squadaimlast=level.time;
@@ -348,6 +348,7 @@ mixin class SquadQuickChase{
 	){
 		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
+		if(SquadZerk(!!missilestate,flags))return; //last stand berserk: rolling, or running at the player punching (marinecover.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		let sgm=ShotgunMarine(self);if(sgm)sgm.SquadLimp(); //operators limp in their own chase
 		if(missilestate&&!squadselfish&&SquadFragKami())return; //grenade kamikaze: winding up; the run is SquadDerpRunAt

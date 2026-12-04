@@ -1855,6 +1855,15 @@ AI_MENU = [
         ("sqai_stimheal", 8.0, 0, 50, 1, "Stim heals per second"),
         ("sqai_stimtime", 20.0, 0, 120, 1, "Stim heals for (s)"),
         ("sqai_stimnopain", 120.0, 0, 600, 10, "Stim: no pain flinch for (s)"),
+        "Last stand berserk",
+        ("sqai_zerkhp", 5.0, 0, 10, 0.5, "Bleeding and below this much health (tenths)"),
+        ("sqai_zerkrange", 50.0, 0, 100, 5, "You within (metres)"),
+        ("sqai_zerkroll", 10.0, 0.5, 60, 0.5, "Rolls every (s)"),
+        ("sqai_zerkchance", 0.7, 0, 10, 0.1, "Chance (in 10)"),
+        ("sqai_zerkchance2", 2.0, 0, 10, 0.1, "Vulcanette and rocket marines: chance (in 10)"),
+        ("sqai_zerktime0", 20.0, 1, 120, 1, "Drops dead after, shortest (s)"),
+        ("sqai_zerktime1", 30.0, 1, 120, 1, "Drops dead after, longest (s)"),
+        ("sqai_zerkpunch", 3.0, 1, 10, 0.5, "Punch strength (x a normal punch)"),
     ]),
     ("Grenades", [
         ("sqai_campfragchance", 4.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
@@ -1966,6 +1975,18 @@ AI_MENU = [
         ("sqai_bfgcrowd", 2, 0, 10, 1, "BFG holds fire with this many marines in the way, 0 = never"),
         ("sqai_bfgnext0", 3.0, 0, 20, 0.5, "BFG shots apart, shortest (s)"),
         ("sqai_bfgnext1", 5.0, 0, 20, 0.5, "BFG shots apart, longest (s)"),
+        ("sqai_shadesphere", 7.5, 0, 10, 0.5, "ShellShade marine drops its Blur Sphere on death (in 10)"),
+    ]),
+    ("Spawning", [
+        ("sqai_topup", 20, 0, 100, 1, "Map start: at least this many marines per 100 enemies (not MAP07), 0 = off"),
+        # natural rolls (bfgmarine.zs Marine()): each map monster of these kinds, chance to spawn as a marine instead
+        ("sqai_spzombie", 1.7, 0, 10, 0.1, "Zombieman / Shotgun Guy spawns as a marine (in 10)"),
+        ("sqai_spimp", 1.8, 0, 10, 0.1, "Imp spawns as a marine (in 10)"),
+        ("sqai_spchain", 2.0, 0, 10, 0.1, "Chaingunner spawns as a Vulcanette / Thunder / Rocket marine (in 10)"),
+        ("sqai_sppinky", 0.5, 0, 10, 0.1, "Pinky / Spectre spawns as a chainsaw marine (in 10)"),
+        ("sqai_spknight", 0.4, 0, 10, 0.1, "Hell Knight spawns as a chainsaw marine (in 10)"),
+        ("sqai_spbig", 0.5, 0, 10, 0.1, "Arachnotron / Mancubus / Baron spawns as a BFG marine (in 10)"),
+        ("sqai_spvile", 0.8, 0, 10, 0.1, "Arch-Vile spawns as a BFG marine (in 10)"),
         ("sqai_capbfg", 3, 0, 1000, 1, "Most BFG marines on a map, per the enemy count below"),
         ("sqai_capsaw", 3, 0, 1000, 1, "Most chainsaw marines on a map, per the enemy count below"),
         ("sqai_capper", 400, 50, 2000, 50, "Enemy count for those two limits"),
@@ -1978,7 +1999,6 @@ AI_MENU = [
         ("sqai_cellpilerange", 5.0, 1, 30, 1, "Map start: cell pile cells within (metres)"),
         ("sqai_cellmax", 2, 0, 10, 1, "Map start: cell pile Thunder marines at most, per area"),
         ("sqai_cellarea", 200.0, 10, 500, 10, "Map start: that area is (metres)"),
-        ("sqai_shadesphere", 7.5, 0, 10, 0.5, "ShellShade marine drops its Blur Sphere on death (in 10)"),
     ]),
     # per marine type, set once at spawn (SquadRushHandler.SquadStats in quickreact.zs); defaults = the class defaults
     # (flinch = painchance/25.6; armour = each class's givearmour; fearless = +nofear)

@@ -153,7 +153,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//chase hook: true = on the floor without its gun (waiting out the 1.6 s, then walking to it); the caller skips the rest of its chase
 	bool SquadFumbleStep(){
-		if(!squadfumbled)return false;
+		if(!squadfumbled||squadzerkend)return false;
 		let g=squadfum;
 		if(!g||g.owner||squadskip.find(g)<squadskip.size()){ //taken, or 3 s without getting closer (SquadWalk)
 			squadfumbled=false;squadfum=null;

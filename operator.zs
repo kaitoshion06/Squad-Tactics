@@ -29,7 +29,7 @@ extend class HDOperator{
 		if(k<0)return;
 		static const int WEPSET[]={2,3,4,3,5,7,8}; //HDMW_* (0 = pistol out)
 		static const int SCAVSET[]={1,2,3,3,3,4,6}; //SHG_*: raised scavenger's held gun
-		sprite=squadspr[squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(wep,0,6)]];
+		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(wep,0,6)]];
 	}
 	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 	//GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot

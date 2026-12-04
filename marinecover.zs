@@ -668,7 +668,67 @@ mixin class SquadCover{
 		else if(!r)return false; //someone in the way: HD's chase steps round this call, on with the walk next one
 		return true;
 	}
+	//Last stand berserk: under sqai_zerkhp tenths of health and bleeding, the player within sqai_zerkrange m and in sight: before attacking,
+	//a roll every sqai_zerkroll s (sqai_zerkchance in 10, Vulcanette/rocket marines sqai_zerkchance2; never BFG marines or zombies).
+	//A win: berserk pack in (spent one drops), full health, no pain or fear, guns dropped, runs at its target punching
+	//(sqai_zerkpunch x HD's humanoid punch); SquadZerkTimer yells every 2-4 s and drops it dead after sqai_zerktime0-1 s.
+	int squadzerkroll;
+	bool SquadZerk(bool attacking,int flags){
+		if(squadzerkend){
+			let t=target;
+			if(!t||t.health<1){vel.xy*=0.8;return true;}
+			bool low=t.pos.z+t.height<pos.z+height*0.6; //downed: step in closer for the kick
+			if(distance2d(t)<(low?meleerange*0.8:meleerange)+t.radius&&abs(t.pos.z-pos.z)<height){vel.xy*=0.2;setstatelabel("squadzerk");return true;} //flat reach (a target below a ledge it won't step off still gets hit); brake: a trace started inside the target misses
+			double sm=1.7; //HD's hurry, like the DERP rush run
+			vector2 to=level.Vec2Diff(pos.xy,t.pos.xy);
+			double l=max(to.length(),1.);
+			to/=l;
+			bool straight=CheckMove(pos.xy+to*min(l,radius+8));
+			movepos.xy=t.pos.xy;
+			super.A_HDChase(null,null,flags|CHF_DONTCHANGEMOVEPOS|(straight?CHF_DONTMOVE:0),sm); //null melee: HD's operator chase skips its reload check
+			if(straight){
+				double sp=max(speed,16.); //gun dropped: the Vulcanette marine runs like the rest (HD's operator speed)
+				vel.xy=to*min(vel.xy.length()+sp*sm*0.16,sp*sm*0.17);
+				A_FaceMovementDirection(0,20,20);
+			}
+			return true;
+		}
+		if(
+			!attacking||SquadZed()||health<1||self is "BFGMarine"||level.time<squadzerkroll
+			||health>=spawnhealth()*sqai_zerkhp/10||!target||!target.player||target.health<1
+			||distance3d(target)>sqai_zerkrange*HDCONST_ONEMETRE||!HDBleedingWound.findbiggest(self)||!checksight(target)
+		)return false;
+		squadzerkroll=level.time+int(sqai_zerkroll*TICRATE);
+		let op=HDOperator(self);
+		if(!SquadAI.Roll((self is "VulcanetteMarine"||(op&&abs(op.wep)==HDOperator.HDMW_ROCKET))?sqai_zerkchance2:sqai_zerkchance))return false;
+		A_StartSound("misc/injection",CHAN_WEAPON,CHANF_OVERLAP);
+		let s=spawn("SpentZerk",pos+(0,0,height*0.5),ALLOW_REPLACE);
+		if(s){s.target=self;s.angle=angle;s.vel=(RotateVector((2,0),angle+frandom(-60,60)),2);s.A_StartSound("misc/stimdrop",CHAN_VOICE);}
+		deathdrop(); //HD's own gun drop (sets bhasdropped, so death only drops the leftovers)
+		bsolid=true; //the shotgunner's deathdrop starts with A_NoBlocking
+		if(self is "ShotgunMarine")squadskin=GetSpriteIndex("ALY1");
+		squadselfish=true; //no cover, helping, ladders, DERP kicks or rushes (the ShellShade gates)
+		health=spawnhealth();bloodloss=0;stunned=0;bnopain=true;bfrightened=false;
+		squadzerkend=level.time+SquadAI.Secs(sqai_zerktime0,sqai_zerktime1);
+		let z=new("SquadZerkTimer");z.mob=self;
+		squadnadeat=0;squadholdtil=-1;squadrushtil=0;squadderpgo=null;squadwndstate=0; //drop every other plan
+		setstatelabel("see"); //out of whatever aim/fire state called the chase
+		return true;
+	}
+	void SquadZerkPunch(){ //each aimed at its part (a Rocket/Thunder marine still holds its launcher's downward aim)
+		if(!target)return;
+		bool low=target.pos.z+target.height<pos.z+height*0.6; //downed: a kick down at its body
+		double hh=height*(low?0.4:random(0,1)?0.7:0.6);
+		double aim=low?0.5:hh>height*0.65?0.85:0.6; //body, head or a downed body
+		pitch=HDMath.PitchTo((pos.xy,pos.z+hh),target.pos+(0,0,target.height*aim));
+		A_HumanoidMeleeAttack(hh,(low?1.4:1.)*sqai_zerkpunch);
+	}
 	states{
+	squadzerk: //HD's humanoid punch frames
+		#### B 3 A_FaceTarget(0,0);
+		#### CD 2;
+		#### E 4 SquadZerkPunch();
+		#### A 0 setstatelabel("see");
 	squadreloadrun:
 		#### ABCD 3 SquadReloadRunStep();
 		loop;
@@ -697,6 +757,7 @@ class SquadReloadTime:Thinker{
 	}
 	//which reload st belongs to, 0 = none; a new kind (GL straight into pistol) rolls its own time
 	int ReloadKind(state st){
+		if(HDMobBase(mob).squadzerkend)return 0; //berserk: no reloads (Thunder's reload walk runs on into the punch frames)
 		let op=HDOperator(mob);
 		if(op){
 			if(Seg(st,"reloadmag","reloadgl"))return op.wep<0?2:1;
@@ -752,9 +813,10 @@ class SquadReloadTime:Thinker{
 //hose: a full-auto marine (rolled in its beginplay, sqai_hose) stands and fires burst after burst, a short pause between, until its target dies or is out of sight.
 //Two 0-tic hook states after each burst (build.py HOSE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
+	int squadzerkend; //last stand berserk: drops dead then (level.time), 0 = not berserk (SquadCover.SquadZerk)
 	bool squadselfish; //ShellShade marine: no cover, no helping teammates, no ladders, no DERP kicks, no rushes (crossfire sidestep stays)
 	bool squadhose,squadhoseon;
-	bool SquadHoseOk(bool ammo){return squadhose&&ammo&&!threat&&target&&target.health>0&&checksight(target)&&!SquadHoseStop();}
+	bool SquadHoseOk(bool ammo){return squadhose&&!squadzerkend&&ammo&&!threat&&target&&target.health>0&&checksight(target)&&!SquadHoseStop();}
 	void SquadHosePause(bool ammo){
 		squadhoseon=SquadHoseOk(ammo);
 		if(squadhoseon)A_SetTics(max(1,SquadAI.Secs(sqai_hose0,sqai_hose1)));
@@ -764,5 +826,27 @@ extend class HDMobBase{
 		A_LeadTarget(lasttargetdist/getdefaultbytype("HDB_426").speed); //re-aim: the shotgun's shoot state has none
 		setstatelabel(st);
 		return true;
+	}
+}
+//last stand berserk: yells like HD's berserk player (see/pain/death sound) every 2-4 s, keeps it unafraid, drops it dead at squadzerkend
+class SquadZerkTimer:Thinker{
+	HDMobBase mob;int yell;
+	override void Tick(){
+		if(!mob)Destroy();
+		else if(mob.health<1){mob.squadzerkend=0;mob.bnopain=mob.default.bnopain;mob.squadselfish=mob is "ShellShadeMarine";Destroy();}
+		else if(level.time>=mob.squadzerkend){
+			int blood=mob.maxbloodloss>0?mob.maxbloodloss:mob.spawnhealth();
+			mob.DamageMobj(null,null,max(1,blood-mob.bloodloss)+1,"bleedout",DMG_FORCED|DMG_NO_ARMOR|DMG_THRUSTLESS); //HD's bleed-out death, no last-second incap
+		}else{
+			mob.bfrightened=false;mob.threat=null;mob.stunned=0;
+			static const statelabel ZERKOK[]={"see","squadzerk","falldown","standup"}; //anything else (aim, fire, reload, shove) = gun code: back to the run
+			bool ok=false;for(int i=0;i<ZERKOK.size()&&!ok;i++){let st=mob.FindState(ZERKOK[i]);ok=st&&mob.InStateSequence(mob.curstate,st);}
+			if(!ok)mob.setstatelabel("see");
+			if(level.time>=yell){
+				int w=random(0,2);
+				mob.A_StartSound(w==0?mob.seesound:w==1?mob.painsound:mob.deathsound,CHAN_VOICE);
+				yell=level.time+random(70,140);
+			}
+		}
 	}
 }

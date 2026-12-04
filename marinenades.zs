@@ -131,7 +131,7 @@ mixin class SquadNades{
 	int squadheldfuze; //its fuze, HD's 0-140 tic count
 	actor squadheldby; //who threw it (credit if it goes off on him)
 	override int SquadNadeGo(actor g,int left){ //0 busy, 1 judged no time, 2 going
-		if(SquadZed()||(squadderpgo&&!squadderpgo.player)||squadheld||squadkami)return 0; //a player rush gives way to a throw-back
+		if(SquadZed()||squadzerkend||(squadderpgo&&!squadderpgo.player)||squadheld||squadkami)return 0; //a player rush gives way to a throw-back
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return 0;
 		if(InStateSequence(curstate,ResolveState("squadgrab")))return 0;
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going

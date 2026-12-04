@@ -33,6 +33,7 @@ class ThunderMarine:HDOperator{
 		if(
 			!tbkamikaze
 			&&!squadraised
+			&&!squadzerkend //last stand berserk: guns gone
 			&&level.time>=tbkamiroll
 			&&target
 			&&target.player
@@ -56,6 +57,7 @@ class ThunderMarine:HDOperator{
 		//any ammo left: shove a target in punching reach to make room for the gun (dry = punches instead)
 		if(
 			!squadraised
+			&&!squadzerkend
 			&&HDMobBase.inpainablesequence(self)
 			&&!InStateSequence(curstate,ResolveState("squadshove"))
 			&&SquadShove.InReach(self)
@@ -96,6 +98,7 @@ class ThunderMarine:HDOperator{
 	){
 		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
+		if(SquadZerk(!!missilestate,flags))return; //last stand berserk (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (quickreact.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		if(!squadraised&&meleestate!=NULL){ //not reloading
