@@ -1,5 +1,12 @@
 // Squad Tactics: Vulcanette marine (summon VulcanetteMarine). HD's Chaingunner AI/gun/drops, Allied Marines ALY6 (minigun marine) art, red suit.
 // build.py hooks in mob_zomvulc.zs / mob_ai.zs: +300 ms aim, 4 spare mags, never sprints, spread grows past 20 m.
+//burst end check (build.py VULC_MARINE hook in A_VulcZombieShot): HD's own rule unless overridden
+extend class VulcanetteZombie{
+	int squadvshots; //rounds fired this burst
+	bool squadvlong; //this burst was already stretched
+	virtual bool SquadVulcEnd(){return burstcount<1;}
+	virtual int SquadVulcBurst(){return random(3,5);} //next burst's rounds
+}
 class VulcanetteMarine:VulcanetteZombie{
 	default{
 		//$Category "Monsters/Hideous Destructor"
@@ -31,6 +38,19 @@ class VulcanetteMarine:VulcanetteZombie{
 		if(sprite==squadcpos||sprite==squadaly6){sprite=squadaly6;frame=TOALY6[f];}
 		else if(sprite==squadvbrs||sprite==squadaly1){sprite=squadaly1;frame=f==19?22:f;} //Doomguy layout: gib corpse = W
 	}
+	//longer bursts at range: at the burst's end, adds shots so it runs 1x its length at sqai_vlong0 m up to sqai_vlongx times at sqai_vlong1 m and beyond
+	override bool SquadVulcEnd(){
+		if(burstcount>0&&!noammo())return false;
+		if(!squadvlong&&burstcount<1&&!noammo()&&target){
+			double d0=sqai_vlong0*HDCONST_ONEMETRE,d1=max(d0+1,sqai_vlong1*HDCONST_ONEMETRE);
+			double t=clamp((distance3d(target)-d0)/(d1-d0),0,1);
+			int extra=int(squadvshots*(sqai_vlongx-1)*t+0.5);
+			if(extra>0){squadvlong=true;burstcount=extra;return false;}
+		}
+		squadvlong=false;squadvshots=0;
+		return true;
+	}
+	override int SquadVulcBurst(){return SquadAI.Rnd(sqai_vburst0,sqai_vburst1);}
 	states{
 	reload: //HD's reload runs on plain A_Chase (not ours): reload run check first (marinecover.zs)
 		#### A 0{SquadReloadDuck();}

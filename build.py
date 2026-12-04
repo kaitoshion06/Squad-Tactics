@@ -1045,6 +1045,10 @@ OPERATOR += [
 
 # Vulcanette marine (vulcmarine.zs, packed as zscript/squad_vulcmarine.zs): VulcanetteZombie subclass, these hooks only touch it
 VULC_MARINE = [
+    # longer bursts at range (vulcmarine.zs SquadVulcEnd): one burst-end hook + a shot counter
+    ("\t\t\tburstcount<1\n\t\t\t||noammo()\n", "\t\t\tSquadVulcEnd() //Squad Tactics: Vulcanette marine longer bursts at range\n\t\t\t||noammo()\n"),
+    ("\t\tburstcount--;\n\t\tchambers--;\n", "\t\tburstcount--;squadvshots++; //Squad Tactics\n\t\tchambers--;\n"),
+    ("\t\t\tburstcount=random(3,5);\n", "\t\t\tburstcount=SquadVulcBurst(); //Squad Tactics: Vulcanette marine burst length\n"),
     ("\tpostshot:\n\tconsidercover:\n",
      "\tpostshot:\n\t\tCPOS E 0 SquadHosePause(!noammo()); //Squad Tactics: hose (marinecover.zs)\n\t\tCPOS E 0{if(SquadHoseFire(!noammo(),\"shoot\"))burstcount=random(4,20);}\n\tconsidercover:\n"),
     ("}class VulcanetteZombie:HDHumanoid{\n", '}\n#include "zscript/squad_vulcmarine.zs"\nclass VulcanetteZombie:HDHumanoid{\n'),
@@ -1970,6 +1974,12 @@ AI_MENU = [
         ("sqai_hose", 1.0, 0, 10, 0.5, "Stands and fires until you die or hide (in 10)"),
         ("sqai_hose0", 0.2, 0, 2, 0.05, "Pause between bursts, shortest (s)"),
         ("sqai_hose1", 0.5, 0, 2, 0.05, "Pause between bursts, longest (s)"),
+        "Vulcanette marine bursts",
+        ("sqai_vburst0", 4, 1, 30, 1, "Rounds per burst, fewest"),
+        ("sqai_vburst1", 7, 1, 30, 1, "Rounds per burst, most"),
+        ("sqai_vlong0", 18, 0, 200, 1, "Bursts start getting longer at (metres)"),
+        ("sqai_vlong1", 70, 0, 200, 1, "Longest bursts at (metres)"),
+        ("sqai_vlongx", 3.0, 1, 5, 0.1, "Longest bursts, times the normal length"),
         "On death",
         ("sqai_sparedrop", 1.0, 0, 10, 0.5, "Chance a spare mag falls out (in 10)"),
         ("sqai_fraglost", 5.0, 0, 10, 0.5, "Chance its unthrown frags are lost (in 10)"),
