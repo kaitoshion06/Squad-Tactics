@@ -42,7 +42,7 @@ and many more smaller things!
 
 ---
 
-## New movement!
+## Advanced marine movement!
 
 - They leap across platforms
 - They may attempt to dodge your shots
