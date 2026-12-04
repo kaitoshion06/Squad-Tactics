@@ -7,7 +7,7 @@ import glob, os, re, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
 HD_ZIP = os.path.join(DOOM, r"Hideous Destructor\HideousDestructor-main.zip")
-VERSION = "5.0.1"  # = the HD release it targets; own fixes bump the last number
+VERSION = "5.0.1a"  # = the HD release it targets; own fixes bump the last number
 NAME = f"Squad_Tactics_v{VERSION}.pk3"  # underscores: GitHub turns spaces in release files into dots
 OUT = os.path.join(HERE, "build", NAME)
 INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS", NAME)
