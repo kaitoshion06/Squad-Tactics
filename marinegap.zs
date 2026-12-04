@@ -536,7 +536,7 @@ class SquadLadderPiece:Actor{
 //marines take the player's landing damage (HD pl_ticker: over 8 units/tic lost = speed squared *0.1 *0.6..1, "falling")
 //shortcut: vertical speed only, since AI walks and the gap-jump landing zero the sideways speed in one tic (the player never does)
 class SquadFall:Thinker{
-	actor mob;double lastvz;
+	actor mob;double lastvz;bool undrop; //undrop: let off someone's head (+dropoff), taken back on the floor
 	override void Tick(){
 		if(!mob){Destroy();return;}
 		double vz=mob.vel.z;
@@ -547,6 +547,31 @@ class SquadFall:Thinker{
 			if(hm&&hm.health>0&&SquadAI.Roll(sqai_fumble))hm.SquadFumble(); //1 in 3 hurting landings knock the gun out of its hands
 		}
 		lastvz=vz;
+		if(undrop&&(mob.pos.z<=mob.floorz||mob.health<1)){mob.bdropoff=false;undrop=false;}
+		if(mob.health>0&&mob.pos.z>mob.floorz+1&&abs(vz)<1)SlideOff(); //resting above the floor (bonmobj stays off for monsters)
+	}
+	//landed on someone's head (jumped down at a player standing under the ledge): slides off, never rides it
+	void SlideOff(){
+		let it=BlockThingsIterator.Create(mob,mob.radius);
+		while(it.Next()){
+			let a=it.thing;
+			if(a==mob||a.health<1||!(a.bismonster||a.player)||abs(a.pos.z+a.height-mob.pos.z)>2)continue;
+			vector2 d=level.Vec2Diff(a.pos.xy,mob.pos.xy);
+			if(d.length()>a.radius+mob.radius)continue;
+			double a0=d==(0,0)?mob.angle+180:VectorAngle(d.x,d.y);
+			mob.bnodropoff=false; //the head counts as a ledge: monsters never walk off one
+			if(!mob.bdropoff){mob.bdropoff=true;undrop=true;}
+			vector3 was=mob.pos;
+			for(int k=0;k<8;k++){ //straight off, else the nearest free side (a player in a corner: away = into the wall)
+				vector2 dir=Actor.AngleToVector(a0+((k+1)/2)*(k%2?45.:-45.));
+				if(mob.CheckMove(mob.pos.xy+dir*4,PCM_DROPOFF)){mob.vel.xy=dir*4;return;}
+				mob.SetOrigin((a.pos.xy+dir*(a.radius+mob.radius+2),a.floorz),false);
+				bool fits=mob.TestMobjLocation();
+				mob.SetOrigin(was,false);
+				if(fits){mob.SetOrigin((a.pos.xy+dir*(a.radius+mob.radius+2),a.pos.z+a.height),true);mob.vel.xy=(0,0);return;} //wedged (already touching a wall): hop down beside it
+			}
+			return;
+		}
 	}
 }
 //moves a marine up (or down) a ladder (lift each tic, like HD's wall climbers in CheckClimb), steps it off at the other end
