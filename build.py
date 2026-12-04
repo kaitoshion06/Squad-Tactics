@@ -1,4 +1,4 @@
-"""Build SquadTactics.pk3: patched copies of Hideous Destructor's own script files.
+"""Build Squad_Tactics_vX.Y.Z.pk3: patched copies of Hideous Destructor's own script files.
 A later-loaded pk3 with the same path (zscript/x.zs) overrides HD's #include, so the patches
 are re-applied to the current HD source on every build. Each patch must match exactly once.
 Usage: python -I build.py [--no-install]"""
@@ -7,8 +7,10 @@ import os, re, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
 HD_ZIP = os.path.join(DOOM, r"Hideous Destructor\HideousDestructor-main.zip")
-OUT = os.path.join(HERE, "build", "SquadTactics.pk3")
-INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS\SquadTactics.pk3")
+VERSION = "5.0.0"  # = the HD release it targets; own fixes bump the last number
+NAME = f"Squad_Tactics_v{VERSION}.pk3"  # underscores: GitHub turns spaces in release files into dots
+OUT = os.path.join(HERE, "build", NAME)
+INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS", NAME)
 
 STRAP = "invoker.weaponstatus[0]&VULCF_STRAPPED"
 HM = "double hm=" + STRAP + "?0.1:1.; //harness: a tenth of the climb, like the BFG"
@@ -2091,6 +2093,10 @@ def install(src, dst):
         os.remove(tmp)
         sys.exit(f"NOT installed: the game has {os.path.basename(dst)} open. Close it and rerun build.py.")
     print("installed", dst)
+    mods = os.path.dirname(dst)
+    for f in os.listdir(mods):  # older versions would load twice
+        if (f == "SquadTactics.pk3" or f.startswith(("Squad Tactics v", "Squad_Tactics_v"))) and f != os.path.basename(dst):
+            os.remove(os.path.join(mods, f))
 
 
 def main():

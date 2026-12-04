@@ -1,5 +1,7 @@
 # Squad Tactics: Improved AI for Hideous Destructor
 
+Version 5.0.0, for Hideous Destructor 5.0
+
 Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideous_Destructor) with the goal of adding complex and fun behaviors to enemies.
 
 ---
@@ -78,7 +80,7 @@ Everything is configurable in-game! Literally every possible value! Go nuts!!!
 
 The long-term plan is to improve and/or expand on AI behavior for all enemies.
 
-Load `SquadTactics.pk3` after Hideous Destructor.
+Load the Squad Tactics pk3 after Hideous Destructor.
 
 ---
 
