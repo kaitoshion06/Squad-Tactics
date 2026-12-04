@@ -78,11 +78,17 @@ and many more smaller things!
 
 Everything is configurable in-game! Literally every possible value! Go nuts!!!
 
-The long-term plan is to improve and/or expand on AI behavior for all enemies.
-
 Load the Squad Tactics pk3 after Hideous Destructor.
 
 ---
+
+## Upcoming experiments (for future versions)
+
+- The long-term plan is to improve and/or expand on AI behavior for all enemies.
+
+- Enemies adapt to your loadouts during a playthrough, MGSV-style. Examples: if you're fond of 7mm weapons, they will slowly wear blue armor often, and be more cautious with engaging you directly. If you ambush then with a blursphere too often, they will start wearing thermal goggles. If you use 9mm weapons a lot, they will stim earlier to counter-act the bleeding.
+
+- More teamwork behaviors.
 
 ## Art credits
 
