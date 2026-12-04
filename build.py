@@ -623,6 +623,7 @@ SCAV_FIELDS = """
 	}
 	void SquadWalk(actor dest){
 		if(SquadLadderWalk(dest))return; //goal on a platform above: marine ladder (quickreact.zs)
+		if(pos.z>floorz+1)return; //airborne (jump down, fall): pushes piled up mid-air and carried it far past the goal
 		vector2 to=Vec2To(dest);
 		double dd=to.length();
 		if(dd<squadbest-4){
