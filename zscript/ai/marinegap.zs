@@ -187,6 +187,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	vector3 squadjtop;double squadjang;vector2 squadjedge; //jump down: take-off spot, direction off the edge, the edge
 	int squadladt; //phase timer / last progress (level.time)
 	int squadladscan; //next platform scan (level.time)
+	int squadladsaw; //owner last saw a player near its height (level.time): no fetching its ladder for 15 s after
 	double squadladbest; //closest it got to where it walks
 	bool squadladdn; //this trip goes down the ladder (top to foot)
 	int squadladnoup,squadladnodown; //no regroup climb up / chase climb down before (level.time): stops up-down-up loops
@@ -216,8 +217,19 @@ mixin class SquadGap{ //every marine class mixes this in
 		}
 		return true;
 	}
-	bool SquadCarriesLadder(){return !squadladmine&&!(self is "ChainsawMarine"||self is "BFGMarine");}
+	bool SquadCarriesLadder(){return !squadladmine&&level.time>=squadladcool&&!(self is "ChainsawMarine"||self is "BFGMarine");} //squadladcool: wait after its last ladder came down
 	//chase hook (after the emergencies, before attacking). true = ladder business moved it this call: the caller skips the rest of its chase
+	bool SquadLadForget(){ //owner sees a player within 64 units up/down of it: leaves its ladder up, normal AI; back for it after 15 s without seeing the player
+		bool paused=squadladsaw&&level.time-squadladsaw<15*TICRATE;
+		for(int i=0;i<MAXPLAYERS;i++){
+			let p=players[i].mo;
+			if(!playeringame[i]||!p||p.health<1)continue;
+			if((paused||abs(p.pos.z-pos.z)<=64)&&checksight(p)){squadladsaw=level.time;paused=true;} //while paused any sighting restarts the 15 s
+		}
+		if(paused)squadladscan=max(squadladscan,squadladsaw+15*TICRATE); //also keeps SquadLadBusy off (normal AI)
+		return paused;
+	}
+	bool SquadLadBusy(){return squadladph&&squadladph!=4&&!(squadladph==5&&level.time<squadladscan);} //on a ladder trip; owner waiting on top / fighting before fetching it = normal AI
 	bool SquadLadderStep(bool hold=false){
 		if(health<1)return false;
 		if(!squadladph){
@@ -484,10 +496,13 @@ mixin class SquadGap{ //every marine class mixes this in
 			return false;
 		}
 		case 4: //off at the far end, owner: fight from here till everyone using it is off
+			if(SquadLadForget())return false;
 			if(level.time<squadladt||l.users.size())return false;
 			squadladph=5;squadladt=level.time;squadladbest=1e9;
 		case 5:{ //back to the top of it, take it
-			if(level.time<squadladscan)return false; //blocked last try: fight a moment, then try again
+			if(SquadLadForget())return false;
+			if(target&&target.health>0&&checksight(target)){squadladscan=level.time+TICRATE;squadladbest=1e9;} //target in view: normal AI (shoot, cover, flank, flee), fetch again 1 s after losing it
+			if(level.time<squadladscan)return false; //also blocked last try: fight a moment, then try again
 			if(level.Vec2Diff(pos.xy,en.xy).length()<2*m&&abs(pos.z-en.z)<24){ //within reach of its end
 				A_StartSound("misc/ladder",CHAN_AUTO);
 				l.Destroy();squadladmine=null;squadlad=null;squadladph=0;
@@ -550,6 +565,7 @@ class SquadLadder:Actor{
 		if(bt){bt.target=tp;bt.angle=angle;bt.pitch=-27;bt.binvisible=true;pieces.push(bt);}
 	}
 	override void OnDestroy(){
+		let o=HDMobBase(owner);if(placed&&o)o.squadladcool=level.time+int(sqai_ladcool*TICRATE); //taken back, fell, anything: no new ladder for a while
 		for(int i=0;i<pieces.size();i++)if(pieces[i])pieces[i].Destroy();
 		super.OnDestroy();
 	}
@@ -663,4 +679,4 @@ class SquadGapLand:Thinker{ //stops the gap jump's slide on landing
 		}
 	}
 }
-extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}} //marines only (SquadGap)
+extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}int squadladcool;} //marines only (SquadGap)

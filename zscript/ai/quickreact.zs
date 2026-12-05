@@ -137,7 +137,7 @@ mixin class SquadQuickReact{
 	int squadsawsince,squadleashfree,squadstarewait; //sight (re)gained at; leash off till (level.time); no-shot wait (tics, 2-3 s)
 	void SquadReanchor(){squadanchor=pos.xy;squadanchorsaw=level.time;} //its spot moves with it (else the leash pulls it straight back: ping-pong)
 	int SquadLeash(int flags){
-		if(flags&CHF_FLEE||squadladph){SquadReanchor();return flags;} //fleeing / backing off / ladder trip
+		if(flags&CHF_FLEE||SquadLadBusy()){SquadReanchor();return flags;} //fleeing / backing off / ladder trip
 		if(!target||!target.player||target.health<1)return flags;
 		if(squadtc>=2){ //fighting from cover: within 3 m of the spot, seen or not (peeks out to shoot)
 			if(level.Vec2Diff(squadtcspot,pos.xy).length()<sqai_coverleash*HDCONST_ONEMETRE)return flags;
@@ -333,7 +333,7 @@ mixin class SquadQuickReact{
 		double a=CVar.FindCVar(n.."0").GetFloat(),b=CVar.FindCVar(n.."1").GetFloat();
 		return roll?frandom(min(a,b),max(a,b)):a+(b-a)*squaddodgeskill;
 	}
-	override bool SquadBusyMove(){return super.SquadBusyMove()||squadgapfly||squadladph||squadladfly||squadderpgo;} //jumps, ladders, DERP/grenade runs
+	override bool SquadBusyMove(){return super.SquadBusyMove()||squadgapfly||SquadLadBusy()||squadladfly||squadderpgo;} //jumps, ladders, DERP/grenade runs
 	override void SquadAimedAt(actor p,bool on){
 		if(squadzerkend||self is "BFGMarine"||self is "VulcanetteMarine")return;
 		if(on&&(target!=p||!checksight(p)))on=false; //doesn't know it's being aimed at
@@ -349,7 +349,7 @@ mixin class SquadQuickReact{
 		if(!squaddodgerolled){squaddodgerolled=true;squaddodgeskill=frandom(0,1);} //how dodgy this marine is, between the menu's lowest and highest chances
 		double ch=fresh?SquadDodgeCv(k.."first"):SquadDodgeCv(k.."then")+SquadDodgeCv(k.."rise")*squadaimt/TICRATE;
 		if(!SquadAI.Roll(ch))return;
-		if(pos.z>floorz+1||squadgapfly||squadladph||squadladfly||squadkami||InStateSequence(curstate,ResolveState("falldown")))return;
+		if(pos.z>floorz+1||squadgapfly||SquadLadBusy()||squadladfly||squadkami||InStateSequence(curstate,ResolveState("falldown")))return;
 		vector2 to=level.Vec2Diff(p.pos.xy,pos.xy);
 		double l=to.length();
 		if(l<1)return;

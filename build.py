@@ -1964,6 +1964,7 @@ AI_MENU = [
         ("sqai_ladheight", 16.0, 0, 40, 1, "Highest platform (metres), 0 = never"),
         ("sqai_ladrange", 40.0, 0, 100, 1, "Platforms within (metres)"),
         ("sqai_ladcrowd", 4, 1, 10, 1, "No climb up when this many marines are up there"),
+        ("sqai_ladcool", 60, 0, 300, 5, "Waits before putting up another ladder (s)"),
         "Falls",
         ("sqai_falldmg", 1.0, 0, 3, 0.1, "Fall damage (1 = same as yours)"),
         ("sqai_fumble", 3.3, 0, 10, 0.1, "Chance a hard landing knocks its gun away (in 10)"),
