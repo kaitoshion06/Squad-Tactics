@@ -1,15 +1,18 @@
 """Build Squad_Tactics_vX.Y.Z.pk3: patched copies of Hideous Destructor's own script files.
 A later-loaded pk3 with the same path (zscript/x.zs) overrides HD's #include, so the patches
 are re-applied to the current HD source on every build. Each patch must match exactly once.
-Usage: python -I build.py [--no-install]"""
+Usage: python -I build.py [--no-install] [--release]
+--release: build against HD's latest release (HideousDestructor-release.zip) into build/release/, for release assets;
+without it the build targets HD's latest main (HideousDestructor-main.zip)."""
 import glob, os, re, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
-HD_ZIP = os.path.join(DOOM, r"Hideous Destructor\HideousDestructor-main.zip")
+RELEASE = "--release" in sys.argv  # releases target HD's latest release, the main branch targets HD's main
+HD_ZIP = os.path.join(DOOM, "Hideous Destructor", "HideousDestructor-release.zip" if RELEASE else "HideousDestructor-main.zip")
 VERSION = "5.0.1"  # = the HD release it targets; own fixes bump the last number
 NAME = f"Squad_Tactics_v{VERSION}.pk3"  # underscores: GitHub turns spaces in release files into dots
-OUT = os.path.join(HERE, "build", NAME)
+OUT = os.path.join(HERE, "build", *(["release"] if RELEASE else []), NAME)
 INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS", NAME)
 
 STRAP = "invoker.weaponstatus[0]&VULCF_STRAPPED"
@@ -1700,8 +1703,22 @@ PLUTO_CHAIN = ('actor plutochaingunner:randomspawner replaces chaingunguy{\n\tdr
 BROKEN = []  # every patch that no longer fits HD, listed together at the end of the build
 
 
+# --release only: spots where HD's latest release still has older text than HD main (the patches are written against main).
+# Each (main text, release text) pair is swapped in both sides of every patch on that file. Empty these when HD releases again.
+RELEASE_TEXT = {
+    "zscript/derp.zs": [("\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n", "\t\tif(flags&LOF_NOJUMP&&target")],
+    "zscript/mob_operator.zs": [("gunmax=randompick(6,1,1,1,1);", "gunmax=6;"),
+                                ("\t\t\t\tpistolloaded<15\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n", "\t\t\t\tpistolloaded<1\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n"),
+                                ("\t\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n\t\t\t\treturn;\n", "\t\t\t\tgunloaded=-1;\n\t\t\t\treturn;\n")],
+}
+RELEASE_PATH = {"zscript/mob_squadghost.zs": "zscript/squadghost.zs"}  # renamed in HD main
+
+
 def patched(hd, root, path, reps):
     src = hd.read(root + path).decode("utf8").replace("\r\n", "\n")
+    if RELEASE:
+        for m, r in RELEASE_TEXT.get(path, []):
+            reps = [(old.replace(m, r), new.replace(m, r)) for old, new in reps]
     for old, new in reps:
         n = src.count(old)
         if n != 1:
@@ -2121,7 +2138,8 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as out:
         for path in {**PATCHES, **AMMO, **SPAWNS}:
-            out.writestr(path, patched(hd, root, path, PATCHES.get(path, []) + AMMO.get(path, []) + SPAWNS.get(path, [])))
+            hdpath = RELEASE_PATH.get(path, path) if RELEASE else path
+            out.writestr(hdpath, patched(hd, root, hdpath, PATCHES.get(path, []) + AMMO.get(path, []) + SPAWNS.get(path, [])))
         if PLUTO_CHAIN not in hd.read(root + "filter/doom.id.doom2.plutonia/decorate.txt").decode("utf8").replace("\r\n", "\n"):
             sys.exit("Plutonia chaingunner replacer changed in HD: update SquadPlutoChaingunner in bfgmarine.zs + PLUTO_CHAIN")
         out.write(os.path.join(os.path.dirname(os.path.abspath(__file__)), "README.txt"), "README.txt")
@@ -2150,7 +2168,7 @@ def main():
     if BROKEN:
         sys.exit(f"{len(BROKEN)} patch(es) no longer fit HD, NOT installed:\n\n" + "\n\n".join(BROKEN))
     print("built", OUT)
-    if "--no-install" not in sys.argv:
+    if "--no-install" not in sys.argv and not RELEASE:  # the game plays HD main: a release build stays in build/release/
         install(OUT, INSTALL)
 
 

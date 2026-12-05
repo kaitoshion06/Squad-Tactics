@@ -1,7 +1,5 @@
 # Squad Tactics: Improved AI for Hideous Destructor
 
-Version 5.0.1, for Hideous Destructor 5.0
-
 Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideous_Destructor) with the goal of adding complex and fun behaviors to enemies.
 
 ---
@@ -71,6 +69,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 ## Other stuff (QoL)
 
+- Everything is configurable in-game (HD Options > Squad Tactics AI). Go nuts!!!
 - Zombies that lose their gun get back up and go looking for another one, yours included
 - Unarmed grenades from grenade launchers now actually hurt, and can go through enemies or get stuck inside them and blow up shortly after
 - Robots are much better at shooting down Revenant missiles, nearby explosions detonate them, and they blow up on their own if they hover the same spot for too long
@@ -83,8 +82,9 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 ---
 
 ## [Download the latest release here!](https://github.com/kaitoshion06/Squad-Tactics/releases/latest)
+(targets the latest Hideous Destructor release)
 
-Everything is configurable in-game! Literally every possible value! Go nuts!!!
+You may also download the latest [Unstable](https://github.com/kaitoshion06/Squad-Tactics/releases/download/unstable/Squad_Tactics_main.pk3), which targets the latest master version of Hideous Destructor.
 
 Load the Squad Tactics pk3 after Hideous Destructor.
 
@@ -97,6 +97,8 @@ Load the Squad Tactics pk3 after Hideous Destructor.
 - Enemies adapt to your loadouts during a playthrough, MGSV-style. Examples: if you're fond of 7mm weapons, they will slowly wear blue armor often, and be more cautious with engaging you directly. If you ambush then with a blursphere too often, they will start wearing thermal goggles. If you use 9mm weapons a lot, they will stim earlier to counter-act the bleeding.
 
 - More teamwork behaviors.
+
+- In-depth team morale behavior.
 
 ## Art credits
 
