@@ -600,7 +600,7 @@ SCAV_FIELDS = """
 			setstatelabel("squadmissile");
 			return;
 		}
-		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (quickreact.zs)
+		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (marinegap.zs)
 		if(
 			!armed
 			&&target
@@ -627,7 +627,7 @@ SCAV_FIELDS = """
 		else A_HDChase("melee",null);
 	}
 	void SquadWalk(actor dest){
-		if(SquadLadderWalk(dest))return; //goal on a platform above: marine ladder (quickreact.zs)
+		if(SquadLadderWalk(dest))return; //goal on a platform above: marine ladder (marinegap.zs)
 		if(pos.z>floorz+1)return; //airborne (jump down, fall): pushes piled up mid-air and carried it far past the goal
 		vector2 to=Vec2To(dest);
 		double dd=to.length();
@@ -1485,7 +1485,7 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 				return;
 			}
 		}
-		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (quickreact.zs)
+		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (marinegap.zs)
 		if(alldry&&target&&target.health>0&&distance3d(target)<5*HDCONST_ONEMETRE){
 			A_HDChase("melee",null);
 			return;
@@ -1737,6 +1737,11 @@ AI_MENU = [
         ("sqai_sight1", 0.35, 0, 3, 0.05, "Reaction time, longest (seconds)"),
         ("sqai_heavysight", 0.0, 0, 2, 0.05, "Extra aim time, Vulcanette + Rocket marines (s)"),
         ("sqai_qrnormal", 2.5, 0, 10, 0.5, "Chance to skip the quick first shot (in 10)"),
+        ("sqai_urge", 3.0, 0, 10, 0.5, "Fires for sure after seeing you for (s), 0 = off", "Chance to shoot grows every half second it sees you without firing"),
+        ("sqai_urgelook", 1.5, 0, 10, 0.5, "Fires for sure after (s), while you look its way"),
+        ("sqai_urgecone", 30.0, 0, 90, 5, "You look its way within (degrees across, plus its body)"),
+        ("sqai_urgenear", 17.0, 0, 50, 1, "Full chance up to (m) away"),
+        ("sqai_urgefar", 20.0, 0, 100, 5, "Farther: waits 1x longer per (m), 0 = off"),
     ]),
     ("Ambush on hearing you", [
         ("sqai_holddark", 1.0, 0, 10, 0.1, "Chance to hold still, dark room (in 10)"),

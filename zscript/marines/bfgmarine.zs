@@ -44,7 +44,7 @@ class BFGMarine:HDOperator{
 		}
 		return n;
 	}
-	//2+ marines in the line: no shot, run to the nearest spot the target can't see (SquadFindCover, quickreact.zs), then back to normal
+	//2+ marines in the line: no shot, run to the nearest spot the target can't see (SquadFindCover, marinecover.zs), then back to normal
 	bool SquadBfgCrowd(int flags,double speedmult){
 		if(!target||target.health<1){bfgfleetil=0;return false;}
 		if(!bfgfleetil){
@@ -111,20 +111,20 @@ class BFGMarine:HDOperator{
 	){
 		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
-		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (quickreact.zs)
+		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		bool backoff=false;
 		if(!squadraised&&meleestate!=NULL){ //not reloading
-			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (quickreact.zs)
+			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
 			if(SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
-			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (quickreact.zs)
-			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (quickreact.zs)
+			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (marineherp.zs)
+			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
 			if(SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 			if(SquadBfgCrowd(flags,speedmult))return; //2+ marines in the ball's line: cover instead of shooting
-			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (quickreact.zs)
+			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 			if(SquadReactFirst(missilestate))return; //first sight hold beats the own BFG timer
-			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (quickreact.zs)
+			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways first, the BFG timer waits (quickreact.zs)
 			//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off
 			if(
@@ -150,7 +150,7 @@ class BFGMarine:HDOperator{
 			//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
 			if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
 		}
-		if(SquadGapJump(SquadHolding()))return; //gap jump (quickreact.zs)
+		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
 		speedmult=SquadRush(speedmult); //hit the player, lost sight: may rush (quickreact.zs)
 		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
 		if(hold)backoff=false;
@@ -176,7 +176,7 @@ class BFGMarine:HDOperator{
 				if(c>0)vel.xy-=to*c;
 			}
 		}
-		if(!hold)SquadHerpStep(); //no step into a heard HERP's view (quickreact.zs)
+		if(!hold)SquadHerpStep(); //no step into a heard HERP's view (marineherp.zs)
 	}
 	override void deathdrop(){
 		if(getage()>=35&&!bhasdropped){ //the BFG: charged if a shot is left, else both batteries flat

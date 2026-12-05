@@ -88,7 +88,7 @@ mixin class SquadQuickReact{
 		squadholdtil=-1;squadboomat=0;squadhitat=0; //no hold roll, no other plan
 		squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);
 	}
-	//player grenades (SquadRushHandler.GrenHeard, sound reach): pin pulled within 8 m or a throw within 10 m = sprint at the player
+	//player grenades (SquadRushHandler.Heard, sound reach): pin pulled within 8 m or a throw within 10 m = sprint at the player
 	//(DERP-rush run, till 2 m or 5 s); pin pulled farther out = flee from them till 4 s (HD's 140 tic fuze) after the pin last was out
 	int squadpinfleetil;
 	override void SquadHeardNade(actor p,bool thrown){
@@ -226,6 +226,35 @@ mixin class SquadQuickReact{
 		threat=null;
 		if(!CanDoMissile(true,distance3d(target),missilestate))return false; //blocked line, friendly in the way
 		squadforcehp=health;
+		setstatelabel(missilestate);
+		return true;
+	}
+	//sees the player without firing: every 0.5 s a roll to shoot now, chance = time waited / sqai_urge (sure by then; sooner while the player looks its way).
+	//Cover runs, peeks and flanks otherwise kept marines from firing for 10 s+ while in view
+	int squadurgesaw,squadurgein,squadurgenext,squadurgeat,squadurgeshot; //last tic in sight; tics seen since its last shot; next roll; last forced shot; last shot seen
+	bool SquadFireUrge(statelabel missilestate){
+		if(!missilestate||sqai_urge<=0||squadraised||!target||!target.player||target.health<1||level.time<TICRATE*5)return false;
+		if(squadtacfired!=squadurgeshot){squadurgeshot=squadtacfired;squadurgein=0;} //it fired: count again
+		if(!checksight(target)){if(level.time-squadurgesaw>3*TICRATE)squadurgein=0;return false;} //out of sight 3 s+: a fresh sighting
+		squadurgein+=clamp(level.time-squadurgesaw,0,8); //the chase runs every few tics; cover peeks and short blips keep the count
+		squadurgesaw=level.time;
+		if(level.time<squadurgenext)return false;
+		squadurgenext=level.time+TICRATE/2;
+		double waited=squadurgein/double(TICRATE);
+		if(waited<0.5)return false;
+		let pl=target.player; //player looking its way (within sqai_urgecone across, plus its body): sure sooner, by sqai_urgelook
+		vector3 d=level.Vec3Diff((target.pos.xy,pl.viewz),pos+(0,0,height*0.5));
+		double l=d.length();
+		bool looked=l>1&&acos(clamp((d/l) dot (cos(target.angle)*cos(target.pitch),sin(target.angle)*cos(target.pitch),-sin(target.pitch)),-1,1))<=sqai_urgecone*0.5+atan(radius/l);
+		double far=sqai_urgefar>0?1+max(0,l/HDCONST_ONEMETRE-sqai_urgenear)/sqai_urgefar:1; //farther = slower: each 20 m past the near range adds 1x the wait
+		if(frandom(0,(looked?min(sqai_urge,sqai_urgelook):sqai_urge)*far)>waited)return false;
+		lasttargetpos=target.pos;
+		reactiontime=0;
+		threat=null;
+		if(!CanDoMissile(true,distance3d(target),missilestate))return false; //blocked line, friendly in the way: next roll in 0.5 s
+		if(squadtc==3&&!SquadGunClear())return false; //peek: eyes round the corner before the gun, like its own peek shots
+		squadurgeat=level.time;
+		if(squadtc==3)squadtcshot=true; //peek: shot taken, back to cover after (shoot and scoot)
 		setstatelabel(missilestate);
 		return true;
 	}
@@ -371,9 +400,10 @@ mixin class SquadQuickChase{
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
 		if(missilestate&&SquadHerpBoom())return; //player HERP it knows of: explosives at it first
-		if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (quickreact.zs)
+		if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 		if(missilestate&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 		if(SquadReactFirst(missilestate))return;
+		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now
 		if(missilestate&&!squadselfish&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player
@@ -404,7 +434,7 @@ class SquadAllyTracer:LineTracer{ //stops on walls, the wanted actor, or a live 
 class SquadRushHandler:EventHandler{
 	array<DERPBot> derps; //every DERP: kicking marines within 1.5 m (WorldTick)
 	array<HDMobBase> derprush; //per DERP: the marine sent to kick it
-	array<HERPBot> herps; //every HERP on the map (marines check these for sight, quickreact.zs SquadHerpLearn)
+	array<HERPBot> herps; //every HERP on the map (marines check these for sight, marineherp.zs SquadHerpLearn)
 	array<actor> frags; //every frag (player ones get thrown back: NadeScan)
 	array<HDMobBase> fragguy; //per frag: the marine running at it / holding it
 	array<int> fragat; //per frag: 0 no marine saw it yet, >0 reaction ends (level.time), -1 decided

@@ -71,7 +71,7 @@ class ChainsawMarine:HDHumanoid{
 	}
 	void A_SawChase(){
 		SquadSelfishShove();
-		if(SquadGapJump())return; //gap jump (quickreact.zs)
+		if(SquadGapJump())return; //gap jump (marinegap.zs)
 		if(SquadFumbleStep())return; //saw knocked out of its hands by a fall: back to it after 1.6 s
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
 		if(SquadSawUp())return; //target up a ledge: jump up onto it

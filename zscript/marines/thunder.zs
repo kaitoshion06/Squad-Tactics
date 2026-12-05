@@ -100,7 +100,7 @@ class ThunderMarine:HDOperator{
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
 		SquadSelfishShove(); //berserk Thunder: teammates in its way get shoved aside (marinecover.zs)
 		if(SquadZerk(!!missilestate,flags))return; //last stand berserk (marinecover.zs)
-		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (quickreact.zs)
+		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		if(!squadraised&&meleestate!=NULL){ //not reloading
 			bool close=
@@ -137,19 +137,20 @@ class ThunderMarine:HDOperator{
 			}else tbclosesince=0;
 			//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
 			if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
-			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (quickreact.zs)
+			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
 			if(!tbkamikaze&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m (kamikaze ones stay)
-			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (quickreact.zs)
-			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (quickreact.zs)
+			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (marineherp.zs)
+			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
 			if(SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
-			if(SquadHerpBoom())return; //player HERP it knows of: detonator at it first (quickreact.zs)
-			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (quickreact.zs)
+			if(SquadHerpBoom())return; //player HERP it knows of: detonator at it first (marineherp.zs)
+			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 			if(SquadReactFirst(missilestate))return;
-			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (quickreact.zs)
+			if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now (quickreact.zs)
+			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways (quickreact.zs)
 		}
-		if(SquadGapJump(SquadHolding()))return; //gap jump (quickreact.zs)
+		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
 		speedmult=SquadRush(speedmult); //hit the player, lost sight: may rush (quickreact.zs)
 		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
 		state before=curstate;
