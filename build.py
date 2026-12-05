@@ -1061,7 +1061,9 @@ VULC_MARINE = [
      ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
 ]
 NO_SPRINT = [("\t\t\t//hurry up!\n\t\t\tspeedmult*=1.7;\n",
-              "\t\t\t//hurry up!\n\t\t\tif(!(self is \"VulcanetteMarine\"))speedmult*=1.7; //Squad Tactics: Vulcanette marine never sprints\n")]
+              "\t\t\t//hurry up!\n\t\t\tif(!(self is \"VulcanetteMarine\"))speedmult*=1.7; //Squad Tactics: Vulcanette marine never sprints\n"),
+             ("\t\tif(HDAIOverride.HDChase(self,meleestate,missilestate,flags,speedmult))return;\n",
+              "\t\tif(HDAIOverride.HDChase(self,meleestate,missilestate,flags,speedmult))return;\n\t\tif(flags&CHF_FLEE||bfrightened)squadfleeat=level.time; //Squad Tactics: running away may show its back (SquadFaceGuard)\n")]
 
 # Shotgun marine = own hostile class ShotgunMarine (ZombieShotgunner subclass, Doomguy body like the helmeted jackboot):
 # 70% Hunter, 30% Slayer, full side saddles. squadsg: 0 = HD's shotgunners (vanilla), 1 pump, 2 semi, 3 full auto, 4 Slayer.
@@ -1802,6 +1804,7 @@ AI_MENU = [
         ("sqai_teamfrag", 10.0, 0, 20, 0.5, "No thrown frag this close to a teammate (m)"),
     ]),
     ("Dodging your aim", [
+        ("sqai_noback", 35.0, 0, 90, 5, "In a fight, never shows you its back while you look within (degrees either side, 0 = off)", "Running away, to cover, to reload or to help a teammate still may"),
         ("sqai_dodgerange", 40.0, 0, 200, 5, "Notices your aim within (metres), 0 = off"),
         ("sqai_dodgecone", 6.0, 0, 30, 1, "Your aim is on it within (degrees across, plus its body)"),
         ("sqai_dodgedelay", 0.5, 0, 3, 0.1, "Notices your aim after (s)"),

@@ -336,6 +336,7 @@ mixin class SquadQuickReact{
 		double a=CVar.FindCVar(n.."0").GetFloat(),b=CVar.FindCVar(n.."1").GetFloat();
 		return roll?frandom(min(a,b),max(a,b)):a+(b-a)*squaddodgeskill;
 	}
+	override bool SquadBusyMove(){return super.SquadBusyMove()||squadgapfly||squadladph||squadladfly||squadderpgo;} //jumps, ladders, DERP/grenade runs
 	override void SquadAimedAt(actor p,bool on){
 		if(squadzerkend||self is "BFGMarine"||self is "VulcanetteMarine")return;
 		if(on&&(target!=p||!checksight(p)))on=false; //doesn't know it's being aimed at
@@ -377,6 +378,32 @@ class SquadDodge:Thinker{ //holds the dodge speed for its tics, then brakes
 		if(m&&m.health>0&&left>0&&m.pos.z<=m.floorz+1){m.vel.xy=v;left--;return;}
 		if(m)m.vel.xy*=0.3;
 		Destroy();
+	}
+}
+//in a fight, a marine the player looks at never shows its back (side views are fine); SquadBusyMove runs may. Ticks after every actor
+//(STAT_ACTORMOVER), so the angle it leaves is the one drawn; only turns the sprite, HD's chase moves by its own heading
+class SquadFaceGuard:Thinker{
+	override void Tick(){
+		if(sqai_noback<=0)return;
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		if(!h)return;
+		for(int pi=0;pi<MAXPLAYERS;pi++){
+			if(!playeringame[pi]||!players[pi].mo||players[pi].mo.health<1)continue;
+			let pm=players[pi].mo;
+			vector3 eye=(pm.pos.xy,players[pi].viewz);
+			vector3 ad=(cos(pm.angle)*cos(pm.pitch),sin(pm.angle)*cos(pm.pitch),-sin(pm.pitch));
+			for(int i=0;i<h.aimees.size();i++){
+				let m=h.aimees[i];
+				if(!m||m.health<1||m.bfriendly||m.target!=pm||m.SquadBusyMove()||m.InStateSequence(m.curstate,m.ResolveState("falldown")))continue;
+				double to=m.AngleTo(pm),off=Actor.deltaangle(to,m.angle);
+				if(abs(off)<=90)continue; //front or side
+				vector3 d=level.Vec3Diff(eye,m.pos+(0,0,m.height*0.5));
+				double l=d.length();
+				if(l<1||acos(clamp((d/l) dot ad,-1,1))>sqai_noback+atan(m.radius/l)||!pm.CheckSight(m))continue; //not looked at
+				m.angle+=clamp(Actor.deltaangle(m.angle,to+(off>0?90:-90)),-30,30); //nearer side view, 30 degrees a tic
+				m.squadnobackat=level.time;
+			}
+		}
 	}
 }
 mixin class SquadQuickChase{
@@ -485,6 +512,7 @@ class SquadRushHandler:EventHandler{
 		for(int i=herps.size()-1;i>=0;i--)if(!herps[i])herps.delete(i);
 		herps.push(h);
 	}
+	SquadFaceGuard faceguard; //recreated each map (thinkers die on map change)
 	array<HDMobBase> aimees; //marines that can dodge the player's aim (SquadAimedAt)
 	void AimScan(){
 		if(sqai_dodgerange<=0)return;
@@ -523,6 +551,7 @@ class SquadRushHandler:EventHandler{
 	HDWeapon lastgren[MAXPLAYERS];int lastgrenws[MAXPLAYERS]; //grenade in hand: pin pulled (throws: NadeScan)
 	int lastflesh[MAXPLAYERS];
 	override void WorldTick(){
+		if(!faceguard){faceguard=new("SquadFaceGuard");faceguard.ChangeStatNum(Thinker.STAT_ACTORMOVER);}
 		if(!(level.time&1))AimScan();
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
 		shots.clear();
