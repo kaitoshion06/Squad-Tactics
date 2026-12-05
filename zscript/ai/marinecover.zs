@@ -434,10 +434,13 @@ mixin class SquadCover{
 			bool bleeding=!!HDBleedingWound.findbiggest(self);
 			bool far=!target||distance3d(target)>sqai_wndfar*HDCONST_ONEMETRE;
 			if(bleeding||health<spawnhealth()*(far?sqai_wndfarhp:sqai_wndnearhp)/10){
-				bool flee=!squadselfish&&SquadAI.Roll(sqai_wndflee);
+				bool brave=SquadBrave(); //enough teammates close: no flee roll, only the stim-and-fight roll
+				bool fearstim=bNOFEAR&&squadwndstims<sqai_stims&&SquadAI.Roll(sqai_wndfearstim); //fearless: own stim roll first, else the usual rolls
+				bool flee=!fearstim&&!squadselfish&&!brave&&SquadAI.Roll(sqai_wndflee);
 				squadwndout=flee?2:4;
-				if(flee&&SquadFindCover(squadwndfrom)&&SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length())<=TICRATE*3){squadwndout=1;squadtc=0;squadwndstate=1;squadwndquiet=false;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;}
-				else if((!far||squadselfish||flee)&&SquadAI.Roll(sqai_wndstim)){squadwndout=3;SquadWndStim();} //no hiding spot in 3 s reach: stays and fights (stim roll)
+				if(fearstim){squadwndout=3;SquadWndStim();}
+				else if(flee&&SquadFindCover(squadwndfrom)&&SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length())<=TICRATE*3){squadwndout=1;squadtc=0;squadwndstate=1;squadwndquiet=false;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;}
+				else if((!far||squadselfish||flee||brave)&&SquadAI.Roll(sqai_wndstim)){squadwndout=3;SquadWndStim();} //no hiding spot in 3 s reach: stays and fights (stim roll)
 			}
 			if(!squadwndstate)return false;
 			squadholdtil=-1;squadrushtil=0;squadboomat=0; //drop other plans
@@ -506,6 +509,19 @@ mixin class SquadCover{
 	//him, a clear gun line to his last known spot) standing and shooting bursts at that spot till it's done + 1 s.
 	actor squadcfby; int squadcfbyat; //needy side: who covers it; the claim lapses then (level.time)
 	HDMobBase squadcffor; int squadcfend,squadcflook,squadcfshot; //covering side
+	override bool SquadTeammate(){return health>0&&!SquadZed();}
+	//at least sqai_wndbraven live marines on its side within sqai_wndbraver m
+	bool SquadBrave(){
+		if(sqai_wndbraver<=0)return false;
+		double r=sqai_wndbraver*HDCONST_ONEMETRE;int n=0;
+		let it=BlockThingsIterator.Create(self,r);
+		while(it.next()){
+			let m=HDMobBase(it.thing);
+			if(!m||m==self||m.bfriendly!=bfriendly||!m.SquadTeammate()||distance3d(m)>r)continue;
+			n++;if(n>=sqai_wndbraven)return true;
+		}
+		return false;
+	}
 	override bool SquadNeedsCover(actor by){
 		if(squadselfish||health<1||SquadZed())return false;
 		bool need=squadwndstate||squadhelp||InStateSequence(curstate,ResolveState("squadreloadrun"));

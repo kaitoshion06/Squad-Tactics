@@ -1281,7 +1281,7 @@ RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
-RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n")]
+RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n\tvirtual bool SquadTeammate(){return false;}\n")]
 # no shot into a wall right in front of the gun (peeking from cover): HD lets any wall hit pass (TS_GEOMETRYOK)
 WALL_SHOT = [("\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n\t\tif(",
               "\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n"
@@ -1876,6 +1876,8 @@ AI_MENU = [
         "You far away",
         ("sqai_wndfarhp", 5.0, 0, 10, 0.5, "Counts as hurt below this much health (tenths)"),
         ("sqai_wndflee", 3.0, 0, 10, 0.5, "Chance to flee (in 10)"),
+        ("sqai_wndbraven", 2, 1, 10, 1, "No flee roll with this many teammates close"),
+        ("sqai_wndbraver", 10.0, 0, 50, 1, "Teammates count as close within (metres, 0 = off)"),
         ("sqai_wndfleet0", 2.5, 0, 10, 0.5, "Still seen after this long = stims and fights, shortest (s)"),
         ("sqai_wndfleet1", 3.5, 0, 10, 0.5, "Still seen after this long = stims and fights, longest (s)"),
         ("sqai_wndhidden", 1.0, 0, 10, 0.5, "Escaped once out of your sight for (s)"),
@@ -1884,6 +1886,8 @@ AI_MENU = [
         "You close",
         ("sqai_wndnearhp", 6.0, 0, 10, 0.5, "Counts as hurt below this much health (tenths)"),
         ("sqai_wndstim", 3.0, 0, 10, 0.5, "Chance to stim at once (in 10)"),
+        "Fearless marines",
+        ("sqai_wndfearstim", 5.0, 0, 10, 0.5, "Chance to stim at once, any distance, before the rolls above (in 10)"),
         "Healing",
         ("sqai_quietheard", 5.0, 0, 60, 1, "Seals wounds once it hasn't heard you come closer for (s)"),
         ("sqai_quietseen", 10.0, 0, 60, 1, "or hasn't seen you for (s)"),
@@ -2050,18 +2054,18 @@ AI_MENU = [
     ("Health, armour, fear", ["All marines", ("sqai_saves", 1, 0, 20, 1, "Death saves: a killing hit leaves 5 health, times per marine, refilled when healed over half (HD: no limit)")] + [r for k, name, hp, fl, bat, fear in (
         # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., others 0.12), shotgunmarine.zs,
         # chainsaw.zs, vulcmarine.zs (0.12); flinch given as the class painchance
-        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.0), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.0),
-        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.0), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.0),
-        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.0), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.0),
-        ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.0), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
-        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.0))
+        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.7), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.7),
+        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
+        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.7),
+        ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
+        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7))
         for r in (name,
                   (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
                   (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
                   (f"sqai_{k}flinch", fl/25.6, 0, 10, 0.1, "Flinches when hit, chance (in 10)"),
                   (f"sqai_{k}armour", 10.0, 0, 10, 0.5, "Wears armour, chance (in 10)"),
                   (f"sqai_{k}battle", bat, 0, 10, 0.1, "Armour is battle armour, chance (in 10)"),
-                  (f"sqai_{k}fearless", fear, 0, 10, 0.5, "Fearless: never runs from grenades or fire (in 10)"))]),
+                  (f"sqai_{k}fearless", fear, 0, 10, 0.1, "Fearless: rushes or throws back your grenades, never runs from fire (in 10)"))]),
     # not marine AI: player gear, items, robots, other enemies
     ("Miscellaneous", [
         "Your gear",

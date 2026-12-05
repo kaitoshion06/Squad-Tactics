@@ -98,7 +98,8 @@ mixin class SquadQuickReact{
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
 		squadholdtil=-1;squadrushtil=0;squadboomat=0;
-		if(!squadselfish&&(thrown||distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE)){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);return;}
+		if(!squadselfish&&(thrown||bNOFEAR||distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE)){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);return;}
+		if(bNOFEAR)return; //fearless: rushes at any range, never runs from a pin
 		squadpinfleetil=level.time+140;
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
 		setstatelabel("see");
@@ -616,13 +617,16 @@ class SquadRushHandler:EventHandler{
 			let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
 			int left=140-(a?a.fuze:b?b.fuze:140);
 			if(left<=0)continue;
-			array<HDMobBase> near;
-			let it=BlockThingsIterator.Create(g,sqai_throwbackr*HDCONST_ONEMETRE);
+			array<HDMobBase> near,brave; //brave: fearless marines within HD's frag scare radius (512), they rush past it unless picked to throw it back
+			let it=BlockThingsIterator.Create(g,max(sqai_throwbackr*HDCONST_ONEMETRE,512.));
 			while(it.Next()){
 				let mm=HDMobBase(it.thing);
-				if(mm&&mm.health>0&&!mm.bfriendly&&mm.FindState("squadgrab")&&g.distance3d(mm)<=sqai_throwbackr*HDCONST_ONEMETRE&&mm.checksight(g))near.push(mm);
+				if(!mm||mm.health<1||mm.bfriendly||!mm.FindState("squadgrab")||!mm.checksight(g))continue;
+				double d=g.distance3d(mm);
+				if(d<=sqai_throwbackr*HDCONST_ONEMETRE)near.push(mm);
+				if(mm.bNOFEAR&&d<=512)brave.push(mm);
 			}
-			if(!near.size())continue;
+			if(!near.size()&&!brave.size())continue;
 			if(!fragat[i]){fragat[i]=level.time+SquadAI.Secs(sqai_throwbackreact0,sqai_throwbackreact1);continue;}
 			if(level.time<fragat[i])continue;
 			while(near.size()){ //closest first; a busy one (reloading, holding one) passes it on, a 'no time' ends it
@@ -633,6 +637,7 @@ class SquadRushHandler:EventHandler{
 				if(r)break;
 				near.delete(k);
 			}
+			for(int k=0;k<brave.size();k++)if(brave[k]!=fragguy[i])brave[k].SquadHeardNade(g.target,true);
 			fragat[i]=-1;
 		}
 	}
