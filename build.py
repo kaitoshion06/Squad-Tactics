@@ -1872,6 +1872,7 @@ AI_MENU = [
     ]),
     ("Wounded marines", [
         ("sqai_wounded", True, "Wounded marines flee, stim and heal"),
+        ("sqai_wndcool", 3.0, 0, 30, 0.5, "Rolls again on a hit after (s)", "Each hit while hurt enough rolls to flee or stim, this far apart"),
         ("sqai_wndfar", 20.0, 0, 50, 1, "You count as far away past (metres)"),
         "You far away",
         ("sqai_wndfarhp", 5.0, 0, 10, 0.5, "Counts as hurt below this much health (tenths)"),

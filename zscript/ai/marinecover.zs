@@ -7,7 +7,7 @@ mixin class SquadCover{
 		away=away.unit();
 		if(CheckMove(pos.xy+away*(radius+8)))vel.xy=away*max(vel.xy.length(),minspeed);
 	}
-	//wounded (bleeding, or under 60% health past 15 m / under 70% within 15 m): rolls on every hit from anything (you, frags, DERPs, teammates, falls), 3 s apart.
+	//wounded (bleeding, or under 60% health past 15 m / under 70% within 15 m): rolls on every hit from anything (you, frags, DERPs, teammates, falls), sqai_wndcool s apart.
 	//Any distance (not ShellShade/chainsaw), 3 in 10 flee, only if a hiding spot is within 3 s run (else the stim roll instead) (to the nearest hiding spot 2-10 m away, else straight away): out of sight for 1 s = 5-15 m farther away out of sight (stim on the way if it would bleed out first), then Second Flesh till no wound or lasting injury is left, then a stim; still seen after 2.5-3.5 s = stim and fight.
 	//No flee, within 15 m: 3 in 10 stim at once. Hit while healing = rolls again. 2 own stims (no item, HD's sounds + spent stim); a stim ends stun and pain flinches for 2 min.
 	//Any open wound, player out of sight: Second Flesh (no stim after) once it has not heard the player closer than
@@ -426,7 +426,7 @@ mixin class SquadCover{
 		}
 		if(!squadwndstate){
 			if(!hit||level.time<squadwndnext)return false;
-			squadwndnext=level.time+3*TICRATE;
+			squadwndnext=level.time+int(sqai_wndcool*TICRATE); //menu: time between wound rolls
 			squadwndfrom=target;
 			HDBleedingWound bw;let bi=ThinkerIterator.Create("HDBleedingWound");int ba=TICRATE*3;
 			while(bw=HDBleedingWound(bi.Next()))if(bw.bleeder==self&&bw.age<=ba&&bw.source&&bw.source!=self&&bw.source.health>0&&IsHostile(bw.source)){ba=bw.age;squadwndfrom=bw.source;}
