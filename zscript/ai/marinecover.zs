@@ -1,17 +1,28 @@
 // Squad Tactics wounded marines (flee, stims, Second Flesh) and fighting from cover (mixed in by SquadQuickReact)
 mixin class SquadCover{
-	//wounded (bleeding, or under 60% health past 15 m / under 70% within 15 m), player in sight: one roll each per marine.
-	//Past 15 m, 1 in 2 flees (to the nearest hiding spot 2-10 m away, else straight away): out of sight for 1 s = 5-15 m farther away out of sight (stim on the way if it would bleed out first), then Second Flesh till no wound or lasting injury is left, then a stim; still seen after 2.5-3.5 s = stim and fight.
-	//Within 15 m, 3 in 10 stim at once. 2 own stims (no item, HD's sounds + spent stim); a stim ends stun and pain flinches for 2 min.
+	//straight push away from a: HD's CHF_FLEE barely turns (wounded flee, pin flee, BFG backing off)
+	void SquadPushAway(actor a,double minspeed=5){
+		vector2 away=pos.xy-a.pos.xy;
+		if(away==(0,0))return;
+		away=away.unit();
+		if(CheckMove(pos.xy+away*(radius+8)))vel.xy=away*max(vel.xy.length(),minspeed);
+	}
+	//wounded (bleeding, or under 60% health past 15 m / under 70% within 15 m): rolls on every hit from anything (you, frags, DERPs, teammates, falls), 3 s apart.
+	//Any distance (not ShellShade/chainsaw), 3 in 10 flee, only if a hiding spot is within 3 s run (else the stim roll instead) (to the nearest hiding spot 2-10 m away, else straight away): out of sight for 1 s = 5-15 m farther away out of sight (stim on the way if it would bleed out first), then Second Flesh till no wound or lasting injury is left, then a stim; still seen after 2.5-3.5 s = stim and fight.
+	//No flee, within 15 m: 3 in 10 stim at once. Hit while healing = rolls again. 2 own stims (no item, HD's sounds + spent stim); a stim ends stun and pain flinches for 2 min.
 	//Any open wound, player out of sight: Second Flesh (no stim after) once it has not heard the player closer than
-	//its last known spot for 5 s, or not seen the player for 10 s.
+	//its last known spot for 5 s, or not seen the player for 10 s; closer than 18 m it first backs off out of sight to 18 m (nowhere to go = heals there).
 	int squadwndstate; //0 none, 1 fleeing, 2 Second Flesh, 3 stim, 4 stim injected, 5 Second Flesh in a quiet moment, 6 building distance
 	int squadwndsaw; //last tic it saw the player
 	int squadwndheard; //last tic it saw the player or heard them closer than its last known spot
 	vector3 squadwndknown; //lasttargetpos last tic, to spot a hearing that moved it closer (moves under 8 units = HD's search drift)
 	int squadwndtil; //flee give-up / next step time (level.time)
 	int squadwndseen; //fleeing: last tic the player saw it
-	int squadwndrolled; //1 far roll done, 2 near roll done
+	int squadwndhp; //health last tic: a drop = hit by anything (HD's bleeding doesn't lower monster health)
+	int squadwndnext; //next wound roll allowed (level.time)
+	bool squadwndquiet; //backing off for a quiet heal: no stim after
+	actor squadwndfrom; //what hurt it (newest wound's hostile source, else its target): flees out of its sight
+	int squadwndout; //last wound roll (log): 1 fled to cover, 2 flee roll won but no cover in reach, 3 stim, 4 fights on, 5 not hurt enough
 	int squadwndstims; //stims used, max 2
 	int squadwndnopain; //stim pain immunity end (level.time)
 	SquadStimRegen squadwndregen; //stim healing, 8 health a second for 20 s
@@ -401,39 +412,47 @@ mixin class SquadCover{
 		if(!seen&&jumped&&level.Vec3Diff(pos,lasttargetpos).length()<level.Vec3Diff(pos,squadwndknown).length())squadwndheard=level.time;
 		if(seen||jumped)squadtcknew=level.time; //cover: saw or heard the player
 		squadwndknown=lasttargetpos;
-		if(!sqai_wounded){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
+		bool hit=health<squadwndhp;squadwndhp=health;
+		if(!sqai_wounded){squadwndstate=0;return false;}
+		if(hit&&(squadwndstate==2||squadwndstate==5)){squadwndstate=0;squadwndquiet=false;} //hurt mid-heal: decides again //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
 		if(
 			!squadwndstate&&!seen
 			&&(level.time-squadwndheard>=sqai_quietheard*TICRATE||level.time-squadwndsaw>=sqai_quietseen*TICRATE)
 			&&HDBleedingWound.findbiggest(self,HDBW_FINDPATCHED)
 		){
 			squadwndstate=5;squadwndtil=level.time;
+			if(target&&distance2d(target)<sqai_quietfar*HDCONST_ONEMETRE){squadwndstate=6;squadwndquiet=true;squadwndfar=sqai_quietfar*HDCONST_ONEMETRE;squadhascover=false;} //too close: back off first
 			squadholdtil=-1;squadrushtil=0;squadboomat=0; //drop other plans
 		}
 		if(!squadwndstate){
-			if(!seen)return false;
+			if(!hit||level.time<squadwndnext)return false;
+			squadwndnext=level.time+3*TICRATE;
+			squadwndfrom=target;
+			HDBleedingWound bw;let bi=ThinkerIterator.Create("HDBleedingWound");int ba=TICRATE*3;
+			while(bw=HDBleedingWound(bi.Next()))if(bw.bleeder==self&&bw.age<=ba&&bw.source&&bw.source!=self&&bw.source.health>0&&IsHostile(bw.source)){ba=bw.age;squadwndfrom=bw.source;}
+			squadwndout=5;
 			bool bleeding=!!HDBleedingWound.findbiggest(self);
-			bool far=distance3d(target)>sqai_wndfar*HDCONST_ONEMETRE;
-			if(far&&!squadselfish&&!(squadwndrolled&1)&&(bleeding||health<spawnhealth()*sqai_wndfarhp/10)){
-				squadwndrolled|=1;
-				if(SquadAI.Roll(sqai_wndflee)){squadtc=0;squadwndstate=1;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;}
-			}else if((!far||squadselfish)&&!(squadwndrolled&2)&&(bleeding||health<spawnhealth()*sqai_wndnearhp/10)){
-				squadwndrolled|=2;
-				if(SquadAI.Roll(sqai_wndstim))SquadWndStim();
+			bool far=!target||distance3d(target)>sqai_wndfar*HDCONST_ONEMETRE;
+			if(bleeding||health<spawnhealth()*(far?sqai_wndfarhp:sqai_wndnearhp)/10){
+				bool flee=!squadselfish&&SquadAI.Roll(sqai_wndflee);
+				squadwndout=flee?2:4;
+				if(flee&&SquadFindCover(squadwndfrom)&&SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length())<=TICRATE*3){squadwndout=1;squadtc=0;squadwndstate=1;squadwndquiet=false;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;}
+				else if((!far||squadselfish||flee)&&SquadAI.Roll(sqai_wndstim)){squadwndout=3;SquadWndStim();} //no hiding spot in 3 s reach: stays and fights (stim roll)
 			}
 			if(!squadwndstate)return false;
 			squadholdtil=-1;squadrushtil=0;squadboomat=0; //drop other plans
 		}
 		if(squadwndstate==1){ //flee: hiding spot if any, else HD's own flee plus a straight push away (HD's CHF_FLEE barely turns, see the BFG marine)
-			if(target&&checksight(target))squadwndseen=level.time;
-			if(!target||level.time-squadwndseen>=sqai_wndhidden*TICRATE){ //escaped: get 5-15 m farther away out of sight, then heal
+			actor th=squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target;
+			if(th&&th.checksight(self))squadwndseen=level.time;
+			if(!th||!target||level.time-squadwndseen>=sqai_wndhidden*TICRATE){ //escaped: get 5-15 m farther away out of sight, then heal
 				squadwndstate=6;squadwndfar=target?distance2d(target)+frandom(sqai_wndaway0,sqai_wndaway1)*HDCONST_ONEMETRE:0;squadhascover=false;
 				return true;
 			}
 			if(level.time>=squadwndtil){SquadWndStim();return true;} //couldn't break sight in 2.5-3.5 s
 			if(level.time>=squadcovert){ //re-picked every second in case the player moves
 				squadcovert=level.time+TICRATE;
-				if(SquadFindCover()){ //can make it within 3 s: keep fleeing till there + the 1 s out of sight
+				if(SquadFindCover(th)){ //can make it within 3 s: keep fleeing till there + the 1 s out of sight
 					int eta=SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length());
 					if(eta<=TICRATE*3)squadwndtil=max(squadwndtil,level.time+eta+TICRATE+10);
 				}
@@ -441,11 +460,7 @@ mixin class SquadCover{
 			if(squadhascover&&SquadRunTo(flags,speedmult))return true; //there = stay put until out of sight for 1 s
 			super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,speedmult*1.7);
 			squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing
-			vector2 away=pos.xy-target.pos.xy;
-			if(away!=(0,0)){
-				away=away.unit();
-				if(CheckMove(pos.xy+away*(radius+8)))vel.xy=away*max(vel.xy.length(),5.);
-			}
+			SquadPushAway(th);
 			return true;
 		}
 		if(squadwndstate==6){ //building distance out of sight: keeps its route till there or blocked, re-picks early only if the player moves 2 m
@@ -469,7 +484,7 @@ mixin class SquadCover{
 			if(level.time<squadwndtil)return true;
 			if(seen){squadwndstate=0;return false;} //player in sight: finish the current dose, then fight (quiet rule resumes later)
 			if(!SquadSealOne()){
-				if(squadwndstate==5){squadwndstate=0;return false;}
+				if(squadwndstate==5||squadwndquiet){squadwndstate=0;squadwndquiet=false;return false;}
 				SquadWndStim();return true;
 			}
 			squadwndtil=level.time+50;

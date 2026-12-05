@@ -60,11 +60,7 @@ class BFGMarine:HDOperator{
 		//nowhere hidden close by: HD's flee + straight away, as the wounded flee
 		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,speedmult*1.7);
 		squadwndknown=lasttargetpos;
-		vector2 away=pos.xy-target.pos.xy;
-		if(away!=(0,0)){
-			away=away.unit();
-			if(CheckMove(pos.xy+away*(radius+8)))vel.xy=away*max(vel.xy.length(),5.);
-		}
+		SquadPushAway(target);
 		return true;
 	}
 	override void Tick(){
@@ -160,13 +156,7 @@ class BFGMarine:HDOperator{
 		squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing
 		if(hold)SquadHoldPose(before);
 		//HD's CHF_FLEE only turns away on 1 in 4 of its rare move picks: back straight off instead (walls: HD's own sidestep)
-		if(backoff&&target){
-			vector2 away=pos.xy-target.pos.xy;
-			if(away!=(0,0)){
-				away=away.unit();
-				if(CheckMove(pos.xy+away*(radius+8)))vel.xy=away*max(vel.xy.length(),4.);
-			}
-		}
+		if(backoff&&target)SquadPushAway(target,4);
 		//after a shove: no step toward the target; sideways/away is fine
 		if(level.time<shovedtil&&target){
 			vector2 to=target.pos.xy-pos.xy;

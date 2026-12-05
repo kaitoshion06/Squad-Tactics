@@ -111,11 +111,7 @@ mixin class SquadQuickReact{
 		if(level.time>=squadpinfleetil){squadpinfleetil=0;return false;}
 		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,speedmult*sqai_pinfleespeed);
 		squadwndknown=lasttargetpos;
-		vector2 away=pos.xy-target.pos.xy; //straight push away: HD's CHF_FLEE barely turns (as the wounded flee)
-		if(away!=(0,0)){
-			away=away.unit();
-			if(CheckMove(pos.xy+away*(radius+8)))vel.xy=away*max(vel.xy.length(),5.);
-		}
+		SquadPushAway(target);
 		return true;
 	}
 	override bool SquadTough(){return true;} //half stun, quick pain (build.py TOUGH_*)
