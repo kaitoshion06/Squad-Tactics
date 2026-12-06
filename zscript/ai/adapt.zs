@@ -97,10 +97,12 @@ class SquadAdapt:Thinker{
 	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover),X(SA_LONG,sqai_adlongcover));} //cover search range
 	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it toward sqai_adbattle, never lowers it, 0 (off) stays off
 	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
+	//spawn mix multiplier by report tier: the menu's "a little", medium or "a lot" value
+	static double Mix(int k,double little,double mid,double lot){double e=S(k);return e<=0?1:e<0.4?little:e<0.7?mid:lot;}
 	//marine kind by weight: close range = more ZM66/Vulcanette, your robots or battle armour = more rocket/Thunder (+shotgun for armour)
 	static name Pick(double zm,double smg,double sg,double vu,double rk,double th){
-		double c=X(SA_CLOSE,sqai_adclosemix)-1,b=X(SA_BATTLE,sqai_adarmourmix)-1,r=X(SA_ROBOT,sqai_adrobotmix)-1;
-		zm*=1+c;vu*=1+c;sg*=1+b;rk*=1+r+b;th*=1+r+b;
+		double c=Mix(SA_CLOSE,sqai_adclosemix1,sqai_adclosemix2,sqai_adclosemix),h=max(Mix(SA_ROBOT,sqai_adrobotmix1,sqai_adrobotmix2,sqai_adrobotmix),Mix(SA_BATTLE,sqai_adarmourheavy1,sqai_adarmourheavy2,sqai_adarmourheavy));
+		zm*=c;vu*=c;sg*=Mix(SA_BATTLE,sqai_adarmourmix1,sqai_adarmourmix2,sqai_adarmourmix);rk*=h;th*=h; //robots + armour don't stack
 		if(zm+smg+sg+vu+rk+th<=0)return '';
 		double x=frandom(0,zm+smg+sg+vu+rk+th);
 		if(x<zm)return 'ZM66Marine';x-=zm;
