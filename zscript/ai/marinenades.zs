@@ -207,8 +207,18 @@ mixin class SquadNades{
 	vector3 SquadBackSpot(){ //the thrower if it sees them, else where it last knew its target was
 		let p=squadheldby;
 		if(p&&checksight(p))return p.pos;
-		if(target)return lasttargetpos;
-		return pos+(AngleToVector(angle,HDCONST_ONEMETRE*12),0);
+		return SquadFarSpot(target?VectorAngle(lasttargetpos.x-pos.x,lasttargetpos.y-pos.y):angle);
+	}
+	//thrower out of sight: the most open line of 16 around it (up to 15 m), the one nearest 'pref' (last known spot or facing) on ties
+	vector3 SquadFarSpot(double pref){
+		double best=-1,ba=pref;FLineTraceData t;
+		for(int i=0;i<16;i++){
+			double a=pref+((i+1)/2)*22.5*(i&1?1:-1); //0, +22.5, -22.5, +45...
+			double d=LineTrace(a,HDCONST_ONEMETRE*15,0,TRF_THRUACTORS,height*0.5,data:t)?t.Distance:HDCONST_ONEMETRE*15;
+			if(d>best+HDCONST_ONEMETRE*0.5){best=d;ba=a;} //half a metre more needed to beat a line nearer pref
+		}
+		vector2 xy=pos.xy+AngleToVector(ba,max(best-HDCONST_ONEMETRE,HDCONST_ONEMETRE)); //a metre short of the wall
+		return (xy,level.PointInSector(xy).floorplane.ZAtPoint(xy));
 	}
 	void SquadNadeThrow(){ //the fuze keeps its count: a late throw goes off in the air
 		if(!squadheld)return;
