@@ -106,6 +106,7 @@ class BFGMarine:HDOperator{
 		double speedmult
 	){
 		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)

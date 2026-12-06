@@ -45,6 +45,7 @@ class ChainsawMarine:HDHumanoid{
 		super.Tick();
 		if(!self||isfrozen())return;
 		bfrightened=false;
+		SquadSawMain();
 		bnoblockmonst=target&&target.player&&target.health>0; //after the player: monster-blocking map lines don't hold it in (they do otherwise)
 		if(screamat&&!screamed&&level.time>=screamat&&health>0){
 			screamed=true;
@@ -64,10 +65,79 @@ class ChainsawMarine:HDHumanoid{
 			A_StartSound("squad/sawidle",SAWIDLE);
 		}
 	}
-	//after a live player: stray hits from monsters (a zombie's missed shots) never turn it around
+	//Main target: the first one it sees is held till dead or unseen for 10 s (then HD's own targeting may pick anyone);
+	//a hostile that takes over 15% of its max health in total off it becomes the new main. No main = 10% max health back every 5 s.
+	actor sawmain;int sawseen,sawregen;vector3 sawmainpos;
+	array<actor> sawhitby;array<int> sawhit;
+	void SquadSawMain(){
+		if(health<1)return;
+		if(sawmain&&(sawmain.health<1||level.time-sawseen>10*TICRATE)){let lost=sawmain;sawmain=null;SquadToNearestPlayer(lost);} //lost: nearest player in view, else HD's own targeting
+		if(!sawmain&&target&&target.health>0&&checksight(target))sawmain=target;
+		if(sawmain){
+			if(checksight(sawmain))sawseen=level.time;
+			if(target!=sawmain){target=sawmain;lasttargetpos=sawmainpos;} //HD's chase or a hit turned it: back on its main
+			sawmainpos=lasttargetpos;sawregen=0;
+			return;
+		}
+		sawhitby.clear();sawhit.clear();
+		if(health<spawnhealth()&&++sawregen>=5*TICRATE){sawregen=0;A_SetHealth(min(health+spawnhealth()/10,spawnhealth()));}
+	}
 	override bool OkayToSwitchTarget(actor other){
-		if(target&&target.player&&target.health>0&&!(other&&other.player))return false;
+		if(sawmain&&other!=sawmain)return false; //SquadSawMain/DamageMobj decide
 		return super.OkayToSwitchTarget(other);
+	}
+	override int DamageMobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
+		int hp=health;
+		int r=super.DamageMobj(inflictor,source,damage,mod,flags,angle);
+		if(!sawmain||!source||source==sawmain||source==self||health<1||hp<=health||!ValidTarget(source,false))return r;
+		int i=sawhitby.find(source);
+		if(i>=sawhitby.size()){sawhitby.push(source);sawhit.push(0);}
+		sawhit[i]+=hp-health;
+		if(sawhit[i]>spawnhealth()*0.15){sawmain=source;target=source;lasttargetpos=source.pos;sawmainpos=source.pos;sawseen=level.time;sawhitby.clear();sawhit.clear();}
+		return r;
+	}
+	//Enemy DERP spotted (in sight within sqai_derprush m, checked every 4 tics; asleep = not yet): closer than the nearest player
+	//at that moment = always runs over and kicks it (sqai_kickr reach, sqai_kickkill chance to wreck it, flies sqai_kickdist m;
+	//sqai_derprushtime cap). Farther = left alone till it is out of sight and spotted again.
+	actor sawderp;int sawderptil;array<actor> sawdseen;
+	void SawDerpLook(){
+		if(sawderp||squadraised||health<1||sqai_derprush<=0||sqai_kickr<=0||InStateSequence(curstate,ResolveState("spawn")))return;
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		if(!h)return;
+		for(int i=sawdseen.size()-1;i>=0;i--)if(!sawdseen[i])sawdseen.delete(i);
+		for(int i=0;i<h.derps.size();i++){
+			let d=h.derps[i];
+			if(!d||d.health<1||d.bfriendly==bfriendly)continue;
+			double dd=distance3d(d);
+			int k=sawdseen.find(d);
+			if(dd>sqai_derprush*HDCONST_ONEMETRE||!checksight(d)){if(k<sawdseen.size())sawdseen.delete(k);continue;}
+			if(k<sawdseen.size())continue; //decided at this sighting already
+			sawdseen.push(d);
+			actor p=SquadNearestPlayer();
+			if(p&&distance3d(p)<=dd)continue;
+			sawderp=d;sawderptil=level.time+int(sqai_derprushtime*TICRATE);
+			return;
+		}
+	}
+	bool SawDerpRun(){
+		let d=sawderp;
+		if(!d)return false;
+		if(d.health<1||d.bfriendly==bfriendly||level.time>=sawderptil){sawderp=null;return false;}
+		if(distance3d(d)<=sqai_kickr*HDCONST_ONEMETRE&&checksight(d)){setstatelabel("sawkick");return true;}
+		angle=AngleTo(d);
+		if(floorz>=pos.z&&checksight(d)&&TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return true;}
+		actor tg=target;vector3 lp=lasttargetpos;
+		target=d; //blocked or out of sight: HD's pathing toward it, no sawing on the way
+		A_HDChase("squadnomelee",null);
+		if(tg!=d){target=tg;lasttargetpos=lp;}
+		return true;
+	}
+	void SawKickIt(){
+		let d=sawderp;sawderp=null;
+		if(!d||d.health<1||distance3d(d)>(sqai_kickr+0.5)*HDCONST_ONEMETRE){A_StartSound("misc/fwoosh",CHAN_WEAPON,CHANF_OVERLAP,0.3);return;} //it crawled off during the wind-up
+		A_StartSound("weapons/smack",CHAN_WEAPON,CHANF_OVERLAP);
+		if(SquadAI.Roll(sqai_kickkill))d.DamageMobj(self,self,d.health+1,"bashing",DMG_FORCED|DMG_NO_FACTOR|DMG_NO_ARMOR);
+		SquadKickFly.Away(d,self);
 	}
 	void A_SawChase(){
 		SquadSelfishShove();

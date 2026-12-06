@@ -81,7 +81,7 @@ mixin class SquadCover{
 			vector2 np=from+dir*d;
 			setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)));
 			if(!SquadStepOk(np))break;
-			if(SquadPointSeen(eye,(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85)))break; //player only (building distance)
+			if(SquadAnySees(eye,(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85)))break; //players only (building distance)
 			p=np;
 			double pd=level.Vec2Diff(np,target.pos.xy).length();
 			if(pd>squadwalkd){squadwalkd=pd;squadwalkspot=np;}
@@ -120,6 +120,64 @@ mixin class SquadCover{
 			if(!from.LineTrace(VectorAngle(dd.x,dd.y),dd.length(),-VectorAngle(dd.xy.length(),dd.z),TRF_THRUACTORS,eye.z-from.pos.z,data:t))return true;
 		}
 		return false;
+	}
+	//co-op: any living player (or HD bot) but skip sees pt
+	bool SquadOthersSee(vector3 pt,actor skip=null){
+		if(bfriendly)return false; //allies hide from their target only
+		for(int i=0;i<MAXPLAYERS;i++){
+			let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
+			if(p&&p!=skip&&p.health>0&&SquadPointSeen(SquadEyeOf(p),pt,p))return true;
+		}
+		return false;
+	}
+	bool SquadAnySees(vector3 eye,vector3 pt,actor from=null){return SquadPointSeen(eye,pt,from)||SquadOthersSee(pt,from?from:target);}
+	bool SquadPlayerSeesMe(){
+		if(bfriendly)return SquadFoe(target)&&target.health>0&&target.checksight(self);
+		for(int i=0;i<MAXPLAYERS;i++){
+			let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
+			if(p&&p.health>0&&checksight(p))return true;
+		}
+		return false;
+	}
+	//co-op: its player (or HD bot) out of sight or dead = straight onto the nearest other one it can see, any direction
+	void SquadNextPlayer(){
+		if(bfriendly||!SquadIsPlayer(target))return; //allies: HD's own look picks the next monster
+		bool other=false;
+		for(int i=0;i<MAXPLAYERS&&!other;i++){let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;other=p&&p!=target;}
+		if(!other||(target.health>0&&checksight(target))||!SquadToNearestPlayer(target))return; //solo: no sight check at all
+		squadtc=0;squadfl=0; //cover and flank spots were picked against the old target
+	}
+	//melee state (every way in: HD's chase, A_Watch in roam/cover, the Hunter's reload chase): roll a shove (sqai_shove in 10)
+	//or HD's punch; dry = punch. Landed shove with a round loaded = quick shot, then 3-4.5 s before the next quick one
+	//Landed shove = no shove for sqai_shovecd0-1 s; in reach again before that = one roll: sqai_shovepunch in 10 punches
+	//till you are 2 m+ away (squadmpunch, ended by SquadPunchLatch), else shoves anyway
+	int squadmshot,squadmshotcd,squadmshovecd;
+	bool SquadShoveRoll(){
+		if(squadraised||squadzerkend||squadmpunch||SquadAllDry()||(target is "DERPBot")||!SquadShove.InReach(self))return false;
+		if(level.time>=squadmshovecd)return SquadAI.Roll(sqai_shove);
+		if(!SquadAI.Roll(sqai_shovepunch))return true;
+		squadmpunch=true;
+		let l=new("SquadPunchLatch");l.mob=self;
+		return false;
+	}
+	void SquadMShovePush(){
+		squadmshot=0;
+		if(!SquadShove.Push(self))return;
+		squadmshovecd=level.time+SquadAI.Secs(sqai_shovecd0,sqai_shovecd1);
+		if(level.time<squadmshotcd||SquadLoaded()<1)return;
+		squadmshot=level.time+random(4,8); //+ the aim state's ~10 tics at this range = shot 0.4-0.5 s after the push
+		squadmshotcd=level.time+random(105,158);
+	}
+	void SquadMShoveShot(){
+		squadmshot=0;
+		if(!target||target.health<1)return;
+		A_FaceTarget(0,0);
+		CheckTargetInSight(); //fresh distance: the aim time comes from it (stale = up to 1 s)
+		let op=HDOperator(self);
+		if(op&&abs(op.wep)==HDOperator.HDMW_ROCKET)op.wep=-HDOperator.HDMW_ROCKET; //pistol up close, never a rocket
+		state s=FindState("aiming"); //operators, shotgun marines
+		if(!s)s=FindState("shoot"); //Vulcanette: its aim state takes 0.6 s+
+		if(s)setstate(s);
 	}
 	//run to squadcover: HD's chase for the rest, our own legs. 0 blocked (pick again), 1 running, 2 there
 	int SquadRunTo(int flags,double speedmult,statelabel melee="squadnomelee"){ //melee null = HD's chase can't start a reload (reload run)
@@ -186,7 +244,7 @@ mixin class SquadCover{
 					if(!SquadStepOk(nq))break;
 					q=nq;
 					if(level.Vec2Diff(nq,target.pos.xy).length()<4*HDCONST_ONEMETRE)continue;
-					if(SquadPointSeen(eye,(nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS)+height*0.85)))continue;
+					if(SquadAnySees(eye,(nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS)+height*0.85)))continue;
 					best=got=leg+e;squadtcvia=p;squadcover=nq;squadtchasvia=true;
 					break;
 				}
@@ -352,7 +410,7 @@ mixin class SquadCover{
 		return SquadSealOne();
 	}
 	bool SquadHelpDowned(int flags,double speedmult){
-		if(sqai_helprange<=0||SquadZed()||health<1||squadwndstate||(target&&target.player&&target.health>0&&checksight(target))){squadhelp=null;return false;}
+		if(sqai_helprange<=0||SquadZed()||health<1||squadwndstate||SquadPlayerSeesMe()){squadhelp=null;return false;} //any player in view
 		if(squadhelp&&!squadhelp.SquadDownedFor(self))squadhelp=null; //got up, died or someone else has it
 		if(!squadhelp&&level.time>=squadhelplook){
 			squadhelplook=level.time+10;
@@ -645,7 +703,8 @@ mixin class SquadCover{
 		vector2 d=level.Vec2Diff(aim.xy,np);
 		double td=d.length();
 		if(td<4*HDCONST_ONEMETRE||td>far||absangle(pa,VectorAngle(d.x,d.y))<sqai_flankangle)return false;
-		return !SquadLineFrom((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+gunheight),aim,target);
+		double z=getzat(np.x,np.y,0,GZF_ABSOLUTEPOS);
+		return !SquadLineFrom((np,z+gunheight),aim,target)&&!SquadOthersSee((np,z+height*0.85),target); //co-op: not into another player's view
 	}
 	//walk 12 ways to where it's blocked, then 8 turns from each end (like SquadTcTurn); shortest route to a flank spot wins
 	bool SquadFlankFind(actor pin){
@@ -895,6 +954,25 @@ class SquadReloadTime:Thinker{
 //hose: a full-auto marine (rolled in its beginplay, sqai_hose) stands and fires burst after burst, a short pause between, until its target dies or is out of sight.
 //Two 0-tic hook states after each burst (build.py, "hose" hooks in OPERATOR and SHOTGUN_MARINE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
+	//nearest living player (or HD bot) but skip; seen: only one it may target in sight, any direction
+	actor SquadNearestPlayer(actor skip=null,bool seen=false){
+		actor best=null;double bd=0;
+		for(int i=0;i<MAXPLAYERS;i++){
+			let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
+			if(!p||p==skip||p.health<1||seen&&!ValidTarget(p,true,180))continue;
+			double d=distance3dsquared(p);
+			if(!best||d<bd){best=p;bd=d;}
+		}
+		return best;
+	}
+	//the nearest one in sight becomes the target; false = none
+	bool SquadToNearestPlayer(actor skip=null){
+		let best=SquadNearestPlayer(skip,true);
+		if(!best)return false;
+		lastenemy=target;target=best;
+		lasttargetpos=best.pos;lasttargetradius=best.radius;lasttargetheight=best.height;lasttargetdist=distance3d(best);
+		return true;
+	}
 	int squadfleeat; //last tic HD's chase ran away (CHF_FLEE or frightened; build.py NO_SPRINT list)
 	int squadnobackat; //last tic SquadFaceGuard turned it side-on
 	virtual bool SquadBusyMove(){return level.time-squadfleeat<12;} //running away, to cover, to reload, to help: may show the player its back (SquadFaceGuard)
