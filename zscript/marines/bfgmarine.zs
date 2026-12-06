@@ -86,7 +86,7 @@ class BFGMarine:HDOperator{
 			A_StopSound(CHAN_7);
 			return;
 		}
-		if(target&&target.player)alerted=true;
+		if(SquadIsPlayer(target))alerted=true;
 		if(level.time<laughtil)return;
 		//clips last 3.8, 4.6 and 5.4 s; the gap counts from the end of the clip
 		static const int LEN[]={133,161,189};

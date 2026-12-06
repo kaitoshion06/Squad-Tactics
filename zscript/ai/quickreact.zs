@@ -469,7 +469,7 @@ class SquadFaceGuard:Thinker{
 			vector3 ad=(cos(pm.angle)*cos(pm.pitch),sin(pm.angle)*cos(pm.pitch),-sin(pm.pitch));
 			for(int i=0;i<h.aimees.size();i++){
 				let m=h.aimees[i];
-				if(!m||m.health<1||m.bfriendly||m.target!=pm||m.SquadBusyMove()||m.InStateSequence(m.curstate,m.ResolveState("falldown")))continue;
+				if(!m||m.health<1||m.bfriendly||!HDMobBase.SquadIsPlayer(m.target)||m.SquadBusyMove()||m.InStateSequence(m.curstate,m.ResolveState("falldown")))continue;
 				double to=m.AngleTo(pm),off=Actor.deltaangle(to,m.angle);
 				if(abs(off)<=90)continue; //front or side
 				vector3 d=level.Vec3Diff(eye,m.pos+(0,0,m.height*0.5));
@@ -640,9 +640,9 @@ class SquadRushHandler:EventHandler{
 				herphit.push(e.Thing);herphitat.push(level.time);
 			}
 		}
-		if(e.DamageSource&&e.DamageSource.player&&HDMobBase(e.Thing))HDMobBase(e.Thing).SquadShotAt(); //hurt by the player = shot at
+		if(HDMobBase.SquadIsPlayer(e.DamageSource)&&HDMobBase(e.Thing))HDMobBase(e.Thing).SquadShotAt(); //hurt by the player = shot at
 		let m=HDMobBase(e.DamageSource);
-		if(m&&e.Thing&&e.Thing.player&&e.Inflictor!=m&&!(e.Inflictor is "HDBulletActor"))m.SquadHitPlayer(e.Thing,true);
+		if(m&&HDMobBase.SquadIsPlayer(e.Thing)&&e.Inflictor!=m&&!(e.Inflictor is "HDBulletActor"))m.SquadHitPlayer(e.Thing,true);
 		let am=HDMobBase(e.Thing); //allies: hurt by a foe = shot at; hitting a foe (any way) = the hit rush
 		if(am&&am.bfriendly&&am.SquadFoe(e.DamageSource))am.SquadShotAt();
 		if(m&&m.bfriendly&&m.SquadFoe(e.Thing))m.SquadHitPlayer(e.Thing,e.Inflictor!=m&&(!(e.Inflictor is "HDBulletActor")||e.Inflictor is "HDB_frag"));
@@ -732,7 +732,7 @@ class SquadRushHandler:EventHandler{
 	void NadeScan(){
 		for(int i=0;i<frags.size();i++){
 			let g=frags[i];let m=fragguy[i];
-			if(g&&!fragheard[i]&&g.target&&g.target.player){fragheard[i]=true;Heard(g.target,HDCONST_ONEMETRE*sqai_throwhear,2);} //target is set right after the spawn event
+			if(g&&!fragheard[i]&&HDMobBase.SquadIsPlayer(g.target)){fragheard[i]=true;Heard(g.target,HDCONST_ONEMETRE*sqai_throwhear,2);} //target is set right after the spawn event
 			if(m){
 				if(m.SquadDerpRushing()==g)for(int j=0;j<DERPRUNSTOP.size();j++)if(m.InStateSequence(m.curstate,m.FindState(DERPRUNSTOP[j]))){m.setstatelabel("see");break;}
 				if(!m.SquadNadeTick(g))fragguy[i]=null;

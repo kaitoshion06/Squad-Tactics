@@ -36,8 +36,7 @@ class ThunderMarine:HDOperator{
 			&&!squadraised
 			&&!squadzerkend //last stand berserk: guns gone
 			&&level.time>=tbkamiroll
-			&&target
-			&&target.player
+			&&SquadIsPlayer(target)
 			&&target.health>0
 			&&distance3d(target)<sqai_tbkamirange*HDCONST_ONEMETRE
 			&&checksight(target)

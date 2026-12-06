@@ -47,7 +47,7 @@ class ChainsawMarine:HDHumanoid{
 		bfrightened=false;
 		SquadSawMain();
 		if(!(level.time&3))SawDerpLook();
-		bnoblockmonst=target&&target.player&&target.health>0; //after the player: monster-blocking map lines don't hold it in (they do otherwise)
+		bnoblockmonst=SquadIsPlayer(target)&&target.health>0; //after the player: monster-blocking map lines don't hold it in (they do otherwise)
 		if(screamat&&!screamed&&level.time>=screamat&&health>0){
 			screamed=true;
 			A_StartSound("squad/kamikaze",CHAN_VOICE,attenuation:0.5);
@@ -148,7 +148,7 @@ class ChainsawMarine:HDHumanoid{
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
 		if(SquadSawUp())return; //target up a ledge: jump up onto it
 		if(target&&target.health>0){
-			if(!screamat&&target.player&&checksight(target))screamat=level.time+9; //250 ms
+			if(!screamat&&SquadIsPlayer(target)&&checksight(target))screamat=level.time+9; //250 ms
 			double d=distance3d(target);
 			if(d>(sqai_sawleaprange+1)*HDCONST_ONEMETRE)leaprolled=false;
 			else if(
