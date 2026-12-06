@@ -585,7 +585,7 @@ mixin class SquadCover{
 		for(int i=0;i<12;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i]))){ //reload .. reloadthunder
 			if(squadrlin)return false;
 			squadrlin=true;
-			return SquadReloadDuck();
+			return !SquadExecSafe()&&SquadReloadDuck(); //you are down and it feels safe: reloads where it stands
 		}
 		squadrlin=false;
 		return false;

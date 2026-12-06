@@ -1780,6 +1780,9 @@ AI_MENU = [
         "Second Flesh",
         ("sqai_fleshhear", 15.0, 0, 50, 1, "Hears you use it within (metres)"),
         ("sqai_fleshchance", 5.0, 0, 10, 0.5, "Chance to rush you then (in 10)"),
+        "You downed",
+        ("sqai_exec", True, "Rushes in to finish you off when it sees or hears you go down"),
+        ("sqai_exechear", 20.0, 0, 50, 1, "Hears you go down within (metres)"),
     ]),
     ("Teamwork", [
         ("sqai_tellrange", 30.0, 0, 100, 1, "Tells teammates where you are within (m), 0 = off"),
