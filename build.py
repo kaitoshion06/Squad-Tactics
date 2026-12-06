@@ -1878,7 +1878,7 @@ AI_MENU = [
         "Positions and friendly fire",
         ("sqai_sidestep", True, "Steps aside when a teammate blocks its shot"),
         ("sqai_leash", 4.0, 0, 20, 0.5, "Keeps its spot while it sees you, within (m), 0 = off"),
-        ("sqai_teamgl", 8.0, 0, 20, 0.5, "No grenade/rocket this close to a teammate (m)"),
+        ("sqai_teamgl", 4.0, 0, 20, 0.5, "No grenade/rocket this close to a teammate (m)"),
         ("sqai_teamfrag", 10.0, 0, 20, 0.5, "No thrown frag this close to a teammate (m)"),
     ]),
     ("Wounded marines", [
