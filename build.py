@@ -1000,7 +1000,7 @@ OPERATOR += [
     ("\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n\t\t//fallthrough to shoot\n",
      "\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n"
      "\t\t#### E 0 A_SetTics(wep==HDMW_ROCKET&&!squadraised&&(self is \"RocketMarine\")?11:0); //Squad Tactics: rocket launcher marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
-    ("\t\t\tif(targdist>800)wep=HDMW_ROCKET;\n", "\t\t\tif(targdist>((self is \"RocketMarine\")?HDCONST_ONEMETRE*8:800))wep=HDMW_ROCKET; //Squad Tactics: rocket launcher marine: pistol only within 8 m\n"),
+    ("\t\t\tif(targdist>800)wep=HDMW_ROCKET;\n", "\t\t\tif(targdist>((self is \"RocketMarine\")?HDCONST_ONEMETRE*6:800))wep=HDMW_ROCKET; //Squad Tactics: rocket launcher marine: pistol only within 6 m\n"),
     # our marines: 12% battle armour instead of garrison, same as HD's operators; chainsaw marine 50% in chainsaw.zs
     ("\t\tgivearmour(1.,0.12,0.6);\n",
      "\t\tgivearmour(1.,(self is \"BFGMarine\")?1.:0.12,0.6); //Squad Tactics: BFG marine always battle armour\n"),

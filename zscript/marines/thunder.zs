@@ -17,8 +17,9 @@ class ThunderMarine:HDOperator{
 	int tbzaps; //zaps left in this burst
 	double tbaimz; //aim height above the target's feet for this burst
 	int tbheat; //like the gun's own heat: no zap above 20, cools 1 per tic
-	int tbclosesince; //level.time the target came within 6 m (0 = not close)
-	bool tbpistol; //gave up on space: pistol out
+	int tbclosesince; //level.time the target first came within 6 m; kept till the Thunder Buster is back out (no reset by stepping out)
+	int tbfleefire; //backing off within 6 m: next pistol shot allowed at this level.time
+	bool tbpistol; //pistol out (within 6 m: backs off 2.5 s shooting it, then stands)
 	int tbpistoltil; //pistol stays out at least till then
 	int shovedtil; //after a shove: no walking closer till then
 	int lastshove; //level.time of the last shove that landed
@@ -53,6 +54,16 @@ class ThunderMarine:HDOperator{
 				))setstatelabel("missile");
 			}
 		}
+		//backing off within 6 m: HD's pistol fire stands still, so keep stepping back (~2.5 m/s) between and during shots
+		if(
+			tbpistol&&tbclosesince&&level.time-tbclosesince<88
+			&&target&&pos.z<=floorz
+			&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol")))
+		){
+			vector2 away=level.Vec2Diff(target.pos.xy,pos.xy);
+			double l=away.length();
+			if(l>0&&SquadStepOk(pos.xy+away/l*(radius+8),0))vel.xy=away/l*2.5;
+		}
 		if(shovepunch&&(!target||target.health<1||distance3d(target)>2*HDCONST_ONEMETRE))shovepunch=false;
 		//any ammo left: shove a target in punching reach to make room for the gun (dry = punches instead)
 		if(
@@ -72,7 +83,6 @@ class ThunderMarine:HDOperator{
 	void SquadPistolOut(){
 		tbpistol=true;
 		tbpistoltil=level.time+105;
-		tbclosesince=0;
 		wep=-abs(wep);
 	}
 	//detonator: aim at the floor just in front of the target's feet, never its body. Spots only add up to a blast
@@ -86,7 +96,7 @@ class ThunderMarine:HDOperator{
 		pitch=clamp(hdmath.pitchto((pos.xy,pos.z+gunheight),(pos.xy+to*(1-s/d),lasttargetpos.z)),-90,90);
 	}
 	bool SquadBusy(){
-		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootthunder","firethunder","firethunderend","reload","reloadmag","reloadthunder"};
+		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootthunder","firethunder","firethunderend","reload","reloadmag","reloadthunder","squadshoveshot","squadreloadrun"};
 		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
 		return false;
 	}
@@ -116,25 +126,17 @@ class ThunderMarine:HDOperator{
 					(!close&&level.time>=tbpistoltil)
 					||!SquadPistolOK()
 				)
-			)tbpistol=false;
-			if(!tbpistol&&close&&SquadQuick()&&SquadPistolOK()){ //first attack up close: pistol at once, no backing off first
-				tbpistol=true;
-				tbpistoltil=level.time+105;
-			}
-			if(!tbpistol&&close&&gunloaded>0&&SquadPistolOK()){ //pistol spent = no running away (SquadKamikaze)
+			){tbpistol=false;tbclosesince=0;} //Thunder Buster back out: next time up close backs off again
+			if(close&&SquadPistolOK()){ //within 6 m: pistol out, back away for 2.5 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
+				if(!tbpistol)SquadPistolOut();
 				if(!tbclosesince)tbclosesince=level.time;
-				if(level.time-tbclosesince>=88){ //2.5 s without getting 6 m away
-					if(SquadPistolOK()){
-						tbpistol=true;
-						tbpistoltil=level.time+105;
-					}
-					tbclosesince=0;
-				}else{ //sprint away to build space
-					missilestate=null;
+				if(level.time-tbclosesince<88){
 					flags|=CHF_FLEE;
 					speedmult=max(speedmult,1.);
+					if(level.time<tbfleefire)missilestate=null; //shots 0.5-1 s apart, running in between
+					tbflee=true;
 				}
-			}else tbclosesince=0;
+			}
 			//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
 			if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
 			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
@@ -155,6 +157,7 @@ class ThunderMarine:HDOperator{
 		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
 		state before=curstate;
 		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:SquadLeash(flags),speedmult);
+		if(tbflee&&curstate!=before)tbfleefire=level.time+random(18,35); //went to shoot: run 0.5-1 s before the next
 		squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing
 		if(hold)SquadHoldPose(before);
 		else SquadHerpStep(); //no step into a heard HERP's view
@@ -198,9 +201,27 @@ class ThunderMarine:HDOperator{
 			lastshove=level.time;
 			//the shove made the space: pistol out and shoot now, no more running away
 			if(SquadPistolOK())SquadPistolOut();
+			tbclosesince=level.time-88; //space made: no more backing off, stand and shoot
+			if(level.time>=squadmshotcd){ //quick shot: first round 0.35-0.5 s after the push, then 3-4.5 s before the next quick one
+				squadmshot=level.time+random(13,17);
+				squadmshotcd=level.time+random(105,158);
+			}
 		}
 		#### E 3;
+		#### E 0 A_JumpIf(squadmshot&&level.time-lastshove<11,"squadshoveshot");
 		#### E 0 A_JumpIf(level.time-lastshove<11&&((tbpistol&&pistolloaded>0)||(SquadKamikaze()&&gunloaded>0)),"missile"); //<11 tics = this shove landed (a shove takes 11)
+		goto see;
+	squadshoveshot: //aim held on the shoved target till the quick shot is due
+		#### E 1 A_FaceTarget(15,15);
+		#### E 0 A_JumpIf(level.time<squadmshot,"squadshoveshot");
+		#### E 0{
+			squadmshot=0;
+			if(!target||target.health<1){setstatelabel("see");return;}
+			A_FaceTarget(0,0);
+			if(tbpistol&&pistolloaded>0){A_AvoidArmour();setstatelabel("firepistol");}
+			else if(SquadKamikaze()&&gunloaded>0){tbscatter=false;tbteamscat=false;setstatelabel("shootthunder");}
+			else setstatelabel("missile");
+		}
 		goto see;
 	melee: //also gates HD's A_Watch (roam2), which punches anything in reach without going through A_HDChase
 		#### A 0 A_JumpIf(!squadraised&&!SquadAllDry()&&!shovepunch,"see");

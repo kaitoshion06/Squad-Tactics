@@ -95,7 +95,7 @@ class BFGMarine:HDOperator{
 		laughtil=level.time+LEN[i]+(alerted?random(140,280):105); //4-8 s once alerted, else 3 s
 	}
 	bool SquadBusy(){
-		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootbfg","reload","reloadmag"};
+		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootbfg","reload","reloadmag","squadshoveshot","squadreloadrun"};
 		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
 		return false;
 	}
@@ -201,9 +201,26 @@ class BFGMarine:HDOperator{
 			shovedtil=level.time+SquadAI.Secs(sqai_shove0,sqai_shove1); //3-5 s
 			if(lastshove&&level.time-lastshove<=70)shovepunch=true;
 			lastshove=level.time;
+			if(level.time>=squadmshotcd){ //quick shot: first round 0.35-0.5 s after the push, then 3-4.5 s before the next quick one
+				squadmshot=level.time+random(13,17);
+				squadmshotcd=level.time+random(105,158);
+			}
 		}
 		#### E 3;
+		#### E 0 A_JumpIf(squadmshot&&level.time-lastshove<11,"squadshoveshot");
 		#### E 0 A_JumpIf(level.time-lastshove<11&&(gunloaded>0||pistolloaded>0),"missile"); //<11 tics = this shove landed: shoot now
+		goto see;
+	squadshoveshot: //aim held on the shoved target till the quick shot is due
+		#### E 1 A_FaceTarget(15,15);
+		#### E 0 A_JumpIf(level.time<squadmshot,"squadshoveshot");
+		#### E 0{
+			squadmshot=0;
+			if(!target||target.health<1){setstatelabel("see");return;}
+			A_FaceTarget(0,0);
+			if(gunloaded>0)setstatelabel("shootbfg");
+			else if(pistolloaded>0){wep=-abs(wep);A_AvoidArmour();setstatelabel("firepistol");}
+			else setstatelabel("see");
+		}
 		goto see;
 	melee: //also gates HD's A_Watch (roam2), which punches anything in reach without going through A_HDChase
 		#### A 0 A_JumpIf(!squadraised&&!SquadAllDry()&&!shovepunch,"see");
