@@ -1737,19 +1737,22 @@ def patched(hd, root, path, reps):
 
 # In-game marine AI menu (HD options > Squad Tactics AI, below HD's add-on menu). One row = one server cvar the .zs code reads
 # by name (SquadAI in quickreact.zs: chances "x in 10", times in seconds). Row: (cvar, default, min, max, step, label)
-# or (cvar, True/False, label); a plain string = a heading. Optional last item on a slider row = a subtitle line under it. Python int default = int cvar, float = float cvar.
+# or (cvar, True/False, label); a plain string = a heading (on a page, or between pages in the top menu); a row between pages = a setting on the top menu. Optional last item on a slider row = a subtitle line under it. Python int default = int cvar, float = float cvar.
 AI_MENU = [
+    "Marine behaviour",
     ("First sight", [
+        "Reacting to you",
         ("sqai_sight0", 0.25, 0, 3, 0.05, "Reaction time, shortest (seconds)"),
         ("sqai_sight1", 0.35, 0, 3, 0.05, "Reaction time, longest (seconds)"),
         ("sqai_heavysight", 0.0, 0, 2, 0.05, "Extra aim time, Vulcanette + Rocket marines (s)"),
         ("sqai_qrnormal", 2.5, 0, 10, 0.5, "Chance to skip the quick first shot (in 10)"),
+        "Firing when it sees you",
+        ("sqai_nadeshoot", True, "Shoots at once when it sees a grenade in your hand"),
         ("sqai_urge", 3.0, 0, 10, 0.5, "Fires for sure after seeing you for (s), 0 = off", "Chance to shoot grows every half second it sees you without firing"),
         ("sqai_urgelook", 1.5, 0, 10, 0.5, "Fires for sure after (s), while you look its way"),
         ("sqai_urgecone", 30.0, 0, 90, 5, "You look its way within (degrees across, plus its body)"),
         ("sqai_urgenear", 17.0, 0, 50, 1, "Full chance up to (m) away"),
         ("sqai_urgefar", 20.0, 0, 100, 5, "Farther: waits 1x longer per (m), 0 = off"),
-        ("sqai_nadeshoot", True, "Shoots at once when it sees a grenade in your hand"),
     ]),
     ("Ambush on hearing you", [
         ("sqai_holddark", 1.0, 0, 10, 0.1, "Chance to hold still, dark room (in 10)"),
@@ -1770,6 +1773,7 @@ AI_MENU = [
         ("sqai_holdfar1", 140.0, 0, 300, 5, "Holds for, longest (s)"),
     ]),
     ("Rushing you", [
+        "After hitting you",
         ("sqai_rushchance", 5.0, 0, 10, 0.5, "Chance to rush after a hit on you (in 10)"),
         ("sqai_rushwindow", 3.0, 0, 10, 0.5, "If you break line of sight within (s)"),
         ("sqai_rushtime0", 10.0, 0, 60, 1, "Rush lasts, shortest (s)"),
@@ -1790,35 +1794,10 @@ AI_MENU = [
         ("sqai_exec", True, "Rushes in to finish you off when it sees or hears you go down"),
         ("sqai_exechear", 20.0, 0, 50, 1, "Hears you go down within (metres)"),
     ]),
-    ("Teamwork", [
-        ("sqai_tellrange", 30.0, 0, 100, 1, "Tells teammates where you are within (m), 0 = off"),
-        ("sqai_tellhops", 2, 0, 10, 1, "Passed on, steps (0 = off)",
-         "1 = only teammates near the shooter, 2 = they pass it on too"),
-        ("sqai_tellmax", 4, 0, 20, 1, "Teammates told per shout, most"),
-        ("sqai_tellcd", 1.0, 0, 10, 0.5, "Shouts again after (s)"),
-        ("sqai_cfrange", 20.0, 0, 100, 1, "Covering fire for a reloading/healing teammate within (m), 0 = off"),
-        ("sqai_cfgap0", 0.5, 0, 10, 0.5, "Covering fire, bursts every, shortest (s)"),
-        ("sqai_cfgap1", 1.5, 0, 10, 0.5, "Covering fire, bursts every, longest (s)"),
-        ("sqai_helprange", 15.0, 0, 100, 1, "Helps a downed teammate up within (m), 0 = off"),
-        ("sqai_helpchance", 10.0, 0, 10, 0.5, "Helps a downed teammate, chance (in 10)"),
-        ("sqai_helpwait", 0.5, 0, 5, 0.1, "Waits beside it before treating (s)"),
-        ("sqai_helpdose", 1.4, 0.1, 10, 0.1, "Second Flesh on the teammate, per wound (s)"),
-        ("sqai_helpstim", True, "Gives the downed teammate one of its own stims"),
-        ("sqai_helpgiveup", 3.0, 0.5, 20, 0.5, "Gives up after not getting closer for (s)"),
-        ("sqai_flankrange", 20.0, 0, 100, 1, "Flanks you with a teammate within (m), 0 = off"),
-        ("sqai_flankchance", 4.0, 0, 10, 0.5, "Flanks, chance per try (in 10)"),
-        ("sqai_flankwait0", 10.0, 1, 120, 1, "Tries to flank again after, shortest (s)"),
-        ("sqai_flankwait1", 20.0, 1, 120, 1, "Tries to flank again after, longest (s)"),
-        ("sqai_flankwalk", 20.0, 2, 60, 1, "Flanking walk, longest (m)"),
-        ("sqai_flankangle", 60.0, 20, 180, 5, "Comes at you this far round from its teammate (degrees)"),
-        ("sqai_flanklast", 15.0, 0, 60, 1, "Flanks your last known spot after losing you, for (s), 0 = off"),
-        ("sqai_sidestep", True, "Steps aside when a teammate blocks its shot"),
-        ("sqai_leash", 4.0, 0, 20, 0.5, "Keeps its spot while it sees you, within (m), 0 = off"),
-        ("sqai_teamgl", 8.0, 0, 20, 0.5, "No grenade/rocket this close to a teammate (m)"),
-        ("sqai_teamfrag", 10.0, 0, 20, 0.5, "No thrown frag this close to a teammate (m)"),
-    ]),
     ("Dodging your aim", [
+        "Facing you",
         ("sqai_noback", 35.0, 0, 90, 5, "In a fight, never shows you its back while you look within (degrees either side, 0 = off)", "Running away, to cover, to reload or to help a teammate still may"),
+        "Most marines",
         ("sqai_dodgerange", 40.0, 0, 200, 5, "Notices your aim within (metres), 0 = off"),
         ("sqai_dodgecone", 6.0, 0, 30, 1, "Your aim is on it within (degrees across, plus its body)"),
         ("sqai_dodgedelay", 0.5, 0, 3, 0.1, "Notices your aim after (s)"),
@@ -1847,9 +1826,18 @@ AI_MENU = [
         ("sqai_dodgesmgt1", 0.25, 0, 2, 0.05, "Dodge takes, longest (s)"),
     ]),
     ("Fighting from cover", [
+        "Taking cover",
         ("sqai_coverrange", 16.0, 0, 40, 1, "Looks for cover within (metres), 0 = off"),
         ("sqai_coverengaged", 3.0, 0, 20, 0.5, "Only if it saw you in the last (s)"),
         ("sqai_coverleash", 3.0, 0, 10, 0.5, "Stays within (metres) of its cover"),
+        ("sqai_coverforget0", 35.0, 0, 300, 5, "Leaves cover after losing you for, shortest (s)"),
+        ("sqai_coverforget1", 60.0, 0, 300, 5, "Leaves cover after losing you for, longest (s)"),
+        "Peeking out",
+        ("sqai_peek0", 1.0, 0, 10, 0.5, "Peeks out after, shortest (s)"),
+        ("sqai_peek1", 3.0, 0, 10, 0.5, "Peeks out after, longest (s)"),
+        ("sqai_peekrange", 3.0, 0, 10, 0.5, "Steps out up to (metres) to peek"),
+        ("sqai_wallm", 3.0, 0, 10, 0.5, "Never fires into a wall closer than (metres), 0 = off"),
+        "Reloading",
         ("sqai_reloadcover", 10.0, 0, 40, 1, "Runs to cover to reload, within (metres), 0 = off"),
         ("sqai_tacreload", True, "Swaps a part-used mag for a fuller one when quiet"),
         ("sqai_tacunseen", 5.0, 0, 60, 1, "Quiet: hasn't seen you for (s)"),
@@ -1857,32 +1845,38 @@ AI_MENU = [
         ("sqai_tacshot", 8.0, 0, 60, 1, "Quiet: you haven't shot at it for (s)"),
         ("sqai_tacnear", 12.0, 0, 60, 1, "Quiet: you are farther than (metres)"),
         ("sqai_tacfull", 7.5, 1, 10, 0.5, "Only if its mag is under (tenths full)"),
-        ("sqai_peek0", 1.0, 0, 10, 0.5, "Peeks out after, shortest (s)"),
-        ("sqai_peek1", 3.0, 0, 10, 0.5, "Peeks out after, longest (s)"),
-        ("sqai_peekrange", 3.0, 0, 10, 0.5, "Steps out up to (metres) to peek"),
-        ("sqai_wallm", 3.0, 0, 10, 0.5, "Never fires into a wall closer than (metres), 0 = off"),
-        ("sqai_coverforget0", 35.0, 0, 300, 5, "Leaves cover after losing you for, shortest (s)"),
-        ("sqai_coverforget1", 60.0, 0, 300, 5, "Leaves cover after losing you for, longest (s)"),
     ]),
-    ("Reload times (0 = Hideous Destructor's own speed)", [
-        ("sqai_rlmag0", 2, 0, 10, 0.1, "ZM66 + SMG magazine, shortest (s)"),
-        ("sqai_rlmag1", 3, 0, 10, 0.1, "ZM66 + SMG magazine, longest (s)"),
-        ("sqai_rlpis0", 1, 0, 10, 0.1, "Pistol, shortest (s)"),
-        ("sqai_rlpis1", 1.2, 0, 10, 0.1, "Pistol, longest (s)"),
-        ("sqai_rlgl0", 2, 0, 10, 0.1, "Grenade launcher, shortest (s)"),
-        ("sqai_rlgl1", 3, 0, 10, 0.1, "Grenade launcher, longest (s)"),
-        ("sqai_rlthun0", 2, 0, 10, 0.1, "Thunderbuster battery, shortest (s)"),
-        ("sqai_rlthun1", 3, 0, 10, 0.1, "Thunderbuster battery, longest (s)"),
-        ("sqai_rlrock0", 1.2, 0, 10, 0.1, "Rocket, single-shot launcher, shortest (s)"),
-        ("sqai_rlrock1", 1.4, 0, 10, 0.1, "Rocket, single-shot launcher, longest (s)"),
-        ("sqai_rlrock60", 2.8, 0, 10, 0.1, "Rocket, 6-shot launcher, empty to full, shortest (s)"),
-        ("sqai_rlrock61", 3.3, 0, 10, 0.1, "Rocket, 6-shot launcher, empty to full, longest (s)"),
-        ("sqai_rlhunt0", 2.3, 0, 10, 0.1, "Hunter, empty to full, shortest (s)"),
-        ("sqai_rlhunt1", 2.8, 0, 10, 0.1, "Hunter, empty to full, longest (s)"),
-        ("sqai_rlslay0", 1.1, 0, 10, 0.1, "Slayer, shortest (s)"),
-        ("sqai_rlslay1", 1.3, 0, 10, 0.1, "Slayer, longest (s)"),
-        ("sqai_rlvulc0", 4, 0, 10, 0.1, "Vulcanette, empty to full, shortest (s)"),
-        ("sqai_rlvulc1", 5, 0, 10, 0.1, "Vulcanette, empty to full, longest (s)"),
+    ("Teamwork", [
+        "Telling teammates where you are",
+        ("sqai_tellrange", 30.0, 0, 100, 1, "Tells teammates where you are within (m), 0 = off"),
+        ("sqai_tellhops", 2, 0, 10, 1, "Passed on, steps (0 = off)",
+         "1 = only teammates near the shooter, 2 = they pass it on too"),
+        ("sqai_tellmax", 4, 0, 20, 1, "Teammates told per shout, most"),
+        ("sqai_tellcd", 1.0, 0, 10, 0.5, "Shouts again after (s)"),
+        "Covering fire",
+        ("sqai_cfrange", 20.0, 0, 100, 1, "Covering fire for a reloading/healing teammate within (m), 0 = off"),
+        ("sqai_cfgap0", 0.5, 0, 10, 0.5, "Covering fire, bursts every, shortest (s)"),
+        ("sqai_cfgap1", 1.5, 0, 10, 0.5, "Covering fire, bursts every, longest (s)"),
+        "Helping downed teammates",
+        ("sqai_helprange", 15.0, 0, 100, 1, "Helps a downed teammate up within (m), 0 = off"),
+        ("sqai_helpchance", 10.0, 0, 10, 0.5, "Helps a downed teammate, chance (in 10)"),
+        ("sqai_helpwait", 0.5, 0, 5, 0.1, "Waits beside it before treating (s)"),
+        ("sqai_helpdose", 1.4, 0.1, 10, 0.1, "Second Flesh on the teammate, per wound (s)"),
+        ("sqai_helpstim", True, "Gives the downed teammate one of its own stims"),
+        ("sqai_helpgiveup", 3.0, 0.5, 20, 0.5, "Gives up after not getting closer for (s)"),
+        "Flanking",
+        ("sqai_flankrange", 20.0, 0, 100, 1, "Flanks you with a teammate within (m), 0 = off"),
+        ("sqai_flankchance", 4.0, 0, 10, 0.5, "Flanks, chance per try (in 10)"),
+        ("sqai_flankwait0", 10.0, 1, 120, 1, "Tries to flank again after, shortest (s)"),
+        ("sqai_flankwait1", 20.0, 1, 120, 1, "Tries to flank again after, longest (s)"),
+        ("sqai_flankwalk", 20.0, 2, 60, 1, "Flanking walk, longest (m)"),
+        ("sqai_flankangle", 60.0, 20, 180, 5, "Comes at you this far round from its teammate (degrees)"),
+        ("sqai_flanklast", 15.0, 0, 60, 1, "Flanks your last known spot after losing you, for (s), 0 = off"),
+        "Positions and friendly fire",
+        ("sqai_sidestep", True, "Steps aside when a teammate blocks its shot"),
+        ("sqai_leash", 4.0, 0, 20, 0.5, "Keeps its spot while it sees you, within (m), 0 = off"),
+        ("sqai_teamgl", 8.0, 0, 20, 0.5, "No grenade/rocket this close to a teammate (m)"),
+        ("sqai_teamfrag", 10.0, 0, 20, 0.5, "No thrown frag this close to a teammate (m)"),
     ]),
     ("Wounded marines", [
         ("sqai_wounded", True, "Wounded marines flee, stim and heal"),
@@ -1922,6 +1916,7 @@ AI_MENU = [
         ("sqai_zerkpunch", 3.0, 1, 10, 0.5, "Punch strength (x a normal punch)"),
     ]),
     ("Grenades", [
+        "Carrying frags",
         ("sqai_campfragchance", 4.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
         ("sqai_campfrags0", 1, 0, 5, 1, "Frags carried, fewest"),
         ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),
@@ -1944,11 +1939,13 @@ AI_MENU = [
         ("sqai_pinrushtime", 5.0, 0, 30, 1, "That rush lasts up to (s)"),
         ("sqai_pinfleespeed", 1.7, 0.5, 3, 0.1, "Runs away at (times walking speed)"),
         ("sqai_nadecover", True, "Stays in cover from a frag when the blast can't reach it there"),
+        "Throwing your frag back",
         ("sqai_throwbackr", 10.0, 0, 30, 1, "Tries to throw your frag back within (m), 0 = off"),
         ("sqai_throwbackreact0", 0.25, 0, 2, 0.05, "Throw-back reaction, shortest (s)"),
         ("sqai_throwbackreact1", 0.4, 0, 2, 0.05, "Throw-back reaction, longest (s)"),
         ("sqai_fuzeguess0", 0.75, 0, 3, 0.05, "Fuze guess, lowest (1 = guesses right)"),
         ("sqai_fuzeguess1", 1.6, 0, 3, 0.05, "Fuze guess, highest (1 = guesses right)"),
+        "Kicking your frag away",
         ("sqai_nadekick", 2.5, 0, 10, 0.5, "Kicks your frag away instead (in 10)"),
         ("sqai_nadekickd0", 20.0, 0, 60, 1, "Clean kick sends it, shortest (metres)"),
         ("sqai_nadekickd1", 35.0, 0, 60, 1, "Clean kick sends it, longest (metres)"),
@@ -1960,12 +1957,14 @@ AI_MENU = [
         ("sqai_nadekickwhiff", 1.0, 0, 10, 0.5, "Kick misses it completely (in 10)"),
     ]),
     ("DERPs and HERPs", [
+        "Kicking your DERP",
         ("sqai_kickr", 1.5, 0, 5, 0.1, "Kicks your DERP within (metres), 0 = off"),
         ("sqai_kickkill", 5.0, 0, 10, 0.5, "Chance a lone kick wrecks it (in 10)"),
         ("sqai_kickpass", 5.0, 0, 10, 0.5, "Chance to pass it to a teammate (in 10)"),
         ("sqai_passr", 10.0, 0, 30, 1, "Passes to teammates within (metres)"),
         ("sqai_kickdist0", 6.0, 0, 30, 1, "Kick distance, shortest (metres)"),
         ("sqai_kickdist1", 10.0, 0, 30, 1, "Kick distance, longest (metres)"),
+        "A teammate under DERP fire",
         ("sqai_derprush", 12.0, 0, 40, 1, "Runs at a DERP shooting a teammate within (m), 0 = off"),
         ("sqai_derpgroup", 10.0, 0, 40, 1, "Prefers marines within (metres) of that teammate"),
         ("sqai_derprushtime", 10.0, 0, 60, 1, "Gives up that run after (s)"),
@@ -1983,6 +1982,7 @@ AI_MENU = [
         ("sqai_herpgiveup", 5.0, 0, 30, 0.5, "Stops hiding after (s) anyway"),
     ]),
     ("Jumping, ladders, falls", [
+        "Gap jumps",
         ("sqai_gap", 5.0, 0, 10, 0.5, "Widest gap it jumps (metres), 0 = never"),
         ("sqai_gaplight", 6.0, 0, 10, 0.5, "SMG + Chainsaw marines (metres)"),
         ("sqai_gapheavy", 3.5, 0, 10, 0.5, "Vulcanette, Rocket + BFG marines (metres)"),
@@ -1999,7 +1999,66 @@ AI_MENU = [
         ("sqai_fumble", 3.3, 0, 10, 0.1, "Chance a hard landing knocks its gun away (in 10)"),
         ("sqai_fumbletime", 1.6, 0, 10, 0.1, "Picks it back up after (s)"),
     ]),
-    ("Loadouts and drops", [
+    "Marine kit",
+    # per marine type, set once at spawn (SquadRushHandler.SquadStats in quickreact.zs); defaults = the class defaults
+    # (flinch = painchance/25.6; armour = each class's givearmour; fearless = +nofear)
+    ("Health, armour, fear", ["All marines", ("sqai_saves", 1, 0, 20, 1, "Death saves: a killing hit leaves 5 health, times per marine, refilled when healed over half (HD: no limit)")] + [r for k, name, hp, fl, bat, fear in (
+        # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., others 0.12), shotgunmarine.zs,
+        # chainsaw.zs, vulcmarine.zs (0.12); flinch given as the class painchance
+        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.7), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.7),
+        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
+        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.7),
+        ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
+        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7))
+        for r in (name,
+                  (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
+                  (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
+                  (f"sqai_{k}flinch", fl/25.6, 0, 10, 0.1, "Flinches when hit, chance (in 10)"),
+                  (f"sqai_{k}armour", 10.0, 0, 10, 0.5, "Wears armour, chance (in 10)"),
+                  (f"sqai_{k}battle", bat, 0, 10, 0.1, "Armour is battle armour, chance (in 10)"),
+                  (f"sqai_{k}fearless", fear, 0, 10, 0.1, "Fearless: rushes or throws back your grenades, never runs from fire (in 10)"))]),
+    ("Guns", [
+        "Gun choice",
+        ("sqai_zmgl", 2.0, 0, 10, 0.5, "ZM66 marine has a grenade launcher (in 10)"),
+        ("sqai_zmgunburst", 2.0, 0, 10, 0.5, "ZM66 marine uses the gun's 3-round burst (in 10)"),
+        ("sqai_smggl", 2.5, 0, 10, 0.5, "SMG marine has a grenade launcher (in 10)"),
+        ("sqai_smgglsmg", 5.0, 0, 10, 0.5, "That launcher is on the SMG, not a Blooper (in 10)"),
+        ("sqai_smgburst", 3.0, 0, 10, 0.5, "SMG marine fires bursts (in 10)"),
+        ("sqai_slayer", 3.0, 0, 10, 0.5, "Shotgun marine has a Slayer (in 10)"),
+        ("sqai_hunterauto", 2.0, 0, 10, 0.5, "Hunter on full auto (in 10)"),
+        "Standing full-auto fire (ZM66, SMG, semi + auto Hunter)",
+        ("sqai_hose", 1.0, 0, 10, 0.5, "Stands and fires until you die or hide (in 10)"),
+        ("sqai_hose0", 0.2, 0, 2, 0.05, "Pause between bursts, shortest (s)"),
+        ("sqai_hose1", 0.5, 0, 2, 0.05, "Pause between bursts, longest (s)"),
+        "Vulcanette marine bursts",
+        ("sqai_vburst0", 4, 1, 30, 1, "Rounds per burst, fewest"),
+        ("sqai_vburst1", 7, 1, 30, 1, "Rounds per burst, most"),
+        ("sqai_vlong0", 18, 0, 200, 1, "Bursts start getting longer at (metres)"),
+        ("sqai_vlong1", 70, 0, 200, 1, "Longest bursts at (metres)"),
+        ("sqai_vlongx", 3.0, 1, 5, 0.1, "Longest bursts, times the normal length"),
+    ]),
+    ("Reload times (0 = Hideous Destructor's own speed)", [
+        ("sqai_rlmag0", 2, 0, 10, 0.1, "ZM66 + SMG magazine, shortest (s)"),
+        ("sqai_rlmag1", 3, 0, 10, 0.1, "ZM66 + SMG magazine, longest (s)"),
+        ("sqai_rlpis0", 1, 0, 10, 0.1, "Pistol, shortest (s)"),
+        ("sqai_rlpis1", 1.2, 0, 10, 0.1, "Pistol, longest (s)"),
+        ("sqai_rlgl0", 2, 0, 10, 0.1, "Grenade launcher, shortest (s)"),
+        ("sqai_rlgl1", 3, 0, 10, 0.1, "Grenade launcher, longest (s)"),
+        ("sqai_rlthun0", 2, 0, 10, 0.1, "Thunderbuster battery, shortest (s)"),
+        ("sqai_rlthun1", 3, 0, 10, 0.1, "Thunderbuster battery, longest (s)"),
+        ("sqai_rlrock0", 1.2, 0, 10, 0.1, "Rocket, single-shot launcher, shortest (s)"),
+        ("sqai_rlrock1", 1.4, 0, 10, 0.1, "Rocket, single-shot launcher, longest (s)"),
+        ("sqai_rlrock60", 2.8, 0, 10, 0.1, "Rocket, 6-shot launcher, empty to full, shortest (s)"),
+        ("sqai_rlrock61", 3.3, 0, 10, 0.1, "Rocket, 6-shot launcher, empty to full, longest (s)"),
+        ("sqai_rlhunt0", 2.3, 0, 10, 0.1, "Hunter, empty to full, shortest (s)"),
+        ("sqai_rlhunt1", 2.8, 0, 10, 0.1, "Hunter, empty to full, longest (s)"),
+        ("sqai_rlslay0", 1.1, 0, 10, 0.1, "Slayer, shortest (s)"),
+        ("sqai_rlslay1", 1.3, 0, 10, 0.1, "Slayer, longest (s)"),
+        ("sqai_rlvulc0", 4, 0, 10, 0.1, "Vulcanette, empty to full, shortest (s)"),
+        ("sqai_rlvulc1", 5, 0, 10, 0.1, "Vulcanette, empty to full, longest (s)"),
+    ]),
+    ("Ammo and drops", [
+        "Ammo",
         ("sqai_mags0", 4, 0, 15, 1, "ZM66 / SMG spare mags, fewest"),
         ("sqai_mags1", 7, 0, 15, 1, "ZM66 / SMG spare mags, most"),
         ("sqai_shells0", 16, 0, 60, 1, "Shotgun shells, fewest"),
@@ -2021,44 +2080,32 @@ AI_MENU = [
         ("sqai_thunderpmags1", 1, 0, 15, 1, "Thunder Buster marine, most"),
         ("sqai_bfgpmags0", 5, 0, 15, 1, "BFG marine, fewest"),
         ("sqai_bfgpmags1", 5, 0, 15, 1, "BFG marine, most"),
-        "Guns",
-        ("sqai_zmgl", 2.0, 0, 10, 0.5, "ZM66 marine has a grenade launcher (in 10)"),
-        ("sqai_zmgunburst", 2.0, 0, 10, 0.5, "ZM66 marine uses the gun's 3-round burst (in 10)"),
-        ("sqai_smggl", 2.5, 0, 10, 0.5, "SMG marine has a grenade launcher (in 10)"),
-        ("sqai_smgglsmg", 5.0, 0, 10, 0.5, "That launcher is on the SMG, not a Blooper (in 10)"),
-        ("sqai_smgburst", 3.0, 0, 10, 0.5, "SMG marine fires bursts (in 10)"),
-        ("sqai_slayer", 3.0, 0, 10, 0.5, "Shotgun marine has a Slayer (in 10)"),
-        ("sqai_hunterauto", 2.0, 0, 10, 0.5, "Hunter on full auto (in 10)"),
-        "Standing full-auto fire (ZM66, SMG, semi + auto Hunter)",
-        ("sqai_hose", 1.0, 0, 10, 0.5, "Stands and fires until you die or hide (in 10)"),
-        ("sqai_hose0", 0.2, 0, 2, 0.05, "Pause between bursts, shortest (s)"),
-        ("sqai_hose1", 0.5, 0, 2, 0.05, "Pause between bursts, longest (s)"),
-        "Vulcanette marine bursts",
-        ("sqai_vburst0", 4, 1, 30, 1, "Rounds per burst, fewest"),
-        ("sqai_vburst1", 7, 1, 30, 1, "Rounds per burst, most"),
-        ("sqai_vlong0", 18, 0, 200, 1, "Bursts start getting longer at (metres)"),
-        ("sqai_vlong1", 70, 0, 200, 1, "Longest bursts at (metres)"),
-        ("sqai_vlongx", 3.0, 1, 5, 0.1, "Longest bursts, times the normal length"),
         "On death",
         ("sqai_sparedrop", 1.0, 0, 10, 0.5, "Chance a spare mag falls out (in 10)"),
         ("sqai_fraglost", 5.0, 0, 10, 0.5, "Chance its unthrown frags are lost (in 10)"),
     ]),
     ("Special marines", [
+        "Thunderbuster marine",
         ("sqai_tbkami", 1.0, 0, 10, 0.5, "Thunderbuster kamikaze chance (in 10)"),
         ("sqai_tbkamirange", 7.0, 0, 20, 0.5, "Thunderbuster kamikaze, you within (metres)"),
+        "Thunderbuster and BFG marines",
         ("sqai_shove0", 3.0, 0, 20, 0.5, "Thunderbuster / BFG shove again after, shortest (s)"),
         ("sqai_shove1", 5.0, 0, 20, 0.5, "Thunderbuster / BFG shove again after, longest (s)"),
-        ("sqai_sawleap", 5.0, 0, 10, 0.5, "Chainsaw leap chance (in 10)"),
-        ("sqai_sawleaprange", 12.0, 0, 30, 1, "Chainsaw leaps at you within (metres)"),
-        ("sqai_sawjump", 3.5, 0, 6, 0.5, "Chainsaw jumps up ledges this high (metres), 0 = off"),
+        "BFG marine",
         ("sqai_bfgcrowd", 2, 0, 10, 1, "BFG holds fire with this many marines in the way, 0 = never"),
         ("sqai_bfgnext0", 3.0, 0, 20, 0.5, "BFG shots apart, shortest (s)"),
         ("sqai_bfgnext1", 5.0, 0, 20, 0.5, "BFG shots apart, longest (s)"),
+        "Chainsaw marine",
+        ("sqai_sawleap", 5.0, 0, 10, 0.5, "Chainsaw leap chance (in 10)"),
+        ("sqai_sawleaprange", 12.0, 0, 30, 1, "Chainsaw leaps at you within (metres)"),
+        ("sqai_sawjump", 3.5, 0, 6, 0.5, "Chainsaw jumps up ledges this high (metres), 0 = off"),
+        "ShellShade marine",
         ("sqai_shadesphere", 7.5, 0, 10, 0.5, "ShellShade marine drops its Blur Sphere on death (in 10)"),
     ]),
+    "Marine spawns",
     ("Spawning", [
-        ("sqai_topup", 20, 0, 100, 1, "Map start: at least this many marines per 100 enemies (not MAP07), 0 = off"),
         # natural rolls (bfgmarine.zs Marine()): each map monster of these kinds, chance to spawn as a marine instead
+        "Natural spawns: chance a monster spawns as a marine",
         ("sqai_spzombie", 1.7, 0, 10, 0.1, "Zombieman / Shotgun Guy spawns as a marine (in 10)"),
         ("sqai_spimp", 1.8, 0, 10, 0.1, "Imp spawns as a marine (in 10)"),
         ("sqai_spchain", 2.0, 0, 10, 0.1, "Chaingunner spawns as a Vulcanette / Thunder / Rocket marine (in 10)"),
@@ -2066,61 +2113,21 @@ AI_MENU = [
         ("sqai_spknight", 0.4, 0, 10, 0.1, "Hell Knight spawns as a chainsaw marine (in 10)"),
         ("sqai_spbig", 0.5, 0, 10, 0.1, "Arachnotron / Mancubus / Baron spawns as a BFG marine (in 10)"),
         ("sqai_spvile", 0.8, 0, 10, 0.1, "Arch-Vile spawns as a BFG marine (in 10)"),
+        "Most per map",
         ("sqai_capbfg", 3, 0, 1000, 1, "Most BFG marines on a map, per the enemy count below"),
         ("sqai_capsaw", 3, 0, 1000, 1, "Most chainsaw marines on a map, per the enemy count below"),
         ("sqai_capper", 400, 50, 2000, 50, "Enemy count for those two limits"),
-        ("sqai_nearbfg", 0.5, 0, 10, 0.1, "Map start: monster near a map BFG turns BFG marine (in 10)"),
-        ("sqai_nearbfgrange", 25.0, 0, 100, 1, "Map start: near a map BFG means within (metres)"),
-        ("sqai_nearsaw", 0.5, 0, 10, 0.1, "Map start: monster near a map chainsaw turns chainsaw marine (in 10)"),
-        ("sqai_nearsawrange", 25.0, 0, 100, 1, "Map start: near a map chainsaw means within (metres)"),
-        ("sqai_cellthunder", 1.0, 0, 10, 0.1, "Map start: Thunder marine on a cell pile (in 10)"),
-        ("sqai_cellpile", 5, 1, 20, 1, "Map start: a cell pile is at least this many cells"),
-        ("sqai_cellpilerange", 5.0, 1, 30, 1, "Map start: cell pile cells within (metres)"),
-        ("sqai_cellmax", 2, 0, 10, 1, "Map start: cell pile Thunder marines at most, per area"),
-        ("sqai_cellarea", 200.0, 10, 500, 10, "Map start: that area is (metres)"),
-    ]),
-    # per marine type, set once at spawn (SquadRushHandler.SquadStats in quickreact.zs); defaults = the class defaults
-    # (flinch = painchance/25.6; armour = each class's givearmour; fearless = +nofear)
-    ("Health, armour, fear", ["All marines", ("sqai_saves", 1, 0, 20, 1, "Death saves: a killing hit leaves 5 health, times per marine, refilled when healed over half (HD: no limit)")] + [r for k, name, hp, fl, bat, fear in (
-        # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., others 0.12), shotgunmarine.zs,
-        # chainsaw.zs, vulcmarine.zs (0.12); flinch given as the class painchance
-        ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.7), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.7),
-        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
-        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.7),
-        ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
-        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7))
-        for r in (name,
-                  (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
-                  (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
-                  (f"sqai_{k}flinch", fl/25.6, 0, 10, 0.1, "Flinches when hit, chance (in 10)"),
-                  (f"sqai_{k}armour", 10.0, 0, 10, 0.5, "Wears armour, chance (in 10)"),
-                  (f"sqai_{k}battle", bat, 0, 10, 0.1, "Armour is battle armour, chance (in 10)"),
-                  (f"sqai_{k}fearless", fear, 0, 10, 0.1, "Fearless: rushes or throws back your grenades, never runs from fire (in 10)"))]),
-    # not marine AI: player gear, items, robots, other enemies
-    ("Miscellaneous", [
-        "Your gear",
-        ("sqai_magfast", True, "Mag manager fills and empties mags twice as fast"),
-        ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
-        ("sqai_vulcstrap", True, "Vulcanette harness on altfire (off: altfire switches speed)"),
-        ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
-        ("sqai_nowepmax", False, "No weapon count limit when Encumbrance Multiplier is under 1"),
-        ("sqai_glimpact", True, "Unarmed launcher grenades hurt and lodge in enemies"),
-        ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Dropping your gun when rolling (x HD's chance)", "A roll lowers your gun and it can slip while going down: about 1 roll in 4 at 1. 0 = never, 2 = twice as often"),
-        ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)", "Full knockback up to 600 bulk. 10 = always full"),
-        "Items",
-        ("sqai_shorty", 2.5, 0, 10, 0.5, "Slayers that spawn as Super Shorties (in 10)"),
-        ("sqai_insulated", 2.0, 0, 10, 0.5, "Insulated armour beside map armour (in 10)"),
-        "Robots",
-        ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
-        ("sqai_hacksecret", True, "Hacked DERPs and HERPs stay hidden until they fire"),
-        "Enemies",
-        ("sqai_bonerloiter", True, "Revenant missiles blow up when they hover in one spot"),
-        ("sqai_blastboner", True, "Explosions set off Revenant missiles near them"),
-        ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Distance an explosion sets off Revenant missiles (m)"),
-        ("sqai_pirate", True, "Ninja Pirates come back after running 3 to 10 s"),
-        ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
-        "AI log",
-        ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
+        "Map start",
+        ("sqai_topup", 20, 0, 100, 1, "At least this many marines per 100 enemies (not MAP07), 0 = off"),
+        ("sqai_nearbfg", 0.5, 0, 10, 0.1, "Monster near a map BFG turns BFG marine (in 10)"),
+        ("sqai_nearbfgrange", 25.0, 0, 100, 1, "Near a map BFG means within (metres)"),
+        ("sqai_nearsaw", 0.5, 0, 10, 0.1, "Monster near a map chainsaw turns chainsaw marine (in 10)"),
+        ("sqai_nearsawrange", 25.0, 0, 100, 1, "Near a map chainsaw means within (metres)"),
+        ("sqai_cellthunder", 1.0, 0, 10, 0.1, "Thunder marine on a cell pile (in 10)"),
+        ("sqai_cellpile", 5, 1, 20, 1, "A cell pile is at least this many cells"),
+        ("sqai_cellpilerange", 5.0, 1, 30, 1, "Cell pile cells within (metres)"),
+        ("sqai_cellmax", 2, 0, 10, 1, "Cell pile Thunder marines at most, per area"),
+        ("sqai_cellarea", 200.0, 10, 500, 10, "That area is (metres)"),
     ]),
     # adapt.zs: each level measures how you play, later levels' marines answer it. Values = at full strength;
     # X() scales multipliers up from 1, Add() adds to chances but leaves 0 (off) off, so the other pages' settings still rule
@@ -2161,13 +2168,62 @@ AI_MENU = [
         ("sqai_adcfrange", 1.5, 1, 3, 0.1, "Covering fire range, times as far"),
         ("sqai_adcfgap", 0.6, 0.1, 1, 0.05, "Time between covering fire bursts, times"),
     ]),
+    "Everything else",
+    # not marine AI: player gear, items, robots, other enemies
+    ("Miscellaneous", [
+        "Your gear",
+        ("sqai_magfast", True, "Mag manager fills and empties mags twice as fast"),
+        ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
+        ("sqai_vulcstrap", True, "Vulcanette harness on altfire (off: altfire switches speed)"),
+        ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
+        ("sqai_nowepmax", False, "No weapon count limit when Encumbrance Multiplier is under 1"),
+        ("sqai_glimpact", True, "Unarmed launcher grenades hurt and lodge in enemies"),
+        ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Dropping your gun when rolling (x HD's chance)", "A roll lowers your gun and it can slip while going down: about 1 roll in 4 at 1. 0 = never, 2 = twice as often"),
+        ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)", "Full knockback up to 600 bulk. 10 = always full"),
+        "Items",
+        ("sqai_shorty", 2.5, 0, 10, 0.5, "Slayers that spawn as Super Shorties (in 10)"),
+        ("sqai_insulated", 2.0, 0, 10, 0.5, "Insulated armour beside map armour (in 10)"),
+        "Robots",
+        ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
+        ("sqai_hacksecret", True, "Hacked DERPs and HERPs stay hidden until they fire"),
+        "Enemies",
+        ("sqai_bonerloiter", True, "Revenant missiles blow up when they hover in one spot"),
+        ("sqai_blastboner", True, "Explosions set off Revenant missiles near them"),
+        ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Distance an explosion sets off Revenant missiles (m)"),
+        ("sqai_pirate", True, "Ninja Pirates come back after running 3 to 10 s"),
+        ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
+    ]),
+    ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
 
 
 def ai_menu_lumps():
     """CVARINFO, MENUDEF, KEYCONF (reset alias) from AI_MENU."""
     cv, menus, subs, names = [], [], [], []
-    for title, rows in AI_MENU:
+
+    def row(r):
+        if isinstance(r, str):
+            return ['\tStaticText " "', f'\tStaticText "{r}", 1']
+        n, d = r[0], r[1]
+        assert n not in names, n
+        names.append(n)
+        if isinstance(d, bool):
+            cv.append(f"server bool {n}={str(d).lower()};")
+            return [f'\tSquadOption "{r[2]}", "{n}", "OnOff"'] + [f'\tStaticText "{t}"' for t in r[3:]]  # gold when changed (quickreact.zs)
+        lo, hi, st, label, *sub = r[2:]
+        assert lo <= d <= hi, n
+        cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
+        dec = len(f"{st:g}".partition(".")[2])
+        return [f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}'] + [f'\tStaticText "{t}"' for t in sub]
+
+    for item in AI_MENU:
+        if isinstance(item, str):  # top-menu heading over the pages below it
+            subs += ['\tStaticText " "', f'\tStaticText "{item}", 1']
+            continue
+        if isinstance(item[0], str) and item[0].startswith("sqai_"):  # a setting shown on the top menu itself
+            subs += row(item)
+            continue
+        title, rows = item
         mn = "SquadAI_" + re.sub(r"\W", "", title)
         if title == "Adaptive Tactics":  # its own section: switch in the main menu, sliders on the page
             subs += ['\tStaticText " "', '\tStaticText "Adaptive Tactics", 1', '\tSquadOption "On", "sqai_adapton", "OnOff"',
@@ -2176,27 +2232,11 @@ def ai_menu_lumps():
             subs.append(f'\tSubmenu "{title}", "{mn}"')
         m = [f'OptionMenu "{mn}"{{', f'\tTitle "{title}"']
         for r in rows:
-            if isinstance(r, str):
-                m += ['\tStaticText " "', f'\tStaticText "{r}", 1']
-                continue
-            n, d = r[0], r[1]
-            assert n not in names, n
-            names.append(n)
-            if isinstance(d, bool):
-                cv.append(f"server bool {n}={str(d).lower()};")
-                m.append(f'\tSquadOption "{r[2]}", "{n}", "OnOff"')  # gold when changed (quickreact.zs)
-                m += [f'\tStaticText "{t}"' for t in r[3:]]
-                continue
-            lo, hi, st, label, *sub = r[2:]
-            assert lo <= d <= hi, n
-            cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
-            dec = len(f"{st:g}".partition(".")[2])
-            m.append(f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}')
-            m += [f'\tStaticText "{t}"' for t in sub]
+            m += row(r)
         menus.append("\n".join(m) + "\n}\n")
     top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
-           '\tStaticText " "\n' + "\n".join(subs) + '\n\tStaticText " "\n\tSafeCommand "Reset everything to defaults", "sqai_reset"\n}\n')
+           + "\n".join(subs) + '\n\tStaticText " "\n\tSafeCommand "Reset everything to defaults", "sqai_reset"\n}\n')
     keyconf = 'alias sqai_reset "' + ";".join("resetcvar " + n for n in names) + '"\n'
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
