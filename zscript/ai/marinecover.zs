@@ -524,8 +524,8 @@ mixin class SquadCover{
 		if(seen||jumped)squadtcknew=level.time; //cover: saw or heard the player
 		squadwndknown=lasttargetpos;
 		bool hit=health<squadwndhp;squadwndhp=health;
-		if(!sqai_wounded){squadwndstate=0;return false;}
-		if(hit&&(squadwndstate==2||squadwndstate==5)){squadwndstate=0;squadwndquiet=false;} //hurt mid-heal: decides again //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
+		if(!sqai_wounded){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
+		if(hit&&(squadwndstate==2||squadwndstate==5)){squadwndstate=0;squadwndquiet=false;} //hurt mid-heal: decides again
 		if(
 			!squadwndstate&&!seen
 			&&(level.time-squadwndheard>=sqai_quietheard*TICRATE||level.time-squadwndsaw>=sqai_quietseen*TICRATE)
@@ -589,7 +589,7 @@ mixin class SquadCover{
 				}
 			}
 			int r=SquadRunTo(flags,speedmult);
-			if(r==0){squadwndstate=2;squadwndtil=level.time;} //a teammate in the way: heal here (was a re-plan every tic, frozen)
+			if(r==0){squadwndstate=2;squadwndtil=level.time;} //a teammate in the way: heal here, not a re-plan every tic
 			else if(r==2)squadhascover=false; //leg end: pick on from here
 			return true;
 		}
