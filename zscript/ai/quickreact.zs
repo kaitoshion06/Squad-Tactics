@@ -641,6 +641,7 @@ class SquadRushHandler:EventHandler{
 			}
 		}
 		if(HDMobBase.SquadIsPlayer(e.DamageSource)&&HDMobBase(e.Thing))HDMobBase(e.Thing).SquadShotAt(); //hurt by the player = shot at
+		if(HDMobBase(e.Thing)&&e.Damage>0&&e.DamageType!="bleedout"&&e.DamageType!="invisiblebleedout")HDMobBase(e.Thing).SquadNadeHurt(); //hurt mid-throw = drops the frag
 		let m=HDMobBase(e.DamageSource);
 		if(m&&HDMobBase.SquadIsPlayer(e.Thing)&&e.Inflictor!=m&&!(e.Inflictor is "HDBulletActor"))m.SquadHitPlayer(e.Thing,true);
 		let am=HDMobBase(e.Thing); //allies: hurt by a foe = shot at; hitting a foe (any way) = the hit rush

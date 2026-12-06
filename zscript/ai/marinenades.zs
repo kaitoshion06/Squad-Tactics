@@ -1,4 +1,5 @@
 // Squad Tactics marine grenades: frag kamikaze, camping grenades, lobs, throwing the player's frags back (mixed in by SquadQuickReact)
+extend class HDMobBase{virtual void SquadNadeHurt(){}} //hurt (not bleeding), from SquadRushHandler.WorldThingDamaged
 mixin class SquadNades{
 	//grenade kamikaze: holding a frag, under 25% health, the player within 12 m and in sight = 15% roll every 4 s.
 	//A win: 0.6 s still in the throw pose (pocket rustle), then pin + spoon + Thunder's kamikaze cry (SquadKamiFrag)
@@ -48,19 +49,20 @@ mixin class SquadNades{
 	//its last known spot within 6 m of them; no line of sight needed after) = every 3 s a 1 in 3 roll to lob a frag there
 	//if 8-30 m away and the arc is clear; wind-up like HD's frag zombie (shout, pocket sound, 30 tics)
 	bool SquadCampNade(){
-		if(SquadZed()||!target||!target.player||target.health<1||SquadHas("HDFragGrenadeAmmo")<1){squadnadeat=0;return false;}
+		if(SquadZed()||!SquadFoe(target)||target.health<1||SquadHas("HDFragGrenadeAmmo")<1){squadnadeat=0;SquadShowFrag(false);return false;}
 		double m=HDCONST_ONEMETRE;
 		if(!squadcampsince||level.Vec3Diff(squadcampspot,target.pos).length()>sqai_camprad*m){squadcampspot=target.pos;squadcampsince=level.time;squadnadeknew=0;}
 		bool seen=checksight(target);
 		if(!squadnadeknew&&(seen||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m))squadnadeknew=level.time;
 		if(squadnadeat){
-			if(level.time>squadnadeat+10){squadnadeat=0;return false;} //interrupted (pain etc.): dropped
+			if(level.time>squadnadeat+10){squadnadeat=0;SquadShowFrag(false);return false;} //another plan took over: frag back in the pocket (hurt = SquadNadeHurt drops it)
 			if(level.time<squadnadeat){
 				frame=4;
 				angle+=clamp(deltaangle(angle,VectorAngle(squadnadespot.x-pos.x,squadnadespot.y-pos.y)),-20,20);
 				return true;
 			}
 			squadnadeat=0;
+			SquadShowFrag(false);
 			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot); //teammate walked near the spot: keep the frag, rolls again in 3 s
 			return false;
 		}
@@ -71,6 +73,7 @@ mixin class SquadNades{
 		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(sqai_campchance)||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false; //frag kills within 6-8 m
 		squadnadespot=spot;
 		squadnadeat=level.time+30;
+		SquadShowFrag(true,40);
 		A_Vocalize(seesound);
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
 		return true;
@@ -158,15 +161,36 @@ mixin class SquadNades{
 		squadheldby=g.target;
 		squadheld=true;squadderpgo=null;
 		g.Destroy();
+		SquadShowFrag(true,SQUADGRABT+10);
 		A_StartSound("weapons/fragpickup",CHAN_WEAPON,CHANF_OVERLAP);
 		setstatelabel("squadgrab");
 		return true;
 	}
 	void SquadNadeDrop(){ //fuze 140 = HD's roller blows on its next tic
 		squadheld=false;
-		let gr=HDFragGrenadeRoller(spawn("HDFragGrenadeRoller",pos+(0,0,height*(health>0?0.6:0.2)),ALLOW_REPLACE));
+		vector3 at=squadshown?squadshown.pos:pos+(0,0,height*(health>0?0.6:0.2)); //leaves from the hand
+		SquadShowFrag(false);
+		let gr=HDFragGrenadeRoller(spawn("HDFragGrenadeRoller",at,ALLOW_REPLACE));
 		if(!gr)return;
 		gr.target=squadheldby;gr.fuze=min(squadheldfuze,140);gr.vel=vel;
+	}
+	actor squadshown; //the frag in its hand while winding up a throw or throwing one back (SquadHeldFrag)
+	void SquadShowFrag(bool on,int tics=0){
+		if(squadshown)squadshown.Destroy();
+		if(!on)return;
+		let f=SquadHeldFrag(spawn("SquadHeldFrag",SquadHeldFrag.Hand(self)));
+		if(f){f.master=self;f.follow=true;f.endtic=level.time+tics;}
+		squadshown=f;
+	}
+	//hurt mid-throw (camping wind-up or a thrown-back frag in hand) = lets go: live frag at its feet, spoon off
+	override void SquadNadeHurt(){
+		if(squadheld){SquadNadeDrop();return;} //thrown-back frag: its fuze keeps counting
+		if(!squadnadeat)return;
+		squadnadeat=0;
+		if(SquadTakeRounds("HDFragGrenadeAmmo",1)<1){SquadShowFrag(false);return;}
+		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
+		squadheld=true;squadheldfuze=0;squadheldby=self; //full 4 s fuze from the drop
+		SquadNadeDrop();
 	}
 	vector3 SquadBackSpot(){ //the thrower if it sees them, else where it last knew its target was
 		let p=squadheldby;
@@ -177,6 +201,7 @@ mixin class SquadNades{
 	void SquadNadeThrow(){ //the fuze keeps its count: a late throw goes off in the air
 		if(!squadheld)return;
 		squadheld=false;
+		SquadShowFrag(false);
 		vector3 lv=SquadLob(SquadBackSpot());
 		if(lv==(0,0,0))lv=(AngleToVector(angle,10),5); //no arc fits: just away
 		else angle=VectorAngle(lv.x,lv.y);
@@ -208,7 +233,7 @@ class SquadKamiFrag:Thinker{
 	override void Tick(){
 		if(mob&&mob.health>0&&HDMobBase.inpainablesequence(mob)&&!Ins("see")&&!Ins("pain")&&!Ins("standup"))mob.setstatelabel("see"); //no shooting: HD's pain jumps straight to missile
 		if(mob&&mob.health>0){
-			vector3 hp=mob.Vec3Angle(mob.radius+4,mob.angle-20,mob.height*0.55);
+			vector3 hp=SquadHeldFrag.Hand(mob);
 			if(!shown)shown=Actor.Spawn("SquadHeldFrag",hp);
 			else shown.SetOrigin(hp,true);
 		}
@@ -227,7 +252,16 @@ class SquadKamiFrag:Thinker{
 		Destroy();
 	}
 }
-class SquadHeldFrag:Actor{ //display only, moved by SquadKamiFrag
+class SquadHeldFrag:Actor{ //display only: moved by SquadKamiFrag, or follows its master's hand (follow) till endtic
+	bool follow;int endtic;
+	static vector3 Hand(actor mob){return mob.Vec3Angle(mob.radius+4,mob.angle-20,mob.height*0.55);}
+	override void Tick(){
+		if(follow){
+			if(!master||master.health<1||level.time>endtic){Destroy();return;}
+			SetOrigin(Hand(master),true);
+		}
+		super.Tick();
+	}
 	default{+nointeraction +forcexybillboard scale 0.3;}
 	states{spawn:FRAG A -1;stop;}
 }
