@@ -39,7 +39,7 @@ mixin class SquadCover{
 		vector2 mid=(pos.xy+np)*0.5;
 		return checkmove(np,fl)&&min(getzat(np.x,np.y,0,GZF_ABSOLUTEPOS),getzat(mid.x,mid.y,0,GZF_ABSOLUTEPOS))>=pos.z-maxstepheight;
 	}
-	bool SquadFindCover(actor threat=null,double range=0,bool closer=false){ //threat: the player (target) by default, or a HERP (its own view cone); closer: spots nearer the player allowed (not within 4 m)
+	bool SquadFindCover(actor threat=null,double range=0,bool closer=false,actor also=null){ //threat: the player (target) by default, or a HERP (its own view cone); closer: spots nearer the player allowed (not within 4 m); also: hidden from this one too
 		squadhascover=false;
 		let herp=HERPBot(threat);
 		if(!threat)threat=target;
@@ -62,7 +62,8 @@ mixin class SquadCover{
 				double td=level.Vec2Diff(np,threat.pos.xy).length();
 				if(d<2*HDCONST_ONEMETRE||(closer?td<4*HDCONST_ONEMETRE:(!herp&&td<mydist*0.7)))continue; //a HERP can be flanked: behind it is out of view
 				vector3 pt=(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85);
-				if(herp?SquadHerpSees(herp,pt):SquadPointSeen(eye,pt,threat))continue;
+				if(herp?SquadHerpSees(herp,pt):SquadAnySees(eye,pt,threat))continue;
+				if(also&&SquadPointSeen(also.pos+(0,0,also.height*0.5),pt,also))continue;
 				best=d;squadcover=np;squadhascover=true;
 				break;
 			}

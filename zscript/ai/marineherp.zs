@@ -58,7 +58,9 @@ mixin class SquadHerp{
 		}
 		if(squadraised)return false;
 		SquadHerpLearn();
-		let h=squadherp;
+		SquadDerpSpot();
+		actor h=squadherp;
+		if(!h)h=squadboomd; //no HERP: an enemy DERP picked for explosives (marinederp.zs)
 		if(!h){squadherpat=0;return false;}
 		let op=HDOperator(self);
 		let tm=ThunderMarine(self);

@@ -46,6 +46,7 @@ class ChainsawMarine:HDHumanoid{
 		if(!self||isfrozen())return;
 		bfrightened=false;
 		SquadSawMain();
+		if(!(level.time&3))SawDerpLook();
 		bnoblockmonst=target&&target.player&&target.health>0; //after the player: monster-blocking map lines don't hold it in (they do otherwise)
 		if(screamat&&!screamed&&level.time>=screamat&&health>0){
 			screamed=true;
@@ -143,6 +144,7 @@ class ChainsawMarine:HDHumanoid{
 		SquadSelfishShove();
 		if(SquadGapJump())return; //gap jump (marinegap.zs)
 		if(SquadFumbleStep())return; //saw knocked out of its hands by a fall: back to it after 1.6 s
+		if(SawDerpRun())return; //an enemy DERP closer than you when it spotted it: run over and kick it
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
 		if(SquadSawUp())return; //target up a ledge: jump up onto it
 		if(target&&target.health>0){
@@ -295,11 +297,16 @@ class ChainsawMarine:HDHumanoid{
 	see:
 		ALY7 A 0 A_JumpIf(squadraised,"squadsee"); //saw taken: fists + scavenges like a dry marine (HDHumanoid squad* states)
 		ALY7 ABCD 2 A_SawChase();
-		ALY7 A 0 A_JumpIf((target&&target.health>0)||squadfumbled,"see");
+		ALY7 A 0 A_JumpIf((target&&target.health>0)||squadfumbled||sawderp,"see");
 	roam:
 		ALY7 ABCD 2 A_HDChase(missilestate:null,flags:CHF_LOOK);
-		ALY7 A 0 A_JumpIf(target&&target.health>0,"see");
+		ALY7 A 0 A_JumpIf((target&&target.health>0)||sawderp,"see");
 		loop;
+	sawkick: //HD's kick timing (mob.zs meleekick) on its walk frames, like the other marines' DERP kick
+		ALY7 B 3 A_Face(sawderp,30,30);
+		ALY7 C 3 A_Face(sawderp,30,30);
+		ALY7 A 6 SawKickIt();
+		goto see;
 	melee:
 		ALY7 E 0 A_JumpIf(!squadraised,"sawmelee");
 		goto super::melee; //sawless: HD's humanoid punches/kicks

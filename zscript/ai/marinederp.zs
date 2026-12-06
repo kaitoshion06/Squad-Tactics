@@ -20,6 +20,95 @@ mixin class SquadDerp{
 		squadkickd=d;squadkickstep=step;squadkickfrom=from;squadkickat=at;
 		setstatelabel("squadkickwait");
 	}
+	//adaptation (your DERPs and HERPs): one roll per DERP, up to the menu's chances: explosives at it when it can
+	//(marineherp.zs SquadHerpBoom), bullets instead of a kick
+	actor squadderprolled,squadboomd;bool squadderpgun;int squadboomlook;
+	override bool SquadDerpShoot(actor d){
+		if(squadderprolled!=d){
+			squadderprolled=d;
+			double s=SquadAdapt.S(SquadAdapt.SA_ROBOT);
+			squadderpgun=SquadAI.Roll(sqai_adderpgun*s);
+			if(SquadAI.Roll(sqai_adderpboom*s))squadboomd=d;
+			if((squadderpgun||squadboomd==d)&&(!SquadFoe(target)||!checksight(target)))target=d; //nothing better in view: on the DERP
+		}
+		if(squadboomd&&(squadboomd.health<1||squadboomd.bfriendly==bfriendly))squadboomd=null;
+		return d.health>0&&(squadderpgun||squadboomd==d);
+	}
+	//an enemy DERP in sight within 40 m, in front: roll for it (once a second, while your robots are being answered)
+	void SquadDerpSpot(){
+		if(squadboomd&&(squadboomd.health<1||squadboomd.bfriendly==bfriendly))squadboomd=null;
+		if(squadboomd||level.time<squadboomlook||SquadAdapt.S(SquadAdapt.SA_ROBOT)<=0)return;
+		squadboomlook=level.time+TICRATE;
+		let hh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		if(!hh)return;
+		for(int i=0;i<hh.derps.size();i++){
+			let p=hh.derps[i];
+			if(p&&p!=squadderprolled&&p.health>0&&p.bfriendly!=bfriendly&&distance3d(p)<40*HDCONST_ONEMETRE&&abs(deltaangle(angle,AngleTo(p)))<=90&&checksight(p)){SquadDerpShoot(p);return;}
+		}
+	}
+	//enemy DERPs are targets like you (SquadRushHandler calls these every tic, mid-burst too): every 0.5 s the nearest one in sight within sqai_dshoot m becomes the target when you are out
+	//of its view or farther away; back on you when you are in view and closer, or the DERP is gone. Your crosshair on it = you first.
+	//Crossfire (your crosshair on it and a DERP shooting it): decided the tic it starts, a sqai_xfcover roll + cover hidden from both that it
+	//reaches within sqai_xfsecs of running (SquadRunTics' pace) = runs there on SquadTakeCover's run; otherwise it fights you
+	actor squaddprev;int squaddlook,squadxfat;bool squadxfrun;
+	//every tic your crosshair is on it (SquadRushHandler): back on you; with a DERP shooting it too, the crossfire decision right then (mid-burst too)
+	override void SquadUnderFire(actor pl,actor dp){
+		if(squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||self is "BFGMarine")return;
+		if(target!=pl&&(!target||SquadIsPlayer(target)||target is "DERPBot")){squaddprev=null;target=pl;lasttargetpos=pl.pos;}
+		if(squadxfrun){ //run decided: attacks (HD's refire, back to aiming after pain) get cut short till it is there
+			if(squadtc!=1){squadxfrun=false;return;}
+			if(InStateSequence(curstate,ResolveState("see")))return;
+			for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return;
+			setstatelabel("see");
+			return;
+		}
+		if(!dp)return;
+		bool fresh=level.time-squadxfat>TICRATE;
+		squadxfat=level.time;
+		if(!fresh||squadselfish||squadwndstate||SquadLadBusy()||sqai_coverrange<=0||!SquadAI.Roll(sqai_xfcover))return; //wound care and ladder trips keep going
+		if(!SquadFindCover(pl,max(speed*0.29,1.)*sqai_xfsecs*TICRATE,false,dp))return;
+		squadtc=1;squadtcspot=squadcover;squadtchasvia=false;squadfl=0;
+		squadtcknew=level.time;squadtcpick=level.time+TICRATE;
+		squadtcgive=level.time+int(sqai_xfsecs*TICRATE)+TICRATE; //+1 s: shots on the way
+		squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));
+		squadxfrun=true;
+		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads, pain, falls finish first
+		setstatelabel("see"); //break off the burst: the run starts now
+	}
+	override void SquadDerpScan(){
+		if(bfriendly||sqai_dshoot<=0)return; //allies: HD's own look handles enemy DERPs; 0 = off (HD's targeting)
+		if(squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||self is "BFGMarine")return;
+		if(InStateSequence(curstate,ResolveState("spawn")))return; //asleep: HD's own look wakes it (a target set here would keep it from ever looking for you)
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		if(!h)return;
+		if(level.time<squaddlook)return;
+		squaddlook=level.time+TICRATE/2;
+		actor p=SquadIsPlayer(target)?target:squaddprev;
+		if(p&&p.health<1)p=null;
+		if(!p&&target is "DERPBot")p=SquadNearestPlayer(null,true); //on a DERP it didn't pick itself (HD's aggro, the DERP's hits): nearest player in view
+		actor best=null;double bd=sqai_dshoot*HDCONST_ONEMETRE;
+		for(int i=0;i<h.derps.size();i++){
+			let d=h.derps[i];
+			if(!d||d.health<1||d.bfriendly==bfriendly)continue;
+			double dd=distance3d(d);
+			if(dd<bd&&checksight(d)){best=d;bd=dd;}
+		}
+		bool pseen=p&&checksight(p);
+		double pd=p?distance3d(p):0;
+		if(target is "DERPBot"){
+			if(pseen&&(!best||pd<bd)){target=p;lasttargetpos=p.pos;squaddprev=null;}
+			else if(best&&best!=target){target=best;lasttargetpos=best.pos;}
+		}else if(best&&(!target||target==p)&&(!pseen||bd<pd)){
+			squaddprev=p;if(p)lastenemy=p; //HD's look falls back on you when the DERP is gone
+			target=best;lasttargetpos=best.pos;
+		}
+	}
+	bool SquadDerpFight(statelabel missilestate,int flags,double speedmult){ //the crossfire run, from the chase
+		if(!squadxfrun)return false;
+		if(squadtc==1&&SquadFoe(target)&&SquadTakeCover(null,flags,speedmult))return true; //no stops to shoot on the way
+		squadxfrun=false; //there (or blocked): SquadTakeCover carries on as usual
+		return false;
+	}
 	//picked by SquadRushHandler to run at a DERP that targets someone else: flat out until the 1.5 m kick check fires (10 s cap)
 	actor squadderpgo;
 	int squadderpgotil;
@@ -90,14 +179,8 @@ mixin class SquadDerp{
 			HDMobBase(to).SquadDerpCatch(d,step+1,self,level.time+int(v/g)-6); //flight time = 2 v sin30 / g, wind-up 6 tics
 			return;
 		}
-		//kick away 6-10 m: own kick away from the kicker, last catch onward from the passer
-		vector2 dir=d.pos.xy-(from?from.pos.xy:pos.xy);
-		dir=dir==(0,0)?Actor.AngleToVector(angle):dir.unit();
-		//30 degree arc that lands 6-10 m out (flight = v^2 sin60 / g), SQUADKICKFLY of it in the air, the rest slides
-		double v=sqrt(frandom(sqai_kickdist0,sqai_kickdist1)*HDCONST_ONEMETRE*SQUADKICKFLY*g/sin(60));
-		d.vel=(dir*v*cos(30),v*sin(30));
+		SquadKickFly.Away(d,from?from:actor(self)); //own kick away from the kicker, last catch onward from the passer
 	}
-	const SQUADKICKFLY=0.77; //measured: landing slide adds about 30% (1.0 gave 8-13 m)
 	states{
 	squadkickwait: //catching a passed DERP: watch it come, wind up 6 tics before it lands
 		#### A 1{
@@ -110,5 +193,17 @@ mixin class SquadDerp{
 		#### C 3 A_Face(squadkickd,30,30);
 		#### A 6 SquadKickIt();
 		#### A 0 setstatelabel("see");
+	}
+}
+//kick away 6-10 m from 'from' (SquadDerp kicks, chainsaw marine): 30 degree arc that lands 6-10 m out (flight = v^2 sin60 / g),
+//FLY of it in the air, the rest slides
+class SquadKickFly play{
+	const FLY=0.77; //measured: landing slide adds about 30% (1.0 gave 8-13 m)
+	static void Away(actor d,actor from){
+		vector2 dir=d.pos.xy-from.pos.xy;
+		dir=dir==(0,0)?Actor.AngleToVector(from.angle):dir.unit();
+		double g=max(d.GetGravity(),0.01);
+		double v=sqrt(frandom(sqai_kickdist0,sqai_kickdist1)*HDCONST_ONEMETRE*FLY*g/sin(60));
+		d.vel=(dir*v*cos(30),v*sin(30));
 	}
 }

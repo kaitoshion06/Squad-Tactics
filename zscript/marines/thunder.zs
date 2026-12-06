@@ -113,6 +113,8 @@ class ThunderMarine:HDOperator{
 		if(SquadZerk(!!missilestate,flags))return; //last stand berserk (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
+		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
+		bool tbflee=false;
 		if(!squadraised&&meleestate!=NULL){ //not reloading
 			bool close=
 				target
@@ -145,7 +147,7 @@ class ThunderMarine:HDOperator{
 			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (marineherp.zs)
 			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
 			if(SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
-			if(SquadHerpBoom())return; //player HERP it knows of: detonator at it first (marineherp.zs)
+			if(SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): detonator at it first (marineherp.zs)
 			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 			if(SquadReactFirst(missilestate))return;

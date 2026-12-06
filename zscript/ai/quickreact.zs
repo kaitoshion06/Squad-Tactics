@@ -483,8 +483,9 @@ mixin class SquadQuickChase{
 		if(missilestate&&SquadWounded(flags,speedmult))return;
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
+		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
 		if(missilestate&&!squadraised&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), not point-blank fire
-		if(missilestate&&SquadHerpBoom())return; //player HERP it knows of: explosives at it first
+		if(missilestate&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first
 		if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 		if(missilestate&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 		if(SquadReactFirst(missilestate))return;
@@ -564,7 +565,7 @@ class SquadRushHandler:EventHandler{
 			frags.push(e.Thing);fragguy.push(null);fragat.push(0);fragheard.push(false);
 			return;
 		}
-		let dp=DERPBot(e.Thing);if(dp){for(int i=derps.size()-1;i>=0;i--)if(!derps[i]){derps.delete(i);derprush.delete(i);}derps.push(dp);derprush.push(null);}
+		let dp=DERPBot(e.Thing);if(dp){for(int i=derps.size()-1;i>=0;i--)if(!derps[i]){derps.delete(i);derprush.delete(i);derpfireat.delete(i);}derps.push(dp);derprush.push(null);derpfireat.push(0);}
 		let h=HERPBot(e.Thing);
 		if(!h)return;
 		for(int i=herps.size()-1;i>=0;i--)if(!herps[i])herps.delete(i);
@@ -586,6 +587,7 @@ class SquadRushHandler:EventHandler{
 				vector3 d=level.Vec3Diff(eye,m.pos+(0,0,m.height*0.5));
 				double l=d.length();
 				bool on=l>1&&l<=sqai_dodgerange*HDCONST_ONEMETRE&&acos(clamp((d/l) dot ad,-1,1))<=sqai_dodgecone*0.5+atan(m.radius/l)&&pm.CheckSight(m); //cone + its own width
+				if(on){m.squadaimby=pm;m.squadaimtic=level.time;}
 				m.SquadAimedAt(pm,on);
 			}
 		}
@@ -624,6 +626,8 @@ class SquadRushHandler:EventHandler{
 		if(!faceguard){faceguard=new("SquadFaceGuard");faceguard.ChangeStatNum(Thinker.STAT_ACTORMOVER);}
 		if(!(level.time&1))AimScan();
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
+		for(int i=0;i<derps.size();i++)if(derps[i]&&derps[i].curstate==derps[i].FindState("noreallyfire"))derpfireat[i]=level.time; //its 1-tic muzzle flash frame
+		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();} //every tic: mid-burst too
 		shots.clear();
 		for(int i=0;i<derprush.size();i++){ //every tic: a DERP runner that stops to look or starts an attack goes straight back to running
 			let r=derprush[i];
