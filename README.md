@@ -36,15 +36,18 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 - They carry a limited amount of ammo, and search for new weapons and ammo when dry
 - If they knock you out, they might grab your own gun to finish you off with it
+- If you go down and it's safe, they walk up and finish you off
 - They may shove you away to get some distance... or just say fuck it
-- They try to throw your nades back... often unsuccessfully
+- They try to throw your nades back, or kick them back... often unsuccessfully
 - If they hear a pin they either rush you or flee, based on distance
+- They shoot right away if they see a grenade in your hand
 - They kick DERPs and rush them when outta their view, and even like to play football
 - They listen and avoid HERPs, and prefer to use explosives against them
 
 ### Advanced Movement
 
 - They leap across platforms
+- They climb walls to chase you, and chainsaw marines jump up ledges to reach you
 - They may attempt to dodge your shots
 - They may place and climb ladders up and down for several reasons, and prefer to take high ground
 - They take fall damage and may drop their gun in a fall
