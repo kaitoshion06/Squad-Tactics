@@ -1939,6 +1939,7 @@ AI_MENU = [
         ("sqai_throwhear", 10.0, 0, 50, 1, "Hears your throw and rushes you within (metres)"),
         ("sqai_pinrushtime", 5.0, 0, 30, 1, "That rush lasts up to (s)"),
         ("sqai_pinfleespeed", 1.7, 0.5, 3, 0.1, "Runs away at (times walking speed)"),
+        ("sqai_nadecover", True, "Stays in cover from a frag when the blast can't reach it there"),
         ("sqai_throwbackr", 10.0, 0, 30, 1, "Tries to throw your frag back within (m), 0 = off"),
         ("sqai_throwbackreact0", 0.25, 0, 2, 0.05, "Throw-back reaction, shortest (s)"),
         ("sqai_throwbackreact1", 0.4, 0, 2, 0.05, "Throw-back reaction, longest (s)"),

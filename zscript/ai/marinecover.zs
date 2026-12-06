@@ -255,6 +255,57 @@ mixin class SquadCover{
 		maxdropoffheight=mdoh;
 		return got;
 	}
+	//Live frag + cover it is at or running to: HD's blast (A_HDBlast) only hurts what its lines from the blast centre reach (head, middle,
+	//both sides, feet) and its fragments fly straight from there. No line reaches the spot from where the frag is or where it will roll to,
+	//and it gets there 0.5 s before the fuze runs out = stays in cover / keeps running there (no peeks till it blows) instead of fleeing.
+	actor squadnadeg,squadnadesafeg;int squadnadechk; //frag last checked, frag it stays in cover from, next check (level.time)
+	bool SquadNadeStay(actor g){
+		if(!sqai_nadecover||!g||g.bnointeraction)return false;
+		if(g!=squadnadeg||level.time>=squadnadechk){squadnadeg=g;squadnadechk=level.time+4;squadnadesafeg=SquadNadeSafe(g)?g:null;}
+		if(squadnadesafeg!=g)return false;
+		if(threat==g)threat=null; //HD's Frighten
+		if(squadtc==3){squadtc=1;squadtcgive=level.time+TICRATE*3;} //peeking: back behind cover
+		return true;
+	}
+	bool SquadNadeSafe(actor g){
+		vector2 spot;double run;
+		if(squadtc){spot=squadtcspot;run=squadtc==1&&squadtchasvia?level.Vec2Diff(pos.xy,squadtcvia).length()+level.Vec2Diff(squadtcvia,spot).length():level.Vec2Diff(pos.xy,spot).length();}
+		else if(squadwndstate==1&&squadhascover){spot=squadcover;run=level.Vec2Diff(pos.xy,spot).length();}
+		else if(squadwndstate==2||squadwndstate==5){spot=pos.xy;run=0;} //healing where it stands
+		else return false;
+		let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
+		int left=140-(a?a.fuze:b?b.fuze:140);
+		if(SquadRunTics(run)+TICRATE/2>left)return false;
+		//where it blows: here or rolled out along its path (HD's ground friction ~0.9 a tic = ~10x its speed; in the air: speed x fall time first), walls stop it
+		double v=g.vel.xy.length(),d=v*10;
+		if(a&&g.pos.z>g.floorz){double gr=max(g.GetGravity(),0.1);d+=v*(g.vel.z+sqrt(max(0,g.vel.z*g.vel.z+2*gr*(g.pos.z-g.floorz))))/gr;}
+		d=min(d,v*left);
+		if(d>8){FLineTraceData t;if(g.LineTrace(VectorAngle(g.vel.x,g.vel.y),d,0,TRF_THRUACTORS,1,data:t))d=max(0,t.Distance-4);}
+		vector2 dir=v>0?g.vel.xy/v:(0,0);
+		for(int i=0;i<3;i++){ //now, halfway, stop
+			vector2 bxy=g.pos.xy+dir*d*i*0.5;
+			if(SquadBlastReaches((bxy,i?getzat(bxy.x,bxy.y,0,GZF_ABSOLUTEPOS)+1:g.pos.z+g.height*0.5),spot))return false;
+			if(d<=8)break;
+		}
+		return true;
+	}
+	bool SquadBlastReaches(vector3 b,vector2 spot){ //HD's blast lines from b to a body standing at spot
+		vector2 to=level.Vec2Diff(spot,b.xy);double l=to.length();
+		if(l<HDCONST_ONEMETRE*4)return true; //closer: fragments ricochet round the cover
+		vector2 side=(to.y,-to.x)/l*(radius-0.1);
+		double fz=getzat(spot.x,spot.y,0,GZF_ABSOLUTEPOS);
+		vector3 p0=pos;bool hit=false;
+		for(int i=0;i<5&&!hit;i++){ //head, feet, middle, both sides
+			vector2 xy=i<3?spot:i==3?spot+side:spot-side;
+			double z=i==0?height-1:i==1?1:height*0.5;
+			setxyz((xy,fz));
+			vector3 dd=level.Vec3Diff((xy,fz+z),b);
+			FLineTraceData t;
+			hit=!LineTrace(VectorAngle(dd.x,dd.y),dd.length(),-VectorAngle(dd.xy.length(),dd.z),TRF_THRUACTORS,z,data:t);
+		}
+		setxyz(p0);
+		return hit;
+	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
 		if(sqai_coverrange<=0||squadraised||health<1||!SquadFoe(target)||target.health<1){squadtc=0;return false;}
 		if(squadrushtil||level.time<squadrushcool){squadtc=0;return false;} //rushing the player, or rushed within sqai_rushnocover s: no cover
@@ -268,6 +319,7 @@ mixin class SquadCover{
 			else if(SquadAnySees(SquadEyeOf(target),(squadtcspot,getzat(squadtcspot.x,squadtcspot.y,0,GZF_ABSOLUTEPOS)+height*0.85)))SquadTcFind(); //flanked
 		}
 		if(squadtc==2){ //at cover: HD's AI (leashed to the spot) while the player is in view
+			if(SquadNadeStay(squadnadesafeg)){SquadTcMove(squadtcspot,missilestate,flags,speedmult);return true;} //frag about to blow: on the spot, no wandering or peeks
 			if(seen){squadtcnext=max(squadtcnext,level.time+SquadAI.Secs(sqai_peek0,sqai_peek1));return false;}
 			if(level.time<squadtcnext)return false;
 			if(!SquadTcPeekFind()){squadtcnext=level.time+TICRATE;return false;}
