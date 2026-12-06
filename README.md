@@ -13,6 +13,8 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - A marine that shoots at you tells nearby allies where you are
 - They patch up downed teammates and stim them back on their feet
 - They may hide still in ambush position when they hear you coming >:)
+- Friendly marines and bots use the same AI
+- In co-op, marines keep track of every player, not just one
   
 ### Cover-fire and Cross-fire
 
@@ -48,6 +50,10 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - They take fall damage and may drop their gun in a fall
 - They won't walk off high ledges... except for one psychotic type
   
+### Adaptive Tactics
+
+- Enemies adapt to how you play over a playthrough, MGSV-style. Lean on shotguns and SMGs and you meet more rifle marines. Snipe from far away and they dodge and flank more. Use lots of explosives and they throw your grenades back faster. Wear battle armour and you meet more shotguns and rockets. Can be turned off
+  
 #### and many more, smaller things!
 
 ---
@@ -78,6 +84,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - New insulant armor that resists fire and some electricity, it spawns alongside the normal ones
 - A key to toggle your scope on and off
 - A slider for how often your gun slips out of your hands when you roll
+- An AI log option for bug reports
 
 ---
 
@@ -93,8 +100,6 @@ Load the Squad Tactics pk3 after Hideous Destructor.
 ## Upcoming experiments (for future versions)
 
 - The long-term plan is to improve and/or expand on AI behavior for all enemies.
-
-- Enemies adapt to your loadouts during a playthrough, MGSV-style. Examples: if you're fond of 7mm weapons, they will slowly wear blue armor often, and be more cautious with engaging you directly. If you ambush then with a blursphere too often, they will start wearing thermal goggles. If you use 9mm weapons a lot, they will stim earlier to counter-act the bleeding.
 
 - More teamwork behaviors.
 
