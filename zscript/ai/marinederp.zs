@@ -11,6 +11,7 @@ mixin class SquadDerp{
 	static const statelabel SQUADNOKICK[]={"reload","reloadmag","reloadgl","reloadrl","reloadrlloop","reloadsg","reloadsgloop","reloadsg2","reloadsgend","reloadssg","reloadzm66","reloadthunder","chamber","chambersg","loadamag","pain","falldown","death","raise","ungib","squadkick","squadkickwait","squadshove"};
 	override void SquadDerpNear(actor d){
 		if(squadselfish||health<1||d.health<1||d.bfriendly==bfriendly||distance3d(d)>sqai_kickr*HDCONST_ONEMETRE||!checksight(d))return;
+		if(SquadDerpShoot(d))return; //adaptation: bullets or explosives for this one, no kick
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return;
 		squadkickd=d;squadkickstep=0;squadkickfrom=null;
 		setstatelabel("squadkick");

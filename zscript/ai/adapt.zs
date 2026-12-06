@@ -1,0 +1,171 @@
+// Squad Tactics adaptation: each level measures what the player leans on, the marines of the next levels answer it
+// (menu page Adaptive Tactics). Meters 0-1 live in a static thinker: kept from map to map, saved with the game, gone on a
+// new game. Loading a save brings back that save's meters and counts, so reloads change nothing.
+extend class HDMobBase{virtual bool SquadDerpShoot(actor d){return false;}}
+
+class SquadAdapt:Thinker{
+	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_N}
+	array<double> meter; //0-1 per kind: how hard the marines answer it
+	//this level: enemy damage by shotgun, SMG or pistol rounds (00, wad, 9 mm, .355), past 40 m by anything else, by fragments, by your DERPs/HERPs;
+	//seconds with the blur sphere up, in battle armour; 7.76 rounds fired
+	array<double> lv;
+	double lvdmg,lvshots,lvkills,lvhurt,lvsecs;
+	int lvbuckat; //one count per shotgun blast, not per pellet
+	name lvmap; //map the counts belong to
+	array<string> report; //on screen for the map's first 5 s
+
+	static SquadAdapt Get(){
+		let a=SquadAdapt(ThinkerIterator.Create("SquadAdapt",STAT_STATIC).Next());
+		if(!a){a=new("SquadAdapt");a.ChangeStatNum(STAT_STATIC);a.meter.resize(SA_N);a.lv.resize(SA_N);}
+		return a;
+	}
+	//how hard marines answer kind k: 0-1 (meter x menu strength). Map things spawn before WorldLoaded, so this starts the new map itself.
+	static double S(int k){
+		if(!sqai_adapton||sqai_adapt<=0)return 0;
+		let h=SquadAdaptHandler(EventHandler.Find("SquadAdaptHandler"));
+		if(!h)return 0;
+		if(!h.a)h.a=Get();
+		h.a.Ensure();
+		return h.a.Eff(k)*sqai_adapt/10.;
+	}
+	//menu multiplier at full strength -> this map's: 1 (unchanged) up to full
+	static double X(int k,double full){return 1+(full-1)*S(k);}
+	//chance (in 10) plus up to add; a chance the menu sets to 0 (off) stays off
+	static double Add(int k,double base,double add){return base<=0?base:min(10,base+add*S(k));}
+	//meter = maps of heavy use, as a share of sqai_adaptmaps (8): nothing before sqai_adaptstart (3), then even steps to full at 8
+	double Eff(int k){
+		double n=meter[k]*sqai_adaptmaps,w=clamp(sqai_adaptstart,1,sqai_adaptmaps)-1;
+		return n<w+0.5?0:min(1,(n-w)/(sqai_adaptmaps-w));
+	}
+	void Ensure(){
+		if(lvmap==level.mapname)return; //same map again (restart after death, no save) = WorldLoaded drops that try's counts
+		if(lvmap!='')Learn();
+		lvmap=level.mapname;
+		Reset();
+	}
+	void Reset(){
+		for(int i=0;i<SA_N;i++)lv[i]=0;
+		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;
+	}
+	//one map moves it up 1/8 at most, down sqai_adaptdecay times that
+	void Move(int k,double score,double rate){meter[k]+=clamp(clamp(score,0,1)-meter[k],-rate*sqai_adaptdecay,rate);}
+	static const string SAY[]={
+		"More rifle and Vulcanette marines, and they look for cover farther away",
+		"They dodge your aim more, stay in cover longer and flank more",
+		"They throw your grenades back from farther away and more of them are fearless",
+		"More rocket and Thunder marines, explosives and bullets for your robots instead of kicks, and they spot HERPs sooner",
+		"They pass your position to each other from farther away",
+		"More rocket, Thunder and shotgun marines",
+		"More of them wear battle armour",
+		"More marines, quicker to open fire, more covering fire"
+	};
+	//what the marines say, per kind: light, medium, strong; | = pick one at random
+	static const string FLAVOR[]={
+		"Watch it, he's got a boomstick!|He likes it personal.","Keep him at arm's length!|Nobody gets within spitting distance!","Stay away from me!",
+		"Keep your heads down.","Stay off the skyline!|Sniper! Hug the walls!","One shot, one kill...",
+		"Fire in the hole... again?","Spread out, one grenade'll get us all!","Is he trying to Michael Bay us?|Kaboom!",
+		"Stop kicking it, shoot it!","Blow the bots, then the man.|Watch the sentries!","It can't be bargained with, it can't be reasoned with!|Dead or alive, that robot's scrap!",
+		"Did anyone see that shimmer?","Call out everything you see!","There's something out there, and it ain't no man.|He's a ghost! Shout if you see him!",
+		"He's wearing a tin can.","Bring out the big guns.|He's a walking tank!","We're gonna need a bigger gun.|Juggernaut!",
+		"Those rounds go right through!","Suit up!|Plate up, boys.","Full metal jacket? Full metal vest!",
+		"Who is this guy?","We need more men!|He's untouchable!","He's a demon..."
+	};
+	//full answer at: 6 in 10 of your damage by shotgun/SMG/pistol rounds, 5 in 10 from afar, 4 in 10 by explosives or robots; 6 in 10 of your
+	//rounds 7.76; blur up half the level, battle armour 7 in 10 of it; clean = under 15 damage taken from marines per marine killed
+	void Learn(){
+		double rate=1./max(3,sqai_adaptmaps);
+		if(lvdmg>=200){
+			Move(SA_CLOSE,lv[SA_CLOSE]/lvdmg/0.6,rate);
+			Move(SA_LONG,lv[SA_LONG]/lvdmg/0.5,rate);
+			Move(SA_BOOM,lv[SA_BOOM]/lvdmg/0.4,rate);
+			Move(SA_ROBOT,lv[SA_ROBOT]/lvdmg/0.4,rate);
+		}
+		if(lvshots>=20)Move(SA_776,lv[SA_776]/lvshots/0.6,rate);
+		if(lvsecs>=60){Move(SA_BLUR,lv[SA_BLUR]/lvsecs/0.5,rate);Move(SA_BATTLE,lv[SA_BATTLE]/lvsecs/0.7,rate);}
+		if(lvkills>=3)Move(SA_CLEAN,1-lvhurt/(lvkills*15),rate);
+		report.clear();
+		if(!sqai_adaptreport||!sqai_adapton||sqai_adapt<=0)return;
+		for(int i=0;i<SA_N;i++){
+			double e=Eff(i);
+			if(e<=0)continue;
+			int tier=e<0.4?0:e<0.7?1:2;
+			array<string> opt;FLAVOR[i*3+tier].Split(opt,"|");
+			report.push("\cj\""..opt[random(0,opt.size()-1)].."\"");
+			report.push("\cc   "..SAY[i]..(tier==0?" (a little).":tier==2?" (a lot).":"."));
+		}
+	}
+	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover),X(SA_LONG,sqai_adlongcover));} //cover search range
+	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it toward sqai_adbattle, never lowers it, 0 (off) stays off
+	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
+	//marine kind by weight: close range = more ZM66/Vulcanette, your robots or battle armour = more rocket/Thunder (+shotgun for armour)
+	static name Pick(double zm,double smg,double sg,double vu,double rk,double th){
+		double c=X(SA_CLOSE,sqai_adclosemix)-1,b=X(SA_BATTLE,sqai_adarmourmix)-1,r=X(SA_ROBOT,sqai_adrobotmix)-1;
+		zm*=1+c;vu*=1+c;sg*=1+b;rk*=1+r+b;th*=1+r+b;
+		double x=frandom(0,zm+smg+sg+vu+rk+th);
+		if(x<zm)return 'ZM66Marine';x-=zm;
+		if(x<smg)return 'SMGMarine';x-=smg;
+		if(x<sg)return 'ShotgunMarine';x-=sg;
+		if(x<vu)return 'VulcanetteMarine';x-=vu;
+		if(x<rk)return 'RocketMarine';
+		return 'ThunderMarine';
+	}
+}
+
+class SquadAdaptHandler:EventHandler{
+	SquadAdapt a;
+	override void WorldLoaded(WorldEvent e){
+		a=SquadAdapt.Get();
+		if(e.IsSaveGame||e.IsReopen)return;
+		a.Ensure();
+		a.Reset(); //nothing counted yet on a new map; drops a restarted map's earlier try
+	}
+	override void WorldTick(){
+		if(!a)return;
+		if(level.maptime==1&&a.report.size()){ //console + log copy; the screen shows it via RenderOverlay
+			Console.PrintfEx(PRINT_HIGH|PRINT_NONOTIFY,"\cdMarine counter-doctrine:");
+			for(int i=0;i<a.report.size();i++)Console.PrintfEx(PRINT_HIGH|PRINT_NONOTIFY,"  %s",a.report[i]);
+		}
+		if(level.maptime%TICRATE)return;
+		let pm=players[consoleplayer].mo;
+		if(!pm||pm.health<1)return;
+		a.lvsecs++;
+		let bs=HDBlurSphere(pm.FindInventory("HDBlurSphere"));
+		if(bs&&bs.intensity>0)a.lv[SquadAdapt.SA_BLUR]++;
+		if(pm.FindInventory("BattleArmourWorn"))a.lv[SquadAdapt.SA_BATTLE]++;
+	}
+	//report on screen for the map's first 5 s, upper left, shrunk to fit the widest line
+	override void RenderOverlay(RenderEvent e){
+		if(!a||!a.report.size()||level.maptime>=TICRATE*5||automapactive)return;
+		Font f=NewSmallFont;
+		string head="\cdMarine counter-doctrine:";
+		int w=f.StringWidth(head);
+		for(int i=0;i<a.report.size();i++)w=max(w,f.StringWidth(a.report[i]));
+		int sc=CleanXfac_1;
+		while(sc>1&&(w+16)*sc>Screen.GetWidth())sc--;
+		int x=8*sc,y=Screen.GetHeight()/6,lh=f.GetHeight()*sc;
+		Screen.DrawText(f,Font.CR_UNTRANSLATED,x,y,head,DTA_ScaleX,sc,DTA_ScaleY,sc);
+		for(int i=0;i<a.report.size();i++)Screen.DrawText(f,Font.CR_UNTRANSLATED,x,y+(i+1)*lh,a.report[i],DTA_ScaleX,sc,DTA_ScaleY,sc);
+	}
+	//rounds you fired, counted when they end (shooter known by then)
+	override void WorldThingDestroyed(WorldEvent e){
+		let b=HDBulletActor(e.Thing);
+		if(!a||!b||!b.target||!b.target.player||b is "HDB_frag")return;
+		if(b is "HDB_00"||b is "HDB_wad"){int at=level.maptime-b.GetAge();if(at==a.lvbuckat)return;a.lvbuckat=at;}
+		a.lvshots++;
+		if(b is "HDB_776")a.lv[SquadAdapt.SA_776]++;
+	}
+	override void WorldThingDamaged(WorldEvent e){
+		let t=e.Thing,src=e.DamageSource,inf=e.Inflictor;
+		if(!a||!t||!src||e.Damage<1||t.health+e.Damage<=0)return; //corpse hits don't count
+		if(t.player){if(SquadLadder.IsMarine(src)&&!src.bfriendly)a.lvhurt+=e.Damage;return;}
+		bool bot=(src is "DERPBot"||src is "HERPBot")&&src.bfriendly;
+		if(!(src.player||bot)||!t.bISMONSTER||t.bFRIENDLY)return;
+		if(t.health<1&&SquadLadder.IsMarine(t))a.lvkills++;
+		double d=min(e.Damage,100);
+		a.lvdmg+=d;
+		if(bot){a.lv[SquadAdapt.SA_ROBOT]+=d;return;}
+		if(inf is "HDB_frag"&&!(inf is "HDB_fragBronto"))a.lv[SquadAdapt.SA_BOOM]+=d;
+		if(inf is "HDB_00"||inf is "HDB_wad"||inf is "HDB_9"||inf is "HDB_355")a.lv[SquadAdapt.SA_CLOSE]+=d; //shotguns, SMG, pistol, revolver: distance alone would flag every Doom map
+		else if(src.Distance3D(t)>=40*HDCONST_ONEMETRE)a.lv[SquadAdapt.SA_LONG]+=d;
+	}
+}

@@ -153,7 +153,7 @@ mixin class SquadCover{
 	bool SquadTcFind(){
 		squadtc=0;squadtchasvia=false;
 		double l;
-		if(SquadFindCover(null,sqai_coverrange*HDCONST_ONEMETRE,true))l=level.Vec2Diff(pos.xy,squadcover).length();
+		if(SquadFindCover(null,sqai_coverrange*HDCONST_ONEMETRE*SquadAdapt.CoverX(),true))l=level.Vec2Diff(pos.xy,squadcover).length();
 		else if(!(l=SquadTcTurn()))return false;
 		squadtc=1;squadtcspot=squadcover;
 		squadtcgive=level.time+SquadRunTics(l)*2+TICRATE*3; //shots on the way take time
@@ -165,7 +165,7 @@ mixin class SquadCover{
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
 		maxdropoffheight=maxstepheight;
-		double step=radius*1.99,best=sqai_coverrange*HDCONST_ONEMETRE,a0=frandom(0,30),got=0;
+		double step=radius*1.99,best=sqai_coverrange*HDCONST_ONEMETRE*SquadAdapt.CoverX(),a0=frandom(0,30),got=0;
 		for(int a=0;a<12;a++){
 			vector2 dir=angletovector(a0+a*30,1);
 			vector2 p=p0.xy;
@@ -205,8 +205,8 @@ mixin class SquadCover{
 		if(!squadtc&&!seen&&level.time-squadwndsaw>=sqai_coverengaged*TICRATE)return false; //engaged = saw the player within 3 s
 		if(level.time>=squadtcpick&&(seen||!squadtc)){
 			squadtcpick=level.time+TICRATE;
-			if(!squadtc){if(SquadTcFind())squadtcforget=SquadAI.Secs(sqai_coverforget0,sqai_coverforget1);}
-			else if(SquadPointSeen((target.pos.xy,target.player.viewz),(squadtcspot,getzat(squadtcspot.x,squadtcspot.y,0,GZF_ABSOLUTEPOS)+height*0.85)))SquadTcFind(); //flanked
+			if(!squadtc){if(SquadTcFind())squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));}
+			else if(SquadAnySees(SquadEyeOf(target),(squadtcspot,getzat(squadtcspot.x,squadtcspot.y,0,GZF_ABSOLUTEPOS)+height*0.85)))SquadTcFind(); //flanked
 		}
 		if(squadtc==2){ //at cover: HD's AI (leashed to the spot) while the player is in view
 			if(seen){squadtcnext=max(squadtcnext,level.time+SquadAI.Secs(sqai_peek0,sqai_peek1));return false;}
@@ -537,7 +537,7 @@ mixin class SquadCover{
 		if(sqai_cfrange<=0||squadtc==1||squadtc==3||squadfl||squadrushtil||!target||!target.player||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
 		if(level.time>=squadcflook){
 			squadcflook=level.time+10;
-			double r=sqai_cfrange*HDCONST_ONEMETRE;
+			double r=sqai_cfrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfrange);
 			if(squadcffor&&squadcffor.target==target&&distance3d(squadcffor)<=r&&squadcffor.SquadNeedsCover(self))squadcfend=level.time+TICRATE;
 			else{
 				squadcffor=null;
@@ -557,7 +557,7 @@ mixin class SquadCover{
 		if(curstate!=before)return true; //pain, reload etc.
 		SquadHoldPose(before);
 		if(level.time>=squadcfshot){ //HD's shot at lasttargetpos, minus its aim step (up to 0.9 s a shot for a spot it can't see)
-			squadcfshot=level.time+SquadAI.Secs(sqai_cfgap0,sqai_cfgap1);
+			squadcfshot=level.time+int(SquadAI.Secs(sqai_cfgap0,sqai_cfgap1)*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfgap));
 			A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.7);
 			A_ThrowOffAim(3); //spray round the spot
 			if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
@@ -713,7 +713,7 @@ mixin class SquadCover{
 			if(!pin)pin=blind;
 			if(!pin)return false;
 			squadflnext=level.time+SquadAI.Secs(sqai_flankwait0,sqai_flankwait1);
-			if(!SquadAI.Roll(sqai_flankchance)||!SquadFlankFind(pin)){squadfl=0;return false;}
+			if(!SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_LONG,sqai_flankchance,sqai_adlongflank))||!SquadFlankFind(pin)){squadfl=0;return false;}
 			squadflpin=pin;squadtc=0;squadholdtil=-1;
 			squadflgive=level.time+SquadRunTics(squadflroute)*2+TICRATE*2;
 		}

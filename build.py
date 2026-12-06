@@ -984,7 +984,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -2091,6 +2091,45 @@ AI_MENU = [
         ("sqai_pirate", True, "Ninja Pirates come back after running 3 to 10 s"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
     ]),
+    # adapt.zs: each level measures how you play, later levels' marines answer it. Values = at full strength;
+    # X() scales multipliers up from 1, Add() adds to chances but leaves 0 (off) off, so the other pages' settings still rule
+    ("Adaptive Tactics", [
+        ("sqai_adapton", True, "Adaptive Tactics (marines answer how you play)"),
+        ("sqai_adapt", 10.0, 0, 10, 0.5, "Strength (10 = the values below)", "Values below are at full strength. Anything set to 0 (off) on the other pages stays off"),
+        ("sqai_adaptstart", 3, 1, 10, 1, "Maps of heavy use before marines start answering"),
+        ("sqai_adaptmaps", 8, 3, 20, 1, "Maps of heavy use to reach full strength"),
+        ("sqai_adaptdecay", 2.0, 0.5, 4, 0.5, "Forgetting speed (x learning speed, 2 = twice as fast)"),
+        ("sqai_adaptreport", True, "Level start: counter-doctrine report"),
+        "You use shotguns, SMGs and pistols",
+        ("sqai_adclosemix", 2.0, 1, 5, 0.1, "Rifle and Vulcanette marines, times as many"),
+        ("sqai_adclosecover", 1.5, 1, 3, 0.1, "Cover search range, times as far"),
+        "You shoot from far away",
+        ("sqai_adlongdodge", 2.0, 1, 5, 0.1, "Chance to dodge your aim, times"),
+        ("sqai_adlonghold", 1.5, 1, 3, 0.1, "Stays in cover after losing you, times as long"),
+        ("sqai_adlongflank", 4.0, 0, 10, 0.5, "Flank chance, plus (in 10)"),
+        ("sqai_adlongcover", 1.5, 1, 3, 0.1, "Cover search range, times as far"),
+        "You use explosives",
+        ("sqai_adboomreach", 1.5, 1, 3, 0.1, "Throws your grenades back from, times as far"),
+        ("sqai_adboomreact", 0.7, 0.1, 1, 0.05, "Throw-back reaction time, times"),
+        ("sqai_adboomfear", 3.0, 0, 10, 0.5, "Fearless chance, plus (in 10)"),
+        "You use DERPs and HERPs",
+        ("sqai_adrobotmix", 2.0, 1, 5, 0.1, "Rocket and Thunder marines, times as many"),
+        ("sqai_adderpboom", 7.0, 0, 10, 0.5, "Explosives at your DERP when it can (in 10)"),
+        ("sqai_adderpgun", 7.0, 0, 10, 0.5, "Shoots your DERP instead of kicking it (in 10)"),
+        ("sqai_adherpsee", 1.5, 1, 3, 0.1, "Spots your HERP from, times as far"),
+        ("sqai_adherpretry", 0.5, 0.1, 1, 0.05, "Wait between explosives at your HERP, times"),
+        "You use the blur sphere",
+        ("sqai_adblur", 2.0, 1, 5, 0.1, "Tells teammates where you are from, times as far"),
+        "You wear battle armour",
+        ("sqai_adarmourmix", 2.0, 1, 5, 0.1, "Shotgun, rocket and Thunder marines, times as many"),
+        "You fire a lot of 7.76",
+        ("sqai_adbattle", 2.0, 0, 10, 0.1, "Battle armour chance rises to (in 10)"),
+        "You kill them without getting hurt",
+        ("sqai_adtopup", 10, 0, 100, 1, "Up to this many more marines per 100 enemies"),
+        ("sqai_adurge", 0.6, 0.1, 1, 0.05, "Time before they open fire, times"),
+        ("sqai_adcfrange", 1.5, 1, 3, 0.1, "Covering fire range, times as far"),
+        ("sqai_adcfgap", 0.6, 0.1, 1, 0.05, "Time between covering fire bursts, times"),
+    ]),
 ]
 
 
@@ -2099,7 +2138,11 @@ def ai_menu_lumps():
     cv, menus, subs, names = [], [], [], []
     for title, rows in AI_MENU:
         mn = "SquadAI_" + re.sub(r"\W", "", title)
-        subs.append(f'\tSubmenu "{title}", "{mn}"')
+        if title == "Adaptive Tactics":  # its own section: switch in the main menu, sliders on the page
+            subs += ['\tStaticText " "', '\tStaticText "Adaptive Tactics", 1', '\tSquadOption "On", "sqai_adapton", "OnOff"',
+                     f'\tSubmenu "Counter-doctrine settings", "{mn}"']
+        else:
+            subs.append(f'\tSubmenu "{title}", "{mn}"')
         m = [f'OptionMenu "{mn}"{{', f'\tTitle "{title}"']
         for r in rows:
             if isinstance(r, str):
@@ -2175,7 +2218,7 @@ def main():
             out.writestr(lump, text)
         out.writestr("TRNSLATE", TRNSLATE)
         out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle sqsawidl\nsquad/sawfull sqsawful\nsquad/sawhit sqsawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
         for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):

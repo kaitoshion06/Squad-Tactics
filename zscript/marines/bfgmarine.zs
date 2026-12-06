@@ -325,8 +325,8 @@ class SquadMarineCapHandler:EventHandler{
 		name n;
 		if(mix==2)n='ChainsawMarine';
 		else if(mix==3)n='BFGMarine';
-		else if(mix==1){int d=random(1,5);n=d<=3?'VulcanetteMarine':d==4?'ThunderMarine':'RocketMarine';}
-		else{int d=random(1,30);n=d<=7?'ZM66Marine':d<=14?'SMGMarine':d<=21?'ShotgunMarine':d<=24?'VulcanetteMarine':d<=27?'RocketMarine':'ThunderMarine';}
+		else if(mix==1)n=SquadAdapt.Pick(0,0,0,3,1,1); //Vulcanette 3, Thunder 1, rocket 1 (adapt.zs nudges these)
+		else n=SquadAdapt.Pick(7,7,7,3,3,3); //ZM66, SMG, shotgun, Vulcanette, rocket, Thunder in 30
 		class<actor> cls=n;
 		return cls;
 	}
@@ -384,7 +384,7 @@ class SquadMarineCapHandler:EventHandler{
 			name r=(a is "ZombieStormtrooper"||a is "UndeadHomeboy")?'ZombieMan':(a is "ZombieShotgunner")?'ShotgunGuy':(a is "VulcanetteZombie"||a is "UndeadRifleman")?'ChaingunGuy':(a is "FighterImp")?'DoomImp':'None';
 			if(r!='None'){cand.push(a);from.push(r);}
 		}
-		for(int need=(total*sqai_topup+99)/100-mar;need>0&&cand.size();){
+		for(int need=int(ceil(total*(sqai_topup+sqai_adtopup*SquadAdapt.S(SquadAdapt.SA_CLEAN))/100.))-mar;need>0&&cand.size();){
 			int i=random(0,cand.size()-1);
 			if(Swap(cand[i],Marine(from[i],true),NO_REPLACE))need--;
 			cand.delete(i);from.delete(i);

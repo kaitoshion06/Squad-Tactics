@@ -43,8 +43,8 @@ mixin class SquadHerp{
 		for(int i=0;i<hh.herps.size();i++){
 			let p=hh.herps[i];
 			if(
-				p&&p.bfriendly&&p.health>0
-				&&distance3d(p)<sqai_herpsee*HDCONST_ONEMETRE
+				p&&p.bfriendly!=bfriendly&&p.health>0
+				&&distance3d(p)<sqai_herpsee*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_ROBOT,sqai_adherpsee)
 				&&abs(deltaangle(angle,AngleTo(p)))<=90
 				&&checksight(p)
 			){squadherp=p;return;}
@@ -72,7 +72,7 @@ mixin class SquadHerp{
 				return true;
 			}
 			squadherpat=0;
-			squadherpnext=level.time+SquadAI.Secs(sqai_herpretry0,sqai_herpretry1); //3-5 s before another try at it
+			squadherpnext=level.time+int(SquadAI.Secs(sqai_herpretry0,sqai_herpretry1)*SquadAdapt.X(SquadAdapt.SA_ROBOT,sqai_adherpretry)); //3-5 s before another try at it
 			if(squadherpkind==1){if(!SquadBlastTeam(h.pos,sqai_herpfrag*m))SquadThrowFrag(h.pos,true);return false;}
 			squadherpprev=target;squadherpprevpos=lasttargetpos;
 			target=h;
