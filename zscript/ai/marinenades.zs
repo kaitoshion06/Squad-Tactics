@@ -133,6 +133,7 @@ mixin class SquadNades{
 	bool squadheld; //a live frag in hand
 	int squadheldfuze; //its fuze, HD's 0-140 tic count
 	actor squadheldby; //who threw it (credit if it goes off on him)
+	bool squadkickwant; //rolled at the start of the run: kicks it instead of picking it up
 	override int SquadNadeGo(actor g,int left){ //0 busy, 1 judged no time, 2 going
 		if(SquadZed()||squadzerkend||(squadderpgo&&!SquadRushee(squadderpgo))||squadheld||squadkami)return 0; //a player rush gives way to a throw-back
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return 0;
@@ -140,6 +141,7 @@ mixin class SquadNades{
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going
 		if(left*frandom(sqai_fuzeguess0,sqai_fuzeguess1)<need)return 1;
 		squadderpgo=g;squadderpgotil=level.time+left; //SquadDerpRunAt does the run
+		squadkickwant=SquadAI.Roll(sqai_nadekick);
 		if(squadholdtil>0)squadholdtil=-1;
 		if(!target||target.health<1){target=g.target;lasttargetpos=g.target.pos;}
 		setstatelabel("see");
@@ -157,8 +159,15 @@ mixin class SquadNades{
 		if(distance3d(g)>SQUADGRABR)return true;
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return true;
 		let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
+		squadheldby=g.target; //thrower: SquadBackSpot + the kick's aim need it
+		vector3 bs=SquadBackSpot();
+		if(a&&squadkickwant)return true; //going to kick it: waits for it to land (HD swaps in the roller on any impact)
+		if(b&&squadkickwant&&AbsAngle(AngleTo(b),VectorAngle(bs.x-b.pos.x,bs.y-b.pos.y))<110){ //on the ground, him behind it or beside it (side-foot): kicks it back like a DERP instead of picking it up
+			squadnadekickg=b;squadderpgo=null;
+			setstatelabel("squadnadekick");
+			return false;
+		}
 		squadheldfuze=a?a.fuze:b?b.fuze:140;
-		squadheldby=g.target;
 		squadheld=true;squadderpgo=null;
 		g.Destroy();
 		SquadShowFrag(true,SQUADGRABT+10);
@@ -209,6 +218,45 @@ mixin class SquadNades{
 		if(!fg)return;
 		fg.target=self;fg.angle=angle;fg.vel=lv;fg.fuze=squadheldfuze;
 	}
+	actor squadnadekickg; //frag on the ground it winds up to kick
+	//realistic kick at a 400 g frag on the floor (about a football's weight): clean = rests sqai_nadekickd0-1 m toward the thrower,
+	//scuffed = as far as the shortest clean kick to 4 m more, 30-80 deg off line; whiff = foot misses it
+	void SquadNadeKick(){
+		let g=squadnadekickg;squadnadekickg=null;
+		if(!g||g.bnointeraction||distance3d(g)>SQUADGRABR+HDCONST_ONEMETRE*0.5){A_StartSound("misc/fwoosh",CHAN_WEAPON,CHANF_OVERLAP,0.3);SquadFragFlee(g);if(g)setstatelabel("see");return;} //rolled off: runs from it
+		if(SquadAI.Roll(sqai_nadekickwhiff)){A_StartSound("misc/fwoosh",CHAN_WEAPON,CHANF_OVERLAP,0.3);SquadFragFlee(g);if(g)setstatelabel("see");return;} //whiffed: runs from it
+		A_StartSound("weapons/smack",CHAN_WEAPON,CHANF_OVERLAP,0.6);
+		if(pos.z<=floorz+1||bonmobj)vel=(0,0,sqrt(2*max(GetGravity(),0.01)*HDCONST_ONEMETRE*0.5)); //hop half a metre in place, like the DERP kick (v = sqrt(2 g h))
+		g.A_StartSound("misc/fragknock",CHAN_BODY);
+		vector3 s=SquadBackSpot();
+		double ang=VectorAngle(s.x-g.pos.x,s.y-g.pos.y),m;
+		bool scuff=SquadAI.Roll(sqai_nadekickscuff);
+		if(scuff){m=frandom(sqai_nadekickd0,sqai_nadekickd0+4);ang+=frandom(30,80)*randompick(-1,1);}
+		else{ //bell-ish: mostly near the line, tighter the closer he is (full spread at 12 m+, a fifth at 2.4 m or less)
+			m=frandom(sqai_nadekickd0,sqai_nadekickd1);
+			ang+=(frandom(-1,1)+frandom(-1,1))*0.5*sqai_nadekickspread*clamp(level.Vec2Diff(g.pos.xy,s.xy).length()/(HDCONST_ONEMETRE*12),0.2,1);
+		}
+		double v=(sqrt(0.36+0.18*m)-0.6)/0.09; //launch m/s that rests m metres away at 20 deg up (measured in HD: rests = 0.6 v + 0.045 v^2, roll included)
+		v*=HDCONST_ONEMETRE/TICRATE;
+		double up=frandom(15,25);
+		let p=squadheldby;
+		if(!scuff&&p&&checksight(p)){ //aimed at its body, about chest height (12% of them head height)
+			double d=level.Vec2Diff(g.pos.xy,p.pos.xy).length(),gr=max(g.GetGravity(),0.01);
+			double h=p.pos.z+p.height*(0.55+(frandom(-1,1)+frandom(-1,1))*0.2)-g.pos.z;
+			if(d<sqai_nadekickd0*HDCONST_ONEMETRE){ //closer than the shortest kick: only as hard as it takes to reach that point
+				up=clamp(atan2(h,d)+frandom(10,20),5,60);
+				double k=d*tan(up)-h;
+				if(k>0)v=sqrt(gr*d*d/(2*cos(up)**2*k)); //speed whose arc at 'up' passes through (d,h)
+			}else{ //full kick: the low arc at that speed that meets it; none fits = the usual 15-25 deg
+				double disc=v**4-gr*(gr*d*d+2*h*v*v);
+				if(disc>=0&&d>1){double a=atan((v*v-sqrt(disc))/(gr*d));if(a>-5&&a<45)up=a;}
+			}
+		}
+		g.vel=(AngleToVector(ang,v*cos(up)),v*sin(up));
+		g.target=self;
+		double curve=SquadAI.Roll(scuff?min(sqai_nadecurve*2,10):sqai_nadecurve)?frandom(0.3,1)*sqai_nadecurvem*randompick(-1,1):0; //spin: off-centre contact, scuffs spin more
+		SquadKickedNade.Start(g,self,curve,m);
+	}
 	const SQUADGRABR=HDCONST_ONEMETRE*1.6; //HD's walk circles a target at about 1.4 m
 	const SQUADGRABT=18; //squadgrab: 10 picking up + 8 turning, thrown on the 19th tic
 	states{
@@ -217,6 +265,58 @@ mixin class SquadNades{
 		#### EEEEEEEE 1{let s=SquadBackSpot();angle+=clamp(deltaangle(angle,VectorAngle(s.x-pos.x,s.y-pos.y)),-20,20);}
 		#### F 4 SquadNadeThrow();
 		#### A 0 setstatelabel("see");
+	squadnadekick: //HD's own kick frames, like squadkick
+		#### B 3 A_Face(squadnadekickg,30,30);
+		#### C 3 A_Face(squadnadekickg,30,30);
+		#### A 6 SquadNadeKick();
+		#### A 0 setstatelabel("see");
+	}
+}
+//a kicked frag: sidespin turns its heading at a steady rate per second (Magnus: sideways push ~ spin x speed, so the path
+//bends tighter as it slows, a late swerve) and it rests about 'metres' off the straight line after an 'restm' metre kick
+//(HD's 4x gravity keeps it in the air for only ~5 m, so it keeps curling on the roll), and while it moves faster than sqai_nadehitspeed it can hit someone: bashing like
+//HD's marine punch (mob.zs A_HumanoidMeleeAttack: about 6-15, head top fifth x2, legs bottom half x1.3), scaled by speed
+//(8 m/s = punch); head = pain, stun, and a player drops the gun in hand like from a hard fall
+class SquadKickedNade:Thinker{
+	actor g,kicker;double curl;int age;
+	static void Start(actor g,actor kicker,double metres,double restm){
+		let c=new("SquadKickedNade");
+		c.g=g;c.kicker=kicker;
+		c.curl=metres*HDCONST_ONEMETRE/(278*restm+19*restm*restm+1)*(180/M_PI); //deg per tic: offset = rate x sum(tic x speed), that sum measured on HD's roller = 278 m + 19 m^2
+	}
+	override void Tick(){
+		age++;
+		if(!g||g.bnointeraction||age>140){Destroy();return;}
+		double l=g.vel.xy.length();
+		if(curl&&l>=0.1)g.vel=(Actor.RotateVector(g.vel.xy,curl),g.vel.z);
+		double mps=g.vel.length()*TICRATE/HDCONST_ONEMETRE;
+		if(mps<sqai_nadehitspeed){if(age>3&&g.pos.z<=g.floorz+0.5&&(!curl||l<0.4))Destroy();return;}
+		let it=BlockThingsIterator.Create(g,g.vel.length()+64);
+		while(it.Next()){
+			let a=it.thing;
+			if(a==g||a==kicker||a.health<1||!a.bshootable||!(a.player||a.bismonster))continue;
+			for(int i=1;i<=4;i++){ //along this tic's move
+				vector3 at=g.pos+g.vel*(i/4.);
+				vector2 dd=level.Vec2Diff(a.pos.xy,at.xy);
+				if(abs(dd.x)>a.radius+2||abs(dd.y)>a.radius+2||at.z<a.pos.z||at.z>a.pos.z+a.height)continue;
+				Hit(a,(at.z-a.pos.z)/a.height,mps);
+				return;
+			}
+		}
+	}
+	void Hit(actor a,double hz,double mps){
+		bool head=hz>0.8;
+		double dmg=9.5*(mps/8)*frandom(0.61803,1.61803)*(head?2:hz<0.5?1.3:1);
+		a.A_StartSound("misc/fragknock",CHAN_AUTO,CHANF_OVERLAP);
+		a.A_StartSound("weapons/smack",CHAN_AUTO,CHANF_OVERLAP,0.5);
+		if(head&&!a.bnopain){
+			HDMobBase.forcepain(a);
+			let hm=HDMobBase(a);if(hm)hm.stunned+=int(dmg)>>2;
+			HDPlayerPawn.Disarm(a);
+		}
+		a.DamageMobj(g,kicker,int(dmg),"bashing");
+		if(g)g.vel=(-g.vel.xy*frandom(0.1,0.25),g.vel.z*0.3); //drops off them
+		Destroy();
 	}
 }
 //grenade kamikaze frag in hand (SquadFragKami): wind-up, then pin out and HD's full 4 s fuze runs (no early
