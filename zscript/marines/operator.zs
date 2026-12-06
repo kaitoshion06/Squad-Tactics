@@ -50,26 +50,26 @@ extend class HDOperator{
 		else setstatelabel("see");
 	}
 
-	//enemy ammo reserves: 4-7 spare mags (16-28 shells) for the main gun, 2-5 rocket grenades for the launcher (5-9 for the rocket launcher marine), pistol mags per marine type (AI menu, Loadouts page)
+	//enemy ammo reserves: 5-6 ZM66 / 4-7 SMG spare mags (16-28 shells) for the main gun, 2-3 rocket grenades for the launcher (6-10 for the rocket launcher marine), pistol mags per marine type (AI menu, Loadouts page)
 	void SquadStockOperator(){
 		if(self is "BotBot"){
 			squadinf=true;
 			return;
 		}
 		int w=abs(wep);
-		if(w==HDMW_THUNDER){ //Thunderbuster marine: 2-3 spare batteries, 1 spare pistol mag, no grenade launcher
+		if(w==HDMW_THUNDER){ //Thunderbuster marine: 2-3 spare batteries, 4 spare pistol mags, no grenade launcher
 			SquadStockMags("HDBattery",SquadAI.Rnd(sqai_tbbat0,sqai_tbbat1),20);
 			SquadStockMags("HD9mMag15",SquadAI.Rnd(sqai_thunderpmags0,sqai_thunderpmags1),15);
 			glloaded=false;
 			return;
 		}
-		if(w==HDMW_BFG){ //BFG marine: 5 pistol mags, no grenade launcher, nothing for the BFG
+		if(w==HDMW_BFG){ //BFG marine: 4 pistol mags, no grenade launcher, nothing for the BFG
 			SquadStockMags("HD9mMag15",SquadAI.Rnd(sqai_bfgpmags0,sqai_bfgpmags1),15);
 			glloaded=false;
 			return;
 		}
 		if(w==HDMW_ZM66)SquadStockMags("HD4mMag",SquadAI.Rnd(sqai_mags0,sqai_mags1),50);
-		else if(w==HDMW_SMG)SquadStockMags("HD9mMag30",SquadAI.Rnd(sqai_mags0,sqai_mags1),30);
+		else if(w==HDMW_SMG)SquadStockMags("HD9mMag30",SquadAI.Rnd(sqai_smgmags0,sqai_smgmags1),30);
 		else if(w==HDMW_HUNTER)SquadPocket("HDShellAmmo",SquadAI.Rnd(sqai_shells0,sqai_shells1));
 		bool rm=self is "RocketMarine";
 		if(!squadnogl)SquadPocket("HDRocketAmmo",rm?SquadAI.Rnd(sqai_rmrockets0,sqai_rmrockets1):SquadAI.Rnd(sqai_rockets0,sqai_rockets1)); //ZM66 marine without a launcher: no rocket grenades
