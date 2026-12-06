@@ -240,18 +240,27 @@ class ThunderMarine:HDOperator{
 				setstatelabel("firethunderend");
 				return;
 			}
+			double sa=angle,sp=pitch;
+			if(tbscatter&&tbteamscat&&!SquadBlastTeam(lasttargetpos,11*HDCONST_ONEMETRE)){ //teammates clear of the spot again: detonator (checked below before it fires)
+				tbscatter=false;tbteamscat=false;tbzaps=random(6,12);
+				SquadAimFloor(0);
+			}
+			flinetracedata d;
+			linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
 			//detonator: no spot within 12 m (the blast reaches 11 m, its lingering lightning killed the marine in a test)
 			if(!tbscatter){
-				flinetracedata d;
-				linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
-				if(d.hittype!=TRACE_HitNone&&SquadBlastTeam(d.hitlocation,11*HDCONST_ONEMETRE)){tbscatter=true;tbteamscat=true;tbzaps=99;} //teammate near where the beam lands: scattershot till clear
-				else if(!SquadKamikaze()&&d.hittype!=TRACE_HitNone&&d.distance<12*HDCONST_ONEMETRE){
+				if(d.hittype!=TRACE_HitNone&&SquadBlastTeam(d.hitlocation,11*HDCONST_ONEMETRE)){ //teammate near where the beam lands: scattershot till clear
+					tbscatter=true;tbteamscat=true;tbzaps=99;
+					angle=sa;pitch=sp; //back on the body aim, not the floor spot
+					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
+				}else if(!SquadKamikaze()&&d.hittype!=TRACE_HitNone&&d.distance<12*HDCONST_ONEMETRE){
 					setstatelabel("firethunderend");
 					return;
 				}
-			}else if(tbteamscat&&!SquadBlastTeam(lasttargetpos,11*HDCONST_ONEMETRE)){ //teammates clear of the spot again: detonator
-				tbscatter=false;tbteamscat=false;tbzaps=random(6,12);
-				SquadAimFloor(0);
+			}
+			if(tbscatter&&d.hittype!=TRACE_HitNone&&d.hittype!=TRACE_HitActor&&d.distance<level.Vec3Diff(pos,lasttargetpos).length()-2*HDCONST_ONEMETRE){ //scattershot: beam stops at a wall 2+ m short of the player (gone behind it): stop
+				setstatelabel("firethunderend");
+				return;
 			}
 			tbzaps--;
 			A_StartSound("weapons/plasidle",CHAN_WEAPON);
