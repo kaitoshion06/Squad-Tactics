@@ -12,7 +12,7 @@ import ailog  # AI log ZScript (ailog.py)
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
 RELEASE = "--release" in sys.argv  # releases target HD's latest release, the main branch targets HD's main
 HD_ZIP = os.path.join(DOOM, "Hideous Destructor", "HideousDestructor-release.zip" if RELEASE else "HideousDestructor-main.zip")
-VERSION = "5.0.1"  # = the HD release it targets; own fixes bump the last number
+VERSION = "5.0.2"  # = the HD release it targets; own fixes bump the last number
 NAME = f"Squad_Tactics_v{VERSION}.pk3"  # underscores: GitHub turns spaces in release files into dots
 OUT = os.path.join(HERE, "build", *(["release"] if RELEASE else []), NAME)
 INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS", NAME)
@@ -2606,9 +2606,6 @@ def main():
             out.write(os.path.join(art, f), "sprites/" + f)
         here = os.path.dirname(os.path.abspath(__file__))  # brightmaps for the unarmed Chaingunner's sprites
         out.write(os.path.join(here, "GLDEFS"), "GLDEFS")
-        out.write(os.path.join(here, "sounds", "sqsawidl.lmp"), "sounds/sqsawidl.lmp")  # DOOM2.WAD's own saw sounds (z_HDaddon replaces the DSSAW* lumps)
-        out.write(os.path.join(here, "sounds", "sqsawful.lmp"), "sounds/sqsawful.lmp")
-        out.write(os.path.join(here, "sounds", "sqsawhit.lmp"), "sounds/sqsawhit.lmp")
         for f in sorted(glob.glob(os.path.join(here, "zscript", "*", "*.zs"))):  # our code: zscript/ai, marines, misc
             out.write(f, "zscript/squad_" + os.path.basename(f))
         for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
@@ -2621,7 +2618,7 @@ def main():
         out.writestr("TRNSLATE", TRNSLATE)
         out.writestr("TEXTURES", TEXTURES)
         out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog"\n}\n')
-        out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle sqsawidl\nsquad/sawfull sqsawful\nsquad/sawhit sqsawhit\n"
+        out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
         for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):
             out.write(os.path.join(here, "brightmaps", f), "brightmaps/" + f)
