@@ -402,7 +402,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//jump down to the floor at "at" (gz) from this platform (pz): nearest edge in 12 directions (toward it first) with that floor below and a safe drop
 	bool SquadJumpPlan(vector3 at,double pz,double gz){
-		if(!SquadSafeDrop(pz-gz+maxstepheight))return false;
+		if(pz-gz>(self is "ChainsawMarine"?sqai_sawjumpmax:sqai_jumpmax)*HDCONST_ONEMETRE||!SquadSafeDrop(pz-gz+maxstepheight))return false;
 		double m=HDCONST_ONEMETRE,a0=VectorAngle(at.x-pos.x,at.y-pos.y),best=40*m;
 		for(int k=0;k<12;k++){
 			double a=a0+((k+1)/2)*(k%2?30.:-30.);
@@ -633,7 +633,7 @@ class SquadFall:Thinker{
 			double fv=vz-lastvz;
 			mob.DamageMobj(mob,mob,int(fv*fv*0.1*sqai_falldmg*frandom(0.6,1.)),"falling");
 			let hm=HDMobBase(mob);
-			if(hm&&hm.health>0&&SquadAI.Roll(sqai_fumble))hm.SquadFumble(); //1 in 3 hurting landings knock the gun out of its hands
+			if(hm&&hm.health>0&&!(hm is "ChainsawMarine")&&SquadAI.Roll(sqai_fumble))hm.SquadFumble(); //1 in 3 hurting landings knock the gun out of its hands; the chainsaw marine never loses its saw
 		}
 		lastvz=vz;
 		if(undrop&&(mob.pos.z<=mob.floorz||mob.health<1)){mob.bdropoff=false;undrop=false;}

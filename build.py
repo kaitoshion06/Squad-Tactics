@@ -1999,6 +1999,8 @@ AI_MENU = [
         ("sqai_ladcool", 60, 0, 300, 5, "Waits before putting up another ladder (s)"),
         "Falls",
         ("sqai_falldmg", 1.0, 0, 3, 0.1, "Fall damage (1 = same as yours)"),
+        ("sqai_jumpmax", 4.0, 0, 16, 0.5, "Highest drop it jumps down (metres), taller = ladder, 0 = never"),
+        ("sqai_sawjumpmax", 12.0, 0, 16, 0.5, "Chainsaw marine highest drop (metres), 0 = never"),
         ("sqai_fumble", 3.3, 0, 10, 0.1, "Chance a hard landing knocks its gun away (in 10)"),
         ("sqai_fumbletime", 1.6, 0, 10, 0.1, "Picks it back up after (s)"),
     ]),
