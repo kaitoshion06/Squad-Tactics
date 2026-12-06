@@ -940,7 +940,8 @@ DEATH_DROP = [("\t\t\tif(www)www.OnPlayerDeathOrIncap();\n\t\t\tif(player.attack
 
 # Any gun a player drops (knocked loose, incapacitated, fumbled, fall, or dropped by hand): every raised scavenger
 # within 30 m makes it its first pick, used while unarmed or dry, even instead of punching (SquadFindGoal, A_SquadChase)
-DROPPED = [("\toverride void OnDrop(Actor dropper){\n\t\tif(bjustchucked&&target){\n",
+DROPPED = [("\t\t\tif(hd_encumbrance<1.){\n", "\t\t\tif(hd_encumbrance<1.&&!sqai_nowepmax){ //Squad Tactics\n"),
+            ("\toverride void OnDrop(Actor dropper){\n\t\tif(bjustchucked&&target){\n",
             "\toverride void OnDrop(Actor dropper){\n"
             "\t\tif(dropper&&dropper.player&&HDHumanoid.SquadGunType(self)){ //Squad Tactics\n"
             "\t\t\tlet it=BlockThingsIterator.Create(dropper,30*HDCONST_ONEMETRE);\n"
@@ -2102,6 +2103,7 @@ AI_MENU = [
         ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
         ("sqai_vulcstrap", True, "Vulcanette harness on altfire (off: altfire switches speed)"),
         ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
+        ("sqai_nowepmax", False, "No weapon count limit when Encumbrance Multiplier is under 1"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt and lodge in enemies"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Dropping your gun when rolling (x HD's chance)", "A roll lowers your gun and it can slip while going down: about 1 roll in 4 at 1. 0 = never, 2 = twice as often"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)", "Full knockback up to 600 bulk. 10 = always full"),
