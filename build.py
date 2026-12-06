@@ -1285,6 +1285,8 @@ RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
+SOUND_FADE = [("\t\t\t\tactor stt=lastheard?lastheard:cursector.soundtarget;\n",
+               "\t\t\t\tactor stt=lastheard?lastheard:SquadRushHandler.SoundMark(cursector); //Squad Tactics: sound marks fade after quiet (quickreact.zs)\n")]
 RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n\tvirtual bool SquadTeammate(){return false;}\n")]
 # no shot into a wall right in front of the gun (peeking from cover): HD lets any wall hit pass (TS_GEOMETRYOK)
 WALL_SHOT = [("\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n\t\tif(",
@@ -1318,7 +1320,7 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
            "zscript/mob.zs": SCAV_MOB, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT, "zscript/mob_ai_static.zs": WALL_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN if z == "shotgun" else VULC_MARINE if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
 
@@ -2211,6 +2213,7 @@ AI_MENU = [
         ("sqai_bonerloiter", True, "Revenant missiles blow up when they hover in one spot"),
         ("sqai_blastboner", True, "Explosions set off Revenant missiles near them"),
         ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Distance an explosion sets off Revenant missiles (m)"),
+        ("sqai_soundfade", 15, 0, 120, 5, "Enemies forget where they heard you after (s) of quiet", "Rooms your noise reaches remember you; 0 = they remember for good"),
         ("sqai_pirate", True, "Ninja Pirates come back after running 3 to 10 s"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
     ]),

@@ -32,7 +32,7 @@ mixin class SquadHerp{
 		if(squadherp&&(squadherp.health<1||squadherp.bfriendly==bfriendly)){squadherp=null;squadherpheard=false;squadherpat=0;}
 		//heard: HD's HERP alert (AMF_TARGETEMITTER) marks the HERP as the sound
 		let h=HERPBot(lastheard);
-		if(!h)h=HERPBot(cursector.soundtarget);
+		if(!h)h=HERPBot(SquadRushHandler.SoundMark(cursector));
 		if(!h)h=HERPBot(target);
 		if(h&&h.bfriendly!=bfriendly&&h.health>0){squadherp=h;squadherpheard=true;return;}
 		if(squadherp||level.time<squadherplook)return;

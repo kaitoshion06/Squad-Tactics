@@ -632,6 +632,7 @@ class SquadAllyTracer:LineTracer{ //stops on walls, the wanted actor, or a live 
 	}
 }
 class SquadRushHandler:EventHandler{
+	array<actor> fademark; array<int> fadeat; //per sector: the engine's sound mark moved here + when it was last set (SoundFade)
 	array<DERPBot> derps; //every DERP: kicking marines within 1.5 m (WorldTick)
 	array<HDMobBase> derprush; //per DERP: the marine sent to kick it
 	array<HERPBot> herps; //every HERP on the map (marines check these for sight, marineherp.zs SquadHerpLearn)
@@ -756,6 +757,7 @@ class SquadRushHandler:EventHandler{
 	int lastflesh[MAXPLAYERS];
 	override void WorldThingRevived(WorldEvent e){let am=HDMobBase(e.Thing);if(am&&am.SquadTough()&&aimees.find(am)>=aimees.size())aimees.push(am);} //raised marines: back on the list
 	override void WorldTick(){
+		if(!(level.time%4))SoundFade();
 		if(!(level.time%TICRATE))for(int i=0;i<aimees.size();i++){ //friendly revived marine with a loaded gun its own code fires: a marine again (allies.zs)
 			let hm=HDHumanoid(aimees[i]);
 			if(hm&&hm.bfriendly&&hm.health>0&&hm.squadraised&&!hm.squaddried&&hm.squadgun&&!hm.SquadDry()&&!hm.InStateSequence(hm.curstate,hm.ResolveState("squadtake"))&&hm.SquadNative())hm.SquadUnraise();
@@ -866,6 +868,24 @@ class SquadRushHandler:EventHandler{
 			for(int k=0;k<scared.size();k++)if(scared[k]!=fragguy[i])scared[k].SquadFragFlee(g); //not throwing it back (not picked, busy, no time): run
 			fragat[i]=-1;
 		}
+	}
+	//the engine never clears a sector's sound mark, and its flood ignores distance: any shot leaves every connected room able to point HD's look at you for good
+	//so each fresh mark moves here with its time; the engine re-marks on every noise, which refreshes the time
+	void SoundFade(){
+		if(sqai_soundfade<=0)return;
+		int n=level.sectors.size();
+		if(fademark.size()!=n){fademark.resize(n);fadeat.resize(n);}
+		for(int i=0;i<n;i++){
+			let s=level.sectors[i];
+			if(s.soundtarget){fademark[i]=s.soundtarget;fadeat[i]=level.time;s.soundtarget=null;}
+		}
+	}
+	//a sector's sound mark, gone after sqai_soundfade s of quiet (read by HD's A_HDLook instead of cursector.soundtarget)
+	static actor SoundMark(sector s){
+		if(s.soundtarget||sqai_soundfade<=0)return s.soundtarget;
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		int i=s.Index();
+		return h&&i<h.fademark.size()&&level.time-h.fadeat[i]<sqai_soundfade*TICRATE?h.fademark[i]:null;
 	}
 	//who hears it = the engine's own sound reach (A_AlertMonsters marks lastheard within 15 m); every mark is put back after, so only the rush rolls act on it
 	void Heard(actor pm,double r,int what){ //what: 0 Second Flesh, 1 pin pulled, 2 grenade thrown, 3 went down
