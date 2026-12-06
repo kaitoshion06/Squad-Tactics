@@ -2224,32 +2224,332 @@ AI_MENU = [
     ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
 
+# Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
+_RANGE = " Each time it rolls a value between shortest and longest."
+_TIPS = {
+    # First sight
+    "sqai_sight0 sqai_sight1": "How long a marine takes to shoot after it first sees you." + _RANGE,
+    "sqai_heavysight": "Extra time before the slow, heavy guns fire after first seeing you. 0 = as fast as the others.",
+    "sqai_qrnormal": "Most marines snap off a quick first shot when they spot you. This is the chance one skips it and fights normally.",
+    "sqai_nadeshoot": "When it sees a grenade in your hand it fires at once, skipping its reaction time, cover and flanking.",
+    "sqai_urge": "A marine that sees you but holds its fire gets a rising chance to shoot every half second, and fires for sure after this long. 0 = off.",
+    "sqai_urgelook": "Same, but used while you look toward it, so it fires sooner.",
+    "sqai_urgecone": "How close your view has to point at the marine to count as looking its way. Counted across, plus the width of its body.",
+    "sqai_urgenear": "Within this distance the fire urge runs at full speed.",
+    "sqai_urgefar": "Past the full-chance distance, every this many metres adds one more times the wait, so far marines wait longer.",
+    # Ambush on hearing you
+    "sqai_holddark": "A marine that hears you but can't see you may hold still and wait in ambush. Chance when it stands in a dark room.",
+    "sqai_holdlit": "Chance to wait in ambush when it stands in a lit room.",
+    "sqai_holddarklight": "Rooms with a light level below this count as dark. Doom light runs from 0 to 255.",
+    "sqai_holdsight0 sqai_holdsight1": "How fast a waiting marine shoots once you walk into view." + _RANGE,
+    "sqai_holdneard": "You count as close within this distance of the waiting marine.",
+    "sqai_holdnear0 sqai_holdnear1": "How long it waits in ambush when you are close, before it comes looking." + _RANGE,
+    "sqai_holdmidd": "You count as further away within this distance. Past it you count as far away.",
+    "sqai_holdmid0 sqai_holdmid1": "How long it waits in ambush when you are further away." + _RANGE,
+    "sqai_holdfar0 sqai_holdfar1": "How long it waits in ambush when you are far away." + _RANGE,
+    # Rushing you
+    "sqai_rushchance": "After it hits you and you duck out of sight, chance it charges your position.",
+    "sqai_rushwindow": "The rush only happens if you break line of sight within this long after the hit.",
+    "sqai_rushtime0 sqai_rushtime1": "How long a rush lasts before it fights normally again." + _RANGE,
+    "sqai_rushspeed": "How fast it runs during a rush, compared to its walk.",
+    "sqai_rushnocover": "After a rush it won't take cover for this long.",
+    "sqai_boomdelay0 sqai_boomdelay1": "After it hits you with a grenade or rocket, the wait before it fires another one." + _RANGE,
+    "sqai_shove": "When you are within arm's reach, chance it shoves you away and follows up with a quick shot. Otherwise it punches.",
+    "sqai_shovecd0 sqai_shovecd1": "Wait between shoves." + _RANGE,
+    "sqai_shovepunch": "If you get back in reach before it can shove again, chance it punches you until you are 2 metres away. Otherwise it shoves anyway.",
+    "sqai_fleshhear": "Marines within this distance hear you use Second Flesh.",
+    "sqai_fleshchance": "Chance a marine that hears you use Second Flesh rushes you while you heal.",
+    "sqai_exec": "When it sees or hears you go down and nothing else threatens it, it sprints in and shoots you from close range.",
+    "sqai_exechear": "Marines within this distance hear you go down.",
+    # Dodging your aim
+    "sqai_noback": "While you look within this angle of it, a fighting marine keeps facing you instead of turning its back. Counted either side. 0 = off. Running away, to cover, to reload or to help a teammate it still may.",
+    "sqai_dodgerange": "Marines farther away than this ignore your aim.",
+    "sqai_dodgecone": "How close your crosshair has to be to the marine to count as aiming at it. Bigger = it notices more easily. Counted across, plus the width of its body.",
+    "sqai_dodgedelay": "How long your aim has to stay on it before it notices.",
+    "sqai_dodgefirst0 sqai_dodgefirst1 sqai_dodgesmgfirst0 sqai_dodgesmgfirst1":
+        "Chance it sidesteps the moment your aim lands on it. Each marine rolls its own value between lowest and highest.",
+    "sqai_dodgethen0 sqai_dodgethen1 sqai_dodgesmgthen0 sqai_dodgesmgthen1": "While your aim stays on it, chance to dodge again every half second.",
+    "sqai_dodgerise0 sqai_dodgerise1 sqai_dodgesmgrise0 sqai_dodgesmgrise1": "That chance grows by this much for each second your aim stays on it.",
+    "sqai_dodgem0 sqai_dodgem1 sqai_dodgesmgm0 sqai_dodgesmgm1": "How far one dodge moves it." + _RANGE,
+    "sqai_dodget0 sqai_dodget1 sqai_dodgesmgt0 sqai_dodgesmgt1": "How long one dodge step takes. Shorter = a quicker sidestep." + _RANGE,
+    "sqai_dodgewait0 sqai_dodgewait1": "After a dodge it won't dodge again for this long." + _RANGE,
+    # Fighting from cover
+    "sqai_coverrange": "How far it looks for cover while fighting you.",
+    "sqai_coverengaged": "It only looks for cover if it saw you within this long.",
+    "sqai_coverleash": "Once in cover it stays within this distance of it.",
+    "sqai_coverforget0 sqai_coverforget1": "How long it stays in cover after losing sight of you, before it comes looking." + _RANGE,
+    "sqai_peek0 sqai_peek1": "How long it waits in cover before peeking out to look for you." + _RANGE,
+    "sqai_peekrange": "How far it steps out of cover to peek.",
+    "sqai_wallm": "It holds fire while a wall this close blocks its shot, so it doesn't waste ammo into corners. 0 = off.",
+    "sqai_reloadcover": "If it starts a reload where you can see it, it first runs to a hidden spot within this distance. 0 = off.",
+    "sqai_tacreload": "In a quiet moment it swaps a part-used mag for its fullest spare and keeps the old one.",
+    "sqai_tacunseen": "It only counts as quiet once it hasn't seen you for this long.",
+    "sqai_tacquiet": "It only counts as quiet once it hasn't fired for this long.",
+    "sqai_tacshot": "It only counts as quiet once you haven't shot at it for this long.",
+    "sqai_tacnear": "It only counts as quiet while you are farther away than this.",
+    "sqai_tacfull": "Only swaps when its mag is under this many tenths full. 7.5 = under three quarters.",
+    # Teamwork
+    "sqai_tellrange": "When it shoots at you it tells teammates within this distance where you are, so they come after you. 0 = off.",
+    "sqai_tellhops": "How far the news spreads. 1 = only teammates near the shooter, 2 = they pass it on once more.",
+    "sqai_tellmax": "Most teammates told per shout.",
+    "sqai_tellcd": "Wait between shouts from the same marine.",
+    "sqai_cfrange": "When a teammate reloads, heals or flees, one marine within this distance fires bursts at your last spot to keep your head down. 0 = off.",
+    "sqai_cfgap0 sqai_cfgap1": "Pause between covering fire bursts." + _RANGE,
+    "sqai_helprange": "A marine out of your sight goes to help a downed teammate within this distance. 0 = off.",
+    "sqai_helpchance": "Chance it goes to help.",
+    "sqai_helpwait": "How long it waits beside the teammate before it starts treating.",
+    "sqai_helpdose": "How long it applies Second Flesh to each wound.",
+    "sqai_helpstim": "After treating, it gives the downed teammate one of its own stims so it gets up.",
+    "sqai_helpgiveup": "It gives up the trip if it stops getting closer for this long.",
+    "sqai_flankrange": "A marine walks round to flank you while a teammate within this distance can see you. 0 = off.",
+    "sqai_flankchance": "Chance it flanks each time it tries.",
+    "sqai_flankwait0 sqai_flankwait1": "Wait before it tries to flank again." + _RANGE,
+    "sqai_flankwalk": "Longest walk it takes to get round you.",
+    "sqai_flankangle": "How far round from its teammate's line it tries to come at you.",
+    "sqai_flanklast": "After losing you, it still flanks the spot where you were last seen for this long. 0 = off.",
+    "sqai_sidestep": "Steps aside when a teammate stands between it and you, instead of holding fire.",
+    "sqai_leash": "While it sees you it stays within this distance of its spot instead of charging in. 0 = off.",
+    "sqai_teamgl": "No grenade launcher or rocket shot when it would land this close to a teammate.",
+    "sqai_teamfrag": "No thrown frag when it would land this close to a teammate.",
+    # Wounded marines
+    "sqai_wounded": "Badly hurt marines may run away, stim or heal instead of fighting on.",
+    "sqai_wndcool": "Each hit while badly hurt rolls to flee or stim. Wait between those rolls.",
+    "sqai_wndfar": "You count as far away past this distance. The You far away and You close sections use different rules.",
+    "sqai_wndfarhp": "With you far away it counts as badly hurt below this many tenths of its health.",
+    "sqai_wndflee": "With you far away, chance a badly hurt marine runs away.",
+    "sqai_wndbraven": "With this many teammates close by it never runs away, it only rolls to stim and fight.",
+    "sqai_wndbraver": "Teammates within this distance count as close. 0 = off.",
+    "sqai_wndfleet0 sqai_wndfleet1": "If you can still see it after running this long, it stops running, stims and fights." + _RANGE,
+    "sqai_wndhidden": "It has escaped once it has been out of your sight this long.",
+    "sqai_wndaway0 sqai_wndaway1": "After escaping it backs off this much further before healing." + _RANGE,
+    "sqai_wndnearhp": "With you close it counts as badly hurt below this many tenths of its health.",
+    "sqai_wndstim": "With you close, chance a badly hurt marine stims on the spot and keeps fighting.",
+    "sqai_wndfearstim": "Fearless marines roll this first, at any distance: chance to stim at once and keep fighting.",
+    "sqai_quietheard": "It seals its wounds once it hasn't heard you come closer for this long.",
+    "sqai_quietseen": "Or once it hasn't seen you for this long.",
+    "sqai_quietfar": "If you are closer than this, it first backs off out of your sight to heal.",
+    "sqai_stims": "How many stims each marine carries.",
+    "sqai_stimheal": "Health a stim heals each second.",
+    "sqai_stimtime": "How long a stim keeps healing.",
+    "sqai_stimnopain": "How long a stimmed marine doesn't flinch when hit.",
+    "sqai_zerkhp": "A bleeding marine below this many tenths of its health may go berserk: drops its guns, heals to full and charges you with its fists.",
+    "sqai_zerkrange": "It only goes berserk while you are within this distance and in sight.",
+    "sqai_zerkroll": "Wait between berserk rolls.",
+    "sqai_zerkchance": "Berserk chance per roll for most marines. BFG marines never go berserk.",
+    "sqai_zerkchance2": "Berserk chance per roll for Vulcanette and Rocket marines.",
+    "sqai_zerktime0 sqai_zerktime1": "A berserk marine drops dead after this long." + _RANGE,
+    "sqai_zerkpunch": "How hard a berserk marine's punches hit, compared to a normal punch.",
+    # Grenades
+    "sqai_campfragchance": "Chance a marine spawns carrying frag grenades.",
+    "sqai_campfrags0 sqai_campfrags1": "How many frags a marine with frags carries. Each marine rolls between fewest and most.",
+    "sqai_camprad": "You count as camping while you stay within this distance of one spot.",
+    "sqai_campknow": "Once it knows you've camped there this long, it starts rolling to throw a frag at you.",
+    "sqai_camproll": "Wait between throw rolls.",
+    "sqai_campchance": "Chance it throws on each roll.",
+    "sqai_campmin": "It won't throw from closer than this.",
+    "sqai_campmax": "It won't throw from farther than this.",
+    "sqai_kamihealth": "A marine with frags below this many tenths of its health may pull a pin and run at you.",
+    "sqai_kamirange": "Only while you are within this distance.",
+    "sqai_kamiroll": "Wait between kamikaze rolls.",
+    "sqai_kamichance": "Kamikaze chance per roll.",
+    "sqai_pinhear": "Marines within this distance hear you pull a grenade pin.",
+    "sqai_pinrush": "Closer than this it rushes you before you can throw. Farther away it runs from you.",
+    "sqai_throwhear": "Marines within this distance hear you throw and rush you.",
+    "sqai_pinrushtime": "Longest a grenade rush lasts.",
+    "sqai_pinfleespeed": "How fast it runs from your grenade, compared to its walk.",
+    "sqai_nadecover": "If it is in cover your frag's blast can't reach, it stays there instead of running.",
+    "sqai_throwbackr": "A marine within this distance of your frag tries to pick it up and throw it back at you. 0 = off.",
+    "sqai_throwbackreact0 sqai_throwbackreact1": "How long it takes to react before grabbing your frag." + _RANGE,
+    "sqai_fuzeguess0 sqai_fuzeguess1": "How well it judges the time left on your frag. 1 = exactly, under 1 = plays safe and runs, over 1 = takes risks and may hold it too long.",
+    "sqai_nadekick": "Chance it kicks your frag back at you instead of throwing it.",
+    "sqai_nadekickd0 sqai_nadekickd1": "How far a clean kick sends your frag." + _RANGE,
+    "sqai_nadekickspread": "A clean kick can go this far off line.",
+    "sqai_nadecurve": "Chance a kicked frag curls in the air. Twice as likely on a scuffed kick.",
+    "sqai_nadecurvem": "How far sideways a curl can bend the frag over a long kick. Over a 20 to 35 metre kick.",
+    "sqai_nadehitspeed": "A kicked frag that hits you faster than this hurts you.",
+    "sqai_nadekickscuff": "Chance the kick scuffs your frag off to the side.",
+    "sqai_nadekickwhiff": "Chance the kick misses your frag completely.",
+    # DERPs and HERPs
+    "sqai_kickr": "A marine kicks your DERP when it gets within this distance of it.",
+    "sqai_kickkill": "Chance a kick with no pass to a teammate wrecks your DERP.",
+    "sqai_kickpass": "Chance it kicks your DERP to a teammate, who kicks it on.",
+    "sqai_passr": "It only passes to teammates within this distance.",
+    "sqai_kickdist0 sqai_kickdist1": "How far a kick sends your DERP." + _RANGE,
+    "sqai_derprush": "Marines within this distance run at a DERP that is shooting a teammate. 0 = off.",
+    "sqai_derpgroup": "Marines within this distance of the teammate under fire are sent first.",
+    "sqai_derprushtime": "It gives up that run after this long.",
+    "sqai_dshoot": "Shoots your DERP when it is within this distance and you are out of view or farther away. 0 = off.",
+    "sqai_xfcover": "When you aim at it while your DERP shoots it, chance it runs for cover that hides it from both of you. With no cover in reach it fights you first.",
+    "sqai_xfsecs": "Only cover it can reach within this long counts.",
+    "sqai_herp": "Marines hide from your HERP and try to blow it up with grenades or rockets.",
+    "sqai_herpsee": "Marines spot your HERP within this distance.",
+    "sqai_herpretry0 sqai_herpretry1": "Wait before it tries another explosive at your HERP." + _RANGE,
+    "sqai_herpfrag": "No frag at your HERP while a teammate is this close to it.",
+    "sqai_herpunhit": "It comes out of hiding once your HERP hasn't hit it for this long.",
+    "sqai_herpgiveup": "It comes out of hiding after this long no matter what.",
+    # Jumping, ladders, falls
+    "sqai_gap": "Widest gap a marine jumps across while chasing you.",
+    "sqai_gaplight": "Widest gap for the lighter SMG and Chainsaw marines.",
+    "sqai_gapheavy": "Widest gap for the heavy Vulcanette, Rocket and BFG marines.",
+    "sqai_gapcd0 sqai_gapcd1": "Wait between gap jumps." + _RANGE,
+    "sqai_ladmin": "A marine puts up a ladder to join teammates on a platform at least this high above it.",
+    "sqai_ladheight": "Highest platform it climbs to by ladder.",
+    "sqai_ladrange": "Only platforms within this distance.",
+    "sqai_ladcrowd": "It won't climb while this many marines are already up there.",
+    "sqai_ladcool": "After its ladder falls or is taken, it waits this long before putting up another.",
+    "sqai_falldmg": "How much falls hurt marines. 1 = the same as you, 0 = never.",
+    "sqai_jumpmax": "Highest drop it jumps down. For taller drops it puts up a ladder. 0 = never.",
+    "sqai_sawjumpmax": "Highest drop a chainsaw marine jumps down. 0 = never.",
+    "sqai_fumble": "Chance a hard landing knocks the gun out of its hands.",
+    "sqai_fumbletime": "It picks the gun back up after this long.",
+    # Health, armour, fear (one set per marine type)
+    "sqai_saves": "In HD a killing hit can leave a marine on 5 health instead. This limits how many times per marine. Refilled once it heals over half health.",
+    **{k: t for kind in "zm66 smg sg rocket thunder vulc bfg saw shade".split() for k, t in (
+        (f"sqai_{kind}hplo", "Each marine of this type rolls its health between lowest and highest when it spawns."),
+        (f"sqai_{kind}hphi", "Each marine of this type rolls its health between lowest and highest when it spawns."),
+        (f"sqai_{kind}flinch", "Chance a hit makes it flinch and stop what it is doing."),
+        (f"sqai_{kind}armour", "Chance it spawns wearing armour."),
+        (f"sqai_{kind}battle", "Chance its armour is battle armour instead of garrison armour."),
+        (f"sqai_{kind}fearless", "Chance it spawns fearless: rushes or throws back your grenades and never runs from fire."))},
+    # Guns
+    "sqai_zmgl": "Chance a ZM66 marine's rifle has a grenade launcher.",
+    "sqai_zmgunburst": "Chance a ZM66 marine uses its rifle's 3-round burst mode.",
+    "sqai_smggl": "Chance an SMG marine carries a grenade launcher.",
+    "sqai_smgglsmg": "Chance that launcher is fitted to its SMG instead of being a separate Blooper.",
+    "sqai_smgburst": "Chance an SMG marine fires in bursts.",
+    "sqai_slayer": "Chance a shotgun marine carries a Slayer instead of a Hunter.",
+    "sqai_hunterauto": "Chance a shotgun marine's Hunter is set to full auto.",
+    "sqai_hose": "Chance a marine stands still and keeps firing while you are alive and in view.",
+    "sqai_hose0 sqai_hose1": "Pause between its bursts." + _RANGE,
+    "sqai_vburst0 sqai_vburst1": "Rounds per Vulcanette burst up close. Each burst rolls between fewest and most.",
+    "sqai_vlong0": "Vulcanette bursts start getting longer from this distance.",
+    "sqai_vlong1": "Vulcanette bursts reach their longest at this distance.",
+    "sqai_vlongx": "Longest Vulcanette bursts, as a multiple of the normal length.",
+    # Reload times
+    "sqai_rlmag0 sqai_rlmag1 sqai_rlpis0 sqai_rlpis1 sqai_rlgl0 sqai_rlgl1 sqai_rlthun0 sqai_rlthun1 sqai_rlrock0 sqai_rlrock1 sqai_rlrock60 "
+    "sqai_rlrock61 sqai_rlhunt0 sqai_rlhunt1 sqai_rlslay0 sqai_rlslay1 sqai_rlvulc0 sqai_rlvulc1":
+        "How long this reload takes a marine. Each reload rolls a time between shortest and longest. 0 = Hideous Destructor's own speed.",
+    # Ammo and drops
+    "sqai_mags0 sqai_mags1": "Spare mags each ZM66 marine spawns with, rolled between fewest and most.",
+    "sqai_smgmags0 sqai_smgmags1": "Spare mags each SMG marine spawns with, rolled between fewest and most.",
+    "sqai_shells0 sqai_shells1": "Spare shells each shotgun marine spawns with, rolled between fewest and most.",
+    "sqai_rockets0 sqai_rockets1": "Rocket grenades a marine with a grenade launcher spawns with, rolled between fewest and most.",
+    "sqai_rmrockets0 sqai_rmrockets1": "Rockets each Rocket marine spawns with, rolled between fewest and most.",
+    "sqai_tbbat0 sqai_tbbat1": "Spare batteries each Thunder Buster marine spawns with, rolled between fewest and most.",
+    " ".join(f"sqai_{k}pmags{i}" for k in ("zm66", "smg", "rocket", "thunder", "bfg") for i in (0, 1)):
+        "Spare pistol mags this marine type spawns with, rolled between fewest and most.",
+    "sqai_sparedrop": "Chance one of its spare mags falls out when it dies or goes down. Always happens if it dies mid-reload.",
+    "sqai_fraglost": "Chance its unthrown frags are lost when it dies, instead of dropping.",
+    # Special marines
+    "sqai_tbkami": "Chance a Thunder Buster marine runs at you and blows itself up.",
+    "sqai_tbkamirange": "Only while you are within this distance.",
+    "sqai_shove0 sqai_shove1": "Wait between shoves for Thunder Buster and BFG marines." + _RANGE,
+    "sqai_bfgcrowd": "A BFG marine holds fire and takes cover while this many teammates are in the ball's path. 0 = never.",
+    "sqai_bfgnext0 sqai_bfgnext1": "Wait between BFG shots." + _RANGE,
+    "sqai_sawleap": "Chance a chainsaw marine leaps at you.",
+    "sqai_sawleaprange": "Only while you are within this distance.",
+    "sqai_sawjump": "Highest ledge a chainsaw marine jumps up onto while chasing you. 0 = off.",
+    "sqai_shadesphere": "Chance a ShellShade marine drops its Blur Sphere when it dies.",
+    # Spawning
+    "sqai_spzombie": "Chance each Zombieman and Shotgun Guy on a map spawns as a marine instead.",
+    "sqai_spimp": "Chance each Imp on a map spawns as a marine instead.",
+    "sqai_spchain": "Chance each Chaingunner on a map spawns as a Vulcanette, Thunder Buster or Rocket marine instead.",
+    "sqai_sppinky": "Chance each Pinky and Spectre on a map spawns as a chainsaw marine instead.",
+    "sqai_spknight": "Chance each Hell Knight on a map spawns as a chainsaw marine instead.",
+    "sqai_spbig": "Chance each Arachnotron, Mancubus and Baron on a map spawns as a BFG marine instead.",
+    "sqai_spvile": "Chance each Arch-Vile on a map spawns as a BFG marine instead.",
+    "sqai_mixzm66 sqai_mixsmg sqai_mixsg sqai_mixvulc sqai_mixrocket sqai_mixthunder sqai_cgvulc sqai_cgrocket sqai_cgthunder":
+        "How often this marine type is picked. Its share is its weight divided by all the weights in this section. 0 = never.",
+    "sqai_capbfg": "Most BFG marines on a map for every Enemy count below. 3 per 400 = 3 on a 400-enemy map, 6 on an 800-enemy map.",
+    "sqai_capsaw": "Most chainsaw marines on a map for every Enemy count below. 3 per 400 = 3 on a 400-enemy map, 6 on an 800-enemy map.",
+    "sqai_capper": "Enemy count the two limits above are counted per.",
+    "sqai_topup": "At map start, if there are fewer marines than this per 100 enemies, random zombies and imps turn into marines to make up the number. Never on MAP07. 0 = off.",
+    "sqai_nearbfg": "Chance a monster near a BFG placed on the map turns into a BFG marine.",
+    "sqai_nearbfgrange": "Monsters within this distance of the BFG count as near.",
+    "sqai_nearsaw": "Chance a monster near a chainsaw placed on the map turns into a chainsaw marine.",
+    "sqai_nearsawrange": "Monsters within this distance of the chainsaw count as near.",
+    "sqai_cellthunder": "Chance a Thunder Buster marine spawns at a pile of cells on the map.",
+    "sqai_cellpile": "How many cells make a pile.",
+    "sqai_cellpilerange": "Cells within this distance of each other count as one pile.",
+    "sqai_cellmax": "Most cell pile Thunder Buster marines within one area.",
+    "sqai_cellarea": "Size of that area.",
+    # Adaptive Tactics
+    "sqai_adapton": "Marines learn how you play over a playthrough and change their mix and tactics to counter it.",
+    "sqai_adapt": "How strongly they counter you. 10 = the values on this page, 5 = half as much. Anything set to 0 (off) on the other pages stays off.",
+    "sqai_adaptstart": "Maps of heavy use of a tactic before marines start answering it.",
+    "sqai_adaptmaps": "Maps of heavy use before they answer it at full strength.",
+    "sqai_adaptdecay": "How fast they forget a tactic you stop using, compared to how fast they learn it. 2 = twice as fast.",
+    "sqai_adaptreport": "Shows which of your tactics they are answering at the start of each level.",
+    "sqai_adclosemix1 sqai_adclosemix2 sqai_adclosemix sqai_adrobotmix1 sqai_adrobotmix2 sqai_adrobotmix sqai_adarmourmix1 sqai_adarmourmix2 "
+    "sqai_adarmourmix sqai_adarmourheavy1 sqai_adarmourheavy2 sqai_adarmourheavy":
+        "How many more of these marines spawn when they answer this tactic a little, medium or a lot. Only the current level's slider counts.",
+    "sqai_adclosecover sqai_adlongcover": "How much farther marines look for cover.",
+    "sqai_adlongdodge": "How much more often marines dodge your aim.",
+    "sqai_adlonghold": "How much longer marines stay in cover after losing you.",
+    "sqai_adlongflank": "Added to the flank chance.",
+    "sqai_adboomreach": "How much farther away marines go for your grenades to throw them back.",
+    "sqai_adboomreact": "Throw-back reaction time, multiplied. Under 1 = faster.",
+    "sqai_adboomfear": "Added to every marine type's fearless chance.",
+    "sqai_adderpboom": "Chance a marine uses explosives on your DERP when it has them.",
+    "sqai_adderpgun": "Chance a marine shoots your DERP instead of kicking it.",
+    "sqai_adherpsee": "How much farther away marines spot your HERP.",
+    "sqai_adherpretry": "Wait between explosives at your HERP, multiplied. Under 1 = sooner.",
+    "sqai_adblur": "How much farther marines tell teammates where you are.",
+    "sqai_adbattle": "Chance armoured marines wear battle armour rises to this.",
+    "sqai_adtopup": "Up to this many extra marines per 100 enemies at map start.",
+    "sqai_adurge": "Time before marines open fire on you, multiplied. Under 1 = sooner.",
+    "sqai_adcfrange": "How much farther away marines give covering fire.",
+    "sqai_adcfgap": "Time between covering fire bursts, multiplied. Under 1 = more often.",
+    # Miscellaneous
+    "sqai_magfast": "The mag manager loads and unloads mags twice as fast.",
+    "sqai_packfast": "Holding reload or unload in the backpack moves items faster.",
+    "sqai_vulcstrap": "Vulcanette altfire puts on a harness that steadies the gun. Off = HD's altfire, which switches fire speed.",
+    "sqai_deathdrop": "When you die, the gun in your hands falls to the floor.",
+    "sqai_nowepmax": "Removes HD's limit on how many weapons you can carry when the Encumbrance Multiplier is under 1.",
+    "sqai_glimpact": "Launcher grenades that hit before they arm still hurt and stick in enemies.",
+    "sqai_rollfumble": "How often you drop your gun while rolling, compared to HD's chance. At 1 about 1 roll in 4 drops it. 0 = never, 2 = twice as often.",
+    "sqai_pushkept": "How much knockback you still take while carrying 1500 bulk or more. You take full knockback up to 600 bulk. 10 = always full.",
+    "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
+    "sqai_insulated": "Chance insulated armour spawns next to armour lying on the map.",
+    "sqai_dronemissile": "Your DERPs and HERPs shoot at Revenant missiles near them.",
+    "sqai_hacksecret": "DERPs and HERPs hacked to fight you stay hidden until they open fire.",
+    "sqai_bonerloiter": "A Revenant missile that hovers in one spot blows up.",
+    "sqai_blastboner": "Explosions set off Revenant missiles near them.",
+    "sqai_blastbonerm": "How close an explosion has to be to set off a Revenant missile.",
+    "sqai_soundfade": "Enemies forget where they heard you after this much quiet. 0 = they remember for good.",
+    "sqai_pirate": "Hurt Ninja Pirates run away for 3 to 10 seconds, then come back. Off = they keep running like in HD.",
+    "sqai_scavenge": "Raised zombies and marines without a gun look around for one.",
+}
+TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
+
 
 def ai_menu_lumps():
     """CVARINFO, MENUDEF, KEYCONF (reset alias) from AI_MENU."""
     cv, menus, subs, names = [], [], [], []
 
-    def row(r):
+    def row(r, tips=True):
         if isinstance(r, str):
             return ['\tStaticText " "', f'\tStaticText "{r}", 1']
         n, d = r[0], r[1]
         assert n not in names, n
         names.append(n)
+        assert not tips or n in TIPS and '"' not in TIPS[n], f"{n}: add a tooltip to _TIPS"
+        tip = [f'\tTooltip "{TIPS[n]}"'] if tips else []  # must follow its item directly
         if isinstance(d, bool):
             cv.append(f"server bool {n}={str(d).lower()};")
-            return [f'\tSquadOption "{r[2]}", "{n}", "OnOff"'] + [f'\tStaticText "{t}"' for t in r[3:]]  # gold when changed (quickreact.zs)
+            return [f'\tSquadOption "{r[2]}", "{n}", "OnOff"'] + tip + [f'\tStaticText "{t}"' for t in r[3:]]  # gold when changed (quickreact.zs)
         lo, hi, st, label, *sub = r[2:]
         assert lo <= d <= hi, n
         cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
         dec = len(f"{st:g}".partition(".")[2])
-        return [f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}'] + [f'\tStaticText "{t}"' for t in sub]
+        return [f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}'] + tip + [f'\tStaticText "{t}"' for t in sub]
 
     for item in AI_MENU:
         if isinstance(item, str):  # top-menu heading over the pages below it
             subs += ['\tStaticText " "', f'\tStaticText "{item}", 1']
             continue
         if isinstance(item[0], str) and item[0].startswith("sqai_"):  # a setting shown on the top menu itself
-            subs += row(item)
+            subs += row(item, tips=False)
             continue
         title, rows = item
         mn = "SquadAI_" + re.sub(r"\W", "", title)
@@ -2262,6 +2562,7 @@ def ai_menu_lumps():
         for r in rows:
             m += row(r)
         menus.append("\n".join(m) + "\n}\n")
+    assert not set(TIPS) - set(names), f"tooltips for missing settings: {sorted(set(TIPS) - set(names))}"
     top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
            + "\n".join(subs) + '\n\tStaticText " "\n\tSafeCommand "Reset everything to defaults", "sqai_reset"\n}\n')
