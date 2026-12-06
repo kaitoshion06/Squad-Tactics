@@ -24,7 +24,7 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 100;
 	}
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; //attack first on sight (quickreact.zs)
 	//HD's operator lasting injury (mob_operator.zs damagemobj): a hit that would kill may leave it on 5 health with an injury instead
 	override int damagemobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
 		if(

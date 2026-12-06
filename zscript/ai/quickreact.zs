@@ -423,6 +423,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&SquadWounded(flags,speedmult))return;
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
+		if(missilestate&&!squadraised&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), not point-blank fire
 		if(missilestate&&SquadHerpBoom())return; //player HERP it knows of: explosives at it first
 		if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 		if(missilestate&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)

@@ -803,6 +803,17 @@ mixin class SquadCover{
 	squadreloadrun:
 		#### ABCD 3 SquadReloadRunStep();
 		loop;
+	squadmshove: //shove from the melee state (rifle, SMG, rocket, shotgun, Vulcanette marines)
+		#### CD 2 A_FaceTarget(30,30);
+		#### E 4 SquadMShovePush();
+		#### E 3;
+		#### E 0 A_JumpIf(squadmshot,"squadmshoveshot");
+		goto see;
+	squadmshoveshot: //aim held on the shoved target till the quick shot is due
+		#### E 1 A_FaceTarget(15,15);
+		#### E 0 A_JumpIf(level.time<squadmshot,"squadmshoveshot");
+		#### E 0 SquadMShoveShot();
+		goto see;
 	}
 }
 //marine stim: 8 health a second for 20 s (bodydamage lowered too, else HD's mob tick drains the extra health right back)
@@ -893,6 +904,7 @@ extend class HDMobBase{
 		return super.OkayToSwitchTarget(other);
 	}
 	int squadzerkgo; //berserk run starts then (level.time), before it stands injecting
+	bool squadmpunch; //punching after a shove till the target is 2 m+ away (SquadCover.SquadShoveRoll)
 	int squadzerkend; //last stand berserk: drops dead then (level.time), 0 = not berserk (SquadCover.SquadZerk)
 	bool squadselfish; //ShellShade + chainsaw marines (+ berserk): no cover, no helping or being helped, no spotting tells, no ladders, no DERP kicks, no rushes (crossfire sidestep stays); shoves teammates out of its way
 	int squadshoveat;
@@ -928,6 +940,14 @@ extend class HDMobBase{
 	}
 }
 //last stand berserk: yells like HD's berserk player (see/pain/death sound) every 2-4 s, keeps it unafraid, drops it dead at squadzerkend
+class SquadPunchLatch:Thinker{ //per tic: the marine may be shooting, not chasing, when the target backs off
+	HDMobBase mob;
+	override void Tick(){
+		if(mob&&mob.squadmpunch&&mob.health>0&&mob.target&&mob.target.health>0&&mob.distance3d(mob.target)<=2*HDCONST_ONEMETRE)return;
+		if(mob)mob.squadmpunch=false;
+		Destroy();
+	}
+}
 class SquadZerkTimer:Thinker{
 	HDMobBase mob;int yell;
 	override void Tick(){
@@ -947,5 +967,13 @@ class SquadZerkTimer:Thinker{
 				yell=level.time+random(70,140);
 			}
 		}
+	}
+}
+//the melee state for the SquadQuickChase marines (Thunder/BFG/chainsaw have their own); a mixin can't hold a state another mixin's class also defines
+mixin class SquadMeleeState{
+	states{
+	melee:
+		#### A 0 A_JumpIf(SquadShoveRoll(),"squadmshove");
+		goto super::melee;
 	}
 }
