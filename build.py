@@ -7,6 +7,8 @@ without it the build targets HD's latest main (HideousDestructor-main.zip)."""
 import glob, os, re, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # -I leaves the script folder off the path
+import ailog  # AI log ZScript (ailog.py)
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
 RELEASE = "--release" in sys.argv  # releases target HD's latest release, the main branch targets HD's main
 HD_ZIP = os.path.join(DOOM, "Hideous Destructor", "HideousDestructor-release.zip" if RELEASE else "HideousDestructor-main.zip")
@@ -984,7 +986,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -2115,6 +2117,8 @@ AI_MENU = [
         ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Distance an explosion sets off Revenant missiles (m)"),
         ("sqai_pirate", True, "Ninja Pirates come back after running 3 to 10 s"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
+        "AI log",
+        ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
     ]),
     # adapt.zs: each level measures how you play, later levels' marines answer it. Values = at full strength;
     # X() scales multipliers up from 1, Add() adds to chances but leaves 0 (off) off, so the other pages' settings still rule
@@ -2179,6 +2183,7 @@ def ai_menu_lumps():
             if isinstance(d, bool):
                 cv.append(f"server bool {n}={str(d).lower()};")
                 m.append(f'\tSquadOption "{r[2]}", "{n}", "OnOff"')  # gold when changed (quickreact.zs)
+                m += [f'\tStaticText "{t}"' for t in r[3:]]
                 continue
             lo, hi, st, label, *sub = r[2:]
             assert lo <= d <= hi, n
@@ -2239,11 +2244,13 @@ def main():
         for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
             out.write(os.path.join(here, "sounds", f"sqbfglf{i}.ogg"), f"sounds/sqbfglf{i}.ogg")
         out.writestr("LANGUAGE", LANGUAGE)
-        for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), ai_menu_lumps()):  # marine AI menu
+        lumps = ai_menu_lumps()
+        for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), lumps):  # marine AI menu
             out.writestr(lump, text)
+        out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION))  # AI log, off till sqai_log
         out.writestr("TRNSLATE", TRNSLATE)
         out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle sqsawidl\nsquad/sawfull sqsawful\nsquad/sawhit sqsawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
         for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):
