@@ -497,7 +497,7 @@ mixin class SquadQuickChase{
 		int flags,
 		double speedmult
 	){
-		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadNextPlayer();
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
 		SquadSelfishShove(); //selfish: teammates in its way get shoved aside (marinecover.zs)

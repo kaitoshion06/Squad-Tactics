@@ -8,8 +8,26 @@ mixin class SquadGap{ //every marine class mixes this in
 	bool SquadGapJump(bool hold=false){
 		if(squadgapfly)return true;
 		if(level.time<squadgapcd||health<1||pos.z>floorz||hold)return false;
+		if(SquadClimbWall())return true;
 		if(target&&SquadGapTry(AngleTo(target)))return true;
 		return SquadGapTry(angle);
+	}
+	//wall climb, HD's CheckClimb made one go (HD's stops each tic the marine leaves its chase, e.g. to shoot when its head clears the edge; takes over HD's climb mid-wall):
+	//heading for its target (out of sight or higher up), wall right ahead rising more than a step up to the class limit
+	//(default maxdropoffheight, as HD: 64, Vulcanette/Rocket/BFG 48), room on top (the engine's move check at ledge height, as HD)
+	bool SquadClimbWall(){
+		let t=target;
+		if(health<1||squadladph||!t||t.health<1||IsFriend(t)||absangle(angle,AngleTo(t))>70||(t.pos.z<=pos.z+maxstepheight&&CheckSight(t)))return false;
+		double e,top;
+		for(e=radius;e<=radius*HDCONST_SQRTTWO+1;e+=2){top=GetZAt(e);if(top>pos.z+maxstepheight)break;}
+		if(top<=pos.z+maxstepheight||top>floorz+default.maxdropoffheight||ceilingz<top+height||GetZAt(e,flags:GZF_CEILING)<top+height)return false;
+		vector2 land=pos.xy+AngleToVector(angle,e+radius+2);
+		if(!level.IsPointInLevel((land,top+1))||abs(level.PointInSector(land).floorplane.ZAtPoint(land)-top)>maxstepheight)return false;
+		double z0=pos.z;SetZ(top);bool ok=CheckMove(land);SetZ(z0);
+		if(!ok)return false;
+		let c=new("SquadWallClimb");c.mob=self;c.upz=top;c.land=land;squadgapfly=c;
+		squadgapcd=level.time+TICRATE; //new value = the leash re-anchors on the ledge
+		return true;
 	}
 	bool SquadGapTry(double a){
 		double maxgap=(self is "VulcanetteMarine"||self is "RocketMarine"||self is "BFGMarine")?sqai_gapheavy:(self is "SMGMarine"||self is "ChainsawMarine")?sqai_gaplight:sqai_gap;
@@ -583,6 +601,7 @@ class SquadLadderHandler:EventHandler{ //once a second: idle marines check for l
 		let f=new("SquadFall");f.mob=e.thing;
 		if(!(e.thing is "ChainsawMarine")){let r=new("SquadReloadTime");r.mob=e.thing;} //reload lengths (marinecover.zs)
 		e.thing.maxdropoffheight=e.thing.maxstepheight; //never walks off anything deeper than a step (HD: 64); goes down by jump-down/ladder
+		HDMobBase(e.thing).bclimber=false; //HD's wall climb off: SquadClimbWall does it in one go
 	}
 	override void WorldTick(){
 		if(level.time%TICRATE)return;
@@ -678,5 +697,18 @@ class SquadGapLand:Thinker{ //stops the gap jump's slide on landing
 			Destroy();
 		}
 	}
+}
+class SquadWallClimb:SquadGapLand{ //SquadClimbWall: straight up the wall, then onto the ledge; as squadgapfly it blocks every other move step meanwhile
+	vector2 land;
+	override void Tick(){
+		age++;
+		if(!mob||mob.health<1||age>TICRATE*3){Done();return;}
+		mob.bnogravity=true;mob.vel=(0,0,0);
+		if(mob.pos.z+4<upz){mob.SetZ(mob.pos.z+4);return;} //about 3.8 m a second
+		vector3 was=mob.pos;mob.SetOrigin((land,upz),true);
+		if(!mob.TestMobjLocation())mob.SetOrigin(was,true); //someone stepped onto its spot: drops back down
+		Done();
+	}
+	void Done(){if(mob)mob.bnogravity=GetDefaultByType(mob.GetClass()).bnogravity;Destroy();}
 }
 extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}int squadladcool;} //marines only (SquadGap)

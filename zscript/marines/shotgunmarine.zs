@@ -16,7 +16,7 @@ extend class ZombieShotgunner{
 	}
 }
 class ShotgunMarine:ZombieShotgunner{ //(summon)
-	default{
+	default{maxdropoffheight 64; //HD wall climb limit (CheckClimb reads the default)
 		//$Category "Monsters/Hideous Destructor"
 		//$Title "Shotgun Marine"
 		//$Sprite "ALY5A1"

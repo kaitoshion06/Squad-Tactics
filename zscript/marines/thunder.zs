@@ -106,7 +106,7 @@ class ThunderMarine:HDOperator{
 		int flags,
 		double speedmult
 	){
-		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
 		SquadSelfishShove(); //berserk Thunder: teammates in its way get shoved aside (marinecover.zs)

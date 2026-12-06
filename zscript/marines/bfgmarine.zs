@@ -3,7 +3,7 @@
 // Keeps 10 m from the target, BFG at any range, pistol only once the BFG is spent, shoves like the Thunderbuster marine (SquadShove, thunder.zs).
 class BFGMarine:HDOperator{
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
-	default{
+	default{maxdropoffheight 48; //HD wall climb limit (CheckClimb reads the default)
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;
 		//$Category "Monsters/Hideous Destructor/Operators"
@@ -105,7 +105,7 @@ class BFGMarine:HDOperator{
 		int flags,
 		double speedmult
 	){
-		if(squadgapfly)return; //mid gap jump: nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
