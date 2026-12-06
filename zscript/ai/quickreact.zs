@@ -1,5 +1,5 @@
 // Squad Tactics: marines attack the player on first sight after their own reaction time, 0.25-0.35 s like HD's operator (no loitering,
-// no flinching from gunfire), then HD's normal AI. 1 in 4 marines keep HD's normal AI from the start.
+// no flinching from gunfire), then HD's normal AI. The menu roll sqai_qrnormal (default 2.5 in 10) skips the quick first shot.
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
 extend class HDMobBase{
 	bool squadally; //allied bot with the marine AI (allies.zs)
@@ -579,6 +579,7 @@ mixin class SquadQuickChase{
 		int flags,
 		double speedmult
 	){
+		bNOTARGETSWITCH=target&&target.health>0&&!targetinsight&&(lastheard==target||SquadRushHandler.SoundMark(cursector)==target||checksight(target)); //HD's out-of-sight retarget drops a target its own look picks straight back up (sector sound mark, or in view past its glance): flip every second + a new random last spot each time
 		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadNextPlayer();
 		if((threat is "HDFragGrenade"||threat is "HDFragGrenadeRoller")&&!SquadNadeStay(threat)&&(squadtc||squadwndstate)&&squadfleefrag!=threat)SquadFragFlee(threat); //HD's fear of a frag: stays while its cover blocks the blast, else runs (HD's own flee barely moves it from cover)
