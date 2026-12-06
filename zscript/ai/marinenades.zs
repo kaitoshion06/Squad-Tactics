@@ -153,7 +153,10 @@ mixin class SquadNades{
 			if(squadheldfuze>=140||health<1||!InStateSequence(curstate,ResolveState("squadgrab")))SquadNadeDrop(); //140: goes off in the hand
 			return squadheld;
 		}
-		if(!g||g.bnointeraction||health<1||!squadderpgo){squadderpgo=null;return false;}
+		if(!g||g.bnointeraction||health<1||!squadderpgo){
+			if(g&&!g.bnointeraction&&health>0)SquadFragFlee(g); //run cut short with the frag still live: runs from it
+			squadderpgo=null;return false;
+		}
 		squadderpgo=g; //landed: the handler swapped in HD's roller
 		threat=null; //HD's Frighten made the frag its threat: no fleeing from it
 		if(distance3d(g)>SQUADGRABR)return true;
