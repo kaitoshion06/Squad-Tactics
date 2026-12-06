@@ -969,7 +969,7 @@ OPERATOR = [
     ("\t\tif(messagetimer>0)messagetimer--;\n", "\t\tif(messagetimer>0)messagetimer--;\n\t\tSquadSprTick(); //Squad Tactics\n"),
     # a scavenger has nothing of its own to reload, no rocket range rule, and shoots whatever it picked up
     ("\t\tif(!threat){\n", "\t\tif(!threat&&!squadraised){\n"),
-    ("\t\tif(wep==HDMW_ROCKET)meleethreshold=-800;\n", "\t\tif(wep==HDMW_ROCKET&&!squadraised)meleethreshold=(self is \"RocketMarine\")?-HDCONST_ONEMETRE*8:-800; //Squad Tactics: rocket launcher marine backs off and holds fire within 8 m (HD: 800 units, ~22 m)\n"),
+    ("\t\tif(wep==HDMW_ROCKET)meleethreshold=-800;\n", "\t\tif(wep==HDMW_ROCKET&&!squadraised)meleethreshold=SquadRL()?-HDCONST_ONEMETRE*8:-800; //Squad Tactics: rocket launcher marine backs off and holds fire within 8 m (HD: 800 units, ~22 m)\n"),
     ("\t\tout statelabel missilestate\n\t){\n",
      "\t\tout statelabel missilestate\n\t){\n\t\tif(squadraised)return super.CanDoMissile(targsight,targdist,missilestate);\n"),
     # raised, it goes back for its main gun, not the pistol dropped after it (rocket launcher: not usable, pistol stays)
@@ -1003,7 +1003,8 @@ OPERATOR += [
     ("\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n\t\t//fallthrough to shoot\n",
      "\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n"
      "\t\t#### E 0 A_SetTics(wep==HDMW_ROCKET&&!squadraised&&(self is \"RocketMarine\")?11:0); //Squad Tactics: rocket launcher marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
-    ("\t\t\tif(targdist>800)wep=HDMW_ROCKET;\n", "\t\t\tif(targdist>((self is \"RocketMarine\")?HDCONST_ONEMETRE*6:800))wep=HDMW_ROCKET; //Squad Tactics: rocket launcher marine: pistol only within 6 m\n"),
+    ("\t\tif(abs(wep)==HDMW_ROCKET){\n", "\t\tif(!missilestate&&SquadRL())return false; //Squad Tactics: reload chase calls (no missile state) keep the gun in hand: a launcher pick mid pistol reload dropped a pistol mag and refilled the launcher\n\t\tif(abs(wep)==HDMW_ROCKET){\n"),
+    ("\t\t\telse wep=-HDMW_ROCKET;\n", "\t\t\telse wep=-HDMW_ROCKET;\n\t\t\tif(SquadRocketPick(targdist))return false; //Squad Tactics: rocket launcher marine range rules (operator.zs)\n"),
     # our marines: 12% battle armour instead of garrison, same as HD's operators; chainsaw marine 50% in chainsaw.zs
     ("\t\tgivearmour(1.,0.12,0.6);\n",
      "\t\tgivearmour(1.,(self is \"BFGMarine\")?1.:0.12,0.6); //Squad Tactics: BFG marine always battle armour\n"),

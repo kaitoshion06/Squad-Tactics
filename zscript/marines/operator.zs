@@ -1,12 +1,15 @@
 //Squad Tactics: our additions to HD's HDOperator (packed as zscript/squad_operator.zs, included from mob_operator.zs)
 //and the marines built on it. HD's own file only gets one-line hooks (OPERATOR/AMMO_OPERATOR in build.py).
 extend class HDOperator{
+	virtual bool SquadRocketPick(double d){return false;} //rocket launcher pick in CanDoMissile (build.py), SquadRocketRules classes
+	bool SquadRL(){return !squadraised&&abs(wep)==HDMW_ROCKET&&(self is "RocketMarine"||squadally);} //rocket marine range rules: our rocket marine + allied rocket launcher operators
 	SpriteID squadspr[9]; //0 PLAY, Allied Marines 1 fists, 2 pistol, 3 ZM66/SMG, 4 Hunter, 5 rocket, 6 Slayer, 7 Thunder Buster, 8 BFG
 	bool squadnogl; //ZM66/SMG marine without a grenade launcher
 	bool squadsmggl; //SMG marine with the launcher: carries the GL SMG instead of a Blooper
 	int squadzmfire; //ZM66/SMG marine fire mode, 0 HD's, 1 ZM66 auto bursts, 2 3-round burst
 	int squadsmgburst; //SMG marine rounds fired this burst
 	double squadinj; //tough marine injury strength 0-1
+	int squadnoboomat; //last time a teammate near the blast spot sent it to the pistol (AI log)
 	int squadsaves; //HD's lasting-injury death saves used (build.py TOUGH_OPERATOR hook)
 	bool SquadSave(){return !SquadTough()||squadsaves++<CVar.FindCVar("sqai_saves").GetInt();}
 
@@ -32,7 +35,9 @@ extend class HDOperator{
 		if(k<0)return;
 		static const int WEPSET[]={2,3,4,3,5,7,8}; //HDMW_* (0 = pistol out)
 		static const int SCAVSET[]={1,2,3,3,3,4,6}; //SHG_*: raised scavenger's held gun
-		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(wep,0,6)]];
+		int w=wep;
+		if(w>0&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))w=0; //HD fires the pistol with the main gun still picked when it is empty
+		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(w,0,6)]];
 	}
 	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 	//GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -41,7 +46,7 @@ extend class HDOperator{
 		if(gunloaded>0&&wep==HDMW_ZM66)setstatelabel("shootzm66");
 		else if(gunloaded>0&&wep==HDMW_SMG)setstatelabel("shootsmg");
 		else if(gunloaded>0&&wep==HDMW_HUNTER)setstatelabel("shootsg");
-		else if(pistolloaded>0){if(wep==HDMW_ROCKET)wep=-wep;setstatelabel("shootpistol");}
+		else if(pistolloaded>0){if(wep==HDMW_ROCKET)wep=-wep;squadnoboomat=level.time;setstatelabel("shootpistol");}
 		else setstatelabel("see");
 	}
 
@@ -121,6 +126,7 @@ extend class HDOperator{
 class RocketMarine:Rocketeer{ //(summon)
 	default{-friendly; maxdropoffheight 48; health 110; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; //attack first on sight (quickreact.zs)
+	mixin SquadRocketRules; //range rules, shared with allied rocket marines
 }
 //ZM66 marine: 1 in 5 has the grenade launcher; fire: 1 in 5 the gun's 3-round burst, rest auto bursts of 3 (half), 5 (3 in 8) or 10 (1 in 8) rounds, never semi
 class ZM66Marine:HDOperator{ //(summon)
@@ -147,5 +153,25 @@ class SMGMarine:Infiltrator{ //(summon)
 		super.beginplay();
 		if(squadnogl)glloaded=false;
 		SquadStockFrags();
+	}
+}
+
+//rocket launcher range rules (quickreact.zs SquadRLSafeShot): RocketMarine + allied operators that can carry the launcher (allies.zs)
+mixin class SquadRocketRules{
+	//CanDoMissile hook (build.py): HD's launcher/pistol pick replaced by the range rules (quickreact.zs SquadRLSafeShot); true = hold fire
+	override bool SquadRocketPick(double d){
+		if(!SquadRL())return false; //HD's pick
+		if(d>HDCONST_ONEMETRE*8){wep=HDMW_ROCKET;return false;}
+		if((d<=HDCONST_ONEMETRE*6||squadrlpistol)&&SquadRLPistolOK()){wep=-HDMW_ROCKET;meleethreshold=0;return false;} //pistol: no launcher hold-fire gate
+		wep=HDMW_ROCKET;
+		return true; //launcher never fires within 8 m
+	}
+	bool SquadRLPistolOK(){return pistolloaded>0||SquadHas("HD9mMag15")>0;} //no pistol ammo at all = launcher held, backs off to 8 m
+	override void Tick(){
+		super.Tick();
+		if(isfrozen()||health<1||!SquadRL())return;
+		if(sprite!=squadspr[5])squadrlupat=0;else if(!squadrlupat)squadrlupat=level.time; //launcher in view since
+		SquadRLFace();
+		if(squadrlclose&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))SquadRLSafeShot("missile"); //past 8 m mid pistol burst: rocket now
 	}
 }
