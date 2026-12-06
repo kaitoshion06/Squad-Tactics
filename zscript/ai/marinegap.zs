@@ -434,6 +434,14 @@ mixin class SquadGap{ //every marine class mixes this in
 		squadlad=l;squadladph=1;squadladreg=false;squadladt=level.time;squadladbest=1e9;
 		return true;
 	}
+	override void SquadLadHurt(){ //hurt by something else while climbing: lets go (falls, HD fall damage) and drops that ladder for 60 s
+		if(!squadladfly)return;
+		let l=squadlad;
+		squadladfly.Done();
+		if(l){squadladbad=l.foot.xy;squadladbadtil=level.time+60*TICRATE;} //it lands at the foot: no plan through it meanwhile
+		SquadLadderQuit();
+		squadladscan=level.time+5*TICRATE;
+	}
 	void SquadLadderQuit(){
 		let l=squadlad;
 		if(l){
@@ -711,4 +719,4 @@ class SquadWallClimb:SquadGapLand{ //SquadClimbWall: straight up the wall, then 
 	}
 	void Done(){if(mob)mob.bnogravity=GetDefaultByType(mob.GetClass()).bnogravity;Destroy();}
 }
-extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}int squadladcool;} //marines only (SquadGap)
+extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}virtual void SquadLadHurt(){}int squadladcool;} //marines only (SquadGap)
