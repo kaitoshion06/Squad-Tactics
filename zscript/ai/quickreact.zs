@@ -333,6 +333,21 @@ mixin class SquadQuickReact{
 		setstatelabel(missilestate);
 		return true;
 	}
+	//you in sight with a grenade in your hand (any grenade weapon selected, or the downed frag with its pin out): shoot now,
+	//no first-sight wait or fire-urge roll, ahead of the pin rush/flee, wounds, cover, flanks and covering fire. Running from or at a live frag or DERP still comes first
+	bool SquadNadeShoot(statelabel missilestate){
+		if(!sqai_nadeshoot||!missilestate||SquadNadeScared()||squadfleefrag||squadfumbled||SquadLadBusy()||squadwndstate==3||squadwndstate==4||(squadderpgo&&squadderpgo!=target)||squadraised||!target||!target.player||!SquadFoe(target)||target.health<1||level.time<TICRATE*5)return false; //gun knocked out, ladder trip, stim in hand: those finish first
+		let w=target.player.readyweapon;
+		if(!(w is "HDGrenadeThrower"||(IncapFrag(w)&&IncapFrag(w).weaponstatus[0]&HDIncapWeapon.INCF_PINOUT))||!checksight(target))return false;
+		lasttargetpos=target.pos;
+		reactiontime=0;
+		threat=null;
+		if(!CanDoMissile(true,distance3d(target),missilestate))return false; //blocked line, friendly in the way
+		if(squadtc==3&&!SquadGunClear())return false; //peek: eyes round the corner before the gun
+		if(squadtc==3)squadtcshot=true;
+		setstatelabel(missilestate);
+		return true;
+	}
 	//sees the player without firing: every 0.5 s a roll to shoot now, chance = time waited / sqai_urge (sure by then; sooner while the player looks its way).
 	//Cover runs, peeks and flanks otherwise kept marines from firing for 10 s+ while in view
 	int squadurgesaw,squadurgein,squadurgenext,squadurgeat,squadurgeshot; //last tic in sight; tics seen since its last shot; next roll; last forced shot; last shot seen
@@ -534,6 +549,7 @@ mixin class SquadQuickChase{
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		let sgm=ShotgunMarine(self);if(sgm)sgm.SquadLimp(); //operators limp in their own chase
 		if(missilestate&&!squadselfish&&SquadFragKami())return; //grenade kamikaze: winding up; the run is SquadDerpRunAt
+		if(SquadNadeShoot(missilestate))return; //you hold a grenade in its sight: shoot at once (before the pin rush/flee it heard)
 		if(missilestate&&SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP
 		if(missilestate&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
 		if(missilestate&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)

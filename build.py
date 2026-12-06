@@ -1746,6 +1746,7 @@ AI_MENU = [
         ("sqai_urgecone", 30.0, 0, 90, 5, "You look its way within (degrees across, plus its body)"),
         ("sqai_urgenear", 17.0, 0, 50, 1, "Full chance up to (m) away"),
         ("sqai_urgefar", 20.0, 0, 100, 5, "Farther: waits 1x longer per (m), 0 = off"),
+        ("sqai_nadeshoot", True, "Shoots at once when it sees a grenade in your hand"),
     ]),
     ("Ambush on hearing you", [
         ("sqai_holddark", 1.0, 0, 10, 0.1, "Chance to hold still, dark room (in 10)"),
