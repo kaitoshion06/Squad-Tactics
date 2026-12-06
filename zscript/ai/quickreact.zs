@@ -436,7 +436,7 @@ mixin class SquadQuickReact{
 		for(int i=lane>0?-1:0;i<=(lane>0?1:0);i++){
 			vector3 e=eye+(sd*i,0);
 			if(!tr.Trace(e,level.PointInSector(e.xy),dd,l,0))continue;
-			if(tr.results.HitType!=TRACE_HitActor){if(!i)r=2;continue;} //side lines clipping a wall don't count
+			if(tr.results.HitType!=TRACE_HitActor||SquadAI.Prop(tr.results.HitActor,want)){if(!i)r=2;continue;} //side lines clipping a wall don't count
 			if(tr.results.HitActor==want)continue;
 			squadblocker=tr.results.HitActor;
 			return 1;
@@ -620,12 +620,12 @@ mixin class SquadQuickChase{
 	}
 }
 //tells a mob that its explosion or lightning hurt the player (bullets and frags: build.py RUSH_HIT, before armour)
-class SquadAllyTracer:LineTracer{ //stops on walls, the wanted actor, or a live monster on the marine's side
+class SquadAllyTracer:LineTracer{ //stops on walls, solid props, the wanted actor, or a live monster on the marine's side
 	actor me,want;
 	override ETraceStatus TraceCallback(){
 		if(results.HitType==TRACE_HitActor){
 			let a=results.HitActor;
-			if(a==want||(a!=me&&a.health>0&&(a.bismonster&&a.bshootable&&a.bfriendly==me.bfriendly||me.bfriendly&&a.player)))return TRACE_Stop; //allies: players count
+			if(a==want||SquadAI.Prop(a,want)||(a!=me&&a.health>0&&(a.bismonster&&a.bshootable&&a.bfriendly==me.bfriendly||me.bfriendly&&a.player)))return TRACE_Stop; //allies: players count
 			return TRACE_Skip;
 		}
 		if(results.HitType==TRACE_HitWall&&results.Tier==TIER_Middle&&results.HitLine.sidedef[1])return TRACE_Skip; //see-through middle texture (grate)
@@ -910,6 +910,7 @@ class SquadAI{
 	static bool Roll(double in10){return frandom(0,10)<in10;}
 	static int Secs(double a,double b){return int(frandom(min(a,b),max(a,b))*TICRATE);}
 	static int Rnd(int a,int b){return random(min(a,b),max(a,b));}
+	static bool Prop(actor a,actor want=null){return a&&a!=want&&a.bsolid&&!a.bismonster&&!a.player;} //solid map Thing (pillar, lamp, barrel): a wall for shots and throws
 }
 //menu entry in HD options (build.py ai_menu_lumps): MENUDEF can only append, so it moves itself to just below HD's add-on menu
 class OptionMenuItemSquadAIEntry:OptionMenuItemSubmenu{

@@ -78,7 +78,7 @@ mixin class SquadNades{
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
 		return true;
 	}
-	//the lob to spot doesn't hit a wall, floor or ceiling on the way (8 straight pieces of the arc, actors ignored)
+	//the lob to spot doesn't hit a wall, floor, ceiling or solid prop on the way (8 straight pieces of the arc, other actors ignored)
 	bool SquadArcClear(vector3 spot){
 		vector3 lv=SquadLob(spot);
 		if(lv==(0,0,0))return false;
@@ -92,7 +92,7 @@ mixin class SquadNades{
 			vector3 b=from+lv*t-(0,0,0.5*g*t*t);
 			vector3 dd=level.Vec3Diff(a,b);
 			double l=dd.length();
-			if(l>0&&tr.Trace(a,level.PointInSector(a.xy),dd/l,l,0)&&tr.results.HitType!=TRACE_HitNone&&tr.results.HitType!=TRACE_HitActor)return false;
+			if(l>0&&tr.Trace(a,level.PointInSector(a.xy),dd/l,l,0)&&tr.results.HitType!=TRACE_HitNone)return false;
 			a=b;
 		}
 		return true;
@@ -206,15 +206,15 @@ mixin class SquadNades{
 	}
 	vector3 SquadBackSpot(){ //the thrower if it sees them, else where it last knew its target was
 		let p=squadheldby;
-		if(p&&checksight(p))return p.pos;
+		if(p&&checksight(p)&&SquadArcClear(p.pos))return p.pos; //a prop in the arc: open line instead
 		return SquadFarSpot(target?VectorAngle(lasttargetpos.x-pos.x,lasttargetpos.y-pos.y):angle);
 	}
 	//thrower out of sight: the most open line of 16 around it (up to 15 m), the one nearest 'pref' (last known spot or facing) on ties
 	vector3 SquadFarSpot(double pref){
-		double best=-1,ba=pref;FLineTraceData t;
+		double best=-1,ba=pref;let tr=new("SquadArcTracer");vector3 e=pos+(0,0,height*0.5);
 		for(int i=0;i<16;i++){
 			double a=pref+((i+1)/2)*22.5*(i&1?1:-1); //0, +22.5, -22.5, +45...
-			double d=LineTrace(a,HDCONST_ONEMETRE*15,0,TRF_THRUACTORS,height*0.5,data:t)?t.Distance:HDCONST_ONEMETRE*15;
+			double d=tr.Trace(e,cursector,(AngleToVector(a),0),HDCONST_ONEMETRE*15,0)?tr.results.Distance:HDCONST_ONEMETRE*15; //walls and solid props
 			if(d>best+HDCONST_ONEMETRE*0.5){best=d;ba=a;} //half a metre more needed to beat a line nearer pref
 		}
 		vector2 xy=pos.xy+AngleToVector(ba,max(best-HDCONST_ONEMETRE,HDCONST_ONEMETRE)); //a metre short of the wall
@@ -380,7 +380,7 @@ class SquadHeldFrag:Actor{ //display only: moved by SquadKamiFrag, or follows it
 }
 class SquadArcTracer:LineTracer{
 	override ETraceStatus TraceCallback(){
-		if(results.HitType==TRACE_HitActor)return TRACE_Skip;
+		if(results.HitType==TRACE_HitActor)return SquadAI.Prop(results.HitActor)?TRACE_Stop:TRACE_Skip;
 		if(results.HitType==TRACE_HitWall&&results.Tier==TIER_Middle&&results.HitLine.sidedef[1])return TRACE_Skip; //see-through middle texture (grate)
 		return TRACE_Stop;
 	}

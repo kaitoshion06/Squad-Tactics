@@ -281,7 +281,7 @@ class ThunderMarine:HDOperator{
 					return;
 				}
 			}
-			if(tbscatter&&d.hittype!=TRACE_HitNone&&d.hittype!=TRACE_HitActor&&d.distance<level.Vec3Diff(pos,lasttargetpos).length()-2*HDCONST_ONEMETRE){ //scattershot: beam stops at a wall 2+ m short of the player (gone behind it): stop
+			if(tbscatter&&d.hittype!=TRACE_HitNone&&(d.hittype!=TRACE_HitActor||SquadAI.Prop(d.hitactor,target))&&d.distance<max(level.Vec3Diff(pos,lasttargetpos).length()-2*HDCONST_ONEMETRE,6*HDCONST_ONEMETRE)){ //scattershot: beam stops at a wall or solid prop 2+ m short of the player (gone behind it) or within 6 m (its lightning arcs back): stop
 				setstatelabel("firethunderend");
 				return;
 			}

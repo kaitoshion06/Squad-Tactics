@@ -362,8 +362,8 @@ mixin class SquadCover{
 	override bool SquadWallShot(double d){return d<sqai_wallm*HDCONST_ONEMETRE;}
 	bool SquadWallNear(vector3 at){
 		if(sqai_wallm<=0)return false;
-		vector3 dd=level.Vec3Diff(pos+(0,0,gunheight),at);
-		return LineTrace(VectorAngle(dd.x,dd.y),sqai_wallm*HDCONST_ONEMETRE,-VectorAngle(dd.xy.length(),dd.z),TRF_THRUACTORS,gunheight);
+		vector3 e=pos+(0,0,gunheight),dd=level.Vec3Diff(e,at);
+		return dd!=(0,0,0)&&SquadLineFrom(e,e+dd.unit()*sqai_wallm*HDCONST_ONEMETRE,target)==2; //wall or solid prop
 	}
 	bool SquadGunClear(){
 		vector3 at=checksight(target)?target.pos+(0,0,target.height*0.6):lasttargetpos+(0,0,lasttargetheight*0.7);
