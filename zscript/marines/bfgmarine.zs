@@ -312,7 +312,7 @@ class SquadMarineCapHandler:EventHandler{
 		if(m&&(!loaded||!capped(m)||alive(m)<cap(m))){e.replacement=m;e.isfinal=true;} //over the cap: keep the other pick
 		if(e.replacement&&capped(e.replacement)){pending.push(e.replacee);pendcls.push(e.replacement);pendtic.push(level.time);}
 	}
-	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (Zombieman mix: ZM66/SMG/Shotgun 7 each, Vulcanette/Rocket/Thunder 3 each; Chaingunner mix: Vulcanette 3, Thunder 1, Rocket 1)
+	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (Zombieman mix and Chaingunner mix: weights on the same page)
 	static class<actor> Marine(name r,bool force=false){
 		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG
 		switch(r){
@@ -329,8 +329,9 @@ class SquadMarineCapHandler:EventHandler{
 		name n;
 		if(mix==2)n='ChainsawMarine';
 		else if(mix==3)n='BFGMarine';
-		else if(mix==1)n=SquadAdapt.Pick(0,0,0,3,1,1); //Vulcanette 3, Thunder 1, rocket 1 (adapt.zs nudges these)
-		else n=SquadAdapt.Pick(7,7,7,3,3,3); //ZM66, SMG, shotgun, Vulcanette, rocket, Thunder in 30
+		else if(mix==1)n=SquadAdapt.Pick(0,0,0,sqai_cgvulc,sqai_cgrocket,sqai_cgthunder); //Spawning menu weights (adapt.zs nudges these)
+		else n=SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder);
+		if(n=='')return null; //every weight 0: no marine
 		class<actor> cls=n;
 		return cls;
 	}
@@ -366,6 +367,7 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	//map-start monster -> c in its place (same facing, ambush, tag, special)
 	static actor Swap(actor m,class<actor> c,int flags){
+		if(!c)return null;
 		m.ClearCounters();
 		let n=actor.Spawn(c,m.pos,flags);
 		if(n){

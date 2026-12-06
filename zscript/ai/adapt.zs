@@ -101,6 +101,7 @@ class SquadAdapt:Thinker{
 	static name Pick(double zm,double smg,double sg,double vu,double rk,double th){
 		double c=X(SA_CLOSE,sqai_adclosemix)-1,b=X(SA_BATTLE,sqai_adarmourmix)-1,r=X(SA_ROBOT,sqai_adrobotmix)-1;
 		zm*=1+c;vu*=1+c;sg*=1+b;rk*=1+r+b;th*=1+r+b;
+		if(zm+smg+sg+vu+rk+th<=0)return '';
 		double x=frandom(0,zm+smg+sg+vu+rk+th);
 		if(x<zm)return 'ZM66Marine';x-=zm;
 		if(x<smg)return 'SMGMarine';x-=smg;
