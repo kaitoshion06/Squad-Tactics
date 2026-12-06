@@ -536,7 +536,7 @@ class SquadLadder:Actor{
 	array<actor> pieces;
 	static bool IsMarine(actor a){
 		name n=a.GetClassName();
-		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine";
+		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine"||HDMobBase(a)&&HDMobBase(a).squadally;
 	}
 	//marines standing at floor height pz within r of c (not selfish ones), plus marines heading up a ladder to that height
 	static int OnPlatform(double pz,vector3 c,double r){

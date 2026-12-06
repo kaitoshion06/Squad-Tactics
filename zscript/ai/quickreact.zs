@@ -1,6 +1,27 @@
 // Squad Tactics: marines attack the player on first sight after their own reaction time, 0.25-0.35 s like HD's operator (no loitering,
 // no flinching from gunfire), then HD's normal AI. 1 in 4 marines keep HD's normal AI from the start.
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
+extend class HDMobBase{
+	bool squadally; //allied bot with the marine AI (allies.zs)
+	static bool SquadIsPlayer(actor t){return t&&(t.player||t is "BotBot");} //a player or HD's bot for a player slot
+	//the side it fights: hostile marines fight players (and their bots), allied ones (friendly) hostile monsters
+	bool SquadFoe(actor t){return t&&(bfriendly?!t.player&&t.bismonster&&t.bshootable&&!t.bfriendly:SquadIsPlayer(t));}
+	bool SquadRushee(actor t){return SquadFoe(t)&&!(t is "DERPBot");} //run-at target that isn't a DERP or a frag
+	static vector3 SquadEyeOf(actor t){return t.player?(t.pos.xy,t.player.viewz):t.pos+(0,0,t.height*0.9);}
+	//a's eyes and facing on m within half degrees off centre (plus m's width)
+	static bool SquadLooksAt(actor a,actor m,double half){
+		vector3 ad=(cos(a.angle)*cos(a.pitch),sin(a.angle)*cos(a.pitch),-sin(a.pitch));
+		vector3 d=level.Vec3Diff(SquadEyeOf(a),m.pos+(0,0,m.height*0.5));
+		double l=d.length();
+		return l>1&&acos(clamp((d/l) dot ad,-1,1))<=half+atan(m.radius/l);
+	}
+	//a downed foe: a player incapacitated, a monster knocked down
+	static bool SquadIsDown(actor t){let p=HDPlayerPawn(t);return p?p.incapacitated>0:t.InStateSequence(t.curstate,t.ResolveState("falldown"));}
+	virtual void SquadHeardDown(actor p){}
+	actor squadaimby;int squadaimtic; //player whose aim was last on it + when (AimScan, any target)
+	virtual void SquadUnderFire(actor pl,actor dp){} //a player's crosshair on it (+ a DERP shooting it, else null), every tic: marinederp.zs
+	virtual void SquadDerpScan(){} //enemy DERPs around: pick between you and them (0.5 s), marinederp.zs
+}
 mixin class SquadQuickReact{
 	int squadqr; //0 not rolled yet, 1 attacks first, 2 normal AI (rolled so, or already attacked)
 	int squadforcehp; //health when the first attack was forced, 0 = none yet
@@ -10,7 +31,7 @@ mixin class SquadQuickReact{
 	override void OnAlert(bool dostate){
 		super.OnAlert(dostate);
 		//heard the player (no sight): a roll to stay put, gun ready; 15-40 s within 25 m, 40-100 s within 55 m, 50-140 s beyond
-		if(!squadholdtil&&!squadraised&&target&&target.player&&!targetinsight){
+		if(!squadholdtil&&!squadraised&&SquadFoe(target)&&!targetinsight){
 			if(SquadAI.Roll(cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)){ //1 in 10 in a sector darker than 144, else 1 in 25
 				double dm=distance3d(target)/HDCONST_ONEMETRE;
 				squadholdtil=level.time+(dm<=sqai_holdneard?SquadAI.Secs(sqai_holdnear0,sqai_holdnear1):dm<=sqai_holdmidd?SquadAI.Secs(sqai_holdmid0,sqai_holdmid1):SquadAI.Secs(sqai_holdfar0,sqai_holdfar1));
@@ -56,7 +77,7 @@ mixin class SquadQuickReact{
 	int squadtellat;
 	override void SquadFired(){
 		squadtacfired=level.time; //tactical reload: last shot (also the leash's no-shot check)
-		if(squadselfish||SquadZed()||health<1||!target||!target.player||target.health<1||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
+		if(squadselfish||SquadZed()||health<1||!SquadFoe(target)||target.health<1||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
 		squadtellat=level.time+max(1,int(sqai_tellcd*TICRATE));
 		double r=sqai_tellrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblur);
 		array<actor> web;web.push(self);
@@ -92,7 +113,7 @@ mixin class SquadQuickReact{
 	//(DERP-rush run, till 2 m or 5 s); pin pulled farther out = flee from them till 4 s (HD's 140 tic fuze) after the pin last was out
 	int squadpinfleetil;
 	override void SquadHeardNade(actor p,bool thrown){
-		if(SquadZed()||squadzerkend||health<1||squadheld||(squadderpgo&&!squadderpgo.player))return; //busy with a DERP or a frag
+		if(SquadZed()||squadzerkend||health<1||squadheld||(squadderpgo&&!SquadRushee(squadderpgo)))return; //busy with a DERP or a frag
 		lastheard=p;
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
@@ -106,8 +127,8 @@ mixin class SquadQuickReact{
 	}
 	bool SquadPinFlee(int flags,double speedmult){
 		if(!squadpinfleetil)return false;
-		if(!target||!target.player||target.health<1){squadpinfleetil=0;return false;}
-		let gt=HDGrenadeThrower(target.player.readyweapon);
+		if(!SquadFoe(target)||target.health<1){squadpinfleetil=0;return false;}
+		let gt=target.player?HDGrenadeThrower(target.player.readyweapon):null;
 		if(gt&&gt.weaponstatus[0]&FRAGF_PINOUT)squadpinfleetil=max(squadpinfleetil,level.time+140);
 		if(level.time>=squadpinfleetil){squadpinfleetil=0;return false;}
 		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,speedmult*sqai_pinfleespeed);
@@ -196,7 +217,7 @@ mixin class SquadQuickReact{
 	void SquadReanchor(){squadanchor=pos.xy;squadanchorsaw=level.time;} //its spot moves with it (else the leash pulls it straight back: ping-pong)
 	int SquadLeash(int flags){
 		if(flags&CHF_FLEE||SquadLadBusy()){SquadReanchor();return flags;} //fleeing / backing off / ladder trip
-		if(!target||!target.player||target.health<1)return flags;
+		if(!SquadFoe(target)||target.health<1)return flags;
 		if(squadtc>=2){ //fighting from cover: within 3 m of the spot, seen or not (peeks out to shoot)
 			if(level.Vec2Diff(squadtcspot,pos.xy).length()<sqai_coverleash*HDCONST_ONEMETRE)return flags;
 			movepos.xy=squadtcspot;
@@ -222,7 +243,7 @@ mixin class SquadQuickReact{
 		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,r,false);
 		while(it.Next()){
 			let a=it.thing;
-			if(a!=self&&a!=target&&a.bismonster&&a.bshootable&&a.health>0&&a.bfriendly==bfriendly&&level.Vec3Diff(spot,a.pos+(0,0,a.height*0.5)).length()<r+a.radius)return true;
+			if(a!=self&&a!=target&&a.health>0&&(a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)&&level.Vec3Diff(spot,a.pos+(0,0,a.height*0.5)).length()<r+a.radius)return true;
 		}
 		return false;
 	}
@@ -266,7 +287,7 @@ mixin class SquadQuickReact{
 		}
 		if(
 			!target
-			||!target.player
+			||!SquadFoe(target)
 			||target.health<1
 			||level.time<TICRATE*5 //HD's map-start grace
 			||!checksight(target)
@@ -288,7 +309,8 @@ mixin class SquadQuickReact{
 	//Cover runs, peeks and flanks otherwise kept marines from firing for 10 s+ while in view
 	int squadurgesaw,squadurgein,squadurgenext,squadurgeat,squadurgeshot; //last tic in sight; tics seen since its last shot; next roll; last forced shot; last shot seen
 	bool SquadFireUrge(statelabel missilestate){
-		if(!missilestate||sqai_urge<=0||squadraised||!target||!target.player||target.health<1||level.time<TICRATE*5)return false;
+		if(SquadNadeScared())return false;
+		if(!missilestate||sqai_urge<=0||squadraised||!SquadFoe(target)||target.health<1||level.time<TICRATE*5)return false;
 		if(squadtacfired!=squadurgeshot){squadurgeshot=squadtacfired;squadurgein=0;} //it fired: count again
 		if(!checksight(target)){if(level.time-squadurgesaw>3*TICRATE)squadurgein=0;return false;} //out of sight 3 s+: a fresh sighting
 		squadurgein+=clamp(level.time-squadurgesaw,0,8); //the chase runs every few tics; cover peeks and short blips keep the count
@@ -297,10 +319,8 @@ mixin class SquadQuickReact{
 		squadurgenext=level.time+TICRATE/2;
 		double waited=squadurgein/double(TICRATE);
 		if(waited<0.5)return false;
-		let pl=target.player; //player looking its way (within sqai_urgecone across, plus its body): sure sooner, by sqai_urgelook
-		vector3 d=level.Vec3Diff((target.pos.xy,pl.viewz),pos+(0,0,height*0.5));
-		double l=d.length();
-		bool looked=l>1&&acos(clamp((d/l) dot (cos(target.angle)*cos(target.pitch),sin(target.angle)*cos(target.pitch),-sin(target.pitch)),-1,1))<=sqai_urgecone*0.5+atan(radius/l);
+		bool looked=SquadLooksAt(target,self,sqai_urgecone*0.5); //foe looking its way (within sqai_urgecone across, plus its body): sure sooner, by sqai_urgelook
+		double l=level.Vec3Diff(SquadEyeOf(target),pos+(0,0,height*0.5)).length();
 		double far=sqai_urgefar>0?1+max(0,l/HDCONST_ONEMETRE-sqai_urgenear)/sqai_urgefar:1; //farther = slower: each 20 m past the near range adds 1x the wait
 		if(frandom(0,(looked?min(sqai_urge,sqai_urgelook):sqai_urge)*far*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adurge))>waited)return false;
 		lasttargetpos=target.pos;
@@ -459,6 +479,15 @@ class SquadFaceGuard:Thinker{
 				m.squadnobackat=level.time;
 			}
 		}
+		for(int i=0;i<h.aimees.size();i++){ //allies: their foe looking at them
+			let m=h.aimees[i];
+			if(!m||m.health<1||!m.bfriendly||!m.SquadFoe(m.target)||m.target.health<1||m.SquadBusyMove()||m.InStateSequence(m.curstate,m.ResolveState("falldown")))continue;
+			let f=m.target;
+			double to=m.AngleTo(f),off=Actor.deltaangle(to,m.angle);
+			if(abs(off)<=90||!HDMobBase.SquadLooksAt(f,m,sqai_noback)||!f.CheckSight(m))continue;
+			m.angle+=clamp(Actor.deltaangle(m.angle,to+(off>0?90:-90)),-30,30);
+			m.squadnobackat=level.time;
+		}
 	}
 }
 mixin class SquadQuickChase{
@@ -510,7 +539,7 @@ class SquadAllyTracer:LineTracer{ //stops on walls, the wanted actor, or a live 
 	override ETraceStatus TraceCallback(){
 		if(results.HitType==TRACE_HitActor){
 			let a=results.HitActor;
-			if(a==want||(a!=me&&a.bismonster&&a.bshootable&&a.health>0&&a.bfriendly==me.bfriendly))return TRACE_Stop;
+			if(a==want||(a!=me&&a.health>0&&(a.bismonster&&a.bshootable&&a.bfriendly==me.bfriendly||me.bfriendly&&a.player)))return TRACE_Stop; //allies: players count
 			return TRACE_Skip;
 		}
 		if(results.HitType==TRACE_HitWall&&results.Tier==TIER_Middle&&results.HitLine.sidedef[1])return TRACE_Skip; //see-through middle texture (grate)
@@ -591,6 +620,15 @@ class SquadRushHandler:EventHandler{
 				m.SquadAimedAt(pm,on);
 			}
 		}
+		for(int i=0;i<aimees.size();i++){ //allies: a foe after it, facing it within the cone and in sight (a monster's crosshair)
+			let m=aimees[i];
+			if(!m.bfriendly)continue;
+			actor by=null;
+			let it=BlockThingsIterator.Create(m,sqai_dodgerange*HDCONST_ONEMETRE);
+			while(!by&&it.Next()){let a=it.thing;if(a.target==m&&a.health>0&&m.SquadFoe(a)&&m.distance3d(a)<=sqai_dodgerange*HDCONST_ONEMETRE&&HDMobBase.SquadLooksAt(a,m,sqai_dodgecone*0.5)&&a.CheckSight(m))by=a;}
+			if(by){m.squadaimby=by;m.squadaimtic=level.time;}
+			m.SquadAimedAt(by,by!=null);
+		}
 	}
 	array<actor> herphit;array<int> herphitat; //things a HERP hit + when (SquadHerpHide's 3.25 s give-up)
 	override void WorldThingDamaged(WorldEvent e){
@@ -605,6 +643,9 @@ class SquadRushHandler:EventHandler{
 		if(e.DamageSource&&e.DamageSource.player&&HDMobBase(e.Thing))HDMobBase(e.Thing).SquadShotAt(); //hurt by the player = shot at
 		let m=HDMobBase(e.DamageSource);
 		if(m&&e.Thing&&e.Thing.player&&e.Inflictor!=m&&!(e.Inflictor is "HDBulletActor"))m.SquadHitPlayer(e.Thing,true);
+		let am=HDMobBase(e.Thing); //allies: hurt by a foe = shot at; hitting a foe (any way) = the hit rush
+		if(am&&am.bfriendly&&am.SquadFoe(e.DamageSource))am.SquadShotAt();
+		if(m&&m.bfriendly&&m.SquadFoe(e.Thing))m.SquadHitPlayer(e.Thing,e.Inflictor!=m&&(!(e.Inflictor is "HDBulletActor")||e.Inflictor is "HDB_frag"));
 	}
 	//the player's medikit Second Flesh count drops = a use (all four HD paths: patch self/other, burns self/other)
 	HDWeapon lastkit[MAXPLAYERS];
@@ -622,7 +663,12 @@ class SquadRushHandler:EventHandler{
 		return null;
 	}
 	int lastflesh[MAXPLAYERS];
+	override void WorldThingRevived(WorldEvent e){let am=HDMobBase(e.Thing);if(am&&am.SquadTough()&&aimees.find(am)>=aimees.size())aimees.push(am);} //raised marines: back on the list
 	override void WorldTick(){
+		if(!(level.time%TICRATE))for(int i=0;i<aimees.size();i++){ //friendly revived marine with a loaded gun its own code fires: a marine again (allies.zs)
+			let hm=HDHumanoid(aimees[i]);
+			if(hm&&hm.bfriendly&&hm.health>0&&hm.squadraised&&!hm.squaddried&&hm.squadgun&&!hm.SquadDry()&&!hm.InStateSequence(hm.curstate,hm.ResolveState("squadtake"))&&hm.SquadNative())hm.SquadUnraise();
+		}
 		if(!faceguard){faceguard=new("SquadFaceGuard");faceguard.ChangeStatNum(Thinker.STAT_ACTORMOVER);}
 		if(!(level.time&1))AimScan();
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
@@ -692,7 +738,8 @@ class SquadRushHandler:EventHandler{
 				if(!m.SquadNadeTick(g))fragguy[i]=null;
 				continue;
 			}
-			if(!g||fragat[i]<0||g.bnointeraction||!g.target||!g.target.player)continue;
+			if(!g||fragat[i]<0||g.bnointeraction||!g.target||!(g.target.player||g.target is "HDMobBase"))continue;
+			bool tf=g.target.player||g.target.bfriendly; //thrower's side: the other side's marines react (a hostile marine's frag = allies)
 			let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
 			int left=140-(a?a.fuze:b?b.fuze:140);
 			if(left<=0)continue;
@@ -701,7 +748,7 @@ class SquadRushHandler:EventHandler{
 			let it=BlockThingsIterator.Create(g,max(tbr,512.));
 			while(it.Next()){
 				let mm=HDMobBase(it.thing);
-				if(!mm||mm.health<1||mm.bfriendly||!mm.FindState("squadgrab")||!mm.checksight(g))continue;
+				if(!mm||mm.health<1||mm.bfriendly==tf||!mm.FindState("squadgrab")||!mm.checksight(g))continue;
 				double d=g.distance3d(mm);
 				if(d<=tbr)near.push(mm);
 				if(mm.bNOFEAR&&d<=512)brave.push(mm);

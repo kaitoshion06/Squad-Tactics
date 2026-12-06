@@ -1,0 +1,78 @@
+// Allied bots with the marine AI: every HD friendly operator class (map squadmates, the rifleman HD puts in for an added bot) is swapped
+// for a copy with the marine mixins at spawn (SquadMarineCapHandler.CheckReplacement finds SquadAlly<class> by name). The AI aims it at monsters (HDMobBase.SquadFoe).
+// Looks, weapons and stats stay HD's.
+
+class SquadAllyHDOperator:HDOperator{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyRifleman:Rifleman{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBlackRifleman:BlackRifleman{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBrownRifleman:BrownRifleman{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyWhiteRifleman:WhiteRifleman{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyRifleFistman:RifleFistman{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyRifleChaingunman:RifleChaingunman{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyEnforcer:Enforcer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBlackEnforcer:BlackEnforcer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBrownEnforcer:BrownEnforcer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyWhiteEnforcer:WhiteEnforcer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyEnforcerShot:EnforcerShot{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyEnforcerSuperShot:EnforcerSuperShot{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyEnforcerNoShot:EnforcerNoShot{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyInfiltrator:Infiltrator{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBlackInfiltrator:BlackInfiltrator{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBrownInfiltrator:BrownInfiltrator{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyWhiteInfiltrator:WhiteInfiltrator{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyInfiltratorPistol:InfiltratorPistol{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyInfiltratorChainsaw:InfiltratorChainsaw{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyRocketeer:Rocketeer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBlackRocketeer:BlackRocketeer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBrownRocketeer:BrownRocketeer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyWhiteRocketeer:WhiteRocketeer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyRRocketeer:RRocketeer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBFuglyteer:BFuglyteer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyPlasmateer:Plasmateer{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyBotBot:BotBot{mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+
+
+// Friendly revived marines (soulsphere, friendly raises): scavenge like any raised marine till they hold a loaded gun their own
+// gun code fires, then they are marines again (SquadRushHandler.WorldTick, once a second): own gun code, full marine AI.
+extend class HDHumanoid{
+	virtual bool SquadNative(){return false;} //held gun moved into the class's own gun fields: true
+	void SquadUnraise(){
+		for(int i=0;i<squadspare.size();i++)if(squadammo&&squadspare[i]>0)SquadPocket(squadammo,squadspare[i]);
+		squadspare.clear();
+		squadgun=null;squadtype=SHG_NONE;squadgoal=null;squadhurry=false;
+		squadraised=false;squaddried=false;
+		bhasdropped=false; //its next death drops the gun again
+		if(SquadInOwnStates())setstatelabel("see");
+	}
+}
+extend class HDOperator{
+	override bool SquadNative(){
+		if(self is "ThunderMarine"||self is "BFGMarine")return false; //own chase code built round their own guns: stay scavengers
+		int w=squadtype==SHG_ZM66?HDMW_ZM66:squadtype==SHG_SMG?HDMW_SMG:squadtype==SHG_HUNTER?HDMW_HUNTER:0;
+		if(!w)return false;
+		wep=w;gunmax=w==HDMW_ZM66?50:w==HDMW_SMG?30:8;
+		gunloaded=min(squadmag,gunmax);gunspent=0;glloaded=false;
+		return true;
+	}
+}
+extend class ShotgunMarine{
+	override bool SquadNative(){
+		if(squadtype!=SHG_HUNTER&&(squadtype!=SHG_SLAYER||self is "ShellShadeMarine"))return false;
+		wep=squadtype==SHG_SLAYER?1:0;
+		gunloaded=squadmag;gunspent=0;
+		if(wep)squadsg=4;else if(squadsg>3)squadsg=1;
+		semi=squadsg==2||squadsg==3;
+		squadskin=GetSpriteIndex(wep?"AL11":"ALY5");
+		return true;
+	}
+}
+extend class VulcanetteMarine{
+	override bool SquadNative(){
+		if(squadtype!=SHG_VULC)return false;
+		thismag=max(0,squadws[VULCS_MAG1]);
+		mags=squadspare.size();
+		for(int i=VULCS_MAG2;i<=VULCS_MAG5;i++)if(squadws[i]>0)mags++;
+		squadspare.clear();
+		return true;
+	}
+}

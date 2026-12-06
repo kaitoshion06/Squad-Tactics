@@ -299,6 +299,9 @@ class SquadMarineCapHandler:EventHandler{
 		if(!loaded&&(r=="CellRandom"||r=="CellPackReplacer")){CellReplace(e);return;}
 		name p=e.replacement?e.replacement.GetClassName():'None';
 		if(p=='NullSpawner')return; //HDCoreLib removed this spawn on purpose
+		name q=e.replacement?p:r;
+		class<HDMobBase> a="SquadAlly"..q; //allied bots get the marine AI: SquadAlly<class> in allies.zs, null for every other class
+		if(a){e.replacement=a;e.isfinal=true;return;}
 		if(p=='plutochaingunner')e.replacement="SquadPlutoChaingunner";
 		if(r=='ChaingunGuy'||r=='ShotgunGuy'){ //HDCoreLib's tables (it picks after us) still list Undead Operators and ZM66 Burst Guys: lock in HD's own spawner, patched without them
 			if(!e.replacement||p=='UndeadRifleman'||p=='UndeadJackbootman')e.replacement=r=='ChaingunGuy'?"HDChainReplacer":"HideousJackbootReplacer";

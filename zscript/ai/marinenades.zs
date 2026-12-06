@@ -19,12 +19,12 @@ mixin class SquadNades{
 				A_StartSound("weapons/fragpinout",CHAN_WEAPON,CHANF_OVERLAP,attenuation:0.5);
 				A_StartSound("squad/kamikaze",CHAN_VOICE); //same cry as the Thunder Buster kamikaze
 			}
-			if(!squadderpgo&&target&&target.player&&target.health>0){squadderpgo=target;squadderpgotil=level.time+140;} //keep running at the player (a 2 m stop or another plan clears it)
+			if(!squadderpgo&&SquadFoe(target)&&target.health>0){squadderpgo=target;squadderpgotil=level.time+140;} //keep running at the player (a 2 m stop or another plan clears it)
 			return false;
 		}
 		if(
 			SquadZed()||health<1||health>=spawnhealth()*sqai_kamihealth/10||level.time<squadkamiroll
-			||!target||!target.player||target.health<1||distance3d(target)>sqai_kamirange*HDCONST_ONEMETRE
+			||!SquadFoe(target)||target.health<1||distance3d(target)>sqai_kamirange*HDCONST_ONEMETRE
 			||SquadHas("HDFragGrenadeAmmo")<1||!checksight(target)
 		)return false;
 		squadkamiroll=level.time+int(sqai_kamiroll*TICRATE);
@@ -131,7 +131,7 @@ mixin class SquadNades{
 	int squadheldfuze; //its fuze, HD's 0-140 tic count
 	actor squadheldby; //who threw it (credit if it goes off on him)
 	override int SquadNadeGo(actor g,int left){ //0 busy, 1 judged no time, 2 going
-		if(SquadZed()||squadzerkend||(squadderpgo&&!squadderpgo.player)||squadheld||squadkami)return 0; //a player rush gives way to a throw-back
+		if(SquadZed()||squadzerkend||(squadderpgo&&!SquadRushee(squadderpgo))||squadheld||squadkami)return 0; //a player rush gives way to a throw-back
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return 0;
 		if(InStateSequence(curstate,ResolveState("squadgrab")))return 0;
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going

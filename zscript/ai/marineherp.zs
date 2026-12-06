@@ -29,12 +29,12 @@ mixin class SquadHerp{
 	}
 	void SquadHerpLearn(){
 		if(!sqai_herp){squadherp=null;squadherpat=0;return;}
-		if(squadherp&&(squadherp.health<1||!squadherp.bfriendly)){squadherp=null;squadherpheard=false;squadherpat=0;}
+		if(squadherp&&(squadherp.health<1||squadherp.bfriendly==bfriendly)){squadherp=null;squadherpheard=false;squadherpat=0;}
 		//heard: HD's HERP alert (AMF_TARGETEMITTER) marks the HERP as the sound
 		let h=HERPBot(lastheard);
 		if(!h)h=HERPBot(cursector.soundtarget);
 		if(!h)h=HERPBot(target);
-		if(h&&h.bfriendly&&h.health>0){squadherp=h;squadherpheard=true;return;}
+		if(h&&h.bfriendly!=bfriendly&&h.health>0){squadherp=h;squadherpheard=true;return;}
 		if(squadherp||level.time<squadherplook)return;
 		squadherplook=level.time+8;
 		//seen: within 40 m, in front (180 degrees), line clear

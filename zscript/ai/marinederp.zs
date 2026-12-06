@@ -123,8 +123,8 @@ mixin class SquadDerp{
 	bool SquadDerpRunAt(int flags,double speedmult){
 		let d=squadderpgo;
 		if(!d)return false;
-		if(d.health<1||level.time>=squadderpgotil||health<1||(d.player&&distance3d(d)<=2*HDCONST_ONEMETRE)){squadderpgo=null;return false;} //player rush: done at 2 m
-		double sm=(self is "VulcanetteMarine")?1.:1.7; //max allowed: HD's hurry (shotgun roam2 asks 0.6); Vulcanette marines never sprint (only sent on a frag kamikaze)
+		if(d.health<1||level.time>=squadderpgotil||health<1||(SquadRushee(d)&&distance3d(d)<=2*HDCONST_ONEMETRE)){squadderpgo=null;return false;} //player rush: done at 2 m
+		double sm=(self is "VulcanetteMarine"&&!(d is "HDFragGrenade"||d is "HDFragGrenadeRoller"))?1.:1.7; //max allowed: HD's hurry (shotgun roam2 asks 0.6); Vulcanette marines sprint only for a frag (throw-back, kick, kamikaze)
 		vector2 to=level.Vec2Diff(pos.xy,d.pos.xy);
 		double l=max(to.length(),1.);
 		to/=l;

@@ -44,7 +44,7 @@ mixin class SquadCover{
 		let herp=HERPBot(threat);
 		if(!threat)threat=target;
 		if(!threat)return false;
-		vector3 eye=threat.player?(threat.pos.xy,threat.player.viewz):threat.pos+(0,0,threat.height*0.9);
+		vector3 eye=SquadEyeOf(threat);
 		double mydist=distance2d(threat);
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
@@ -92,7 +92,7 @@ mixin class SquadCover{
 	bool SquadFindAway(){
 		squadhascover=false;
 		if(!target)return false;
-		vector3 eye=target.player?(target.pos.xy,target.player.viewz):target.pos+(0,0,target.height*0.9);
+		vector3 eye=SquadEyeOf(target);
 		double far=distance2d(target)+HDCONST_ONEMETRE;
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
@@ -220,7 +220,7 @@ mixin class SquadCover{
 	}
 	//no straight spot: walk each of 12 ways to where it's blocked, then 8 turns from there, 16 m in all. Returns the route length, 0 = none
 	double SquadTcTurn(){
-		vector3 eye=(target.pos.xy,target.player.viewz);
+		vector3 eye=SquadEyeOf(target);
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
 		maxdropoffheight=maxstepheight;
@@ -256,7 +256,7 @@ mixin class SquadCover{
 		return got;
 	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
-		if(sqai_coverrange<=0||squadraised||health<1||!target||!target.player||target.health<1){squadtc=0;return false;}
+		if(sqai_coverrange<=0||squadraised||health<1||!SquadFoe(target)||target.health<1){squadtc=0;return false;}
 		if(squadrushtil||level.time<squadrushcool){squadtc=0;return false;} //rushing the player, or rushed within sqai_rushnocover s: no cover
 		if(squadhitat&&!checksight(target))return false; //hit them, now hidden: the rush roll first (SquadRush, later this call)
 		if(squadtc&&level.time-squadtcknew>squadtcforget){squadtc=0;return false;} //lost the player long enough: HD's AI
@@ -464,7 +464,7 @@ mixin class SquadCover{
 			if(level.time>=squadwndnopain)squadwndnopain=0;
 		}
 		if(SquadZed()||health<1)return false;
-		bool seen=target&&target.player&&target.health>0&&checksight(target);
+		bool seen=SquadFoe(target)&&target.health>0&&checksight(target);
 		if(seen)squadwndsaw=squadwndheard=level.time;
 		//heard = the last known spot jumped 2 m+ (a sound or a teammate's tell); HD drifts an unseen spot a few units every tic, that isn't hearing
 		bool jumped=level.Vec3Diff(squadwndknown,lasttargetpos).length()>2*HDCONST_ONEMETRE;
@@ -593,7 +593,7 @@ mixin class SquadCover{
 	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+(0,0,gunheight),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)!=0);} //teammate or wall in the line
 	bool SquadCfLine(){return !SquadLineFrom(pos+(0,0,gunheight),lasttargetpos+(0,0,lasttargetheight*0.67),target);} //not into a wall or a teammate
 	bool SquadCoverFire(statelabel missilestate,int flags,double speedmult){
-		if(sqai_cfrange<=0||squadtc==1||squadtc==3||squadfl||squadrushtil||!target||!target.player||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
+		if(sqai_cfrange<=0||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
 		if(level.time>=squadcflook){
 			squadcflook=level.time+10;
 			double r=sqai_cfrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfrange);
@@ -630,7 +630,7 @@ mixin class SquadCover{
 	state squadrlback; //reload state to go on from
 	bool squadrlin; //chase calls inside this reload already checked
 	bool SquadReloadDuck(){
-		if(squadselfish||sqai_reloadcover<=0||level.time<squadrlskip||squadraised||health<1||squadwndstate||!target||!target.player||target.health<1||!checksight(target))return false;
+		if(squadselfish||sqai_reloadcover<=0||level.time<squadrlskip||squadraised||health<1||squadwndstate||!SquadFoe(target)||target.health<1||!SquadPlayerSeesMe())return false;
 		squadrlskip=level.time+TICRATE*2;
 		if(!SquadFindCover(null,sqai_reloadcover*HDCONST_ONEMETRE))return false;
 		squadrlback=curstate;
@@ -749,7 +749,7 @@ mixin class SquadCover{
 		return squadflroute>0;
 	}
 	bool SquadFlank(int flags,double speedmult){
-		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!target||!target.player||target.health<1||HDBleedingWound.findbiggest(self)){squadfl=0;return false;} //hurt is fine, bleeding (unpatched) is not, also mid-walk
+		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self)){squadfl=0;return false;} //hurt is fine, bleeding (unpatched) is not, also mid-walk
 		if(squadflknown!=(0,0,0)&&level.Vec3Diff(squadflknown,lasttargetpos).length()>2*HDCONST_ONEMETRE)squadflheard=level.time; //HD's drift of an unseen spot is a few units a tic: not "heard"
 		squadflknown=lasttargetpos;
 		if(!squadfl){
@@ -819,7 +819,7 @@ mixin class SquadCover{
 		}
 		if(
 			!attacking||SquadZed()||health<1||self is "BFGMarine"||level.time<squadzerkroll
-			||health>=spawnhealth()*sqai_zerkhp/10||!target||!target.player||target.health<1
+			||health>=spawnhealth()*sqai_zerkhp/10||!SquadFoe(target)||target.health<1
 			||distance3d(target)>sqai_zerkrange*HDCONST_ONEMETRE||!HDBleedingWound.findbiggest(self)||!checksight(target)
 		)return false;
 		squadzerkroll=level.time+int(sqai_zerkroll*TICRATE);
@@ -977,9 +977,9 @@ extend class HDMobBase{
 	int squadfleeat; //last tic HD's chase ran away (CHF_FLEE or frightened; build.py NO_SPRINT list)
 	int squadnobackat; //last tic SquadFaceGuard turned it side-on
 	virtual bool SquadBusyMove(){return level.time-squadfleeat<12;} //running away, to cover, to reload, to help: may show the player its back (SquadFaceGuard)
-	//marines after a live player: a teammate's stray shots never turn them on it (hits from other monsters keep HD's retarget rolls)
+	//marines after a live foe (players; monsters for allies): a teammate's stray shots never turn them on it (hits from other monsters keep HD's retarget rolls)
 	override bool OkayToSwitchTarget(actor other){
-		if(target&&target.player&&target.health>0&&other&&other.bfriendly==bfriendly&&SquadLadder.IsMarine(self)&&SquadLadder.IsMarine(other))return false;
+		if(SquadFoe(target)&&target.health>0&&other&&other.bfriendly==bfriendly&&SquadLadder.IsMarine(self)&&SquadLadder.IsMarine(other))return false;
 		return super.OkayToSwitchTarget(other);
 	}
 	int squadzerkgo; //berserk run starts then (level.time), before it stands injecting
