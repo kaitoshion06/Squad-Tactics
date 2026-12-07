@@ -100,13 +100,15 @@ Load the Squad Tactics pk3 after Hideous Destructor.
 
 ---
 
-## Upcoming experiments (for future versions)
+## Future features and improvements (note: I still consider this project to be in a Beta stage at best)
 
-- The long-term plan is to improve and/or expand on AI behavior for all enemies.
-
-- More teamwork behaviors.
-
-- In-depth team morale behavior.
+- This project will continuously look to improve and expand on AI behavior, eventually for all enemies (mostly Marines for now)
+- Eventually more enemy attack patterns may be included
+- New Demonic and Marine enemies may be included
+- More items may be introduced
+- More and improved sprite work is required
+- Further improvement and additions to teamwork behaviors
+- In-depth team morale behavior
 
 ## Art credits
 
