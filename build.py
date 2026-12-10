@@ -1403,8 +1403,14 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 		}
 		return got;
 	}
-	//picked-up ammo still in the pockets falls out on death
+	//picked-up ammo still in the pockets falls out on death; unthrown frags: 1 in 15 both fall out, 1 in 10 one does, else none
 	void SquadDropPicked(){
+		class<HDAmmo> fr="HDFragGrenadeAmmo";
+		int nf=0;
+		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==fr){nf+=squadpn[i];SquadUnpocket(i);}
+		int r=random(0,29); //2 in 30 = 1 in 15, 3 in 30 = 1 in 10
+		nf=min(nf,r<2?2:r<5?1:0);
+		if(nf>0){let s=Inventory(DropNewItem(fr));if(s)s.amount=nf;}
 		for(int i=squadpc.size()-1;i>=0;i--){
 			if(!squadpp[i])continue;
 			if(SquadIsMag(squadpc[i]))HDMagAmmo.SpawnMag(self,squadpc[i],squadpn[i]);
@@ -1928,8 +1934,8 @@ AI_MENU = [
     ]),
     ("Grenades", [
         "Carrying frags",
-        ("sqai_campfragchance", 4.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
-        ("sqai_campfrags0", 1, 0, 5, 1, "Frags carried, fewest"),
+        ("sqai_campfragchance", 10.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
+        ("sqai_campfrags0", 2, 0, 5, 1, "Frags carried, fewest"),
         ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),
         "Flushing you out",
         ("sqai_camprad", 6.0, 0, 20, 0.5, "Camping means staying within (m)"),
@@ -2097,7 +2103,6 @@ AI_MENU = [
         ("sqai_bfgpmags1", 4, 0, 15, 1, "BFG marine, most"),
         "On death",
         ("sqai_sparedrop", 1.0, 0, 10, 0.5, "Chance a spare mag falls out (in 10)"),
-        ("sqai_fraglost", 5.0, 0, 10, 0.5, "Chance its unthrown frags are lost (in 10)"),
     ]),
     ("Special marines", [
         "Thunderbuster marine",
@@ -2356,7 +2361,7 @@ _TIPS = {
     "sqai_zerktime0 sqai_zerktime1": "A berserk marine drops dead after this long." + _RANGE,
     "sqai_zerkpunch": "How hard a berserk marine's punches hit, compared to a normal punch.",
     # Grenades
-    "sqai_campfragchance": "Chance a marine spawns carrying frag grenades.",
+    "sqai_campfragchance": "Chance a marine spawns carrying frag grenades (Chainsaw and BFG marines never do).",
     "sqai_campfrags0 sqai_campfrags1": "How many frags a marine with frags carries. Each marine rolls between fewest and most.",
     "sqai_camprad": "You count as camping while you stay within this distance of one spot.",
     "sqai_campknow": "Once it knows you've camped there this long, it starts rolling to throw a frag at you.",
@@ -2455,7 +2460,6 @@ _TIPS = {
     " ".join(f"sqai_{k}pmags{i}" for k in ("zm66", "smg", "rocket", "thunder", "bfg") for i in (0, 1)):
         "Spare pistol mags this marine type spawns with, rolled between fewest and most.",
     "sqai_sparedrop": "Chance one of its spare mags falls out when it dies or goes down. Always happens if it dies mid-reload.",
-    "sqai_fraglost": "Chance its unthrown frags are lost when it dies, instead of dropping.",
     # Special marines
     "sqai_tbkami": "Chance a Thunder Buster marine runs at you and blows itself up.",
     "sqai_tbkamirange": "Only while you are within this distance.",

@@ -135,8 +135,6 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//dies with its gun knocked away: everything a death drops except a second gun (pistol, battery, handgun drop...)
 	override void SquadDeathDrop(){
-		class<HDAmmo> fr="HDFragGrenadeAmmo";
-		if(SquadAI.Roll(sqai_fraglost))for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==fr)SquadUnpocket(i); //50%: its unthrown frags are lost, else they all fall out (SquadDropPicked)
 		super.SquadDeathDrop();
 		SquadSpareDrop();
 		bnodeathdrop=false; //set below on an earlier death

@@ -127,6 +127,7 @@ class RocketMarine:Rocketeer{ //(summon)
 	default{-friendly; maxdropoffheight 48; health 110; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; //attack first on sight (quickreact.zs)
 	mixin SquadRocketRules; //range rules, shared with allied rocket marines
+	override void beginplay(){super.beginplay();SquadStockFrags();}
 }
 //ZM66 marine: 1 in 5 has the grenade launcher; fire: 1 in 5 the gun's 3-round burst, rest auto bursts of 3 (half), 5 (3 in 8) or 10 (1 in 8) rounds, never semi
 class ZM66Marine:HDOperator{ //(summon)

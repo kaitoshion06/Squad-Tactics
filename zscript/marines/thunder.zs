@@ -2,6 +2,7 @@
 // build.py hooks the shoot/reload dispatch, ammo, sprite (Allied Marines ALY8) and translation (light blue).
 class ThunderMarine:HDOperator{
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
+	override void beginplay(){super.beginplay();SquadStockFrags();}
 	default{
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;
