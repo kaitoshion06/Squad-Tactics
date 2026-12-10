@@ -82,6 +82,8 @@ FIELDS = [
     ("squaddiedreload", "flag", "went down mid-reload"),
     ("=(m.squadnobackat&&level.time-m.squadnobackat<TICRATE)", "flag", "turned side-on: you were looking at its back"),
     ("=(m.squadfleeat&&level.time-m.squadfleeat<TICRATE)", "flag", "running away (HD's flee)"),
+    ("=(m.squadwndgaveup&&level.time-m.squadwndgaveup<TICRATE)|SquadQuickReact", "flag", "gave up running (time limit)"),
+    ("=(m.squadwndheardstop&&level.time-m.squadwndheardstop<TICRATE)|SquadQuickReact", "flag", "heard you close while healing: stopped"),
     ("squadselfish", "flag", "selfish (no teamwork)"),
     ("squadwndquiet", "flag", "backing off out of your sight to heal"),
     ("squadwndnopain", "stamp", "stim: no flinching"),
