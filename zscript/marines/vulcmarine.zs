@@ -30,6 +30,15 @@ class VulcanetteMarine:VulcanetteZombie{
 	//HD's states draw CPOS (VBRS when raised unarmed): swap to the Doomguy-body sets, frames by the state's letter
 	override void Tick(){
 		super.Tick();
+		SquadVulcSpr();
+	}
+	//a hit switches to pain/death after this tic's Tick ran: swap at once, else the raw pain letter G shows ALY6's flash for a tic
+	override int DamageMobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
+		int r=super.DamageMobj(inflictor,source,damage,mod,flags,angle);
+		SquadVulcSpr();
+		return r;
+	}
+	void SquadVulcSpr(){
 		if(!self||!curstate)return;
 		//CPOS A-T -> ALY6: E aim = F, F flash = G, G pain = H, death H-N = I-O, gib O-S = P-T, gib corpse T = X
 		static const int TOALY6[]={0,1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,23};
