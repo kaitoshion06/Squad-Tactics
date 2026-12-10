@@ -203,6 +203,8 @@ mixin class SquadGap{ //every marine class mixes this in
 	SquadLadderClimb squadladfly; //on the ladder
 	int squadladph; //0 none, 1 going to the foot, 2 setting it up, 3 climbing, 4 owner up top waiting, 5 owner walking back to take it, 6 walking to an edge to jump down
 	vector3 squadjtop;double squadjang;vector2 squadjedge; //jump down: take-off spot, direction off the edge, the edge
+	double squadjgz; //jump down: floor it lands on
+	actor squaddownt; //this trip down goes after it: called off if it climbs above the floor the trip ends on
 	int squadladt; //phase timer / last progress (level.time)
 	int squadladscan; //next platform scan (level.time)
 	int squadladsaw; //owner last saw a player near its height (level.time): no fetching its ladder for 15 s after
@@ -305,6 +307,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		double dn=floorz-t.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE||CheckSight(t))return false;
 		squadladchase=SquadLadderPlan((t.pos.xy,t.floorz));
+		if(squadladchase)squaddownt=t;
 		return squadladchase;
 	}
 	//chainsaw marine (no ladders): its target 1 step to 16 m lower within 40 m, seen or not = safe jump down after it
@@ -315,7 +318,9 @@ mixin class SquadGap{ //every marine class mixes this in
 		squadladscan=level.time+TICRATE;
 		double dn=floorz-t.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE)return false;
-		return SquadJumpPlan((t.pos.xy,t.floorz),floorz,t.floorz)&&SquadLadderGo();
+		if(!SquadJumpPlan((t.pos.xy,t.floorz),floorz,t.floorz))return false;
+		squaddownt=t;
+		return SquadLadderGo();
 	}
 	//a ledge hides the floor below it: items 1 step to 16 m lower are looked for from the edge (it leans over), the ladder or a jump down fetches them
 	override bool SquadSeeBelow(actor mo){
@@ -341,6 +346,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//way up/down to the floor at "at": a ladder already there (either way), else its own on the edge nearest to it
 	//shortcut: any ladder between those heights within 40 m counts as the same platform; check the top connects if maps have twin platforms
 	bool SquadLadderPlan(vector3 at){
+		squaddownt=null;
 		if(squadselfish)return false; //ShellShade marine: no ladders, no planned jump-downs
 		bool down=at.z<floorz;
 		double m=HDCONST_ONEMETRE,pz=down?floorz:at.z,gz=down?at.z:floorz; //platform / ground heights
@@ -426,7 +432,7 @@ mixin class SquadGap{ //every marine class mixes this in
 			best=edge;squadjtop=(top,pz);squadjang=a;squadjedge=pos.xy+d*hi;
 		}
 		if(best>=40*m)return false;
-		squadladph=6;squadladt=level.time;squadladbest=1e9;
+		squadladph=6;squadladt=level.time;squadladbest=1e9;squadjgz=gz;squaddownt=null;
 		return true;
 	}
 	bool SquadLadderJoin(SquadLadder l){
@@ -468,6 +474,13 @@ mixin class SquadGap{ //every marine class mixes this in
 		return true;
 	}
 	bool SquadLadderGo(){
+		if(squaddownt&&(squadladph==6||(squadladdn&&squadlad&&squadladph<=2))){ //going down after it, not on the ladder yet
+			if(squaddownt.health>0&&squaddownt.floorz>(squadladph==6?squadjgz:squadlad.foot.z)+maxstepheight){ //it climbed above where the trip ends: stays up
+				if(squadladph==6)squadladph=0;else SquadLadderQuit();
+				squaddownt=null;squadladchase=false;squadladscan=level.time+5*TICRATE;
+				return false;
+			}
+		}
 		if(squadladph==6){ //to the edge, then a hop off it
 			if(level.Vec2Diff(pos.xy,squadjtop.xy).length()>12){
 				if(pos.z<squadjtop.z-maxstepheight){squadladph=0;return false;} //already off (pushed / fell)
