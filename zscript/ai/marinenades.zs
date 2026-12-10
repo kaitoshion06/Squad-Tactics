@@ -66,6 +66,7 @@ mixin class SquadNades{
 			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot); //teammate walked near the spot: keep the frag, rolls again in 3 s
 			return false;
 		}
+		if(SquadBlurNade())return true;
 		if(!squadnadeknew||level.time-squadnadeknew<sqai_campknow*TICRATE||level.time<squadnaderoll)return false;
 		squadnaderoll=level.time+int(sqai_camproll*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
@@ -78,6 +79,28 @@ mixin class SquadNades{
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
 		return true;
 	}
+	//blurred target: it lobs a frag at its own guess of where they are (its last known spot, never their real one), only while
+	//that guess is fresh (a glimpse of them, or a teammate's call, in the last sqai_blurfresh s; HD's own drift of the spot doesn't count). Every sqai_blurroll s a
+	//sqai_blurnade in 10 roll (Adaptive Tactics blur score: up to sqai_adblurnade times); same reach, teammate and arc checks as camping
+	int squadblurat; //level.time it last glimpsed its target or was told where it is (SquadTold)
+	int squadblurroll; //next blur roll (level.time)
+	bool SquadBlurNade(){
+		if(targetinsight)squadblurat=level.time;
+		if(!(target.bshadow||target.bspecialfiredamage)||level.time-squadblurat>sqai_blurfresh*TICRATE||level.time<squadblurroll)return false;
+		squadblurroll=level.time+int(sqai_blurroll*TICRATE);
+		double m=HDCONST_ONEMETRE;
+		vector3 spot=lasttargetpos;
+		double d=level.Vec2Diff(pos.xy,spot.xy).length();
+		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(min(10,sqai_blurnade*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblurnade))))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false;
+		squadnadespot=spot;
+		squadnadeat=level.time+30;
+		squadblurthrew=level.time;
+		SquadShowFrag(true,40);
+		A_Vocalize(seesound);
+		A_StartSound("weapons/pocket",CHAN_WEAPON);
+		return true;
+	}
+	int squadblurthrew; //level.time of its last blur frag wind-up (AI log)
 	//the lob to spot doesn't hit a wall, floor, ceiling or solid prop on the way (8 straight pieces of the arc, other actors ignored)
 	bool SquadArcClear(vector3 spot){
 		vector3 lv=SquadLob(spot);

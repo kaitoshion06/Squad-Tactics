@@ -97,7 +97,7 @@ mixin class SquadQuickReact{
 	}
 	override bool SquadTold(actor p,vector3 spot){
 		if(squadselfish||SquadZed())return false;
-		if(!targetinsight)lasttargetpos=spot; //HD's chase heads there; cover/wounded count it as hearing the player
+		if(!targetinsight){lasttargetpos=spot;squadblurat=level.time;} //HD's chase heads there; cover/wounded count it as hearing the player; fresh for blur frags
 		return true;
 	}
 	//heard the player use Second Flesh (SquadRushHandler.Heard: within 15 m, sound reaches): 1 in 2 rush the spot like after a hit

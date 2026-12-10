@@ -45,6 +45,7 @@ FIELDS = [
     ("=m.InStateSequence(m.curstate,m.ResolveState(\"squadgrab\"))|SquadNades", "flag", "picking up and throwing your frag"),
     ("=((m.squadderpgo is \"HDFragGrenadeRoller\"||m.squadderpgo is \"HDFragGrenade\")&&m.vel.xy.length()<1&&m.distance3d(m.squadderpgo)>HDCONST_ONEMETRE*1.6)|SquadNades", "flag", "STUCK: running at your frag but not moving"),
     ("squadnadeknew", "stamp", "knows you are camping (saw or heard you there)"),
+    ("squadblurthrew", "stamp", "frag at its guess of blurred you"),
     ("squadnadeat", "stamp", "winding up a grenade"),
     ("squadherpkind", "state", "vs HERP", {0: "done", 1: "frag", 2: "GL/rocket", 3: "detonator"}),
     ("squadherpfleeat", "stamp", "runs from a HERP"),
