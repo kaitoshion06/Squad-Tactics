@@ -44,6 +44,7 @@ mixin class SquadNades{
 	int squadnadeat; //throw due (level.time), 0 = not winding up
 	int squadnaderoll; //next roll (level.time)
 	vector3 squadnadespot;
+	double squadnadeang; //arc angle picked for it (SquadArcClear)
 	int squadnadeknew; //level.time it first knew the player was at the current camp spot, 0 = not yet
 	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 8 s (saw them, or heard them:
 	//its last known spot within 6 m of them; no line of sight needed after) = every 3 s a 1 in 3 roll to lob a frag there
@@ -63,7 +64,7 @@ mixin class SquadNades{
 			}
 			squadnadeat=0;
 			SquadShowFrag(false);
-			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot); //teammate walked near the spot: keep the frag, rolls again in 3 s
+			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot,false,squadnadeang); //teammate walked near the spot: keep the frag, rolls again in 3 s
 			return false;
 		}
 		if(SquadBlurNade())return true;
@@ -72,7 +73,7 @@ mixin class SquadNades{
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
 		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(sqai_campchance*(bfriendly?1:SquadAdapt.BoomUse()))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false; //frag kills within 6-8 m
-		squadnadespot=spot;
+		squadnadespot=spot;squadnadeang=squadlobang;
 		squadnadeat=level.time+30;
 		SquadShowFrag(true,40);
 		A_Vocalize(seesound);
@@ -92,7 +93,7 @@ mixin class SquadNades{
 		vector3 spot=lasttargetpos;
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
 		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(min(10,sqai_blurnade*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblurnade))))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false;
-		squadnadespot=spot;
+		squadnadespot=spot;squadnadeang=squadlobang;
 		squadnadeat=level.time+30;
 		squadblurthrew=level.time;
 		SquadShowFrag(true,40);
@@ -102,13 +103,27 @@ mixin class SquadNades{
 	}
 	int squadblurthrew; //level.time of its last blur frag wind-up (AI log)
 	int squadfragthrew,squadnadecut; //level.time a frag left its hand / a wind-up was dropped (AI log)
-	//the lob to spot doesn't hit a wall, floor, ceiling or solid prop on the way (8 straight pieces of the arc, other actors ignored)
+	//picks an arc to spot whose path is clear of walls, floors, ceilings and solid props (8 straight pieces, other actors ignored;
+	//stopping within 1.5 m of the spot with an open line on to it counts as clear): the usual arc first, then flatter ones
+	//(2.5 degree steps down to 10), then steeper (up to 70), none harder than its arm allows
+	vector3 squadlobspot; //spot the last clear arc was found for
+	double squadlobang; //that arc's angle up
 	bool SquadArcClear(vector3 spot){
-		vector3 lv=SquadLob(spot);
-		if(lv==(0,0,0))return false;
+		double th0=SquadLobTh(spot);
+		for(int k=0;k<48;k++){
+			double th=k?(k<=24?th0-2.5*k:th0+2.5*(k-24)):th0;
+			if(k&&(th<10||th>70))continue;
+			vector3 lv=SquadLobAt(spot,th);
+			if(lv==(0,0,0)||!SquadArcPath(spot,lv))continue;
+			squadlobspot=spot;squadlobang=th;
+			return true;
+		}
+		return false;
+	}
+	bool SquadArcPath(vector3 spot,vector3 lv){
 		vector3 from=pos+(0,0,height-6);
 		double g=GetDefaultByType("HDFragGrenade").gravity*level.gravity*0.00125;
-		double tt=level.Vec2Diff(from.xy,spot.xy).length()/max(lv.xy.length(),1.)*0.95; //stop short of the landing
+		double tt=level.Vec2Diff(from.xy,spot.xy).length()/max(lv.xy.length(),1.); //whole flight: it ends 4 units over the spot
 		let tr=new("SquadArcTracer");
 		vector3 a=from;
 		for(int i=1;i<=8;i++){
@@ -116,28 +131,55 @@ mixin class SquadNades{
 			vector3 b=from+lv*t-(0,0,0.5*g*t*t);
 			vector3 dd=level.Vec3Diff(a,b);
 			double l=dd.length();
-			if(l>0&&tr.Trace(a,level.PointInSector(a.xy),dd/l,l,0)&&tr.results.HitType!=TRACE_HitNone)return false;
+			if(l>0&&tr.Trace(a,level.PointInSector(a.xy),dd/l,l,0)&&tr.results.HitType!=TRACE_HitNone){
+				vector3 hp=tr.results.HitPos-dd/l*4; //stops here: close enough if the spot is within 1.5 m and in the open from it
+				vector3 to=spot+(0,0,8);
+				vector3 hd=level.Vec3Diff(hp,to);
+				double hl=hd.length();
+				if(hd.xy.length()>HDCONST_ONEMETRE*1.5)return false;
+				return hl<1||!tr.Trace(hp,level.PointInSector(hp.xy),hd/hl,hl,0)||tr.results.HitType==TRACE_HitNone;
+			}
 			a=b;
 		}
 		return true;
 	}
-	//lob velocity to land at spot: arc kept under the lower of the two ceilings, 10-50 degrees; (0,0,0) = can't reach
-	vector3 SquadLob(vector3 spot){
+	//usual angle up: arc kept under the lower of the two ceilings, 10-50 degrees, steeper for a higher spot
+	double SquadLobTh(vector3 spot){
+		vector3 from=pos+(0,0,height-6);
+		double d=max(level.Vec2Diff(from.xy,spot.xy).length(),1.),h=spot.z+4-from.z;
+		double roof=min(ceilingz,level.PointInSector(spot.xy).ceilingplane.ZAtPoint(spot.xy))-from.z-8;
+		double th=clamp(atan(4*max(roof,0.)/d),10.,50.);
+		if(d*tan(th)-h<8)th=min(atan((h+8)/d)+5,70.);
+		return th;
+	}
+	//hardest throw: HD's full-force player throw at its health (4 + 0.6 x (40 + health/10) map units per tic)
+	double SquadThrowMax(){return 4+0.6*(40+max(health,1)*0.1);}
+	//lob velocity to land at spot at th degrees up; (0,0,0) = can't reach (too flat for the height, or harder than it can throw)
+	vector3 SquadLobAt(vector3 spot,double th){
 		vector3 from=pos+(0,0,height-6);
 		vector2 dv=level.Vec2Diff(from.xy,spot.xy);
 		double d=max(dv.length(),1.),h=spot.z+4-from.z;
-		double roof=min(ceilingz,level.PointInSector(spot.xy).ceilingplane.ZAtPoint(spot.xy))-from.z-8;
-		double th=clamp(atan(4*max(roof,0.)/d),10.,50.);
-		if(d*tan(th)-h<8)th=min(atan((h+8)/d)+5,70.); //higher spot: steeper
-		double den=2*cos(th)*cos(th)*(d*tan(th)-h);
-		if(den<=0)return (0,0,0);
-		double v=sqrt(GetDefaultByType("HDFragGrenade").gravity*level.gravity*0.00125*d*d/den);
+		if(d*tan(th)-h<8)return (0,0,0);
+		double v=sqrt(GetDefaultByType("HDFragGrenade").gravity*level.gravity*0.00125*d*d/(2*cos(th)*cos(th)*(d*tan(th)-h)));
+		if(v>SquadThrowMax())return (0,0,0);
 		vector2 u=dv/d;
 		return (u*v*cos(th),v*sin(th));
 	}
-	void SquadThrowFrag(vector3 spot,bool burst=false){ //burst: goes off as it lands (a HERP doesn't move)
+	//the arc SquadArcClear picked for this spot (a throw that lands up to a metre off keeps its angle), else the usual one
+	vector3 SquadLob(vector3 spot,vector3 aimed=(0,0,0)){
+		if(aimed==(0,0,0))aimed=spot;
+		vector3 lv=(0,0,0);
+		if(aimed==squadlobspot)lv=SquadLobAt(spot,squadlobang);
+		if(lv==(0,0,0))lv=SquadLobAt(spot,SquadLobTh(spot));
+		return lv;
+	}
+	//th: arc angle picked at the wind-up (0 = the one SquadArcClear last picked for this spot, else the usual)
+	void SquadThrowFrag(vector3 spot,bool burst=false,double th=0){ //burst: goes off as it lands (a HERP doesn't move)
+		vector3 aimed=spot;
 		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(burst?0.3:1.); //not a perfect throw
-		vector3 lv=SquadLob(spot);
+		vector3 lv=th>0?SquadLobAt(spot,th):SquadLob(spot,aimed);
+		if(lv==(0,0,0)){spot=aimed;lv=th>0?SquadLobAt(spot,th):SquadLob(spot);} //the miss put it out of reach: the spot itself
+		if(lv==(0,0,0))lv=SquadLob(spot);
 		if(lv==(0,0,0)||SquadTakeRounds("HDFragGrenadeAmmo",1)<1)return;
 		angle=VectorAngle(lv.x,lv.y);
 		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
