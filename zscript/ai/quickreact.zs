@@ -193,7 +193,7 @@ mixin class SquadQuickReact{
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(h&&safe){
 			for(int i=0;i<h.frags.size()&&safe;i++){let g=h.frags[i];if(g&&!g.bnointeraction&&SquadFoe(g.target)&&distance3d(g)<512)safe=false;} //HD's frag scare radius
-			for(int i=0;i<h.derps.size()&&safe;i++){let d=h.derps[i];if(d&&d.health>0&&d.bfriendly!=bfriendly&&distance3d(d)<20*HDCONST_ONEMETRE&&checksight(d))safe=false;}
+			for(int i=0;i<h.derps.size()&&safe;i++){let d=h.derps[i];if(d&&d.health>0&&!SquadAI.DerpDry(d)&&d.bfriendly!=bfriendly&&distance3d(d)<20*HDCONST_ONEMETRE&&checksight(d))safe=false;}
 			for(int i=0;i<h.herps.size()&&safe;i++){let d=h.herps[i];if(d&&d.health>0&&d.bfriendly!=bfriendly&&distance3d(d)<20*HDCONST_ONEMETRE&&checksight(d))safe=false;}
 		}
 		if(!safe){squadexecgo=0;return false;}
@@ -767,6 +767,7 @@ class SquadRushHandler:EventHandler{
 		if(!(level.time&1))AimScan();
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
 		for(int i=0;i<derps.size();i++)if(derps[i]&&derps[i].curstate==derps[i].FindState("noreallyfire"))derpfireat[i]=level.time; //its 1-tic muzzle flash frame
+		for(int i=0;i<derps.size();i++)if(derps[i])derps[i].bnevertarget=SquadAI.DerpDry(derps[i]); //out of ammo: HD's look skips it (DERPs never set it themselves)
 		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();} //every tic: mid-burst too
 		shots.clear();
 		for(int i=0;i<derprush.size();i++){ //every tic: a DERP runner that stops to look or starts an attack goes straight back to running
@@ -810,7 +811,7 @@ class SquadRushHandler:EventHandler{
 		if(r&&r.health>0&&r.SquadDerpRushing()==d)return;
 		derprush[i]=null;
 		let t=d.target;
-		if(!t||t.health<1)return;
+		if(!t||t.health<1||SquadAI.DerpDry(d))return;
 		bool tm=HDMobBase(t)&&t.FindState("squadkick");
 		array<HDMobBase> all,grp;
 		let it=BlockThingsIterator.Create(d,sqai_derprush*HDCONST_ONEMETRE);
@@ -910,6 +911,7 @@ class SquadAI{
 	static bool Roll(double in10){return frandom(0,10)<in10;}
 	static int Secs(double a,double b){return int(frandom(min(a,b),max(a,b))*TICRATE);}
 	static int Rnd(int a,int b){return random(min(a,b),max(a,b));}
+	static bool DerpDry(actor d){let b=DERPBot(d);return b&&b.ammo<1;} //out of ammo: harmless, marines lose interest in it
 	static bool Prop(actor a,actor want=null){return a&&a!=want&&a.bsolid&&!a.bismonster&&!a.player;} //solid map Thing (pillar, lamp, barrel): a wall for shots and throws
 }
 //menu entry in HD options (build.py ai_menu_lumps): MENUDEF can only append, so it moves itself to just below HD's add-on menu

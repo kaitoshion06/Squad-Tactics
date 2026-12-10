@@ -10,7 +10,7 @@ mixin class SquadDerp{
 	//SquadRushHandler checks every 4 tics for marines within 1.5 m of each DERP: works from any state but these
 	static const statelabel SQUADNOKICK[]={"reload","reloadmag","reloadgl","reloadrl","reloadrlloop","reloadsg","reloadsgloop","reloadsg2","reloadsgend","reloadssg","reloadzm66","reloadthunder","chamber","chambersg","loadamag","pain","falldown","death","raise","ungib","squadkick","squadkickwait","squadshove","squadgrab","squadmshove","squadmshoveshot","squadshoveshot","squadnadekick"};
 	override void SquadDerpNear(actor d){
-		if(squadselfish||health<1||d.health<1||d.bfriendly==bfriendly||distance3d(d)>sqai_kickr*HDCONST_ONEMETRE||!checksight(d))return;
+		if(squadselfish||health<1||d.health<1||SquadAI.DerpDry(d)||d.bfriendly==bfriendly||distance3d(d)>sqai_kickr*HDCONST_ONEMETRE||!checksight(d))return;
 		if(SquadDerpShoot(d))return; //adaptation: bullets or explosives for this one, no kick
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return;
 		squadkickd=d;squadkickstep=0;squadkickfrom=null;
@@ -31,19 +31,19 @@ mixin class SquadDerp{
 			if(SquadAI.Roll(sqai_adderpboom*s))squadboomd=d;
 			if((squadderpgun||squadboomd==d)&&(!SquadFoe(target)||!checksight(target)))target=d; //nothing better in view: on the DERP
 		}
-		if(squadboomd&&(squadboomd.health<1||squadboomd.bfriendly==bfriendly))squadboomd=null;
-		return d.health>0&&(squadderpgun||squadboomd==d);
+		if(squadboomd&&(squadboomd.health<1||SquadAI.DerpDry(squadboomd)||squadboomd.bfriendly==bfriendly))squadboomd=null;
+		return d.health>0&&!SquadAI.DerpDry(d)&&(squadderpgun||squadboomd==d);
 	}
 	//an enemy DERP in sight within 40 m, in front: roll for it (once a second, while your robots are being answered)
 	void SquadDerpSpot(){
-		if(squadboomd&&(squadboomd.health<1||squadboomd.bfriendly==bfriendly))squadboomd=null;
+		if(squadboomd&&(squadboomd.health<1||SquadAI.DerpDry(squadboomd)||squadboomd.bfriendly==bfriendly))squadboomd=null;
 		if(squadboomd||level.time<squadboomlook||SquadAdapt.S(SquadAdapt.SA_ROBOT)<=0)return;
 		squadboomlook=level.time+TICRATE;
 		let hh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(!hh)return;
 		for(int i=0;i<hh.derps.size();i++){
 			let p=hh.derps[i];
-			if(p&&p!=squadderprolled&&p.health>0&&p.bfriendly!=bfriendly&&distance3d(p)<40*HDCONST_ONEMETRE&&abs(deltaangle(angle,AngleTo(p)))<=90&&checksight(p)){SquadDerpShoot(p);return;}
+			if(p&&p!=squadderprolled&&p.health>0&&!SquadAI.DerpDry(p)&&p.bfriendly!=bfriendly&&distance3d(p)<40*HDCONST_ONEMETRE&&abs(deltaangle(angle,AngleTo(p)))<=90&&checksight(p)){SquadDerpShoot(p);return;}
 		}
 	}
 	//enemy DERPs are targets like you (SquadRushHandler calls these every tic, mid-burst too): every 0.5 s the nearest one in sight within sqai_dshoot m becomes the target when you are out
@@ -89,14 +89,15 @@ mixin class SquadDerp{
 		actor best=null;double bd=sqai_dshoot*HDCONST_ONEMETRE;
 		for(int i=0;i<h.derps.size();i++){
 			let d=h.derps[i];
-			if(!d||d.health<1||d.bfriendly==bfriendly)continue;
+			if(!d||d.health<1||SquadAI.DerpDry(d)||d.bfriendly==bfriendly)continue;
 			double dd=distance3d(d);
 			if(dd<bd&&checksight(d)){best=d;bd=dd;}
 		}
 		bool pseen=p&&checksight(p);
 		double pd=p?distance3d(p):0;
 		if(target is "DERPBot"){
-			if(pseen&&(!best||pd<bd)){target=p;lasttargetpos=p.pos;squaddprev=null;}
+			if(SquadAI.DerpDry(target)&&!best){target=p;if(p)lasttargetpos=p.pos;squaddprev=null;} //out of ammo: back on you (no one = HD's look finds someone)
+			else if(pseen&&(!best||pd<bd)){target=p;lasttargetpos=p.pos;squaddprev=null;}
 			else if(best&&best!=target){target=best;lasttargetpos=best.pos;}
 		}else if(best&&(!target||target==p)&&(!pseen||bd<pd)){
 			squaddprev=p;if(p)lastenemy=p; //HD's look falls back on you when the DERP is gone
@@ -123,7 +124,7 @@ mixin class SquadDerp{
 	bool SquadDerpRunAt(int flags,double speedmult){
 		let d=squadderpgo;
 		if(!d)return false;
-		if(d.health<1||level.time>=squadderpgotil||health<1||(SquadRushee(d)&&distance3d(d)<=2*HDCONST_ONEMETRE)){squadderpgo=null;return false;} //player rush: done at 2 m
+		if(d.health<1||SquadAI.DerpDry(d)||level.time>=squadderpgotil||health<1||(SquadRushee(d)&&distance3d(d)<=2*HDCONST_ONEMETRE)){squadderpgo=null;return false;} //player rush: done at 2 m
 		double sm=(self is "VulcanetteMarine"&&!(d is "HDFragGrenade"||d is "HDFragGrenadeRoller"))?1.:1.7; //max allowed: HD's hurry (shotgun roam2 asks 0.6); Vulcanette marines sprint only for a frag (throw-back, kick, kamikaze)
 		vector2 to=level.Vec2Diff(pos.xy,d.pos.xy);
 		double l=max(to.length(),1.);
