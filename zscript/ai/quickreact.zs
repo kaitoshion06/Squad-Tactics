@@ -35,7 +35,7 @@ mixin class SquadQuickReact{
 			if(SquadAI.Roll(cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)){ //1 in 10 in a sector darker than 144, else 1 in 25
 				double dm=distance3d(target)/HDCONST_ONEMETRE;
 				squadholdtil=level.time+(dm<=sqai_holdneard?SquadAI.Secs(sqai_holdnear0,sqai_holdnear1):dm<=sqai_holdmidd?SquadAI.Secs(sqai_holdmid0,sqai_holdmid1):SquadAI.Secs(sqai_holdfar0,sqai_holdfar1));
-				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.1-0.2 s (SquadReactFirst)
+				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.25 s, the fastest normal reaction (SquadReactFirst)
 					squadqr=1;
 					squadreact=SquadAI.Secs(sqai_holdsight0,sqai_holdsight1)+SquadExtraAim();
 				}
