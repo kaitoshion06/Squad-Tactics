@@ -10,7 +10,7 @@ class SquadAdapt:Thinker{
 	//seconds with the blur sphere up and an enemy within 20 m after you (BLURNEAR), in battle armour; 7.76 rounds fired
 	array<double> lv;
 	const BLURNEAR=20; //m: an enemy this close with you as its target
-	double lvdmg,lvshots,lvkills,lvhurt,lvsecs,lvtotal;
+	double lvdmg,lvshots,lvkills,lvhurt,lvsecs,lvtotal,lvmaxhp;
 	int lvbuckat; //one count per shotgun blast, not per pellet
 	name lvmap; //map the counts belong to
 	array<string> report; //on screen for the map's first 5 s
@@ -47,7 +47,7 @@ class SquadAdapt:Thinker{
 	}
 	void Reset(){
 		for(int i=0;i<SA_N;i++)lv[i]=0;
-		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;lvtotal=0;
+		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;lvtotal=0;lvmaxhp=0;
 	}
 	//one map moves it up 1/8 at most, down sqai_adaptdecay times that
 	void Move(int k,double score,double rate){meter[k]+=clamp(clamp(score,0,1)-meter[k],-rate*sqai_adaptdecay,rate);}
@@ -73,7 +73,7 @@ class SquadAdapt:Thinker{
 		"Who is this guy?","We need more men!|He's untouchable!","He's a demon..."
 	};
 	//full answer at: 6 in 10 of your damage by shotgun/SMG/pistol rounds, 5 in 10 from afar, 4 in 10 by explosives or robots; 6 in 10 of your
-	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it; clean = under 15 damage taken from marines per marine killed
+	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it. Clean: see CleanNeed
 	void Learn(){
 		double rate=1./max(3,sqai_adaptmaps);
 		if(lvdmg>=200){
@@ -84,7 +84,9 @@ class SquadAdapt:Thinker{
 		}
 		if(lvshots>=20)Move(SA_776,lv[SA_776]/lvshots/0.6,rate);
 		if(lvsecs>=60){Move(SA_BLUR,lv[SA_BLUR]/BlurFull(lvtotal),rate);Move(SA_BATTLE,lv[SA_BATTLE]/lvsecs/0.7,rate);}
-		if(lvkills>=3)Move(SA_CLEAN,1-lvhurt/(lvkills*15),rate);
+		//clean: on a map with 50+ monsters, kill CleanNeed of them: under a third of your max health in damage taken (any source,
+		//healing doesn't undo it) = meter up 1/10, more = down 1/10; fewer kills or monsters = no change
+		if(lvtotal>=50&&lvkills>=ceil(lvtotal*CleanNeed(lvtotal)))meter[SA_CLEAN]=clamp(meter[SA_CLEAN]+(lvhurt<max(lvmaxhp,1)/3.?0.1:-0.1),0,1);
 		report.clear();
 		if(!sqai_adaptreport||!sqai_adapton||sqai_adapt<=0)return;
 		for(int i=0;i<SA_N;i++){
@@ -96,11 +98,13 @@ class SquadAdapt:Thinker{
 			report.push("\cc   "..SAY[i]..(tier==0?" (a little).":tier==2?" (a lot).":"."));
 		}
 	}
+	//blurred seconds near a hunting enemy for a full score: 120 s up to 100 monsters on the map, sliding to 200 s at 300 and up
+	static double BlurFull(double m){return 120+80*clamp((m-100)/200.,0,1);}
+	//share of the map's monsters to kill for clean: 80% at 50 monsters, sliding to 40% at 85, to 30% at 115 and up
+	static double CleanNeed(double m){return m<85?0.8-0.4*(max(m,50)-50)/35:m<115?0.4-0.1*(m-85)/30:0.3;}
 	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover),X(SA_LONG,sqai_adlongcover));} //cover search range
 	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it toward sqai_adbattle, never lowers it, 0 (off) stays off
 	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
-	//blurred seconds near a hunting enemy for a full score: 120 s up to 100 monsters on the map, sliding to 200 s at 300 and up
-	static double BlurFull(double m){return 120+80*clamp((m-100)/200.,0,1);}
 	//value by report tier: the menu's "a little", medium or "a lot" value, 'none' while it isn't answered
 	static double Tier(int k,double little,double mid,double lot,double none){double e=S(k);return e<=0?none:e<0.4?little:e<0.7?mid:lot;}
 	//spawn mix multiplier by report tier
@@ -143,6 +147,7 @@ class SquadAdaptHandler:EventHandler{
 		if(!pm||pm.health<1)return;
 		a.lvsecs++;
 		a.lvtotal=max(a.lvtotal,level.total_monsters);
+		a.lvmaxhp=max(a.lvmaxhp,pm.GetMaxHealth(true));
 		let bs=HDBlurSphere(pm.FindInventory("HDBlurSphere"));
 		if(bs&&bs.intensity>0&&Hunted(pm))a.lv[SquadAdapt.SA_BLUR]++;
 		if(pm.FindInventory("BattleArmourWorn"))a.lv[SquadAdapt.SA_BATTLE]++;
@@ -179,11 +184,12 @@ class SquadAdaptHandler:EventHandler{
 	}
 	override void WorldThingDamaged(WorldEvent e){
 		let t=e.Thing,src=e.DamageSource,inf=e.Inflictor;
-		if(!a||!t||!src||e.Damage<1||t.health+e.Damage<=0)return; //corpse hits don't count
-		if(t.player){if(SquadLadder.IsMarine(src)&&!src.bfriendly)a.lvhurt+=e.Damage;return;}
+		if(!a||!t||e.Damage<1||t.health+e.Damage<=0)return; //corpse hits don't count
+		if(t.player){if(t.player==players[consoleplayer])a.lvhurt+=e.Damage;return;} //all damage you take, any source
+		if(!src)return;
 		bool bot=(src is "DERPBot"||src is "HERPBot")&&src.bfriendly;
 		if(!(src.player||bot)||!t.bISMONSTER||t.bFRIENDLY)return;
-		if(t.health<1&&SquadLadder.IsMarine(t))a.lvkills++;
+		if(t.health<1)a.lvkills++;
 		double d=min(e.Damage,100);
 		a.lvdmg+=d;
 		if(bot){a.lv[SquadAdapt.SA_ROBOT]+=d;return;}
