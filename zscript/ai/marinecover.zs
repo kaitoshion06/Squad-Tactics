@@ -364,14 +364,30 @@ mixin class SquadCover{
 		return 1;
 	}
 	override bool SquadWallShot(double d){return d<sqai_wallm*HDCONST_ONEMETRE;}
+	//gun side (sqai_gunside): shots and gun lines start beside the body where the firing sprite draws the gun (eye height stays HD's).
+	//GPX = muzzle pixels right of the sprite centre in the front firing frame (F1), scaled with the body
+	SpriteID squadgunspr;double squadgunpxv; //sprite set the gun offset was looked up for (SquadGunTick), its offset
+	void SquadGunLook(){
+		if(sprite==squadgunspr)return;
+		squadgunspr=sprite;squadgunpxv=0;
+		static const string GSPR[]={"PLAY","ALY3","ALY5","ALY9","AL11","ALY8","ALY6"}; //Doomguy, ZM66/SMG, Hunter, rocket, Slayer, Thunder Buster, Vulcanette (pistol, BFG: centred)
+		static const double GPX[]={4,8,8,7,7,10,9};
+		for(int i=0;i<GSPR.size();i++)if(sprite==GetSpriteIndex(name(GSPR[i])))squadgunpxv=GPX[i];
+	}
+	clearscope double SquadGunPx(){return sqai_gunside?squadgunpxv*scale.x:0;}
+	override double SquadGunRight(){return SquadGunPx();}
+	override vector3 SquadGunPos(){return (angletovector(angle-90,SquadGunRight()),gunheight);}
+	override void SquadGunTick(){SquadGunLook();}
+	//gun offset standing at a spot facing a point
+	clearscope vector2 SquadGunAt(vector2 at,vector3 look){double s=SquadGunPx();if(!s)return (0,0);vector2 d=level.Vec2Diff(at,look.xy);return angletovector(VectorAngle(d.x,d.y)-90,s);}
 	bool SquadWallNear(vector3 at){
 		if(sqai_wallm<=0)return false;
-		vector3 e=pos+(0,0,gunheight),dd=level.Vec3Diff(e,at);
+		vector3 e=pos+SquadGunPos(),dd=level.Vec3Diff(e,at);
 		return dd!=(0,0,0)&&SquadLineFrom(e,e+dd.unit()*sqai_wallm*HDCONST_ONEMETRE,target)==2; //wall or solid prop
 	}
 	bool SquadGunClear(){
 		vector3 at=checksight(target)?target.pos+(0,0,target.height*0.6):lasttargetpos+(0,0,lasttargetheight*0.7);
-		return SquadLineFrom(pos+(0,0,gunheight),at,target)==0;
+		return SquadLineFrom(pos+SquadGunPos(),at,target)==0;
 	}
 	//nearest spot within 3 m of the cover (8 ways, HD's step check) with a clear line from its gun to where it last knew the player's head
 	bool SquadTcPeekFind(){
@@ -389,7 +405,7 @@ mixin class SquadCover{
 				setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)));
 				if(!SquadStepOk(np))break;
 				p=np;
-				if(SquadLineFrom((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+gunheight),eye,target))continue;
+				if(SquadLineFrom((np+SquadGunAt(np,eye),getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+gunheight),eye,target))continue;
 				best=d;squadtcpeekspot=np;got=true;
 				break;
 			}
@@ -672,8 +688,8 @@ mixin class SquadCover{
 		return true;
 	}
 	//hose stops for a teammate in the line (it skips HD's friendly check and the sidestep) and while running to cover or peeking (one burst, then back)
-	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+(0,0,gunheight),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)!=0);} //teammate or wall in the line
-	bool SquadCfLine(){return !SquadLineFrom(pos+(0,0,gunheight),lasttargetpos+(0,0,lasttargetheight*0.67),target);} //not into a wall or a teammate
+	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+SquadGunPos(),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)!=0);} //teammate or wall in the line
+	bool SquadCfLine(){return !SquadLineFrom(pos+SquadGunPos(),lasttargetpos+(0,0,lasttargetheight*0.67),target);} //not into a wall or a teammate
 	bool SquadCoverFire(statelabel missilestate,int flags,double speedmult){
 		if(sqai_cfrange<=0||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
 		if(level.time>=squadcflook){
@@ -787,7 +803,7 @@ mixin class SquadCover{
 		double td=d.length();
 		if(td<4*HDCONST_ONEMETRE||td>far||absangle(pa,VectorAngle(d.x,d.y))<sqai_flankangle)return false;
 		double z=getzat(np.x,np.y,0,GZF_ABSOLUTEPOS);
-		return !SquadLineFrom((np,z+gunheight),aim,target)&&!SquadOthersSee((np,z+height*0.85),target); //co-op: not into another player's view
+		return !SquadLineFrom((np+SquadGunAt(np,aim),z+gunheight),aim,target)&&!SquadOthersSee((np,z+height*0.85),target); //co-op: not into another player's view
 	}
 	//walk 12 ways to where it's blocked, then 8 turns from each end (like SquadTcTurn); shortest route to a flank spot wins
 	bool SquadFlankFind(actor pin){
@@ -1136,5 +1152,21 @@ mixin class SquadMeleeState{
 	melee:
 		#### A 0 A_JumpIf(SquadShoveRoll(),"squadmshove");
 		goto super::melee;
+	}
+}
+//gun side (sqai_gunside): a shot leaving beside the body is turned to the spot the marine aims at (its eye line at the target's distance), so it still converges
+class SquadMuzzle play{
+	static vector2 Turn(actor me,vector3 from){
+		let m=hdmobbase(me);
+		if(!m||!m.SquadGunRight())return (0,0);
+		double d=clamp(m.lasttargetdist,64,8192);
+		vector3 aim=m.pos+(0,0,m.gunheight)+(cos(m.pitch)*cos(m.angle),cos(m.pitch)*sin(m.angle),-sin(m.pitch))*d;
+		vector3 dd=level.Vec3Diff(from,aim);
+		return (Actor.deltaangle(m.angle,VectorAngle(dd.x,dd.y)),-VectorAngle(dd.xy.length(),dd.z)-m.pitch);
+	}
+	static void Aim(actor me,actor shot){
+		if(!shot)return;
+		vector2 t=Turn(me,shot.pos);
+		shot.angle+=t.x;shot.pitch+=t.y;
 	}
 }

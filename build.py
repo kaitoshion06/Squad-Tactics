@@ -1287,11 +1287,21 @@ RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
 SOUND_FADE = [("\t\t\t\tactor stt=lastheard?lastheard:cursector.soundtarget;\n",
                "\t\t\t\tactor stt=lastheard?lastheard:SquadRushHandler.SoundMark(cursector); //Squad Tactics: sound marks fade after quiet (quickreact.zs)\n")]
-RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n\tvirtual bool SquadTeammate(){return false;}\n")]
+RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n\tvirtual bool SquadTeammate(){return false;}\n\tvirtual clearscope vector3 SquadGunPos(){return (0,0,gunheight);}\n\tvirtual clearscope double SquadGunRight(){return 0;}\n\tvirtual void SquadGunTick(){}\n")]
 # no shot into a wall or solid prop right in front of the gun (peeking from cover): HD lets any wall hit pass (TS_GEOMETRYOK)
 WALL_SHOT = [("\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n\t\tif(",
-              "\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n"
+              "\t\t\toffsetside:hdm?hdm.SquadGunRight():0, //Squad Tactics: from the gun's side (marinecover.zs)\n\t\t\tdata:flt\n\t\t);\n"
               "\t\tif(hdm&&flt.hittype!=Trace_HitNone&&(flt.hittype!=Trace_HitActor||SquadAI.Prop(flt.hitactor,target))&&hdm.SquadWallShot(flt.distance))return false; //Squad Tactics: solid props count as walls\n\t\tif(")]
+# Gun side (marinecover.zs SquadGunPos/SquadMuzzle, toggle sqai_gunside): marine shots start beside the body where the firing sprite draws the gun,
+# turned to converge on the aim point (SquadGunTick caches the offset per sprite set)
+GUN_POS = [("\t\tif(hdm)return (0,0,hdm.gunheight);\n", "\t\tif(hdm)return hdm.SquadGunPos(); //Squad Tactics: gun side (marinecover.zs)\n")]
+GUN_BULLET = [("\t\t\t}else{\n\t\t\t\tbbb.angle+=caller.angle;\n\t\t\t\tbbb.pitch+=caller.pitch;\n\t\t\t}\n",
+               "\t\t\t}else{\n\t\t\t\tbbb.angle+=caller.angle;\n\t\t\t\tbbb.pitch+=caller.pitch;\n\t\t\t\tSquadMuzzle.Aim(caller,bbb); //Squad Tactics: from the gun's side, same aim point (marinecover.zs)\n\t\t\t}\n")]
+GUN_OPSHOT = [("\t\tactor mmm=spawn(missiletype,(pos.xy,pos.z+gunheight),ALLOW_REPLACE);\n\t\tmmm.target=self;\n\t\tmmm.angle=angle;\n\t\tmmm.pitch=pitch;\n",
+               "\t\tactor mmm=spawn(missiletype,pos+SquadGunPos(),ALLOW_REPLACE); //Squad Tactics: gun side (marinecover.zs)\n\t\tmmm.target=self;\n\t\tmmm.angle=angle;\n\t\tmmm.pitch=pitch;\n\t\tSquadMuzzle.Aim(self,mmm);\n")]
+GUN_THUNDER = [("\t\tvector3 shootpos=(0,0,zoffset);\n",
+                "\t\tvector3 shootpos=(0,0,zoffset);\n\t\tif(hdmobbase(caller)){vector3 sqg=hdmobbase(caller).SquadGunPos();shootpos.xy=sqg.xy;vector2 sqt=SquadMuzzle.Turn(caller,caller.pos+shootpos);shootangle+=sqt.x;shootpitch+=sqt.y;} //Squad Tactics: gun side (marinecover.zs)\n")]
+GUN_TICK = [("\t\tif(firefatigue>0)firefatigue--;\n", "\t\tif(firefatigue>0)firefatigue--;\n\t\tSquadGunTick(); //Squad Tactics: gun side offset for the sprite in hand (marinecover.zs)\n")]
 # SMG with an underbarrel grenade launcher (smggl.zs, packed as zscript/squad_smggl.zs; pickup art sprites/SGLN*, SGLS* from smgglart.py)
 SMGGL = [("class HDSMGRandom:IdleDummy{", '#include "zscript/squad_smggl.zs"\nclass HDSMGRandom:IdleDummy{'),
          ('let lll=HDSMG(spawn("HDSMG",pos,ALLOW_REPLACE));', 'let lll=HDSMG(spawn(SquadSMGGL.SquadWorldSMG(),pos,ALLOW_REPLACE)); //Squad Tactics: 1 in 4 world SMGs have the GL')]
@@ -1318,8 +1328,8 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
-           "zscript/mob.zs": SCAV_MOB, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT,
-           "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR, "zscript/mob_squadghost.zs": GHOST_LOOK,
+           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + GUN_BULLET,
+           "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN if z == "shotgun" else VULC_MARINE if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
@@ -1845,6 +1855,7 @@ AI_MENU = [
         ("sqai_peek0", 1.0, 0, 10, 0.5, "Peeks out after, shortest (s)"),
         ("sqai_peek1", 3.0, 0, 10, 0.5, "Peeks out after, longest (s)"),
         ("sqai_peekrange", 3.0, 0, 10, 0.5, "Steps out up to (m) to peek"),
+        ("sqai_gunside", True, "Shoots from the gun side"),
         ("sqai_wallm", 3.0, 0, 10, 0.5, "No firing into a wall closer than (m)"),
         "Reloading",
         ("sqai_reloadcover", 10.0, 0, 40, 1, "Runs to cover to reload, within (m)"),
@@ -2293,6 +2304,7 @@ _TIPS = {
     "sqai_coverforget0 sqai_coverforget1": "How long it stays in cover after losing sight of you, before it comes looking." + _RANGE,
     "sqai_peek0 sqai_peek1": "How long it waits in cover before peeking out to look for you." + _RANGE,
     "sqai_peekrange": "How far it steps out of cover to peek.",
+    "sqai_gunside": "Its shots and line of fire start at the gun as drawn on it, about 25 cm to its right, instead of its middle. Peeking round a corner on its right it only has to lean the gun out. Off = shots from its middle as in HD.",
     "sqai_wallm": "It holds fire while a wall this close blocks its shot, so it doesn't waste ammo into corners. 0 = off.",
     "sqai_reloadcover": "If it starts a reload where you can see it, it first runs to a hidden spot within this distance. 0 = off.",
     "sqai_tacreload": "In a quiet moment it swaps a part-used mag for its fullest spare and keeps the old one.",

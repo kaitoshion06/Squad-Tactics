@@ -445,7 +445,7 @@ mixin class SquadQuickReact{
 	}
 	bool SquadSidestep(statelabel missilestate,int flags,double speedmult){
 		vector3 aim=target?target.pos+(0,0,target.height*0.6):pos;
-		int lf=(!missilestate||!target||target.health<1||!checksight(target))?0:SquadLineFrom(pos+(0,0,gunheight),aim,target,0.5*HDCONST_ONEMETRE);
+		int lf=(!missilestate||!target||target.health<1||!checksight(target))?0:SquadLineFrom(pos+SquadGunPos(),aim,target,0.5*HDCONST_ONEMETRE);
 		bool wall=lf==2&&level.time>=squadwallno&&SquadWallNear(aim); //eyes see it, gun hits a close wall: HD refuses the shot and it would aim forever
 		if(!(lf==1&&sqai_sidestep)&&!wall){squadsidetil=0;return false;}
 		if(level.time>=squadsidetil||level.Vec2Diff(pos.xy,squadsidespot).length()<=radius){
@@ -463,7 +463,7 @@ mixin class SquadQuickReact{
 				if(abs(fz-pos.z)>maxstepheight)continue;
 				vector2 c2=pos.xy+rt*sd*(d+radius);
 				if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c2,pos.z+maxstepheight+2))!=0)continue; //wall or ally on the way
-				if(SquadLineFrom((c,fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE)!=0)continue;
+				if(SquadLineFrom((c+SquadGunAt(c,aim),fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE)!=0)continue;
 				squadsidespot=c;found=true;
 				break;
 			}
