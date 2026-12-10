@@ -756,6 +756,18 @@ class SquadRushHandler:EventHandler{
 		return null;
 	}
 	int lastflesh[MAXPLAYERS];
+	//teammates killed close together: every marine within sqai_panicr m that sees the latest body rolls to flee (SquadPanic)
+	int panicn[2],panicat[2]; //per side (bfriendly): kills in the chain, last kill (level.time)
+	override void WorldThingDied(WorldEvent e){
+		let d=HDMobBase(e.Thing);
+		if(!d||!d.SquadTough())return; //shortcut: a raised zombie marine's death counts too, add a check if that ever matters
+		int s=d.bfriendly;
+		if(level.time-panicat[s]>sqai_panicwin*TICRATE)panicn[s]=0;
+		panicn[s]++;panicat[s]=level.time;
+		if(panicn[s]<2)return;
+		double ch=min(10,sqai_panic+(panicn[s]-2)*sqai_panicstep),r=sqai_panicr*HDCONST_ONEMETRE;
+		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(m&&m!=d&&m.health>0&&m.bfriendly==d.bfriendly&&m.distance3d(d)<=r&&m.checksight(d))m.SquadPanic(e.Inflictor,ch);}
+	}
 	override void WorldThingRevived(WorldEvent e){let am=HDMobBase(e.Thing);if(am&&am.SquadTough()&&aimees.find(am)>=aimees.size())aimees.push(am);} //raised marines: back on the list
 	override void WorldTick(){
 		if(!(level.time%4))SoundFade();
@@ -949,4 +961,4 @@ class OptionMenuItemSquadOption:OptionMenuItemOption{
 		return indent;
 	}
 }
-extend class HDMobBase{virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}} //marines only (SquadQuickReact)
+extend class HDMobBase{virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}} //marines only (SquadQuickReact)

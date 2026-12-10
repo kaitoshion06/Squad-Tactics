@@ -12,6 +12,7 @@ mixin class SquadCover{
 	//No flee, within 15 m: 3 in 10 stim at once. Hit while healing = rolls again. 2 own stims (no item, HD's sounds + spent stim); a stim ends stun and pain flinches for 2 min.
 	//Bleeding (or a closed wound under half health), player out of sight: Second Flesh (no stim after) once it has not heard the player closer than
 	//its last known spot for 5 s and not seen the player for 5 s (not during an ambush hold unless bleeding); heard closer within 12 m while sealing = stops, 5 in 10 ambush; closer than 18 m it first backs off out of sight to 18 m (nowhere to go = heals there).
+	bool squadpanicrun; //this run is a panic (teammates killed in view): no heal or stim at the end, straight back to fighting
 	int squadwndstate; //0 none, 1 fleeing, 2 Second Flesh, 3 stim, 4 stim injected, 5 Second Flesh in a quiet moment, 6 building distance
 	int squadwndsaw; //last tic it saw the player
 	int squadwndheard; //last tic it saw the player or heard them closer than its last known spot
@@ -527,7 +528,8 @@ mixin class SquadCover{
 		if(seen||jumped)squadtcknew=level.time; //cover: saw or heard the player
 		squadwndknown=lasttargetpos;
 		bool hit=health<squadwndhp;squadwndhp=health;
-		if(!sqai_wounded){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
+		if(!squadwndstate)squadpanicrun=false;
+		if(!sqai_wounded&&!squadpanicrun){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
 		if(hit&&(squadwndstate==2||squadwndstate==5)){squadwndstate=0;squadwndquiet=false;} //hurt mid-heal: decides again
 		if(
 			!squadwndstate&&!seen
@@ -574,7 +576,7 @@ mixin class SquadCover{
 				squadwndstate=6;if(squadwndfar<=0)squadwndfar=target?distance2d(target)+frandom(sqai_wndaway0,sqai_wndaway1)*HDCONST_ONEMETRE:0;squadhascover=false; //first goal kept: chasing it doesn't push it farther
 				return true;
 			}
-			if(level.time>=squadwndtil){SquadWndStim();return true;} //couldn't break sight in 2.5-3.5 s
+			if(level.time>=squadwndtil){if(squadpanicrun){squadwndstate=0;return false;}SquadWndStim();return true;} //panic: fights; couldn't break sight in 2.5-3.5 s
 			if(level.time>=squadcovert){ //re-picked every second in case the player moves
 				squadcovert=level.time+TICRATE;
 				if(SquadFindCover(th)){ //can make it within 3 s: keep fleeing till there + the 1 s out of sight
@@ -617,7 +619,7 @@ mixin class SquadCover{
 			if(level.time<squadwndtil)return true;
 			if(seen){squadwndstate=0;return false;} //player in sight: finish the current dose, then fight (quiet rule resumes later)
 			if(!SquadSealOne()){
-				if(squadwndstate==5||squadwndquiet){squadwndstate=0;squadwndquiet=false;return false;}
+				if(squadwndstate==5||squadwndquiet||squadpanicrun){squadwndstate=0;squadwndquiet=false;return false;}
 				SquadWndStim();return true;
 			}
 			squadwndtil=level.time+50;
@@ -640,6 +642,15 @@ mixin class SquadCover{
 	actor squadcfby; int squadcfbyat; //needy side: who covers it; the claim lapses then (level.time)
 	HDMobBase squadcffor; int squadcfend,squadcflook,squadcfshot; //covering side
 	override bool SquadTeammate(){return health>0&&!SquadZed();}
+	//saw 2+ teammates killed within sqai_panicwin s of each other: flee from the killer (else its target) like a wounded marine, to cover within 3 s run, else away
+	override void SquadPanic(actor src,double chance){
+		if(health<1||SquadZed()||squadselfish||bNOFEAR||squadwndstate||!SquadAI.Roll(chance))return;
+		actor th=src&&src!=self&&src.health>0&&SquadFoe(src)?src:target&&target.health>0&&SquadFoe(target)?target:null;
+		if(!th)return;
+		if(SquadFindCover(th)&&SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length())>TICRATE*3)squadhascover=false; //too far: runs straight away
+		squadwndfrom=th;squadpanicrun=true;squadwndstate=1;squadwndquiet=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;squadtc=0;
+		squadholdtil=-1;squadrushtil=0;squadboomat=0; //drop other plans
+	}
 	//at least sqai_wndbraven live marines on its side within sqai_wndbraver m
 	bool SquadBrave(){
 		if(sqai_wndbraver<=0)return false;
