@@ -7,9 +7,10 @@ class SquadAdapt:Thinker{
 	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_N}
 	array<double> meter; //0-1 per kind: how hard the marines answer it
 	//this level: enemy damage by shotgun, SMG or pistol rounds (00, wad, 9 mm, .355), past 40 m by anything else, by fragments, by your DERPs/HERPs;
-	//seconds with the blur sphere up, in battle armour; 7.76 rounds fired
+	//seconds with the blur sphere up and an enemy within 20 m after you (BLURNEAR), in battle armour; 7.76 rounds fired
 	array<double> lv;
-	double lvdmg,lvshots,lvkills,lvhurt,lvsecs;
+	const BLURNEAR=20; //m: an enemy this close with you as its target
+	double lvdmg,lvshots,lvkills,lvhurt,lvsecs,lvtotal;
 	int lvbuckat; //one count per shotgun blast, not per pellet
 	name lvmap; //map the counts belong to
 	array<string> report; //on screen for the map's first 5 s
@@ -17,6 +18,7 @@ class SquadAdapt:Thinker{
 	static SquadAdapt Get(){
 		let a=SquadAdapt(ThinkerIterator.Create("SquadAdapt",STAT_STATIC).Next());
 		if(!a){a=new("SquadAdapt");a.ChangeStatNum(STAT_STATIC);a.meter.resize(SA_N);a.lv.resize(SA_N);}
+		else if(a.meter.size()!=SA_N){a.meter.clear();a.meter.resize(SA_N);a.lv.clear();a.lv.resize(SA_N);} //save from a version with other kinds: start over
 		return a;
 	}
 	//how hard marines answer kind k: 0-1 (meter x menu strength). Map things spawn before WorldLoaded, so this starts the new map itself.
@@ -45,7 +47,7 @@ class SquadAdapt:Thinker{
 	}
 	void Reset(){
 		for(int i=0;i<SA_N;i++)lv[i]=0;
-		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;
+		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;lvtotal=0;
 	}
 	//one map moves it up 1/8 at most, down sqai_adaptdecay times that
 	void Move(int k,double score,double rate){meter[k]+=clamp(clamp(score,0,1)-meter[k],-rate*sqai_adaptdecay,rate);}
@@ -71,7 +73,7 @@ class SquadAdapt:Thinker{
 		"Who is this guy?","We need more men!|He's untouchable!","He's a demon..."
 	};
 	//full answer at: 6 in 10 of your damage by shotgun/SMG/pistol rounds, 5 in 10 from afar, 4 in 10 by explosives or robots; 6 in 10 of your
-	//rounds 7.76; blur up half the level, battle armour 7 in 10 of it; clean = under 15 damage taken from marines per marine killed
+	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it; clean = under 15 damage taken from marines per marine killed
 	void Learn(){
 		double rate=1./max(3,sqai_adaptmaps);
 		if(lvdmg>=200){
@@ -81,7 +83,7 @@ class SquadAdapt:Thinker{
 			Move(SA_ROBOT,lv[SA_ROBOT]/lvdmg/0.4,rate);
 		}
 		if(lvshots>=20)Move(SA_776,lv[SA_776]/lvshots/0.6,rate);
-		if(lvsecs>=60){Move(SA_BLUR,lv[SA_BLUR]/lvsecs/0.5,rate);Move(SA_BATTLE,lv[SA_BATTLE]/lvsecs/0.7,rate);}
+		if(lvsecs>=60){Move(SA_BLUR,lv[SA_BLUR]/BlurFull(lvtotal),rate);Move(SA_BATTLE,lv[SA_BATTLE]/lvsecs/0.7,rate);}
 		if(lvkills>=3)Move(SA_CLEAN,1-lvhurt/(lvkills*15),rate);
 		report.clear();
 		if(!sqai_adaptreport||!sqai_adapton||sqai_adapt<=0)return;
@@ -97,6 +99,8 @@ class SquadAdapt:Thinker{
 	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover),X(SA_LONG,sqai_adlongcover));} //cover search range
 	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it toward sqai_adbattle, never lowers it, 0 (off) stays off
 	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
+	//blurred seconds near a hunting enemy for a full score: 120 s up to 100 monsters on the map, sliding to 200 s at 300 and up
+	static double BlurFull(double m){return 120+80*clamp((m-100)/200.,0,1);}
 	//spawn mix multiplier by report tier: the menu's "a little", medium or "a lot" value
 	static double Mix(int k,double little,double mid,double lot){double e=S(k);return e<=0?1:e<0.4?little:e<0.7?mid:lot;}
 	//marine kind by weight: close range = more ZM66/Vulcanette, your robots or battle armour = more rocket/Thunder (+shotgun for armour)
@@ -132,9 +136,19 @@ class SquadAdaptHandler:EventHandler{
 		let pm=players[consoleplayer].mo;
 		if(!pm||pm.health<1)return;
 		a.lvsecs++;
+		a.lvtotal=max(a.lvtotal,level.total_monsters);
 		let bs=HDBlurSphere(pm.FindInventory("HDBlurSphere"));
-		if(bs&&bs.intensity>0)a.lv[SquadAdapt.SA_BLUR]++;
+		if(bs&&bs.intensity>0&&Hunted(pm))a.lv[SquadAdapt.SA_BLUR]++;
 		if(pm.FindInventory("BattleArmourWorn"))a.lv[SquadAdapt.SA_BATTLE]++;
+	}
+	//a living enemy within BLURNEAR m has you as its target (walls in between don't matter)
+	static bool Hunted(actor pm){
+		let it=BlockThingsIterator.Create(pm,SquadAdapt.BLURNEAR*HDCONST_ONEMETRE);
+		while(it.next()){
+			let m=it.thing;
+			if(m&&m.bIsMonster&&!m.bFriendly&&m.health>0&&m.target==pm&&m.Distance3D(pm)<=SquadAdapt.BLURNEAR*HDCONST_ONEMETRE)return true;
+		}
+		return false;
 	}
 	//report on screen for the map's first 5 s, upper left, shrunk to fit the widest line
 	override void RenderOverlay(RenderEvent e){
