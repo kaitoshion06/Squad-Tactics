@@ -3,6 +3,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	int squadgapcd; //gap jump allowed again at this level.time
 	int squadgapseen; //squadgapcd the leash last saw (a new value = it jumped)
 	SquadGapLand squadgapfly; //mid gap jump
+	int squadgapsaw; //last chase tic it saw its target (no going down a ledge after it until 10 s unseen)
 	//gap jump: at a ledge with a same-height floor across, jump it (widest gap: Vulcanette/Rocket/BFG 3.5 m, SMG/Chainsaw 6 m, rest 5 m), 5-8 s cooldown
 	//true = mid-jump or just jumped: the caller skips the rest of its chase
 	bool SquadGapJump(bool hold=false){
@@ -250,6 +251,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	bool SquadLadBusy(){return squadladph&&squadladph!=4&&!(squadladph==5&&level.time<squadladscan);} //on a ladder trip; owner waiting on top / fighting before fetching it = normal AI
 	bool SquadLadderStep(bool hold=false){
 		if(health<1)return false;
+		if(target&&CheckSight(target))squadgapsaw=level.time;
 		if(!squadladph){
 			if(hold||level.time<squadladscan||pos.z>floorz+1)return false;
 			squadladscan=level.time+2*TICRATE;
@@ -301,7 +303,8 @@ mixin class SquadGap{ //every marine class mixes this in
 	//chase: its target 1 step to 16 m lower within 40 m and out of sight = ladder down after it
 	bool SquadLadderDown(){
 		let t=target;
-		if(!t||t.health<1||level.time<squadladnodown||IsFriend(t))return false;
+		if(!t||t.health<1||level.time<squadladnodown||IsFriend(t)||health<SpawnHealth()*3/4)return false; //under 3/4 health: holds its ledge
+		if(level.time-squadgapsaw<10*TICRATE)return false; //saw it in the last 10 s: holds its height advantage
 		double dn=floorz-t.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE||CheckSight(t))return false;
 		squadladchase=SquadLadderPlan((t.pos.xy,t.floorz));
