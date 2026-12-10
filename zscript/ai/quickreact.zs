@@ -642,6 +642,7 @@ mixin class SquadQuickChase{
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		let sgm=ShotgunMarine(self);if(sgm)sgm.SquadLimp(); //operators limp in their own chase
 		if(missilestate&&!squadselfish&&SquadFragKami())return; //grenade kamikaze: winding up; the run is SquadDerpRunAt
+		if(squadnadeat&&SquadCampNade())return; //camping/blur frag wind-up under way: it finishes the throw (only getting hurt stops it, SquadNadeHurt)
 		if(SquadNadeShoot(missilestate))return; //you hold a grenade in its sight: shoot at once (before the pin rush/flee it heard)
 		if(missilestate&&SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP
 		if(missilestate&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m

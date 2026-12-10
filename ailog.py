@@ -47,6 +47,8 @@ FIELDS = [
     ("squadnadeknew", "stamp", "knows you are camping (saw or heard you there)"),
     ("squadblurthrew", "stamp", "frag at its guess of blurred you"),
     ("squadnadeat", "stamp", "winding up a grenade"),
+    ("squadfragthrew", "stamp", "threw a frag"),
+    ("squadnadecut", "stamp", "frag wind-up dropped (chase stopped)"),
     ("squadherpkind", "state", "vs HERP", {0: "done", 1: "frag", 2: "GL/rocket", 3: "detonator"}),
     ("squadherpfleeat", "stamp", "runs from a HERP"),
     ("squadherpgaveup", "flag", "gave up on the HERP"),

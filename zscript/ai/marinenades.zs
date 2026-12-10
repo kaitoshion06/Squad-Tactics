@@ -55,7 +55,7 @@ mixin class SquadNades{
 		bool seen=checksight(target);
 		if(!squadnadeknew&&(seen||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m))squadnadeknew=level.time;
 		if(squadnadeat){
-			if(level.time>squadnadeat+10){squadnadeat=0;SquadShowFrag(false);return false;} //another plan took over: frag back in the pocket (hurt = SquadNadeHurt drops it)
+			if(level.time>squadnadeat+10){squadnadeat=0;squadnadecut=level.time;SquadShowFrag(false);return false;} //chase stopped running (pain, death, a state change): frag back in the pocket (hurt = SquadNadeHurt drops it)
 			if(level.time<squadnadeat){
 				frame=4;
 				angle+=clamp(deltaangle(angle,VectorAngle(squadnadespot.x-pos.x,squadnadespot.y-pos.y)),-20,20);
@@ -101,6 +101,7 @@ mixin class SquadNades{
 		return true;
 	}
 	int squadblurthrew; //level.time of its last blur frag wind-up (AI log)
+	int squadfragthrew,squadnadecut; //level.time a frag left its hand / a wind-up was dropped (AI log)
 	//the lob to spot doesn't hit a wall, floor, ceiling or solid prop on the way (8 straight pieces of the arc, other actors ignored)
 	bool SquadArcClear(vector3 spot){
 		vector3 lv=SquadLob(spot);
@@ -145,6 +146,7 @@ mixin class SquadNades{
 		gg.target=self;
 		gg.angle=angle;
 		gg.vel=lv;
+		squadfragthrew=level.time;
 		//cooked: goes off about 1.5 s after landing instead of rolling for up to 4 s (HD fuze 140 tics)
 		let fg=HDFragGrenade(gg);
 		if(fg)fg.fuze=clamp(140-(burst?3:52)-int(level.Vec2Diff(pos.xy,spot.xy).length()/max(lv.xy.length(),1.)),0,140);
