@@ -29,7 +29,7 @@ mixin class SquadNades{
 			||SquadHas("HDFragGrenadeAmmo")<1||!checksight(target)
 		)return false;
 		squadkamiroll=level.time+int(sqai_kamiroll*TICRATE);
-		if(!SquadAI.Roll(sqai_kamichance))return false;
+		if(!SquadAI.Roll(sqai_kamichance*(bfriendly?1:SquadAdapt.BoomUse())))return false;
 		squadkami=new("SquadKamiFrag");
 		squadkami.mob=self;squadkami.arm=21;
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
@@ -38,7 +38,7 @@ mixin class SquadNades{
 		return true;
 	}
 	//camping grenades: 2 in 5 ZM66/SMG/shotgun/Vulcanette marines spawn with 1-2 frags (unthrown ones drop on death)
-	void SquadStockFrags(){if(SquadAI.Roll(sqai_campfragchance))SquadPocket("HDFragGrenadeAmmo",SquadAI.Rnd(sqai_campfrags0,sqai_campfrags1),true);}
+	void SquadStockFrags(){if(SquadAI.Roll(sqai_campfragchance))SquadPocket("HDFragGrenadeAmmo",SquadAI.Rnd(sqai_campfrags0,sqai_campfrags1)+(bfriendly?0:SquadAdapt.BoomFrags()),true);} //Adaptive Tactics: explosives = extra frags
 	vector3 squadcampspot; //where the player settled
 	int squadcampsince; //level.time they settled there, 0 = not tracked yet
 	int squadnadeat; //throw due (level.time), 0 = not winding up
@@ -70,7 +70,7 @@ mixin class SquadNades{
 		squadnaderoll=level.time+int(sqai_camproll*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(sqai_campchance)||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false; //frag kills within 6-8 m
+		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(sqai_campchance*(bfriendly?1:SquadAdapt.BoomUse()))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false; //frag kills within 6-8 m
 		squadnadespot=spot;
 		squadnadeat=level.time+30;
 		SquadShowFrag(true,40);

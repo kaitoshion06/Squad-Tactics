@@ -72,6 +72,20 @@ extend class HDOperator{
 	}
 	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 	//GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
+	//Adaptive Tactics, explosives: a hostile rocket marine's launcher shot goes in grenade mode (HD's shootgl: lobbed at the ground by you,
+	//no rocket motor) sqai_adboomrl* in 10; a burst that goes on rolls again from rocket mode
+	bool squadrllob;
+	void SquadRLGren(){
+		squadrllob=false;
+		if(bfriendly||wep!=HDMW_ROCKET||!(self is "RocketMarine")||!SquadAI.Roll(SquadAdapt.BoomRL()))return;
+		squadrllob=true;
+		setstatelabel("shootgl");
+	}
+	void SquadRLGrenEnd(){
+		if(!squadrllob)return;
+		squadrllob=false;
+		if(!A_CheckKeepShooting("shootrl"))setstatelabel("see");
+	}
 	void SquadNoBoom(){
 		if(!SquadBlastTeam(lasttargetpos,sqai_teamgl*HDCONST_ONEMETRE))return;
 		if(gunloaded>0&&wep==HDMW_ZM66)setstatelabel("shootzm66");

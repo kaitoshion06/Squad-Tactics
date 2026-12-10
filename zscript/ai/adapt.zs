@@ -6,7 +6,7 @@ extend class HDMobBase{virtual bool SquadDerpShoot(actor d){return false;}}
 class SquadAdapt:Thinker{
 	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_N}
 	array<double> meter; //0-1 per kind: how hard the marines answer it
-	//this level: enemy damage by shotgun, SMG or pistol rounds (00, wad, 9 mm, .355), past 40 m by anything else, by fragments, by your DERPs/HERPs;
+	//this level: enemy damage by shotgun, SMG or pistol rounds (00, wad, 9 mm, .355), past 40 m by anything else, by fragments or the Thunder Buster's detonator mode, by your DERPs/HERPs;
 	//seconds with the blur sphere up and an enemy within 20 m after you (BLURNEAR), in battle armour; 7.76 rounds fired
 	array<double> lv;
 	const BLURNEAR=20; //m: an enemy this close with you as its target
@@ -54,7 +54,7 @@ class SquadAdapt:Thinker{
 	static const string SAY[]={
 		"More rifle and Vulcanette marines, and they look for cover farther away",
 		"They dodge your aim more, stay in cover longer and flank more",
-		"They throw your grenades back from farther away and more of them are fearless",
+		"They throw your grenades back from farther away, carry and throw more frags, more are fearless and rocket marines lob grenades",
 		"More rocket and Thunder marines, explosives and bullets for your robots instead of kicks, and they spot HERPs sooner",
 		"They pass your position to each other from farther away",
 		"More rocket, Thunder and shotgun marines",
@@ -101,8 +101,14 @@ class SquadAdapt:Thinker{
 	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
 	//blurred seconds near a hunting enemy for a full score: 120 s up to 100 monsters on the map, sliding to 200 s at 300 and up
 	static double BlurFull(double m){return 120+80*clamp((m-100)/200.,0,1);}
-	//spawn mix multiplier by report tier: the menu's "a little", medium or "a lot" value
-	static double Mix(int k,double little,double mid,double lot){double e=S(k);return e<=0?1:e<0.4?little:e<0.7?mid:lot;}
+	//value by report tier: the menu's "a little", medium or "a lot" value, 'none' while it isn't answered
+	static double Tier(int k,double little,double mid,double lot,double none){double e=S(k);return e<=0?none:e<0.4?little:e<0.7?mid:lot;}
+	//spawn mix multiplier by report tier
+	static double Mix(int k,double little,double mid,double lot){return Tier(k,little,mid,lot,1);}
+	//explosives: rocket marine launcher shots in grenade mode (in 10), extra frags carried, frag throw chances (x)
+	static double BoomRL(){return Tier(SA_BOOM,sqai_adboomrl1,sqai_adboomrl2,sqai_adboomrl,0);}
+	static int BoomFrags(){return int(Tier(SA_BOOM,sqai_adboomfrags1,sqai_adboomfrags2,sqai_adboomfrags,0));}
+	static double BoomUse(){return Tier(SA_BOOM,sqai_adboomuse1,sqai_adboomuse2,sqai_adboomuse,1);}
 	//marine kind by weight: close range = more ZM66/Vulcanette, your robots or battle armour = more rocket/Thunder (+shotgun for armour)
 	static name Pick(double zm,double smg,double sg,double vu,double rk,double th){
 		double c=Mix(SA_CLOSE,sqai_adclosemix1,sqai_adclosemix2,sqai_adclosemix),h=max(Mix(SA_ROBOT,sqai_adrobotmix1,sqai_adrobotmix2,sqai_adrobotmix),Mix(SA_BATTLE,sqai_adarmourheavy1,sqai_adarmourheavy2,sqai_adarmourheavy));
@@ -182,6 +188,7 @@ class SquadAdaptHandler:EventHandler{
 		a.lvdmg+=d;
 		if(bot){a.lv[SquadAdapt.SA_ROBOT]+=d;return;}
 		if(inf is "HDB_frag"&&!(inf is "HDB_fragBronto"))a.lv[SquadAdapt.SA_BOOM]+=d;
+		else if(inf is "BeamSpot"||inf is "LingeringThunder"||(!inf&&(e.DamageType=='electrical'||e.DamageType=='Balefire')))a.lv[SquadAdapt.SA_BOOM]+=d; //Thunder Buster detonator mode: beam hit (no inflictor), spot blast, lingering zaps; scattershot (BeamSpotFlash) doesn't count
 		if(inf is "HDB_00"||inf is "HDB_wad"||inf is "HDB_9"||inf is "HDB_355")a.lv[SquadAdapt.SA_CLOSE]+=d; //shotguns, SMG, pistol, revolver: distance alone would flag every Doom map
 		else if(src.Distance3D(t)>=40*HDCONST_ONEMETRE)a.lv[SquadAdapt.SA_LONG]+=d;
 	}

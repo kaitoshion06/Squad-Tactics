@@ -995,6 +995,13 @@ OPERATOR += [
     ("\tshootrl:\n", "\tshootrl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
     ("\tshootgl:\n", "\tshootgl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
 ]
+# Adaptive Tactics, explosives: rocket marine launcher shots in grenade mode now and then (operator.zs SquadRLGren)
+OPERATOR += [
+    ("\t\t#### E 1{\n\t\t\tclass<actor> mn=\"RocketGrenade\";\n\t\t\tA_LeadTarget(frandom(0.1,0.8)",
+     "\t\t#### E 0 SquadRLGren(); //Squad Tactics\n\t\t#### E 1{\n\t\t\tclass<actor> mn=\"RocketGrenade\";\n\t\t\tA_LeadTarget(frandom(0.1,0.8)"),
+    ("\t\t#### E 0 A_CheckKeepShooting(\"shootgl\");\n",
+     "\t\t#### E 0 SquadRLGrenEnd(); //Squad Tactics\n\t\t#### E 0 A_CheckKeepShooting(\"shootgl\");\n"),
+]
 # Rocket launcher marine = its own hostile class RocketMarine (Rocketeer subclass, HD's Rocketeers stay vanilla):
 # rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's own brown Rocketeer suit
 OPERATOR += [
@@ -2207,6 +2214,15 @@ AI_MENU = [
         ("sqai_adboomreach", 1.5, 1, 3, 0.1, "Throws your grenades back from, times as far"),
         ("sqai_adboomreact", 0.7, 0.1, 1, 0.05, "Throw-back reaction time, times"),
         ("sqai_adboomfear", 3.0, 0, 10, 0.5, "Fearless chance, plus (in 10)"),
+        ("sqai_adboomrl1", 2.0, 0, 10, 0.5, "Grenade-mode rocket shots, a little (in 10)"),
+        ("sqai_adboomrl2", 3.0, 0, 10, 0.5, "Grenade-mode rocket shots, medium (in 10)"),
+        ("sqai_adboomrl", 4.0, 0, 10, 0.5, "Grenade-mode rocket shots, a lot (in 10)"),
+        ("sqai_adboomfrags1", 0, 0, 5, 1, "Extra frags carried, a little"),
+        ("sqai_adboomfrags2", 1, 0, 5, 1, "Extra frags carried, medium"),
+        ("sqai_adboomfrags", 2, 0, 5, 1, "Extra frags carried, a lot"),
+        ("sqai_adboomuse1", 1.1, 1, 3, 0.05, "Frag throw chances, a little (x)"),
+        ("sqai_adboomuse2", 1.2, 1, 3, 0.05, "Frag throw chances, medium (x)"),
+        ("sqai_adboomuse", 1.3, 1, 3, 0.05, "Frag throw chances, a lot (x)"),
         "You use DERPs and HERPs",
         ("sqai_adrobotmix1", 1.1, 1, 5, 0.05, "Rocket + Thunder marines, a little (x)"),
         ("sqai_adrobotmix2", 1.2, 1, 5, 0.05, "Rocket + Thunder marines, medium (x)"),
@@ -2542,6 +2558,9 @@ _TIPS = {
     "sqai_adboomreach": "How much farther away marines go for your grenades to throw them back.",
     "sqai_adboomreact": "Throw-back reaction time, multiplied. Under 1 = faster.",
     "sqai_adboomfear": "Added to every marine type's fearless chance.",
+    "sqai_adboomrl1 sqai_adboomrl2 sqai_adboomrl": "Chance each rocket marine launcher shot goes in grenade mode: lobbed at the ground by you, bursting into fragments, no rocket hit.",
+    "sqai_adboomfrags1 sqai_adboomfrags2 sqai_adboomfrags": "Extra frags each marine that carries frags spawns with.",
+    "sqai_adboomuse1 sqai_adboomuse2 sqai_adboomuse": "Multiplies the chances to throw a frag at your camping spot and to go kamikaze with one.",
     "sqai_adderpboom": "Chance a marine uses explosives on your DERP when it has them.",
     "sqai_adderpgun": "Chance a marine shoots your DERP instead of kicking it.",
     "sqai_adherpsee": "How much farther away marines spot your HERP.",
