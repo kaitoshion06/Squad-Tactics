@@ -6,6 +6,30 @@
 extend class ZombieShotgunner{
 	int squadsg; //shotgun marine gun, 0 HD's, 1 pump, 2 semi, 3 auto, 4 Slayer
 	int squadsgburst; //auto shots left in this burst
+	//shot while firing (SquadCover.SquadWildPain): ZM66 auto, Hunter semi/auto on, pump one shot, Slayer barrel by barrel
+	override int SquadWildShot(bool check){
+		bool pump=squadsg==1||!squadsg&&!semi;
+		if(jammed||gunloaded<1||wep==0&&pump&&gunspent>0)return 0;
+		if(check)return 1;
+		if(wep==0&&gunspent>0){gunloaded--;gunspent=0;SquadWildShell();if(gunloaded<1)return 0;} //semi/auto: the shot just fired cycles first (HD does it a frame later)
+		if(wep==-1){
+			gunloaded--;gunspent++;
+			A_StartSound("weapons/rifle",CHAN_WEAPON);
+			HDBulletActor.FireBullet(self,"HDB_426");
+			return 2;
+		}
+		if(wep==1){
+			gunloaded--;gunspent++;
+			A_StartSound("weapons/slayersingle",CHAN_WEAPON);
+			Slayer.Fire(self,1,(choke>>3));
+			return gunloaded>0?random(3,5):-1;
+		}
+		Hunter.Fire(self,choke);
+		if(pump){gunspent=1;return -1;} //pump: chambers after the flinch
+		gunloaded--;gunspent=0;
+		SquadWildShell();
+		return squadsg==3?3:random(4,7);
+	}
 	int lastinginjury,squadsaves; double squadinj; //shotgun marine limp + aim shake like HD's operators (ShotgunMarine only)
 	//Hunter marine after a shot (build.py SHOTGUN_MARINE): what the ZM66 marine does after a burst (HD's A_CheckKeepShooting):
 	//you in view = back to chasing; else 60% fires again at your last spot; Slayer and HD's shotgunners keep HD's flow

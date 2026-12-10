@@ -1018,4 +1018,9 @@ class OptionMenuItemSquadOption:OptionMenuItemOption{
 		return indent;
 	}
 }
+extend class HDMobBase{
+	virtual bool SquadWildPain(){return false;} //pain hook (build.py WILD_*): shot while firing = sprays (SquadCover)
+	virtual int SquadWildShot(bool check){return 0;} //one wild shot: tics to the next, -1 fired but no more, 0 can't (check: only whether it can)
+	void SquadWildShell(){A_SpawnItemEx("HDSpentShell",cos(pitch)*8,0,height-7-sin(pitch)*8,vel.x+cos(pitch)*cos(angle-random(86,90))*6,vel.y+cos(pitch)*sin(angle-random(86,90))*6,vel.z+sin(pitch)*random(5,7),0,SXF_ABSOLUTEMOMENTUM|SXF_NOCHECKPOSITION|SXF_TRANSFERPITCH);}
+}
 extend class HDMobBase{virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}} //marines only (SquadQuickReact)

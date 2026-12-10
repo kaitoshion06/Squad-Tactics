@@ -8,7 +8,7 @@ mixin class SquadDerp{
 	actor squadkickfrom; //who passed it
 	int squadkickat; //catch: level.time to start the wind-up
 	//SquadRushHandler checks every 4 tics for marines within 1.5 m of each DERP: works from any state but these
-	static const statelabel SQUADNOKICK[]={"reload","reloadmag","reloadgl","reloadrl","reloadrlloop","reloadsg","reloadsgloop","reloadsg2","reloadsgend","reloadssg","reloadzm66","reloadthunder","chamber","chambersg","loadamag","pain","falldown","death","raise","ungib","squadkick","squadkickwait","squadshove","squadgrab","squadmshove","squadmshoveshot","squadshoveshot","squadnadekick"};
+	static const statelabel SQUADNOKICK[]={"reload","reloadmag","reloadgl","reloadrl","reloadrlloop","reloadsg","reloadsgloop","reloadsg2","reloadsgend","reloadssg","reloadzm66","reloadthunder","chamber","chambersg","loadamag","pain","falldown","death","raise","ungib","squadkick","squadkickwait","squadshove","squadgrab","squadmshove","squadmshoveshot","squadshoveshot","squadnadekick","squadwild","squadwildf"};
 	override void SquadDerpNear(actor d){
 		if(squadselfish||health<1||d.health<1||SquadAI.DerpDry(d)||d.bfriendly==bfriendly||distance3d(d)>sqai_kickr*HDCONST_ONEMETRE||!checksight(d))return;
 		if(SquadDerpShoot(d))return; //adaptation: bullets or explosives for this one, no kick

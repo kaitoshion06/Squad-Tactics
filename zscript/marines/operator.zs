@@ -1,6 +1,37 @@
 //Squad Tactics: our additions to HD's HDOperator (packed as zscript/squad_operator.zs, included from mob_operator.zs)
 //and the marines built on it. HD's own file only gets one-line hooks (OPERATOR/AMMO_OPERATOR in build.py).
 extend class HDOperator{
+	//shot while firing (SquadCover.SquadWildPain): ZM66, SMG, Hunter or pistol; rockets, Thunder Buster, BFG never spray
+	override int SquadWildShot(bool check){
+		if(squadraised)return 0;
+		int w=abs(wep);
+		bool gun=wep>0&&gunloaded>0&&(w==HDMW_ZM66||w==HDMW_SMG||w==HDMW_HUNTER);
+		bool pis=!gun&&pistolloaded>0&&(wep<0||gunloaded<1);
+		if(!gun&&!pis||jammed&&gun&&w==HDMW_ZM66)return 0;
+		if(check)return 1;
+		if(pis){
+			pistolloaded--;
+			A_StartSound("weapons/pistol",CHAN_WEAPON);
+			HDBulletActor.FireBullet(self,"HDB_9",spread:4.,speedfactor:frandom(0.97,1.03));
+			A_EjectPistolCasing();
+			return random(4,6);
+		}
+		gunloaded--;
+		if(w==HDMW_ZM66){
+			A_StartSound("weapons/rifle",CHAN_WEAPON);
+			HDBulletActor.FireBullet(self,"HDB_426");
+			return 2;
+		}
+		if(w==HDMW_SMG){
+			A_StartSound("weapons/smg",CHAN_WEAPON,volume:0.7);
+			HDBulletActor.FireBullet(self,"HDB_9",speedfactor:1.1);
+			A_EjectSMGCasing();
+			return 3;
+		}
+		Hunter.Fire(self);
+		SquadWildShell();
+		return random(4,6);
+	}
 	virtual bool SquadRocketPick(double d){return false;} //rocket launcher pick in CanDoMissile (build.py), SquadRocketRules classes
 	bool SquadRL(){return !squadraised&&abs(wep)==HDMW_ROCKET&&(self is "RocketMarine"||squadally);} //rocket marine range rules: our rocket marine + allied rocket launcher operators
 	SpriteID squadspr[9]; //0 PLAY, Allied Marines 1 fists, 2 pistol, 3 ZM66/SMG, 4 Hunter, 5 rocket, 6 Slayer, 7 Thunder Buster, 8 BFG

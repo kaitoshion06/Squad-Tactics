@@ -1277,6 +1277,11 @@ TOUGH_OPERATOR = [
      '\t\t#### G 3 A_HDMPain();\n\t\t#### G 0 A_JumpIf(SquadTough(),"squadpainfire");\n\t\t#### G 0 A_Jump(100,"see");\n'),
     ("\tdeath.bleedout:\n", "\tsquadpainfire:\n\t\t#### G 0 A_CPosRefire();\n\t\t#### E 0 A_Jump(256,\"missile\");\n\tdeath.bleedout:\n"),
 ]
+# Shot while firing (marinecover.zs SquadWildPain/SquadWildTic): the pain state's first frame may jump to the wild spray
+WILD_HOOK = '\t\t#### G 0 A_JumpIf(SquadWildPain(),"squadwild"); //Squad Tactics: shot while firing (marinecover.zs)\n'
+WILD_OPERATOR = [("\tpain:\n\t\t#### G 3;\n", "\tpain:\n" + WILD_HOOK + "\t\t#### G 3;\n")]
+WILD_SHOTGUN = [("\tpain:\n\t\t#### G 3 A_Jump(12,1);\n", "\tpain:\n" + WILD_HOOK + "\t\t#### G 3 A_Jump(12,1);\n")]
+WILD_VULC = [("\tpain:\n\t\tCPOS G 3;\n", "\tpain:\n" + WILD_HOOK.replace("####", "CPOS") + "\t\tCPOS G 3;\n")]
 TOUGH_SHOTGUN = [('if(target&&distance3d(target)<100)setstatelabel("see");',
                   'if(SquadTough()||(target&&distance3d(target)<100))setstatelabel("see");')]
 
@@ -1329,9 +1334,9 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/wep_rocket.zs": ROCKET,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + GUN_BULLET,
-           "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
+           "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT,
-           **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN if z == "shotgun" else VULC_MARINE if z == "vulc" else [])
+           **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
 
 
@@ -1925,6 +1930,11 @@ AI_MENU = [
         ("sqai_panicr", 16.0, 0, 50, 1, "Sees the kill within (m)"),
         "Fearless marines",
         ("sqai_wndfearstim", 5.0, 0, 10, 0.5, "Stims at once, checked first (in 10)"),
+        "Shot while firing",
+        ("sqai_wild", 3.0, 0, 10, 0.5, "Chance to keep firing wildly (in 10)"),
+        ("sqai_wild0", 0.4, 0.1, 3, 0.1, "Fires wildly for, shortest (s)"),
+        ("sqai_wild1", 0.8, 0.1, 3, 0.1, "Fires wildly for, longest (s)"),
+        ("sqai_wildarc", 40.0, 0, 120, 5, "Gun swings up to (degrees)"),
         "Healing",
         ("sqai_quietheard", 5.0, 0, 60, 1, "Heals after not hearing you close in for (s)"),
         ("sqai_quietseen", 5.0, 0, 60, 1, "and hasn't seen you for (s)"),
@@ -2354,6 +2364,10 @@ _TIPS = {
     "sqai_wndhidden": "It has escaped once it has been out of your sight this long.",
     "sqai_wndrun": "Longest it runs away and backs off in one go. Then it heals there if hidden, else stims if bleeding and fights. 0 = no limit.",
     "sqai_wndaway0 sqai_wndaway1": "After escaping it backs off this much further before healing." + _RANGE,
+    "sqai_wild": "A marine hit while shooting may keep the trigger down through the flinch, its gun swinging steadily in one random direction. It shoots wherever the gun points, teammates or not. Rifle, SMG, shotgun, pistol and Vulcanette marines. 0 = off.",
+    "sqai_wild0": "Shortest time a wild spray lasts.",
+    "sqai_wild1": "Longest time a wild spray lasts.",
+    "sqai_wildarc": "How far the gun swings during a spray, most. Each spray swings 6 to 10 tenths of this.",
     "sqai_wndnearhp": "With you close it counts as badly hurt below this many tenths of its health.",
     "sqai_wndstim": "With you close, chance a badly hurt marine stims on the spot and keeps fighting.",
     "sqai_wndfearstim": "Fearless marines roll this first, at any distance: chance to stim at once and keep fighting.",

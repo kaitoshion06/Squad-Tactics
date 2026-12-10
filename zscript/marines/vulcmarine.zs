@@ -6,6 +6,16 @@ extend class VulcanetteZombie{
 	bool squadvlong; //this burst was already stretched
 	virtual bool SquadVulcEnd(){return burstcount<1;}
 	virtual int SquadVulcBurst(){return random(3,5);} //next burst's rounds
+	//shot while firing (SquadCover.SquadWildPain): rounds already chambered, cycled from the mag like HD's A_VulcZombieShot
+	override int SquadWildShot(bool check){
+		if(chambers<1)return 0;
+		if(check)return 1;
+		A_StartSound("weapons/vulcanette",CHAN_WEAPON,CHANF_OVERLAP);
+		HDBulletActor.FireBullet(self,"HDB_426",spread:2,distantsound:"world/vulcfar");
+		chambers--;
+		if(chambers<5&&thismag>0){thismag--;chambers++;A_StartSound("weapons/rifleclick2",8);}
+		return 2;
+	}
 }
 class VulcanetteMarine:VulcanetteZombie{
 	default{

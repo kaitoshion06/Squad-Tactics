@@ -756,6 +756,36 @@ mixin class SquadCover{
 	//the player hasn't shot at it or hurt it for sqai_tacshot s, the player farther than sqai_tacnear m, no threat, rush or flank)
 	//a gun under sqai_tacfull tenths full gets its fullest pocket mag if that holds more; the part-used one goes in a pocket.
 	//ZM66/SMG/pistol (operators), Thunder battery, shotgun marine ZM66. Shell guns, rockets, Vulcanette: no.
+	//Shot while firing (sqai_wild): the flinch keeps the trigger down. Instead of the pain frames the marine fires on for
+	//sqai_wild0-1 s, gun and body swinging at a steady rate in one random direction (up, down, sideways or between) up to
+	//sqai_wildarc degrees, the sprite turned with every shot; no checks for teammates. "Firing" = shot in the last 10 tics.
+	//Hit again mid-spray = the same swing goes on. Gun kinds + ammo: SquadWildShot (operator.zs, shotgunmarine.zs, vulcmarine.zs).
+	int squadwild0,squadwildend,squadwildnext;double squadwilda,squadwildp,squadwildda,squadwilddp;
+	override bool SquadWildPain(){
+		if(health<1||squadzerkend)return false;
+		if(squadwildend>level.time)return true;
+		if(sqai_wild<=0||level.time-squadtacfired>10||SquadWildShot(true)<1||!SquadAI.Roll(sqai_wild))return false;
+		int d=max(4,SquadAI.Secs(sqai_wild0,sqai_wild1));
+		double dir=frandom(0,360),arc=sqai_wildarc*frandom(0.6,1.);
+		squadwild0=level.time;squadwildend=level.time+d;squadwildnext=level.time;
+		squadwilda=angle+frandom(-3,3);squadwildp=pitch+frandom(-2,2); //the hit jolts the aim a little first
+		squadwildda=cos(dir)*arc/d;squadwilddp=sin(dir)*arc/d;
+		A_Vocalize(painsound);
+		SquadAILog.Log(String.Format("%s shot while firing: fires wildly %.1f s, gun swings %.0f degrees",GetClassName(),d/double(TICRATE),arc));
+		return true;
+	}
+	void SquadWildTic(){
+		int t=level.time-squadwild0;
+		angle=squadwilda+squadwildda*t+frandom(-0.3,0.3);
+		pitch=clamp(squadwildp+squadwilddp*t+frandom(-0.3,0.3),-45,45);
+		if(level.time>=squadwildend||health<1){squadwildend=0;setstatelabel("see");return;}
+		if(squadwildnext<0||level.time<squadwildnext)return;
+		int n=SquadWildShot(false);
+		if(n==0){squadwildnext=-1;squadwildend=min(squadwildend,level.time+4);return;} //dry: flinch ends
+		if(n<0){squadwildnext=-1;squadwildend=min(squadwildend,level.time+8);} //pump/last shell: one shot only
+		else squadwildnext=level.time+n;
+		setstatelabel("squadwildf");
+	}
 	int squadtacsaw,squadtacfired,squadtacshot,squadtaccheck;
 	override void SquadShotAt(){squadtacshot=level.time;}
 	bool SquadTacReload(){
@@ -967,6 +997,12 @@ mixin class SquadCover{
 		#### E 3;
 		#### E 0 A_JumpIf(squadmshot,"squadmshoveshot");
 		goto see;
+	squadwild: //shot while firing: trigger held, gun swinging (SquadWildTic)
+		#### E 1 SquadWildTic();
+		loop;
+	squadwildf:
+		#### F 1 bright light("SHOT");
+		goto squadwild;
 	squadmshoveshot: //aim held on the shoved target till the quick shot is due
 		#### E 1 A_FaceTarget(15,15);
 		#### E 0 A_JumpIf(level.time<squadmshot,"squadmshoveshot");
