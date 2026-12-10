@@ -453,12 +453,15 @@ mixin class SquadQuickReact{
 	actor squadblocker; //ally the last SquadLineFrom hit
 	int squadsidetil; //this sidestep spot is given up then (picks again)
 	int squadwallno; //close-wall sidestep found no spot: none till then (level.time)
+	int squadcorpseno; //corpse sidestep found no spot: corpses ignored till then (level.time)
+	const SIDECORPSEMAX=6; //longest step round a corpse (m)
 	vector2 squadsidespot;
 	//0 clear (or reached want), 1 an ally (live monster on its side) in the way, 2 wall/floor in the way
 	//lane: half width of extra parallel lines either side (bursts don't recheck the line between bullets, spread hit allies the centre line missed)
-	int SquadLineFrom(vector3 eye,vector3 at,actor want=null,double lane=0){
+	//corpses: a big corpse (SquadAllyTracer.BIGCORPSE) in the way counts as an ally (bullets stop in it)
+	int SquadLineFrom(vector3 eye,vector3 at,actor want=null,double lane=0,bool corpses=false){
 		let tr=SquadAllyTracer(new("SquadAllyTracer"));
-		tr.me=self;tr.want=want;
+		tr.me=self;tr.want=want;tr.corpses=corpses;
 		vector3 dd=level.Vec3Diff(eye,at);
 		double l=dd.length();
 		squadblocker=null;
@@ -478,9 +481,11 @@ mixin class SquadQuickReact{
 	}
 	bool SquadSidestep(statelabel missilestate,int flags,double speedmult){
 		vector3 aim=target?target.pos+(0,0,target.height*0.6):pos;
-		int lf=(!missilestate||!target||target.health<1||!checksight(target))?0:SquadLineFrom(pos+SquadGunPos(),aim,target,0.5*HDCONST_ONEMETRE);
+		bool bodies=sqai_sidecorpse&&level.time>=squadcorpseno;
+		int lf=(!missilestate||!target||target.health<1||!checksight(target))?0:SquadLineFrom(pos+SquadGunPos(),aim,target,0.5*HDCONST_ONEMETRE,bodies);
+		bool corpse=lf==1&&squadblocker&&squadblocker.health<1; //big corpse between it and you (you crouched or lying behind it): HD would fire into it
 		bool wall=lf==2&&level.time>=squadwallno&&SquadWallNear(aim); //eyes see it, gun hits a close wall: HD refuses the shot and it would aim forever
-		if(!(lf==1&&sqai_sidestep)&&!wall){squadsidetil=0;return false;}
+		if(!(lf==1&&(corpse||sqai_sidestep))&&!wall){squadsidetil=0;return false;}
 		if(level.time>=squadsidetil||level.Vec2Diff(pos.xy,squadsidespot).length()<=radius){
 			vector2 to=level.Vec2Diff(pos.xy,target.pos.xy);
 			if(to==(0,0))return false;
@@ -488,6 +493,20 @@ mixin class SquadQuickReact{
 			vector2 rt=(to.y,-to.x);
 			double s=!squadblocker?randompick(-1,1):(level.Vec2Diff(pos.xy,squadblocker.pos.xy) dot rt)>0?-1:1;
 			squadsidespot=pos.xy+rt*s*2*HDCONST_ONEMETRE; //no clear spot: step away anyway, picks again on the way
+			array<double> offs; //sideways offsets to try (map units, + = rt)
+			if(corpse){ //the exact step that puts the shot line past the corpse's edge (+ the half-metre lane), shortest side first, then half a metre more
+				vector2 tc=level.Vec2Diff(pos.xy,squadblocker.pos.xy);
+				double dt=level.Vec2Diff(pos.xy,target.pos.xy).length(),e=tc dot rt;
+				double k=1-(tc dot to)/max(dt,1); //moving s sideways moves the line at the corpse by s*k (you stay put)
+				double need=squadblocker.radius+0.75*HDCONST_ONEMETRE;
+				if(k>0.05){
+					double sa=(e+need)/k,sb=(e-need)/k;
+					if(abs(sb)<abs(sa)){double t=sa;sa=sb;sb=t;}
+					double half=0.5*HDCONST_ONEMETRE,most=SIDECORPSEMAX*HDCONST_ONEMETRE;
+					if(abs(sa)<=most){offs.push(sa);offs.push(sa+(sa<0?-half:half));}
+					if(abs(sb)<=most){offs.push(sb);offs.push(sb+(sb<0?-half:half));}
+				}
+			}else for(int i=0;i<6;i++)offs.push(((i&1)?-s:s)*(1.5+(i>>1))*HDCONST_ONEMETRE);
 			bool found=false;
 			for(int i=0;i<6;i++){
 				double sd=(i&1)?-s:s,d=(1.5+(i>>1))*HDCONST_ONEMETRE;
@@ -496,11 +515,12 @@ mixin class SquadQuickReact{
 				if(abs(fz-pos.z)>maxstepheight)continue;
 				vector2 c2=pos.xy+rt*sd*(d+radius);
 				if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c2,pos.z+maxstepheight+2))!=0)continue; //wall or ally on the way
-				if(SquadLineFrom((c+SquadGunAt(c,aim),fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE)!=0)continue;
+				if(SquadLineFrom((c+SquadGunAt(c,aim),fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE,bodies)!=0)continue;
 				squadsidespot=c;found=true;
 				break;
 			}
 			if(wall&&!found){squadwallno=level.time+TICRATE*3;squadsidetil=0;return false;} //no spot clears the wall (low cover): HD's AI 3 s, no dance
+			if(corpse&&!found){squadcorpseno=level.time+TICRATE*3;squadsidetil=0;return false;} //no reachable spot past the corpse: HD's AI 3 s (shoots into it)
 			squadsidetil=level.time+TICRATE*3/2;
 		}
 		//own legs, strafing: HD's chase would turn it to walk there and lower the gun
@@ -653,12 +673,14 @@ mixin class SquadQuickChase{
 	}
 }
 //tells a mob that its explosion or lightning hurt the player (bullets and frags: build.py RUSH_HIT, before armour)
-class SquadAllyTracer:LineTracer{ //stops on walls, solid props, the wanted actor, or a live monster on the marine's side
-	actor me,want;
+class SquadAllyTracer:LineTracer{ //stops on walls, solid props, the wanted actor, a live monster on the marine's side, or (corpses) a big corpse
+	actor me,want;bool corpses;
+	const BIGCORPSE=16; //corpse radius (map units) that counts: Baron, Cacodemon, Mancubus, Arachnotron and up; zombies, imps and knights pass
 	override ETraceStatus TraceCallback(){
 		if(results.HitType==TRACE_HitActor){
 			let a=results.HitActor;
 			if(a==want||SquadAI.Prop(a,want)||(a!=me&&a.health>0&&(a.bismonster&&a.bshootable&&a.bfriendly==me.bfriendly||me.bfriendly&&a.player)))return TRACE_Stop; //allies: players count
+			if(corpses&&a!=me&&a.health<1&&a.bshootable&&a is "HDMobBase"&&a.radius>=BIGCORPSE)return TRACE_Stop;
 			return TRACE_Skip;
 		}
 		if(results.HitType==TRACE_HitWall&&results.Tier==TIER_Middle&&results.HitLine.sidedef[1])return TRACE_Skip; //see-through middle texture (grate)
