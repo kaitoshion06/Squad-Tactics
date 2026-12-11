@@ -987,7 +987,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_pickslots.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_midtex.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1308,6 +1308,18 @@ RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool Sq
 WALL_SHOT = [("\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n\t\tif(",
               "\t\t\toffsetside:hdm?hdm.SquadGunRight():0, //Squad Tactics: from the gun's side (marinecover.zs)\n\t\t\tdata:flt\n\t\t);\n"
               "\t\tif(hdm&&flt.hittype!=Trace_HitNone&&(flt.hittype!=Trace_HitActor||SquadAI.Prop(flt.hitactor,target))&&hdm.SquadWallShot(flt.distance))return false; //Squad Tactics: solid props count as walls\n\t\tif(")]
+# Midtexture gunfire (misc/midtex.zs, toggle sqai_midtex): drawn pixels of a two-sided line's middle texture stop bullets,
+# see-through gaps let them pass; TryShoot (every HD gunner's clear-shot check) sees the same pixels
+MID_BULLET = [("\t\t\ttraceresults bres=blt.results;\n",
+               "\t\t\tSquadMidTex.Bullet(self,blt,realpos); //Squad Tactics: midtexture gunfire (midtex.zs)\n\t\t\ttraceresults bres=blt.results;\n"),
+              ("\t\t\t\t\t\t||!checkmove(bres.hitpos.xy+vu.xy*0.4) //if in any event it won't fit\n",
+               "\t\t\t\t\t\t||SquadMidHit(hitline) //Squad Tactics: drawn midtexture pixel (midtex.zs)\n\t\t\t\t\t\t||!checkmove(bres.hitpos.xy+vu.xy*0.4) //if in any event it won't fit\n"),
+              ("\t\t\t\t\tlevel.ispointinlevel(pendest)\n",
+               "\t\t\t\t\tlevel.ispointinlevel(pendest)&&i>=squadmidpen //Squad Tactics: a midtexture has some thickness (midtex.zs)\n")]
+MID_SHOT = [("\t\t);\n\t\tif(hdm&&flt.hittype!=Trace_HitNone", "\t\t);\n\t\tSquadMidTex.Shot(flt); //Squad Tactics: midtexture gunfire (midtex.zs)\n\t\tif(hdm&&flt.hittype!=Trace_HitNone"),
+            ("\t\t\t\toffsetside:0,\n\t\t\t\tdata:flt\n\t\t\t);\n", "\t\t\t\toffsetside:0,\n\t\t\t\tdata:flt\n\t\t\t);\n\t\t\tSquadMidTex.Shot(flt); //Squad Tactics: midtexture gunfire (midtex.zs)\n"),
+            ("\t\t\toffsetside:-pradius,\n\t\t\tdata:flt\n\t\t);\n", "\t\t\toffsetside:-pradius,\n\t\t\tdata:flt\n\t\t);\n\t\tSquadMidTex.Shot(flt); //Squad Tactics: midtexture gunfire (midtex.zs)\n"),
+            ("\t\t\toffsetside:pradius,\n\t\t\tdata:flt\n\t\t);\n", "\t\t\toffsetside:pradius,\n\t\t\tdata:flt\n\t\t);\n\t\tSquadMidTex.Shot(flt); //Squad Tactics: midtexture gunfire (midtex.zs)\n")]
 # Gun side (marinecover.zs SquadGunPos/SquadMuzzle, toggle sqai_gunside): marine shots start beside the body where the firing sprite draws the gun,
 # turned to converge on the aim point (SquadGunTick caches the offset per sprite set)
 GUN_POS = [("\t\tif(hdm)return (0,0,hdm.gunheight);\n", "\t\tif(hdm)return hdm.SquadGunPos(); //Squad Tactics: gun side (marinecover.zs)\n")]
@@ -1344,9 +1356,9 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
-           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + GUN_BULLET,
+           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + GUN_BULLET + MID_BULLET,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
 
@@ -2284,6 +2296,8 @@ AI_MENU = [
         ("sqai_soundfade", 15, 0, 120, 5, "Enemies forget your noise after (s)"),
         ("sqai_pirate", True, "Ninja Pirates come back after running"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
+        "Map",
+        ("sqai_midtex", True, "Shots hit the solid parts of grates and bars"),
     ]),
     ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
@@ -2587,6 +2601,7 @@ _TIPS = {
     "sqai_adcfrange": "How much farther away marines give covering fire.",
     "sqai_adcfgap": "Time between covering fire bursts, multiplied. Under 1 = more often.",
     # Miscellaneous
+    "sqai_midtex": "Bars, grates and fences drawn in a line's middle texture stop bullets where they are drawn. Shots pass through the see-through gaps. Enemies treat the solid parts as walls when checking for a clear shot. Off = bullets fly through like HD.",
     "sqai_magfast": "The mag manager loads and unloads mags twice as fast.",
     "sqai_packfast": "Holding reload or unload in the backpack moves items faster.",
     "sqai_vulcstrap": "Vulcanette altfire puts on a harness that steadies the gun. Off = HD's altfire, which switches fire speed.",
@@ -2706,7 +2721,7 @@ def main():
         out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION))  # AI log, off till sqai_log
         out.writestr("TRNSLATE", TRNSLATE)
         out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog","SquadPickSlotHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog","SquadMidTex","SquadPickSlotHandler"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
         for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):
