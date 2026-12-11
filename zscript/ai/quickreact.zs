@@ -51,6 +51,7 @@ mixin class SquadQuickReact{
 	int squadboomat; //explosive follow-up due (level.time), 0 = none
 	override void SquadHitPlayer(actor victim,bool boom){ //build.py RUSH_HIT (bullets/frags), SquadRushHandler (blasts, lightning)
 		if(victim!=target||squadraised)return;
+		SquadBustHitNote(boom); //door busters (marinebust.zs)
 		if(squadhitat!=level.time)squadhitboom=false;
 		squadhitat=level.time;
 		squadhitboom|=boom;
@@ -73,6 +74,28 @@ mixin class SquadQuickReact{
 		//head for the last seen spot; refreshed only every 20 tics so HD's own sidestep around walls gets time to work
 		if(!(level.time%20)&&(lasttargetpos.xy-pos.xy).length()>2*HDCONST_ONEMETRE)movepos.xy=lasttargetpos.xy;
 		return (self is "VulcanetteMarine")?speedmult:speedmult*sqai_rushspeed;
+	}
+	override bool SquadBustZed(){return SquadZed();}
+	override bool SquadBustJoin(vector3 ltp,double lth){ //a teammate's door buster went off: rush through with it (not mid-rush or mid-flank)
+		if(squadselfish||squadrushtil||squadfl||squadwndstate||SquadZed())return false;
+		lasttargetpos=ltp;lasttargetheight=lth;
+		squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);squadbustrushtil=squadrushtil;
+		if(squadholdtil>0)squadholdtil=-1;
+		return true;
+	}
+	override void SquadBustRush(){ //door busted: rush through to the last spot it knew you at
+		if(squadselfish)return;
+		squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);squadbustrushtil=squadrushtil;
+		if(squadholdtil>0)squadholdtil=-1;
+		if(!target)return;
+		//teammates after the same target within sqai_bustsafe + 4 m of the door (held back by its buster or frag) rush through with it
+		double r=(sqai_bustsafe+4)*HDCONST_ONEMETRE;
+		let it=BlockThingsIterator.CreateFromPos(squadbustdoor.x,squadbustdoor.y,pos.z,0,r,false);
+		while(it.Next()){
+			let a=HDMobBase(it.thing);
+			if(!a||a==self||a.health<1||a.bfriendly!=bfriendly||!a.SquadTeammate()||a.target!=target||a.squadbustph||level.Vec2Diff(a.pos.xy,squadbustdoor).length()>r)continue;
+			if(a.SquadBustJoin(lasttargetpos,lasttargetheight))SquadAILog.Mob(self,String.Format("door buster: teammate %s rushes through with it",SquadAILog.Name(a)));
+		}
 	}
 	//shared spotting: a marine shooting at the player passes the player's spot (its lasttargetpos) to marines already after
 	//the player within sqai_tellrange of it, and on from those (a web): up to sqai_tellhops links from the shooter, at most
@@ -320,11 +343,15 @@ mixin class SquadQuickReact{
 			let a=it.thing;
 			if(a!=self&&a!=target&&a.health>0&&(a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)&&level.Vec3Diff(spot,a.pos+(0,0,a.height*0.5)).length()<r+a.radius)return true;
 		}
+		//a teammate rushing through a busted door toward that spot runs into the blast
+		it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,30*HDCONST_ONEMETRE,false);
+		while(it.Next()){let a=HDMobBase(it.thing);if(a&&a!=self&&a.health>0&&a.bfriendly==bfriendly&&a.SquadBustRushTo(spot,r))return true;}
 		return false;
 	}
+	override bool SquadBustRushTo(vector3 spot,double r){return squadrushtil&&level.time<squadbustrushtil&&level.Vec2Diff(lasttargetpos.xy,spot.xy).length()<r+4*HDCONST_ONEMETRE;}
 	//barrels (HD's HDBarrel + flaming ones): you in sight within sqai_barrel m + 0.5 m of one it sees = it shoots the barrel first (the main blast
 	//always reaches 7 m, its fire 3.5 m). Not while it or a teammate stands that close to the barrel. Picks every 0.5 s, nearest barrel to you;
-	//back on you once the barrel blows or you are out of range. Not BFG, berserk, zombies, DERP runners, allies
+	//back on you once the barrel blows or you are out of range. Not BFG, berserk, zombies, DERP runners, allies, door busters (their plan ends on sight anyway, a frag phase would be lost)
 	actor squadbarrel,squadbarrelp;int squadbarrellook;
 	bool SquadOnBarrel(){return squadbarrel&&target==squadbarrel;} //shooting a barrel by you: cover, firing position and lone hiding keep their plans for after
 	void SquadBarrelDrop(){
@@ -336,7 +363,7 @@ mixin class SquadQuickReact{
 		if(squadbarrel&&(target!=squadbarrel||squadbarrel.health<1||!squadbarrelp||squadbarrelp.health<1))SquadBarrelDrop(); //blown, or something other than you took over
 		if(level.time<squadbarrellook)return;
 		squadbarrellook=level.time+TICRATE/2;
-		if(bfriendly||!sqai_barrel||squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||self is "BFGMarine"||InStateSequence(curstate,ResolveState("spawn"))){if(squadbarrel)SquadBarrelDrop();return;}
+		if(bfriendly||!sqai_barrel||squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||squadbustph||self is "BFGMarine"||InStateSequence(curstate,ResolveState("spawn"))){if(squadbarrel)SquadBarrelDrop();return;}
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		actor p=squadbarrel?squadbarrelp:SquadIsPlayer(target)?target:null;
 		if(!h||!p)return;
@@ -703,6 +730,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&SquadWounded(flags,speedmult))return;
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
+		if(SquadBustStep(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door buster: planting, backing off, setting it off (marinebust.zs)
 		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
 		if(missilestate&&!squadraised&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), not point-blank fire
 		if(missilestate&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first

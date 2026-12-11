@@ -987,7 +987,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1305,6 +1305,10 @@ RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\tSquadMoraleHandler.BulletHit(hitactor); //Squad Tactics: shared morale (marinemorale.zs): a bullet hitting a marine cancels its close call\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
+BUST_BUMP = [("\t\t\t\t\t\tckmv=blockingline.activate(self,0,SPAC_Use);\n",
+              "\t\t\t\t\t\tckmv=!SquadBustBump(blockingline,vecto,flags)&&blockingline.activate(self,0,SPAC_Use); //Squad Tactics: a marine heading for you busts the door instead (marinebust.zs)\n")]
+BUST_UNSTICK = [("\t\t---- A 1{\n\t\t\tactor dbs=spawn(\"DoorBuster\",pos,ALLOW_REPLACE);\n",
+                 "\t\t---- A 1{\n\t\t\tif(SquadBustBreak())return; //Squad Tactics: a marine's buster breaks apart, no pickup (marinebust.zs)\n\t\t\tactor dbs=spawn(\"DoorBuster\",pos,ALLOW_REPLACE);\n")]
 SOUND_FADE = [("\t\t\t\tactor stt=lastheard?lastheard:cursector.soundtarget;\n",
                "\t\t\t\tactor stt=lastheard?lastheard:SquadRushHandler.SoundMark(cursector); //Squad Tactics: sound marks fade after quiet (quickreact.zs)\n")]
 RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n\tvirtual bool SquadTeammate(){return false;}\n\tvirtual clearscope vector3 SquadGunPos(){return (0,0,gunheight);}\n\tvirtual clearscope double SquadGunRight(){return 0;}\n\tvirtual void SquadGunTick(){}\n")]
@@ -1362,7 +1366,7 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
 
@@ -1839,6 +1843,14 @@ AI_MENU = [
         ("sqai_boomdelay1", 3.0, 0, 10, 0.5, "Next explosive after a hit, longest (s)"),
         "Chasing you",
         ("sqai_rtchase", True, "Walks a real route to your last spot"),
+        "Door busters",
+        ("sqai_bust", True, "Blows doors open to chase you"),
+        ("sqai_bustcarry", 10.0, 0, 10, 0.5, "Chance a marine carries one (in 10)"),
+        ("sqai_bustroll", 2.0, 0, 10, 0.5, "Uses it at a door it could bust (in 10)"),
+        ("sqai_busthp", 60, 0, 200, 5, "When your health is at or below"),
+        ("sqai_bustwindow", 15.0, 0, 30, 0.5, "Or after a hit, if you hide within (s)"),
+        ("sqai_bustsafe", 8.0, 2, 20, 0.5, "Backs off before setting it off (m)"),
+        ("sqai_bustnade", 5.0, 0, 10, 0.5, "Frag through the hole first (in 10)"),
         "Up close",
         ("sqai_shove", 6.0, 0, 10, 0.5, "Shove you, then shoot (in 10)"),
         ("sqai_shovecd0", 1.0, 0, 20, 0.5, "Shove again after, shortest (s)"),
@@ -2041,6 +2053,8 @@ AI_MENU = [
         ("sqai_mrhose0", 2.0, 0, 10, 0.5, "Stand and fire nonstop, high (in 10)"),
         ("sqai_mrhose2", 0.0, 0, 10, 0.5, "Stand and fire nonstop, shaken (in 10)"),
         ("sqai_mrhose3", 0.0, 0, 10, 0.5, "Stand and fire nonstop, broken (in 10)"),
+        ("sqai_mrbust0", 4.0, 0, 10, 0.5, "Busts a door, high (in 10)"),
+        ("sqai_mrbustmax", 6.0, 0, 10, 0.5, "Busts a door, morale at 10 (in 10)"),
         ("sqai_mrexec", True, "Shaken/broken: no sprint at you when down"),
         "Defensive: shaken / broken",
         ("sqai_mrcover2", 20.0, 0, 40, 1, "Looks for cover within, shaken (m)"),
@@ -2457,6 +2471,13 @@ _TIPS = {
     "sqai_rushtime0 sqai_rushtime1": "How long a rush lasts before it fights normally again." + _RANGE,
     "sqai_rushspeed": "How fast it runs during a rush, compared to its walk.",
     "sqai_rtcover": "A wounded or panicking marine, or one that starts a reload where you can see it, with no hiding spot in a straight line walks round corners and through doorways to the nearest one instead, within the same reach (measured in walking). Its way there never brings it closer to you. Off = straight lines only.",
+    "sqai_bust": "Chasing you out of sight while you are hurt, or right after one of its bullets hit you (you broke its line of sight within the time below), a marine at a shut door on its way plants a door buster on it instead of opening it, backs off, sets it off once its teammates are clear and rushes through. Never key doors or lifts. Teammates keep away from the buster meanwhile. Needs real routes on.",
+    "sqai_bustcarry": "Chance each marine carries one door buster. An unused one falls out 1 in 10 times when it dies.",
+    "sqai_bustwindow": "After one of its bullets hits you, it busts doors to chase you if you broke its line of sight within this long.",
+    "sqai_bustroll": "Each time a marine with a door buster reaches a shut door it could bust, the chance it uses the buster. Otherwise it opens the door as usual and tries again 10 s later. High morale uses its own setting on the Morale page.",
+    "sqai_busthp": "You count as hurt (busting the door even without a hit) at or below this much health.",
+    "sqai_bustsafe": "How far it walks back the way it came before setting the buster off. It stops sooner if a corner hides it from the door past this distance.",
+    "sqai_bustnade": "Chance it lobs a frag through the hole before it rushes (needs a frag and a clear throw).",
     "sqai_rtchase": "Out of your sight with walls between, it walks a real route to where it last knew you were (through doors, lifts and teleporters) instead of bumping along walls. A straight walk there stays the normal chase. Off = the normal chase only.",
     "sqai_rushnocover": "After a rush it won't take cover for this long.",
     "sqai_boomdelay0 sqai_boomdelay1": "After it hits you with a grenade or rocket, the wait before it fires another one." + _RANGE,
@@ -2559,6 +2580,7 @@ _TIPS = {
     "sqai_mrfx": "Off = morale is only tracked and shown, marines fight the same at every level. On = high morale marines attack more, shaken and broken ones fight more defensively. They never get easier to kill.",
     "sqai_mrrush0 sqai_mrrush2 sqai_mrrush3": "Chance to chase you after hitting you, when you duck out of view. Normal morale uses the Rushing you setting.",
     "sqai_mrflank0 sqai_mrflank2 sqai_mrflank3": "Chance per try to walk round to your side. Normal morale uses the Teamwork setting.",
+    "sqai_mrbust0 sqai_mrbustmax": "Chance a marine uses its door buster at a door it could bust, at high morale and with morale full at 10. Normal, shaken and broken morale use the Door busters setting.",
     "sqai_mrhose0 sqai_mrhose2 sqai_mrhose3": "Chance a full-auto marine stands and fires nonstop. Shaken and broken ones fire bursts from cover instead. Normal morale uses the Guns setting.",
     "sqai_mrexec": "When you go down, shaken and broken marines shoot from where they are instead of running up to finish you. They still throw frags at a spot you stay in.",
     "sqai_mrcover2 sqai_mrcover3": "How far a shaken or broken marine looks for cover. Never less than the usual cover range.",

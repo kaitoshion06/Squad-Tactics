@@ -1293,7 +1293,7 @@ mixin class SquadCover{
 	vector3 squadflknown;int squadflheard; //lasttargetpos last call, last time it jumped 2 m+
 	override bool SquadFlanking(){return squadfl&&health>0&&level.time<squadflgive;} //downed mid-walk: its chase stops, so the give-up time ends the claim
 	override bool SquadFlankPin(int til){ //true = one of ours, free to hold the player's attention
-		if(health<1||squadfl||squadselfish||SquadZed())return false;
+		if(health<1||squadfl||squadselfish||SquadZed()||squadbustph)return false; //busting a door: not free
 		if(til>0&&til>squadholdtil)squadholdtil=til; //til 0 = only asking (0 would mean "hold not rolled yet")
 		return true;
 	}
@@ -1351,6 +1351,7 @@ mixin class SquadCover{
 		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self)){SquadFlStop();return false;} //hurt is fine, bleeding (unpatched) is not, also mid-walk
 		if(squadflknown!=(0,0,0)&&level.Vec3Diff(squadflknown,lasttargetpos).length()>2*HDCONST_ONEMETRE)squadflheard=level.time; //HD's drift of an unseen spot is a few units a tic: not "heard"
 		squadflknown=lasttargetpos;
+		if(!squadfl&&(squadbustph||level.time<squadbustrushtil&&squadrushtil))return false; //busting a door (and waiting out its frag) or rushing through the hole: no flank till that ends
 		if(!squadfl){
 			if(squadlone)return false; //alone in cover: no flank
 			bool sees=checksight(target),fresh=sees||level.time-squadwndsaw<=TICRATE*3;

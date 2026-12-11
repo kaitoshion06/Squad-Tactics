@@ -115,16 +115,46 @@ mixin class SquadNades{
 		double m=HDCONST_ONEMETRE;
 		vector3 spot=lasttargetpos;
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(min(10,sqai_blurnade*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblurnade))))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false;
-		squadnadespot=spot;squadnadeang=squadlobang;
-		squadnadeat=level.time+30;
+		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(min(10,sqai_blurnade*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblurnade))))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot,true))return false;
 		squadblurthrew=level.time;
+		return SquadNadeWind(spot);
+	}
+	bool SquadDoorArc(vector3 spot){squadarcpad=6;bool ok=SquadArcClear(spot,true);squadarcpad=0;return ok;} //through a blown door hole: tight-gap arc check (SquadArcPath pad)
+	override int SquadBustNadeOk(vector3 spot){ //door buster: frag through the hole (marinebust.zs); 0 = winds up, else why not
+		if(SquadZed()||SquadHas("HDFragGrenadeAmmo")<1)return 1;
+		if(level.Vec2Diff(pos.xy,spot.xy).length()<8*HDCONST_ONEMETRE)return 2; //itself in the blast
+		if(SquadBlastTeam(spot,sqai_teamfrag*HDCONST_ONEMETRE))return 2;
+		bool ok=SquadDoorArc(spot);
+		if(!ok)return 3;
+		squadbwspot=spot;squadbwpos=pos.xy;squadbwang=squadlobang;squadbwbank=squadbankfor==spot?squadbankaim:(0,0,0);
+		SquadShowFrag(true,25);A_StartSound("weapons/pocket",CHAN_WEAPON);
+		return 0;
+	}
+	override bool SquadBustArcAt(vector3 spot){
+		if(SquadZed()||SquadHas("HDFragGrenadeAmmo")<1||level.Vec2Diff(pos.xy,spot.xy).length()<8*HDCONST_ONEMETRE)return false;
+		bool ok=SquadDoorArc(spot);
+		return ok;
+	}
+	vector3 squadbwspot,squadbwbank;vector2 squadbwpos;double squadbwang; //door buster wind-up: spot, where it stood, arc angle, bank wall point
+	override void SquadBustHideFrag(){SquadShowFrag(false);}
+	override bool SquadBustThrow(vector3 spot){ //the arc it checked (rechecked: it may have moved; still where it wound up = that arc), small scatter: the hole is narrow
+		SquadShowFrag(false);
+		bool ok=SquadDoorArc(spot);
+		if(!ok){
+			if(spot!=squadbwspot||level.Vec2Diff(pos.xy,squadbwpos).length()>8)return false;
+			squadlobspot=spot;squadlobang=squadbwang;squadbankfor=squadbwbank!=(0,0,0)?spot:(0,0,0);squadbankaim=squadbwbank;
+		}
+		SquadThrowFrag(squadlobspot,false,squadlobang,0.25,squadbankfor==spot?squadbankaim:(0,0,0));return true;
+	}
+	int squadblurthrew; //level.time of its last blur frag wind-up (AI log)
+	bool SquadNadeWind(vector3 spot){ //camping/blur wind-up at spot, on the arc SquadArcClear just found (30 tics; finished in SquadCampNade)
+		squadnadespot=spot;squadnadeang=squadlobang;squadnadebank=squadbankfor==spot?squadbankaim:(0,0,0);
+		squadnadeat=level.time+30;
 		SquadShowFrag(true,40);
 		A_Vocalize(seesound);
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
 		return true;
 	}
-	int squadblurthrew; //level.time of its last blur frag wind-up (AI log)
 	int squadfragthrew,squadnadecut; //level.time a frag left its hand / a wind-up was dropped (AI log)
 	//picks an arc to spot whose path is clear of walls, floors, ceilings and solid props (8 straight pieces, other actors ignored;
 	//stopping within 1.5 m of the spot with an open line on to it counts as clear): the usual arc first, then flatter ones
@@ -137,7 +167,7 @@ mixin class SquadNades{
 		double th0=SquadLobTh(spot);
 		for(int k=0;k<48;k++){
 			double th=k?(k<=24?th0-2.5*k:th0+2.5*(k-24)):th0;
-			if(k&&(th<10||th>70))continue;
+			if(k&&(th<(squadarcpad>0?-10:10)||th>70))continue; //a tight gap allows flat and slightly downward throws (it skims through, lands short and rolls on)
 			vector3 lv=SquadLobAt(spot,th);
 			if(lv==(0,0,0)||!SquadArcPath(spot,lv))continue;
 			squadlobspot=spot;squadlobang=th;
@@ -228,8 +258,11 @@ mixin class SquadNades{
 		double tt=level.Vec2Diff(from.xy,spot.xy).length()/max(lv.xy.length(),1.); //whole flight: it ends 4 units over the spot
 		let tr=new("SquadArcTracer");
 		vector3 a=from;
-		for(int i=1;i<=8;i++){
-			double t=tt*i/8;
+		int np=squadarcpad>0?24:8;
+		double wide=squadarcpad>0?squadarcpad:5; //the frag's own size (radius 5, 5 high): a thin line slips past door frames and wall corners the frag clips
+		vector2 sd=(lv.xy.length()>0?(-lv.y,lv.x)/lv.xy.length():(0,0))*(squadarcpad>0?wide*1.33:wide);
+		for(int i=1;i<=np;i++){
+			double t=tt*i/np;
 			vector3 b=from+lv*t-(0,0,0.5*g*t*t);
 			vector3 dd=level.Vec3Diff(a,b);
 			double l=dd.length();
@@ -240,6 +273,13 @@ mixin class SquadNades{
 				double hl=hd.length();
 				if(hd.xy.length()>HDCONST_ONEMETRE*1.5)return false;
 				return hl<1||!tr.Trace(hp,level.PointInSector(hp.xy),hd/hl,hl,0)||tr.results.HitType==TRACE_HitNone;
+			}
+			if(l>0&&level.Vec2Diff(a.xy,spot.xy).length()>HDCONST_ONEMETRE*1.5){ //a grenade's width off the line, plus the arc's bulge over this straight piece
+				for(int k=0;k<3;k++){
+					vector3 o=k?(sd*(k==1?1:-1),0):(0,0,wide);
+					vector3 ao=a+o;
+					if(tr.Trace(ao,level.PointInSector(ao.xy),dd/l,l,0)&&tr.results.HitType!=TRACE_HitNone)return false;
+				}
 			}
 			a=b;
 		}
@@ -282,7 +322,7 @@ mixin class SquadNades{
 			spot=bank;miss=min(miss,0.25);squadbankthrew=level.time;
 		}
 		vector3 aimed=spot;
-		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(burst?0.3:1.); //not a perfect throw
+		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(burst?0.3:miss); //not a perfect throw
 		vector3 lv=th>0?SquadLobAt(spot,th):SquadLob(spot,aimed);
 		if(lv==(0,0,0)){spot=aimed;lv=th>0?SquadLobAt(spot,th):SquadLob(spot);} //the miss put it out of reach: the spot itself
 		if(lv==(0,0,0))lv=SquadLob(spot);

@@ -142,6 +142,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	override void SquadDeathDrop(){
 		super.SquadDeathDrop();
 		SquadSpareDrop();
+		SquadBustDrop(); //unused door buster (marinebust.zs)
 		bnodeathdrop=false; //set below on an earlier death
 		if(!squadfumgone||bnotfullyraised)return;
 		squadfumgone=false;squadfumbled=false;squadfum=null;
