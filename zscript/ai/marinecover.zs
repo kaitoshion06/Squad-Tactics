@@ -1138,7 +1138,7 @@ mixin class SquadCover{
 	}
 	override bool SquadNeedsCover(actor by){
 		if(squadselfish||health<1||SquadZed())return false;
-		bool need=squadwndstate||squadhelp||InStateSequence(curstate,ResolveState("squadreloadrun"));
+		bool need=squadwndstate||squadhelp||squadfb||squadfpon==1||SquadLadWaiting()||InStateSequence(curstate,ResolveState("squadreloadrun")); //waiting to get on a ladder (marinegap.zs)
 		for(int i=0;!need&&i<15;i++)need=InStateSequence(curstate,ResolveState(SQUADNOKICK[i])); //reload + chamber states
 		if(!need)return false;
 		if(squadcfby==by||!squadcfby||squadcfby.health<1||level.time>=squadcfbyat){squadcfby=by;squadcfbyat=level.time+TICRATE;return true;}
@@ -1598,6 +1598,75 @@ class SquadReloadTime:Thinker{
 //hose: a full-auto marine (rolled in its beginplay, sqai_hose) stands and fires burst after burst, a short pause between, until its target dies or is out of sight.
 //Two 0-tic hook states after each burst (build.py, "hose" hooks in OPERATOR and SHOTGUN_MARINE): SquadHosePause waits in place, SquadHoseFire re-checks and jumps back to the gun's shoot state.
 extend class HDMobBase{
+	int squadfpon,squadfpgo;vector2 squadfpspot; //firing position (SquadFirePos): 0 off, 1 walking to its spot, 2 fighting from it; when that walk started; its spot
+	virtual int SquadPincerJoin(HDMobBase lead,HDMobBase pin,int side,double pa,bool blind,int next){return 0;} //marines only (SquadCover)
+	//teammates seen within sqai_mrrgfar m, last time each (regroup's who-knows-whom web), looked over once a second
+	transient array<HDMobBase> squadknow;transient array<int> squadknowat;int squadknownext;
+	virtual bool SquadRegrouping(){return false;}
+	virtual bool SquadRtBusy(){return false;} //a route's jump/ladder/climb under way (marines: SquadGap)
+	virtual bool SquadRouteBack(){return SquadChWalking();} //falling back or walking a regroup/chase route: no climbs/jumps on the way (the route has its own drops)
+	//chase by route: target out of sight and no straight walk to its last known spot = walks the route there (doors, lifts, teleporters)
+	//instead of HD's wall-bumping chase. true = the caller runs its own chase with CHF_DONTMOVE (walk frames, shots), the walker moves it.
+	//may = the caller's own rules allow moving (not holding, not at cover, no ladder trip). The walk itself: SquadRw* (marineroute.zs).
+	int squadchnext,squadchgive,squadchck;bool squadchledge; //squadchledge: walk started instead of a jump/ladder (SquadWalkFirst): goes on with its target in view
+	bool SquadChWalking(){return SquadRwActive(SRW_CHASE);}
+	void SquadChStop(int wait,string why=""){
+		let w=SquadRwOf(SRW_CHASE);
+		if(w){
+			if(why!="")SquadAILog.Mob(self,String.Format("chase: %s after %.1f s",why,(level.time-w.began)/double(TICRATE)));
+			SquadRwEnd(SRW_CHASE);
+		}
+		squadchnext=level.time+wait;squadchledge=false;
+	}
+	bool SquadRouteChase(double speedmult,int flags,bool may){
+		if(SquadBustStep(speedmult))return true; //door buster under way (marinebust.zs)
+		bool seen=target&&checksight(target);
+		bool ledge=level.time<squadledgetil||squadchledge&&SquadRwOf(SRW_CHASE); //walking round instead of a jump/ladder: its target in view doesn't end it
+		if(ledge&&seen&&level.time>=squadchck){ //a straight walk to it now (round the gap, down the stairs): the normal chase from here
+			squadchck=level.time+10;
+			let h=SquadRouteHandler.Get();int sw=h?h.Walk(-1,-1,pos.xy,target.pos.xy,radius,true):0;
+			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)){ledge=false;squadledgetil=0;}
+		}
+		if(!sqai_rtchase&&!ledge||!may||health<1||!target||target.health<1||!SquadFoe(target)||seen&&!ledge||flags&CHF_FLEE||threat&&!bnofear||bfloat){
+			if(SquadRwOf(SRW_CHASE))SquadChStop(0,seen?"sees its target":"other plan");
+			return false;
+		}
+		vector2 goal=lasttargetpos.xy;double mult=clamp(speedmult,0.5,3); //rush speed on and off
+		int r=SquadRwStep(SRW_CHASE,goal,mult);
+		bool giveup=r==1&&level.time>=squadchgive;if(giveup)r=3;
+		if(r==3&&!giveup&&SquadRwAgain()){r=1;SquadAILog.Mob(self,"chase: goes on after a pause");} //paused over a second (pain, a shot, a dodge): on to the same spot at its pace, from here (a straight stretch left must not hand it to HD's slow search)
+		if(r==2){squadledgetil=0;SquadChStop(TICRATE*2,"at the spot");return false;} //there: HD's own search from there
+		if(r==-1){if(squadchledge){squadwkoff=level.time+20*TICRATE;squadledgetil=0;} //no way after all: ladders and jumps as before for 20 s
+			int why=squadrw.why;SquadChStop(why>=1&&why<=5?TICRATE*10:TICRATE*3,String.Format("gave up (why %d)",why));return false;} //no way there: don't search again every second
+		if(r>=3)SquadChStop(0,r==3?"restarts":"new spot"); //another behaviour had it for a while / heard or told of a new spot: look again from here
+		if(r!=1){
+			if(level.time<squadchnext||SquadRwClaimed(SRW_CHASE))return false; //another behaviour's walk under way, even paused (pain frames, a shot): never taken over
+			squadchnext=level.time+TICRATE; //looked over once a second
+			if(!SquadRwPlan(goal))return false; //close, or a straight walk there: HD's own chase
+			SquadRwGo(SRW_CHASE,squadrwto,mult);squadrwspot=goal;squadchgive=level.time+TICRATE*60;squadchledge=ledge;squadchck=level.time+10;
+			SquadAILog.Mob(self,String.Format("chase: route to its target's last spot, %.0f m straight",squadrwd/HDCONST_ONEMETRE));
+		}
+		let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see"); //HD's unseen-target search walks at a third and stops to look round for seconds (no chase calls): the walk would stall and lose its turn at lifts and doors
+		return true;
+	}
+	void SquadSeeMates(){
+		if(level.time<squadknownext||!sqai_mrrg||squadselfish||health<1)return;
+		squadknownext=level.time+TICRATE+random(0,4);
+		for(int i=squadknow.size()-1;i>=0;i--)if(!squadknow[i]||squadknow[i].health<1||level.time-squadknowat[i]>TICRATE*120){squadknow.delete(i);squadknowat.delete(i);}
+		double r=sqai_mrrgfar*HDCONST_ONEMETRE;
+		let it=BlockThingsIterator.Create(self,r);
+		while(it.next()){
+			let m=HDMobBase(it.thing);
+			if(!m||m==self||m.bfriendly!=bfriendly||!m.SquadTeammate()||distance3d(m)>r||!checksight(m))continue;
+			int k=squadknow.find(m);
+			if(k<squadknow.size())squadknowat[k]=level.time;else{squadknow.push(m);squadknowat.push(level.time);}
+		}
+	}
+	bool SquadMateNear(double r,actor skip=null){
+		let it=BlockThingsIterator.Create(self,r);
+		while(it.next()){let m=HDMobBase(it.thing);if(m&&m!=self&&m!=skip&&m.bfriendly==bfriendly&&m.SquadTeammate()&&!m.squadselfish&&distance3d(m)<=r)return true;}
+		return false;
+	}
 	//nearest living player (or HD bot) but skip; seen: only one it may target in sight, any direction
 	actor SquadNearestPlayer(actor skip=null,bool seen=false){
 		actor best=null;double bd=0;

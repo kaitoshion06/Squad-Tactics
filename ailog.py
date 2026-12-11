@@ -53,6 +53,7 @@ FIELDS = [
     ("squadnadeknew", "stamp", "knows you are camping (saw or heard you there)"),
     ("squadblurthrew", "stamp", "frag at its guess of blurred you"),
     ("squadbankthrew", "stamp", "banks a frag off a wall"),
+    ("squadfpon", "state", "firing position", {1: "walks to a spot with a line on you", 2: "fights from it"}),
     ("squadnadeat", "stamp", "winding up a grenade"),
     ("squadfragthrew", "stamp", "threw a frag"),
     ("squadnadecut", "stamp", "frag wind-up dropped (chase stopped)"),

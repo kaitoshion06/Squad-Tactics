@@ -710,7 +710,7 @@ mixin class SquadQuickChase{
 		double speedmult
 	){
 		bNOTARGETSWITCH=target&&target.health>0&&!targetinsight&&(lastheard==target||SquadRushHandler.SoundMark(cursector)==target||checksight(target)); //HD's out-of-sight retarget drops a target its own look picks straight back up (sector sound mark, or in view past its glance): flip every second + a new random last spot each time
-		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		if(squadgapfly||!SquadHolding()&&!squadfpon&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadNextPlayer();
 		if((threat is "HDFragGrenade"||threat is "HDFragGrenadeRoller")&&!SquadNadeStay(threat)&&(squadtc||squadwndstate)&&squadfleefrag!=threat)SquadFragFlee(threat); //HD's fear of a frag: stays while its cover blocks the blast, else runs (HD's own flee barely moves it from cover)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
@@ -734,13 +734,14 @@ mixin class SquadQuickChase{
 		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
 		if(missilestate&&!squadraised&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), not point-blank fire
 		if(missilestate&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first
-		if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
+		if(SquadLadderStep(SquadHolding()||squadfpon))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 		if(SquadRLSafeShot(missilestate))return; //rocket marine just backed out past its 8 m hold-fire range: rocket now
 		if(missilestate&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 		if(SquadReactFirst(missilestate))return;
 		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now
 		if(missilestate&&!squadselfish&&SquadFallBack(missilestate,flags,speedmult))return; //shaken/broken morale: walk back to cover facing you (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
+		if(SquadFirePos(missilestate,flags,speedmult))return; //you stay put where it can't walk to: a spot with a gun line on you, fights from there (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player
 		if(missilestate&&!squadselfish&&SquadRegroup(flags,speedmult))return; //shaken/broken morale, alone: join the nearest teammate (marinecover.zs)

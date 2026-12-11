@@ -58,7 +58,7 @@ mixin class SquadNades{
 	//its last known spot within 6 m of them; no line of sight needed after) = every 3 s a 1 in 3 roll to lob a frag there
 //(a spot they step out of keeps its timers while they stay within sqai_campouter m, then sqai_camplinger s: SquadCampTrack)
 	//if 8-30 m away and the arc is clear; wind-up like HD's frag zombie (shout, pocket sound, 30 tics)
-	//camping spot + when it learned of it; once a tic is enough
+	//camping spot + when it learned of it (shared by camping frags and firing positions); once a tic is enough, both may call it
 	int squadcamptic;
 	vector3 squadcampold;int squadcampoldsince,squadcampoldknew,squadcampleft;double squadcampoldf; //the spot they last left (level.time left, 0 = none) and its timers
 	void SquadCampTrack(){
