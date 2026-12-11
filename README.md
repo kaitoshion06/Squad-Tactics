@@ -16,6 +16,13 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Friendly marines and bots use the same AI
 - In co-op, marines keep track of every player, not just one
   
+### Morale
+
+- Enemy marines share one morale. Losing teammates shakes them, and hurting or downing you makes them bolder
+- Bold marines get aggressive: more rushes, more flanks, more hosing you down
+- Shaken marines turn careful: they fall back, regroup into small groups, cover each other's moves and fire in bursts from cover
+- Morale never changes how well they shoot. It changes how they fight, so low morale doesn't mean easy kills
+  
 ### Real-time Pathfinding
 
 - Marines know the map's layout and find their way around walls instead of walking into them

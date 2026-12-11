@@ -48,9 +48,10 @@ mixin class SquadNades{
 	vector3 squadnadebank; //its bank throw wall point, (0,0,0) = straight at the spot
 	int squadnadeknew; //level.time it first knew the player was at the current camp spot, 0 = not yet
 	double squadnadef; //where in the shortest-longest wait range this camp spot falls (0-1), rolled per camp spot
-	//tics from squadnadeknew before rolling: sqai_campknow0-1 s
+	//tics from squadnadeknew before rolling: sqai_campknow0-1 s, shaken/broken their own range (sqai_mrcampt*/mrcamptx*)
 	int SquadCampWait(){
-		double lo=sqai_campknow0,hi=sqai_campknow1;
+		int b=SquadMood();
+		double lo=SquadMoraleHandler.MoodV(b,sqai_campknow0,"sqai_mrcampt"),hi=SquadMoraleHandler.MoodV(b,sqai_campknow1,"sqai_mrcamptx");
 		return int((min(lo,hi)+abs(hi-lo)*squadnadef)*TICRATE);
 	}
 	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 4-8 s (saw them, or heard them:
@@ -99,13 +100,8 @@ mixin class SquadNades{
 		squadnaderoll=level.time+int(sqai_camproll*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(sqai_campchance*(bfriendly?1:SquadAdapt.BoomUse()))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot))return false; //frag kills within 6-8 m
-		squadnadespot=spot;squadnadeang=squadlobang;
-		squadnadeat=level.time+30;
-		SquadShowFrag(true,40);
-		A_Vocalize(seesound);
-		A_StartSound("weapons/pocket",CHAN_WEAPON);
-		return true;
+		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(SquadMoodV(sqai_campchance,"sqai_mrcamp")*(bfriendly?1:SquadAdapt.BoomUse()))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot,true))return false; //frag kills within 6-8 m
+		return SquadNadeWind(spot);
 	}
 	//blurred target: it lobs a frag at its own guess of where they are (its last known spot, never their real one), only while
 	//that guess is fresh (a glimpse of them, or a teammate's call, in the last sqai_blurfresh s; HD's own drift of the spot doesn't count). Every sqai_blurroll s a

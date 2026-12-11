@@ -26,7 +26,7 @@ FIELDS = [
     ("=(HDOperator(m)&&HDOperator(m).SquadRL()?HDOperator(m).wep<0:0)", "flag", "pistol out (rocket marine)"),
     ("squadwndstate", "state", "wounded", {0: "done", 1: "fleeing", 2: "Second Flesh", 3: "stim", 4: "stim injected", 5: "Second Flesh (quiet)", 6: "building distance"}),
     ("squadwndstims", "count", "stims used"),
-    ("=(m.squadwndnext>level.time?m.squadwndout:0)|SquadQuickReact", "state", "wound roll", {0: "ready", 1: "flees to cover", 2: "would flee, no cover in reach: stays", 3: "stims", 4: "fights on", 5: "hit, not hurt enough"}),
+    ("=(m.squadwndnext>level.time?m.squadwndout:0)|SquadQuickReact", "state", "wound roll", {0: "ready", 1: "flees to cover", 2: "would flee, no cover in reach: stays", 3: "stims", 4: "fights on", 5: "hit, not hurt enough", 6: "falls back to cover (morale)"}),
     ("=(m.squadwndnext>level.time?m.squadwndfrom:null)|SquadQuickReact", "actor", "hurt by"),
     ("squadtc", "state", "cover fight", {0: "left cover", 1: "running to cover", 2: "at cover", 3: "peeking"}),
     ("squadtacdone", "count", "tactical reload"),
@@ -36,11 +36,15 @@ FIELDS = [
     ("squadhelp", "actor", "goes to help"),
     ("squadhelpby", "actor", "helped by"),
     ("squadcfby", "actor", "covering fire from"),
+    ("squadcfby2", "actor", "second covering fire from"),
+    ("squadfb", "state", "fall back (morale)", {0: "stopped", 1: "wounded", 2: "you close", 3: "teammate killed near", 4: "panic"}),
+    ("squadfbend", "state", "fall back ended", {1: "at cover", 2: "blocked", 3: "too late", 4: "interrupted"}),
+    ("squadrg", "state", "regroup (morale)", {0: "stopped", 1: "walking to a teammate in view", 2: "looking for a way to a teammate", 3: "walking a route to a teammate"}),
     ("squadlone", "state", "hiding alone", {0: "stopped", 1: "in cover, no teammate near"}),
     ("squadloneend", "state", "hiding alone ended", {1: "found its courage", 2: "time up", 3: "teammate near", 4: "interrupted"}),
     ("squadzerkend", "stamp", "LAST STAND BERSERK"),
     ("squadshoveat", "stamp", "shoved a teammate"),
-    ("squadhose", "flag", "standing full-auto"),
+    ("=m.squadhose&&m.squadhoseval<m.SquadMoodV(sqai_hose,\"sqai_mrhose\")|SquadCover", "flag", "hoser (stands and fires full-auto at its morale)"),
     ("squadkamiroll", "stamp", "kamikaze roll"),
     ("squadheld", "flag", "holding a live frag"),
     ("=m.InStateSequence(m.curstate,m.ResolveState(\"squadnadekick\"))|SquadNades", "flag", "kicking your frag"),
@@ -171,6 +175,7 @@ def zs(root, cvarinfo, version):
 class SquadAILog:StaticEventHandler{{
 	array<Actor> mar;array<int> lastv;array<Actor> lastw;array<bool> base;
 	const NI={len(ints)};const NA={len(acts)};
+	static const bool FLAG[]={{{",".join("true" if f[1] == "flag" else "false" for f in ints)}}};
 	bool cvdone,on,fromsave;
 	static void Log(string s){{
 		int t=level.maptime/35;
@@ -235,6 +240,7 @@ class SquadAILog:StaticEventHandler{{
 				for(int i=0;i<NI;i++){{int o=lastv[bi+i],n=v[i];if(o!=n)Report(a,i,o,n);}}
 				for(int i=0;i<NA;i++)if(lastw[ba+i]!=w[i])ReportA(a,i,w[i]);
 			}}
+			else for(int i=0;i<NI;i++)if(v[i]&&FLAG[i])Report(a,i,0,v[i]); //first look: traits rolled at spawn (hose, fearless, selfish...) still get their line
 			base[m]=true;
 			for(int i=0;i<NI;i++)lastv[bi+i]=v[i];
 			for(int i=0;i<NA;i++)lastw[ba+i]=w[i];

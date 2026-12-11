@@ -79,7 +79,7 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 		super.beginplay();
 		wep=!(self is "ShellShadeMarine")&&SquadAI.Roll(sqai_slayer)?1:0; //30% Slayer, 70% Hunter; ShellShade marine: Hunter only
 		squadsg=wep?4:SquadAI.Roll(sqai_hunterauto)?3:random(1,2); //Hunter: 1 in 5 full auto, else pump or semi 50/50
-		squadhose=(squadsg==2||squadsg==3)&&SquadAI.Roll(sqai_hose); //semi or full-auto Hunter
+		squadhose=(squadsg==2||squadsg==3)&&SquadHoseRoll(); //semi or full-auto Hunter
 		if(squadsg<4)minmissilechance=24; //Hunter: shoots as readily as the ZM66 marine (HD operator value)
 
 		SquadStockFrags();

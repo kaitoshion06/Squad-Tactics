@@ -181,7 +181,7 @@ class ZM66Marine:HDOperator{ //(summon)
 	override void beginplay(){
 		squadnogl=!SquadAI.Roll(sqai_zmgl); //rolled first: super.beginplay stocks the pockets
 		squadzmfire=SquadAI.Roll(sqai_zmgunburst)?2:1;
-		squadhose=squadzmfire==1&&SquadAI.Roll(sqai_hose); //full auto only (marinecover.zs hose)
+		squadhose=squadzmfire==1&&SquadHoseRoll(); //full auto only (marinecover.zs hose)
 		super.beginplay();
 		if(squadnogl)glloaded=false;
 		SquadStockFrags();
@@ -195,7 +195,7 @@ class SMGMarine:Infiltrator{ //(summon)
 		squadnogl=!SquadAI.Roll(sqai_smggl); //rolled first: super.beginplay stocks the pockets
 		squadsmggl=!squadnogl&&SquadAI.Roll(sqai_smgglsmg);
 		squadzmfire=SquadAI.Roll(sqai_smgburst)?2:0;
-		squadhose=!squadzmfire&&SquadAI.Roll(sqai_hose); //full auto only
+		squadhose=!squadzmfire&&SquadHoseRoll(); //full auto only
 		super.beginplay();
 		if(squadnogl)glloaded=false;
 		SquadStockFrags();

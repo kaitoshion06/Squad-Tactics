@@ -34,7 +34,7 @@ mixin class SquadQuickReact{
 		super.OnAlert(dostate);
 		//heard the player (no sight): a roll to stay put, gun ready; 15-40 s within 25 m, 40-100 s within 55 m, 50-140 s beyond
 		if(!squadholdtil&&!squadraised&&SquadFoe(target)&&!targetinsight){
-			if(SquadAI.Roll(cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)){ //1 in 10 in a sector darker than 144, else 1 in 25
+			if(SquadAI.Roll((cursector.lightlevel<sqai_holddarklight?sqai_holddark:sqai_holdlit)*SquadMoodV(1,"sqai_mrhold"))){ //1 in 10 in a sector darker than 144, else 1 in 25
 				double dm=distance3d(target)/HDCONST_ONEMETRE;
 				squadholdtil=level.time+(dm<=sqai_holdneard?SquadAI.Secs(sqai_holdnear0,sqai_holdnear1):dm<=sqai_holdmidd?SquadAI.Secs(sqai_holdmid0,sqai_holdmid1):SquadAI.Secs(sqai_holdfar0,sqai_holdfar1));
 				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.25 s, the fastest normal reaction (SquadReactFirst)
@@ -61,7 +61,7 @@ mixin class SquadQuickReact{
 	double SquadRush(double speedmult){
 		if(squadlone)squadhitat=0; //alone in cover (marinecover.zs): no rush after hitting you
 		if(squadhitat&&target&&!checksight(target)){
-			if(level.time-squadhitat<=sqai_rushwindow*TICRATE&&SquadAI.Roll(sqai_rushchance)){
+			if(level.time-squadhitat<=sqai_rushwindow*TICRATE&&SquadAI.Roll(SquadMoodV(sqai_rushchance,"sqai_mrrush"))){
 				if(squadhitboom)squadboomat=level.time+SquadAI.Secs(sqai_boomdelay0,sqai_boomdelay1);
 				else if(!squadselfish)squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);
 				if(squadholdtil>0)squadholdtil=-1; //stop holding still
@@ -183,6 +183,7 @@ mixin class SquadQuickReact{
 		if(!SquadFoe(p)||!SquadIsDown(p)||p.health<1||!sqai_exec||SquadZed()||squadselfish||squadzerkend||health<1||self is "BFGMarine"){squadexecat=0;squadexecgo=0;return false;}
 		if(checksight(p))squadexecat=level.time;
 		if(!squadexecat)return false;
+		if(sqai_mrexec&&SquadMood()>1)return false; //shaken or broken: no sprint in, fights from where it is (frags come from the camping rule)
 		bool safe=true;
 		if(bfriendly){ //ally: another foe up within 20 m in its view
 			let it=BlockThingsIterator.Create(self,20*HDCONST_ONEMETRE);
@@ -610,7 +611,7 @@ mixin class SquadQuickReact{
 		string k=self is "SMGMarine"?"sqai_dodgesmg":"sqai_dodge";
 		if(!squaddodgerolled){squaddodgerolled=true;squaddodgeskill=frandom(0,1);} //how dodgy this marine is, between the menu's lowest and highest chances
 		double ch=fresh?SquadDodgeCv(k.."first"):SquadDodgeCv(k.."then")+SquadDodgeCv(k.."rise")*squadaimt/TICRATE;
-		if(!SquadAI.Roll(ch*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlongdodge)))return;
+		if(!SquadAI.Roll(ch*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlongdodge)*SquadMoodV(1,"sqai_mrdodge")))return;
 		if(pos.z>floorz+1||squadgapfly||SquadLadBusy()||squadladfly||squadkami||InStateSequence(curstate,ResolveState("falldown")))return;
 		vector2 to=level.Vec2Diff(p.pos.xy,pos.xy);
 		double l=to.length();
@@ -686,6 +687,8 @@ mixin class SquadQuickChase{
 		SquadNextPlayer();
 		if((threat is "HDFragGrenade"||threat is "HDFragGrenadeRoller")&&!SquadNadeStay(threat)&&(squadtc||squadwndstate)&&squadfleefrag!=threat)SquadFragFlee(threat); //HD's fear of a frag: stays while its cover blocks the blast, else runs (HD's own flee barely moves it from cover)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
+		SquadMoodYell(); //shaken/broken morale tell (marinecover.zs)
+		SquadSeeMates(); //teammates in view, for regroup (marinecover.zs)
 		SquadSelfishShove(); //selfish: teammates in its way get shoved aside (marinecover.zs)
 		if(SquadZerk(!!missilestate,flags))return; //last stand berserk: rolling, or running at the player punching (marinecover.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
@@ -708,13 +711,16 @@ mixin class SquadQuickChase{
 		if(missilestate&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 		if(SquadReactFirst(missilestate))return;
 		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now
+		if(missilestate&&!squadselfish&&SquadFallBack(missilestate,flags,speedmult))return; //shaken/broken morale: walk back to cover facing you (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player
+		if(missilestate&&!squadselfish&&SquadRegroup(flags,speedmult))return; //shaken/broken morale, alone: join the nearest teammate (marinecover.zs)
 		if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways
 		if(missilestate&&SquadCampNade())return;
 		if(SquadGapJump(SquadHolding()))return; //gap jump (also blocks the chase mid-air)
 		speedmult=SquadRush(speedmult);
+		if(SquadRouteChase(speedmult,flags,!SquadHolding()&&squadtc<2&&!SquadLadBusy()&&!squadrg)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		if(!SquadHolding()){super.A_HDChase(meleestate,missilestate,SquadLeash(flags),speedmult);squadwndknown=lasttargetpos;SquadHerpStep();return;}
 		state before=curstate;
 		super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
@@ -872,8 +878,13 @@ class SquadRushHandler:EventHandler{
 		int s=d.bfriendly;
 		if(level.time-panicat[s]>sqai_panicwin*TICRATE)panicn[s]=0;
 		panicn[s]++;panicat[s]=level.time;
+		if(sqai_mrfb||sqai_mryell){ //marines that see a teammate die close by: fall back roll (shaken/broken morale, SquadFallBack)
+			double fr=sqai_mrfbkill*HDCONST_ONEMETRE;
+			for(int i=0;i<aimees.size();i++){let m=aimees[i];if(m&&m!=d&&m.health>0&&m.bfriendly==d.bfriendly&&m.distance3d(d)<=fr&&m.checksight(d))m.SquadFbWant();}
+		}
 		if(panicn[s]<2)return;
-		double ch=min(10,sqai_panic+(panicn[s]-2)*sqai_panicstep),r=sqai_panicr*HDCONST_ONEMETRE;
+		int b=SquadMoraleHandler.Mood(s);
+		double ch=min(10,SquadMoraleHandler.MoodV(b,sqai_panic,"sqai_mrpanic")+(panicn[s]-2)*SquadMoraleHandler.MoodV(b,sqai_panicstep,"sqai_mrpstep")),r=sqai_panicr*HDCONST_ONEMETRE;
 		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(m&&m!=d&&m.health>0&&m.bfriendly==d.bfriendly&&m.distance3d(d)<=r&&m.checksight(d))m.SquadPanic(e.Inflictor,ch);}
 	}
 	override void WorldThingRevived(WorldEvent e){let am=HDMobBase(e.Thing);if(am&&am.SquadTough()&&aimees.find(am)>=aimees.size())aimees.push(am);} //raised marines: back on the list
@@ -1075,4 +1086,4 @@ extend class HDMobBase{
 	virtual int SquadWildShot(bool check){return 0;} //one wild shot: tics to the next, -1 fired but no more, 0 can't (check: only whether it can)
 	void SquadWildShell(){A_SpawnItemEx("HDSpentShell",cos(pitch)*8,0,height-7-sin(pitch)*8,vel.x+cos(pitch)*cos(angle-random(86,90))*6,vel.y+cos(pitch)*sin(angle-random(86,90))*6,vel.z+sin(pitch)*random(5,7),0,SXF_ABSOLUTEMOMENTUM|SXF_NOCHECKPOSITION|SXF_TRANSFERPITCH);}
 }
-extend class HDMobBase{virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}} //marines only (SquadQuickReact)
+extend class HDMobBase{virtual void SquadFbWant(){}virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}} //marines only (SquadQuickReact)
