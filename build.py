@@ -907,6 +907,7 @@ SCAV_STATES = """	squadsee:
 		ALY5 A 0;
 		ALY8 A 0;
 		AL10 A 0;
+		SQTB A 0;
 		ALY9 A 0;
 		AL11 A 0;
 		VBRS A 0;
@@ -988,7 +989,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1897,6 +1898,7 @@ AI_MENU = [
         ("sqai_exec", True, "Finishes you off when you go down"),
         ("sqai_exechear", 20.0, 0, 50, 1, "Hears you go down within (m)"),
         ("sqai_rtexec", True, "Walks a real route to you when you're down"),
+        ("sqai_teabag", 2.5, 0, 10, 0.5, "ZM66/SMG marines teabag your body (in 10)"),
     ]),
     ("Dodging your aim", [
         "Facing you",
@@ -2549,6 +2551,7 @@ _TIPS = {
     "sqai_fleshchance": "Chance a marine that hears you use Second Flesh rushes you while you heal.",
     "sqai_exec": "When it sees or hears you go down and nothing else threatens it, it sprints in and shoots you from close range.",
     "sqai_exechear": "Marines within this distance hear you go down.",
+    "sqai_teabag": "After you die, ZM66 and SMG marines walk over to your body and crouch up and down on it.",
     "sqai_rtexec": "When you go down out of its sight with walls between, a marine coming to finish you off walks a real route to you (through doors, lifts and teleporters) instead of running into walls. Off = the straight run as before.",
     # Dodging your aim
     "sqai_noback": "While you look within this angle of it, a fighting marine keeps facing you instead of turning its back. Counted either side. 0 = off. Running away, to cover, to reload or to help a teammate it still may.",

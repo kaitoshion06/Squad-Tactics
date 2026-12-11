@@ -1614,7 +1614,7 @@ class SquadHeightCap:Thinker{
 //The owner calls SquadRwStep each tic it wants the walk to go on (the walker moves the marine only while it does) and runs HD's chase
 //with CHF_DONTMOVE meanwhile (walk frames, shots). SquadRwPlan: is a route worth it, and to where (chase, help downed, flanking).
 extend class HDMobBase{
-	enum SquadRwOwner{SRW_CHASE=1,SRW_COVER,SRW_FALLBACK,SRW_REGROUP,SRW_HELP,SRW_FLANK,SRW_EXEC,SRW_LEDGE,SRW_BUST,SRW_FIREPOS}
+	enum SquadRwOwner{SRW_CHASE=1,SRW_COVER,SRW_FALLBACK,SRW_REGROUP,SRW_HELP,SRW_FLANK,SRW_EXEC,SRW_LEDGE,SRW_BUST,SRW_FIREPOS,SRW_TBAG}
 	SquadRouteWalker squadrw;int squadrwby,squadrwping,squadrwcheck;vector2 squadrwspot; //the walk, its owner, last tic the owner kept it going, next "spot moved" check, the spot asked for (the walk's goal can sit up to 8.5 m off it)
 	SquadRouteWalker SquadRwOf(int by){return squadrw&&squadrwby==by?squadrw:null;}
 	bool SquadRwClaimed(int by){return squadrw&&squadrwby!=by&&squadrw.status>=0&&squadrw.status<2;} //another behaviour's walk still under way (paused or not: its owner ends it)
