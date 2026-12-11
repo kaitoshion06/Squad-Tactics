@@ -232,7 +232,7 @@ DERP = [
     ("\tint ammo;\n\tint botid;\n",
      "\tint ammo;\n\tint botid;\n\tbool squadsecret; //hacked off the enemy: they don't know until it shoots\n"),
     ("\t\tif(bfriendly&&!random(0,50))A_AlertMonsters(0,AMF_TARGETEMITTER);\n",
-     "\t\tif(bfriendly&&!squadsecret&&!random(0,50))A_AlertMonsters(0,AMF_TARGETEMITTER);\n"),
+     "\t\tsquadhumtic=0;\n\t\tif(bfriendly&&!squadsecret&&!random(0,50))A_AlertMonsters(0,AMF_TARGETEMITTER);\n"),
     ("\t\t\t\t\tif(owner.player)mo.bfriendly=true;else mo.bfriendly=owner.bfriendly;\n",
      "\t\t\t\t\tmo.squadsecret=sqai_hacksecret&&!!owner.player&&!mo.bfriendly;\n"
      "\t\t\t\t\tif(owner.player)mo.bfriendly=true;else mo.bfriendly=owner.bfriendly;\n"),
@@ -987,7 +987,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_midtex.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -2307,6 +2307,7 @@ AI_MENU = [
         "Robots",
         ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
         ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
+        ("sqai_derphum", True, "Active DERPs always whir"),
         "Enemies",
         ("sqai_bonerloiter", True, "Hovering Revenant missiles blow up"),
         ("sqai_blastboner", True, "Explosions set off Revenant missiles"),
@@ -2636,13 +2637,14 @@ _TIPS = {
     "sqai_nowepmax": "Removes HD's limit on how many weapons you can carry when the Encumbrance Multiplier is under 1.",
     "sqai_pickslots": "Your first gun goes on key 1, the next on key 2 and so on, in the order you picked them up. Dropping a gun moves the later ones down a key. Fists stay on key 1, items keep keys 9 and 0. Off = HD's fixed keys.",
     "sqai_glimpact": "Launcher grenades that hit before they arm still hurt and stick in enemies.",
-    "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
     "sqai_rollfumble": "How often you drop your gun while rolling, compared to HD's chance. At 1 about 1 roll in 4 drops it. 0 = never, 2 = twice as often.",
     "sqai_pushkept": "How much knockback you still take while carrying 1500 bulk or more. You take full knockback up to 600 bulk. 10 = always full.",
+    "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
     "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
     "sqai_insulated": "Chance insulated armour spawns next to armour lying on the map.",
     "sqai_dronemissile": "Your DERPs and HERPs shoot at Revenant missiles near them.",
     "sqai_hacksecret": "DERPs and HERPs hacked to fight you stay hidden until they open fire.",
+    "sqai_derphum": "Every DERP not in idle mode keeps making the turret whirring noise, at half the turret's pace, also while it aims, shoots or is stuck. Like HD's whirring, a friendly DERP's noise now and then calls monsters to it. Off = HD's sounds.",
     "sqai_bonerloiter": "A Revenant missile that hovers in one spot blows up.",
     "sqai_blastboner": "Explosions set off Revenant missiles near them.",
     "sqai_blastbonerm": "How close an explosion has to be to set off a Revenant missile.",
