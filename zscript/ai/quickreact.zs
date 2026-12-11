@@ -513,12 +513,12 @@ mixin class SquadQuickReact{
 				}
 			}else for(int i=0;i<6;i++)offs.push(((i&1)?-s:s)*(1.5+(i>>1))*HDCONST_ONEMETRE);
 			bool found=false;
-			for(int i=0;i<6;i++){
-				double sd=(i&1)?-s:s,d=(1.5+(i>>1))*HDCONST_ONEMETRE;
-				vector2 c=pos.xy+rt*sd*d;
+			for(int i=0;i<offs.size();i++){
+				double o=offs[i];
+				vector2 c=pos.xy+rt*o;
 				double fz=level.PointInSector(c).floorplane.ZAtPoint(c);
 				if(abs(fz-pos.z)>maxstepheight)continue;
-				vector2 c2=pos.xy+rt*sd*(d+radius);
+				vector2 c2=pos.xy+rt*(o+(o<0?-radius:radius));
 				if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c2,pos.z+maxstepheight+2))!=0)continue; //wall or ally on the way
 				if(SquadLineFrom((c+SquadGunAt(c,aim),fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE,bodies)!=0)continue;
 				squadsidespot=c;found=true;
