@@ -1555,6 +1555,7 @@ mixin class SquadCover{
 	int squadflend; //why the last one ended (tests): 1 there, 2 late, 3 teammate down, 4 saw the player (last-known flank), 5 route walk gave up
 	void SquadFlStop(){squadfl=0;SquadRwEnd(SRW_FLANK);}
 	bool squadflblind; //flanking the last known spot
+	int squadflroll,squadflburst; //next shoot roll on the run; when its last burst on the way began (0 = none: its give-up time waits it out)
 	vector3 squadflknown;int squadflheard; //lasttargetpos last call, last time it jumped 2 m+
 	override bool SquadFlanking(){return squadfl&&health>0&&level.time<squadflgive;} //downed mid-walk: its chase stops, so the give-up time ends the claim
 	override bool SquadFlankPin(int til){ //true = one of ours, free to hold the player's attention
@@ -1662,7 +1663,7 @@ mixin class SquadCover{
 		SquadFlBegin(1.);
 		return 1;
 	}
-	bool SquadFlank(int flags,double speedmult){
+	bool SquadFlank(int flags,double speedmult,statelabel ms=null){
 		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self)){SquadFlStop();return false;} //hurt is fine, bleeding (unpatched) is not, also mid-walk
 		if(squadflknown!=(0,0,0)&&level.Vec3Diff(squadflknown,lasttargetpos).length()>2*HDCONST_ONEMETRE)squadflheard=level.time; //HD's drift of an unseen spot is a few units a tic: not "heard"
 		squadflknown=lasttargetpos;
@@ -1716,6 +1717,16 @@ mixin class SquadCover{
 			if(fx!=1){SquadFlStop();return false;}
 			squadflpin=pin?pin:fy==1?null:mate;squadflmate=fy==1?mate:null; //only this one found a spot: the teammate holds
 			SquadFlBegin(speedmult);
+		}
+		if(squadflburst){squadflgive+=level.time-squadflburst;squadflburst=0;} //back from a burst: the time it spent shooting doesn't count
+		if(ms&&squadfl&&sqai_flankshoot>0&&level.time>=squadflroll&&!squadflblind){ //on the run: about once a second a roll to stop for a burst at you (clear line on your chest), then on round
+			squadflroll=level.time+TICRATE;
+			if(SquadAI.Roll(sqai_flankshoot)&&checksight(target)&&SquadFpChest()&&CanDoMissile(true,distance3d(target),ms)){
+				squadflburst=level.time;lasttargetpos=target.pos;
+				SquadAILog.Mob(self,"flank: stops for a burst at you on the way");
+				setstatelabel(ms);
+				return true;
+			}
 		}
 		if(level.time>=squadflgive||squadflpin&&squadflpin.health<1){squadflend=level.time>=squadflgive?2:3;if(squadfl==3)SquadAILog.Mob(self,String.Format("flank: route walk %s",squadflend==2?"too late":"teammate down"));SquadFlStop();return false;} //late or teammate down
 		if(squadflblind&&checksight(target)){squadflend=4;SquadFlStop();return false;} //came round onto the player: HD's AI fights

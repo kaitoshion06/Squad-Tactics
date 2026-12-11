@@ -746,7 +746,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&!squadselfish&&SquadFallBack(missilestate,flags,speedmult))return; //shaken/broken morale: walk back to cover facing you (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
 		if(SquadFirePos(missilestate,flags,speedmult))return; //you stay put where it can't walk to: a spot with a gun line on you, fights from there (marinecover.zs)
-		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
+		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult,missilestate))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player
 		if(missilestate&&!squadselfish&&SquadRegroup(flags,speedmult))return; //shaken/broken morale, alone: join the nearest teammate (marinecover.zs)
 		if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways

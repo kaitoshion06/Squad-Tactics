@@ -32,7 +32,7 @@ FIELDS = [
     ("squadtacdone", "count", "tactical reload"),
     ("squadrlgive", "stamp", "reload run out of sight"),
     ("squadfl", "state", "flank", {0: "stopped", 1: "to the corner", 2: "to the flank spot", 3: "round corners to the flank spot"}),
-    ("squadflend", "state", "flank ended", {1: "arrived", 2: "too late", 3: "teammate down", 4: "saw you", 5: "route walk gave up"}),
+    ("squadflend", "state", "flank ended", {1: "arrived", 2: "too late", 3: "teammate down", 4: "saw you / clear shot at you", 5: "route walk gave up"}),
     ("squadhelp", "actor", "goes to help"),
     ("squadhelpby", "actor", "helped by"),
     ("squadcfby", "actor", "covering fire from"),
