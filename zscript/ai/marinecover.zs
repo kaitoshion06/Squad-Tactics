@@ -797,11 +797,12 @@ mixin class SquadCover{
 	//Shot while firing (sqai_wild): the flinch keeps the trigger down. Instead of the pain frames the marine fires on for
 	//sqai_wild0-1 s, gun and body swinging at a steady rate in one random direction (up, down, sideways or between) up to
 	//sqai_wildarc degrees, the sprite turned with every shot; no checks for teammates. "Firing" = shot in the last 10 tics.
-	//Hit again mid-spray = the same swing goes on. Gun kinds + ammo: SquadWildShot (operator.zs, shotgunmarine.zs, vulcmarine.zs).
-	int squadwild0,squadwildend,squadwildnext;double squadwilda,squadwildp,squadwildda,squadwilddp;
+	//Hit again mid-spray = the same swing goes on (only while still spraying: a spray cut short by a fall never resumes). Gun kinds + ammo: SquadWildShot (operator.zs, shotgunmarine.zs, vulcmarine.zs).
+	int squadwild0,squadwildend,squadwildnext,squadwildlast;double squadwilda,squadwildp,squadwildda,squadwilddp;
 	override bool SquadWildPain(){
 		if(health<1||squadzerkend)return false;
-		if(squadwildend>level.time)return true;
+		if(squadwildend>level.time&&level.time-squadwildlast<=1)return true; //hit mid-spray: the same swing goes on
+		squadwildend=0; //knocked out of a spray (falldown, death throes...): an old swing never resumes
 		if(sqai_wild<=0||level.time-squadtacfired>10||SquadWildShot(true)<1||!SquadAI.Roll(sqai_wild))return false;
 		int d=max(4,SquadAI.Secs(sqai_wild0,sqai_wild1));
 		double dir=frandom(0,360),arc=sqai_wildarc*frandom(0.6,1.);
@@ -809,10 +810,11 @@ mixin class SquadCover{
 		squadwilda=angle+frandom(-3,3);squadwildp=pitch+frandom(-2,2); //the hit jolts the aim a little first
 		squadwildda=cos(dir)*arc/d;squadwilddp=sin(dir)*arc/d;
 		A_Vocalize(painsound);
-		SquadAILog.Log(String.Format("%s shot while firing: fires wildly %.1f s, gun swings %.0f degrees",GetClassName(),d/double(TICRATE),arc));
+		SquadAILog.Mob(self,String.Format("shot while firing: fires wildly %.1f s, gun swings %.0f degrees",d/double(TICRATE),arc));
 		return true;
 	}
 	void SquadWildTic(){
+		squadwildlast=level.time; //last spray tic: a hit right after it continues the swing
 		int t=level.time-squadwild0;
 		angle=squadwilda+squadwildda*t+frandom(-0.3,0.3);
 		pitch=clamp(squadwildp+squadwilddp*t+frandom(-0.3,0.3),-45,45);

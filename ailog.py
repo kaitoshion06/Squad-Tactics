@@ -186,6 +186,9 @@ class SquadAILog:StaticEventHandler{{
 		Log(String.Format("%s %s hp%d %s| %s | at %d,%d,%d%s",Who(a),a.bFRIENDLY?"ally":"enemy",a.health,p?String.Format("%dm ",int(a.distance3d(p)/HDCONST_ONEMETRE)):"",s,
 			int(a.pos.x),int(a.pos.y),int(a.pos.z),p?String.Format(" you %d,%d,%d",int(p.pos.x),int(p.pos.y),int(p.pos.z)):""));
 	}}
+	//a marine's own line (number, hp, distance, map spots) from anywhere; a non-marine just gets its class name
+	static void Mob(Actor a,string s){{let h=SquadAILog(StaticEventHandler.Find("SquadAILog"));if(h&&a)h.Say(a,s);else Log((a?a.GetClassName().." ":"")..s);}}
+	static string Name(Actor a){{let h=SquadAILog(StaticEventHandler.Find("SquadAILog"));return h?h.Who(a):a?a.GetClassName().."":"nobody";}}
 	static bool Read(Actor a,out array<int> v,out array<Actor> w){{
 {chr(10).join(read)}
 		return false;
