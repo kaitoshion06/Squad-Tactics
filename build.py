@@ -1297,6 +1297,8 @@ TOUGH_SHOTGUN = [('if(target&&distance3d(target)<100)setstatelabel("see");',
                   'if(SquadTough()||(target&&distance3d(target)<100))setstatelabel("see");')]
 
 # Marine rush (quickreact.zs): a bullet that reaches the player's body tells the shooting mob (before armour, so a hit it "saw")
+LONE_PDMG = [("\t\tint originaldamage=damage;\n",
+              "\t\tif(source&&source!=self&&damage>0&&mod!=\"bleedout\"&&mod!=\"invisiblebleedout\")SquadFightLog.PlayerHit(source); //Squad Tactics: any monster hitting you counts as a fight for lone marines (marinecover.zs)\n\t\tint originaldamage=damage;\n")]
 RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
@@ -1358,7 +1360,7 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + GUN_BULLET + MID_BULLET,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT, "zscript/pl_damage.zs": LONE_PDMG,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
 
@@ -1879,6 +1881,12 @@ AI_MENU = [
         ("sqai_coverleash", 3.0, 0, 10, 0.5, "Stays within (m) of its cover"),
         ("sqai_coverforget0", 35.0, 0, 300, 5, "Leaves cover after losing you, shortest (s)"),
         ("sqai_coverforget1", 60.0, 0, 300, 5, "Leaves cover after losing you, longest (s)"),
+        "Alone in cover",
+        ("sqai_lone", True, "Stays hidden with no teammate near"),
+        ("sqai_lonenear", 15.0, 1, 60, 1, "Alone: no teammate within (m)"),
+        ("sqai_lonemax", 30.0, 5, 120, 5, "Stays hidden at most (s)"),
+        ("sqai_lonebrave", 5.0, 1, 20, 1, "Comes out after you fight others for (s)"),
+        ("sqai_lonehear", 40.0, 0, 100, 5, "Notices others fighting you within (m)"),
         "Peeking out",
         ("sqai_peek0", 1.0, 0, 10, 0.5, "Peeks out after, shortest (s)"),
         ("sqai_peek1", 3.0, 0, 10, 0.5, "Peeks out after, longest (s)"),
@@ -2359,6 +2367,11 @@ _TIPS = {
     "sqai_coverengaged": "It only looks for cover if it saw you within this long.",
     "sqai_coverleash": "Once in cover it stays within this distance of it.",
     "sqai_coverforget0 sqai_coverforget1": "How long it stays in cover after losing sight of you, before it comes looking." + _RANGE,
+    "sqai_lone": "A marine in cover with no teammate nearby stops peeking out, rushing, flanking and giving covering fire. It still shoots you if you walk into its view. It comes out again at once when any other monster shoots at you or hits you, after you have fought other monsters near it for a while, or after its longest hiding time.",
+    "sqai_lonenear": "A teammate this close means the marine is not alone.",
+    "sqai_lonemax": "After this long hiding alone it goes back to its usual cover fighting, and won't hide alone again for 20 s.",
+    "sqai_lonebrave": "Seconds of you fighting other monsters in a row before it comes out. Each second counts double the one before, so on-and-off fighting takes longer.",
+    "sqai_lonehear": "Another monster attacking you, or your fight with one, counts when you or that monster are this close to the hiding marine.",
     "sqai_peek0 sqai_peek1": "How long it waits in cover before peeking out to look for you." + _RANGE,
     "sqai_peekrange": "How far it steps out of cover to peek.",
     "sqai_gunside": "Its shots and line of fire start at the gun as drawn on it, about 25 cm to its right, instead of its middle. Peeking round a corner on its right it only has to lean the gun out. Off = shots from its middle as in HD.",
@@ -2726,7 +2739,7 @@ def main():
         out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION))  # AI log, off till sqai_log
         out.writestr("TRNSLATE", TRNSLATE)
         out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog","SquadMidTex","SquadPickSlotHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog","SquadFightLog","SquadMidTex","SquadPickSlotHandler"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
         for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):

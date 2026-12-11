@@ -310,6 +310,42 @@ mixin class SquadCover{
 		setxyz(p0);
 		return hit;
 	}
+	//lone marine in cover: no teammate within sqai_lonenear m = no peeks, rushes, flanks or covering fire (still fights you in view)
+	//till it finds its courage (another monster shooting at or hitting you = at once; you fighting others, each second in a row worth double the last; both within sqai_lonehear m) or sqai_lonemax s pass
+	int squadlone; //0 no, 1 hiding alone
+	int squadloneend; //why it stopped (log): 1 courage, 2 time up, 3 teammate near, 4 interrupted
+	int squadlonetil,squadlonenext,squadlonecheck;double squadlonec,squadlonestep;
+	void SquadLoneStop(int why){
+		squadlone=0;squadloneend=why;
+		if(why<3)squadlonenext=level.time+TICRATE*20; //found its courage or waited long enough: not again for 20 s
+		if(why==1)squadtcnext=level.time; //peeks out right away
+	}
+	override void SquadLoneTick(){ //every tic (SquadRushHandler's aimees loop)
+		if(!squadlone){
+			if(!sqai_lone||level.time<squadlonenext||level.time<squadlonecheck||squadtc!=2||bfriendly||bNOFEAR||squadselfish||SquadZed()||health<1||!target||!target.player||target.health<1||squadzerkend||squadwndstate||checksight(target))return;
+			squadlonecheck=level.time+TICRATE;
+			if(SquadMateNear(sqai_lonenear*HDCONST_ONEMETRE))return;
+			squadlone=1;squadloneend=0;squadlonetil=level.time+int(sqai_lonemax*TICRATE);squadlonec=squadlonestep=0;
+			return;
+		}
+		if(SquadOnBarrel())return; //shooting a barrel by you: still hiding afterwards
+		if(!sqai_lone||health<1||!target||!target.player||target.health<1||squadwndstate||squadzerkend||squadtc!=1&&squadtc!=2){SquadLoneStop(4);return;} //moving to new cover still counts
+		if(level.time>=squadlonetil){SquadLoneStop(2);return;}
+		if(SquadFightLog.AttackedNear(self,target,sqai_lonehear*HDCONST_ONEMETRE)){SquadLoneStop(1);return;} //someone else shot at you or hit you: courage back at once
+		if(level.time<squadlonecheck)return;
+		squadlonecheck=level.time+TICRATE;
+		if(SquadMateNear(sqai_lonenear*HDCONST_ONEMETRE)){SquadLoneStop(3);return;}
+		if(SquadFightLog.FoughtNear(self,target,sqai_lonehear*HDCONST_ONEMETRE)){
+			squadlonestep=squadlonestep>0?squadlonestep*2:1./((1<<clamp(int(sqai_lonebrave),1,20))-1);
+			squadlonec+=squadlonestep;
+			if(squadlonec>=0.999){SquadLoneStop(1);return;}
+		}else squadlonestep=0; //a quiet second: the build-up starts small again (what it has gathered stays)
+	}
+	bool SquadMateNear(double r,actor skip=null){
+		let it=BlockThingsIterator.Create(self,r);
+		while(it.next()){let m=HDMobBase(it.thing);if(m&&m!=self&&m!=skip&&m.bfriendly==bfriendly&&m.SquadTeammate()&&!m.squadselfish&&distance3d(m)<=r)return true;}
+		return false;
+	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
 		if(sqai_coverrange<=0||squadraised||health<1||!SquadFoe(target)||target.health<1){squadtc=0;return false;}
 		if(squadrushtil||level.time<squadrushcool){squadtc=0;return false;} //rushing the player, or rushed within sqai_rushnocover s: no cover
@@ -325,6 +361,7 @@ mixin class SquadCover{
 		if(squadtc==2){ //at cover: HD's AI (leashed to the spot) while the player is in view
 			if(SquadNadeStay(squadnadesafeg)){SquadTcMove(squadtcspot,missilestate,flags,speedmult);return true;} //frag about to blow: on the spot, no wandering or peeks
 			if(seen){squadtcnext=max(squadtcnext,level.time+SquadAI.Secs(sqai_peek0,sqai_peek1));return false;}
+			if(squadlone)return false; //alone: no peeks
 			if(level.time<squadtcnext)return false;
 			if(!SquadTcPeekFind()){squadtcnext=level.time+TICRATE;return false;}
 			squadtc=3;squadtcpeekend=level.time+TICRATE*3;squadtcshot=false;
@@ -691,7 +728,7 @@ mixin class SquadCover{
 	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+SquadGunPos(),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)!=0);} //teammate or wall in the line
 	bool SquadCfLine(){return !SquadLineFrom(pos+SquadGunPos(),lasttargetpos+(0,0,lasttargetheight*0.67),target);} //not into a wall or a teammate
 	bool SquadCoverFire(statelabel missilestate,int flags,double speedmult){
-		if(sqai_cfrange<=0||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
+		if(sqai_cfrange<=0||squadlone||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
 		if(level.time>=squadcflook){
 			squadcflook=level.time+10;
 			double r=sqai_cfrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfrange);
@@ -881,6 +918,7 @@ mixin class SquadCover{
 		if(squadflknown!=(0,0,0)&&level.Vec3Diff(squadflknown,lasttargetpos).length()>2*HDCONST_ONEMETRE)squadflheard=level.time; //HD's drift of an unseen spot is a few units a tic: not "heard"
 		squadflknown=lasttargetpos;
 		if(!squadfl){
+			if(squadlone)return false; //alone in cover: no flank
 			bool sees=checksight(target),fresh=sees||level.time-squadwndsaw<=TICRATE*3;
 			bool known=sqai_flanklast>0&&level.time-max(squadwndsaw,squadflheard)<=sqai_flanklast*TICRATE;
 			if(level.time<squadflnext||!(fresh||known))return false;
@@ -1204,5 +1242,56 @@ class SquadMuzzle play{
 		if(!shot)return;
 		vector2 t=Turn(me,shot.pos);
 		shot.angle+=t.x;shot.pitch+=t.y;
+	}
+}
+//who is fighting you right now (a lone marine in cover finds its courage from it, SquadLoneTick)
+class SquadFightLog:EventHandler{
+	static SquadFightLog Get(){return SquadFightLog(EventHandler.Find("SquadFightLog"));}
+	array<actor> fwho;array<int> fat; //monsters you fought lately (you hit them or they hit you)
+	static void Fought(actor who){
+		let h=Get();if(!h||!who)return;
+		int k=h.fwho.find(who);if(k<h.fwho.size())h.fat[k]=level.time;else{h.fwho.push(who);h.fat.push(level.time);}
+	}
+	//you fought a monster other than m in the last second, that monster or you within r of m
+	static bool FoughtNear(actor m,actor you,double r){
+		let h=Get();if(!h)return false;
+		bool younear=you&&m.distance3d(you)<=r;
+		for(int i=0;i<h.fwho.size();i++){let w=h.fwho[i];if(w&&w!=m&&level.time-h.fat[i]<=TICRATE&&(younear||m.distance3d(w)<=r))return true;}
+		return false;
+	}
+	array<actor> awho;array<int> aat; //monsters that shot at you or hit you lately: a lone marine near gets its courage back at once
+	static void Attacked(actor who){
+		let h=Get();if(!h||!who)return;
+		int k=h.awho.find(who);if(k<h.awho.size())h.aat[k]=level.time;else{h.awho.push(who);h.aat.push(level.time);}
+	}
+	//a monster other than m shot at you or hit you in the last tic or two, that monster or you within r of m
+	static bool AttackedNear(actor m,actor you,double r){
+		let h=Get();if(!h)return false;
+		bool younear=you&&m.distance3d(you)<=r;
+		for(int i=0;i<h.awho.size();i++){let w=h.awho[i];if(w&&w!=m&&level.time-h.aat[i]<=2&&(younear||m.distance3d(w)<=r))return true;}
+		return false;
+	}
+	//any monster hit you (HD's player damage, build.py LONE_PDMG: HD turns hits into wounds, so WorldThingDamaged misses most)
+	static void PlayerHit(actor a){
+		if(!a||a.player||!a.bismonster||a.bfriendly)return;
+		Fought(a);Attacked(a);
+	}
+	array<actor> newshots; //bullets/projectiles spawned this tic: their shooter is only set after the spawn, checked next tic
+	override void WorldThingSpawned(WorldEvent e){let b=e.Thing;if(b&&(b.bMISSILE||b is "HDBulletActor"))newshots.push(b);}
+	override void WorldThingDamaged(WorldEvent e){
+		let src=e.DamageSource;
+		if(!src||src==e.Thing||e.Damage<1||e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout"||e.Thing.player)return;
+		if(src.player&&e.Thing.bismonster&&!e.Thing.bfriendly&&e.Thing.health>0)Fought(e.Thing);
+	}
+	override void WorldTick(){
+		for(int i=0;i<newshots.size();i++){ //a monster's bullet or projectile while it is after a player
+			let b=newshots[i];let s=b?b.target:null;
+			if(s&&!s.player&&s.bismonster&&!s.bfriendly&&s.target&&s.target.player)Attacked(s);
+		}
+		newshots.clear();
+		if(!(level.time%TICRATE)){
+			for(int i=awho.size()-1;i>=0;i--)if(!awho[i]||level.time-aat[i]>TICRATE){awho.delete(i);aat.delete(i);}
+			for(int i=fwho.size()-1;i>=0;i--)if(!fwho[i]||level.time-fat[i]>TICRATE*2){fwho.delete(i);fat.delete(i);}
+		}
 	}
 }

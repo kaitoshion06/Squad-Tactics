@@ -36,6 +36,8 @@ FIELDS = [
     ("squadhelp", "actor", "goes to help"),
     ("squadhelpby", "actor", "helped by"),
     ("squadcfby", "actor", "covering fire from"),
+    ("squadlone", "state", "hiding alone", {0: "stopped", 1: "in cover, no teammate near"}),
+    ("squadloneend", "state", "hiding alone ended", {1: "found its courage", 2: "time up", 3: "teammate near", 4: "interrupted"}),
     ("squadzerkend", "stamp", "LAST STAND BERSERK"),
     ("squadshoveat", "stamp", "shoved a teammate"),
     ("squadhose", "flag", "standing full-auto"),

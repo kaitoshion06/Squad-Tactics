@@ -22,6 +22,7 @@ extend class HDMobBase{
 	virtual void SquadUnderFire(actor pl,actor dp){} //a player's crosshair on it (+ a DERP shooting it, else null), every tic: marinederp.zs
 	virtual void SquadDerpScan(){} //enemy DERPs around: pick between you and them (0.5 s), marinederp.zs
 	virtual void SquadBarrelScan(){} //a barrel near you: shoot it first (quickreact.zs)
+	virtual void SquadLoneTick(){} //alone in cover: hides till it finds its courage (marinecover.zs)
 }
 mixin class SquadQuickReact{
 	int squadqr; //0 not rolled yet, 1 attacks first, 2 normal AI (rolled so, or already attacked)
@@ -58,6 +59,7 @@ mixin class SquadQuickReact{
 	//toward where it last saw them, until it sees them again or gives up after 10-18 s.
 	//An explosive hit instead fires another explosive at that spot 2-3 s later (SquadBoomShot)
 	double SquadRush(double speedmult){
+		if(squadlone)squadhitat=0; //alone in cover (marinecover.zs): no rush after hitting you
 		if(squadhitat&&target&&!checksight(target)){
 			if(level.time-squadhitat<=sqai_rushwindow*TICRATE&&SquadAI.Roll(sqai_rushchance)){
 				if(squadhitboom)squadboomat=level.time+SquadAI.Secs(sqai_boomdelay0,sqai_boomdelay1);
@@ -277,6 +279,7 @@ mixin class SquadQuickReact{
 	//always reaches 7 m, its fire 3.5 m). Not while it or a teammate stands that close to the barrel. Picks every 0.5 s, nearest barrel to you;
 	//back on you once the barrel blows or you are out of range. Not BFG, berserk, zombies, DERP runners, allies
 	actor squadbarrel,squadbarrelp;int squadbarrellook;
+	bool SquadOnBarrel(){return squadbarrel&&target==squadbarrel;} //shooting a barrel by you: lone hiding keeps its plan for after
 	void SquadBarrelDrop(){
 		if(target==squadbarrel&&squadbarrelp&&squadbarrelp.health>0){target=squadbarrelp;lasttargetpos=squadbarrelp.pos;}
 		squadbarrel=null;squadbarrelp=null;
@@ -838,7 +841,7 @@ class SquadRushHandler:EventHandler{
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
 		for(int i=0;i<derps.size();i++)if(derps[i]&&derps[i].curstate==derps[i].FindState("noreallyfire"))derpfireat[i]=level.time; //its 1-tic muzzle flash frame
 		for(int i=0;i<derps.size();i++)if(derps[i])derps[i].bnevertarget=SquadAI.DerpDry(derps[i]); //out of ammo: HD's look skips it (DERPs never set it themselves)
-		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();} //every tic: mid-burst too
+		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();} //every tic: mid-burst too
 		shots.clear();
 		for(int i=0;i<derprush.size();i++){ //every tic: a DERP runner that stops to look or starts an attack goes straight back to running
 			let r=derprush[i];
