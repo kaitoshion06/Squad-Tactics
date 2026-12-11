@@ -347,6 +347,7 @@ mixin class SquadCover{
 		return false;
 	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
+		if(squadtc==2&&SquadOnBarrel())return false; //at cover, shooting a barrel by you: stays there (leashed to it); on the way to cover = HD's AI shoots it, cover picked again after
 		if(sqai_coverrange<=0||squadraised||health<1||!SquadFoe(target)||target.health<1){squadtc=0;return false;}
 		if(squadrushtil||level.time<squadrushcool){squadtc=0;return false;} //rushing the player, or rushed within sqai_rushnocover s: no cover
 		if(squadhitat&&!checksight(target))return false; //hit them, now hidden: the rush roll first (SquadRush, later this call)

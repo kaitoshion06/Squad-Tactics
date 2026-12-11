@@ -245,12 +245,14 @@ mixin class SquadQuickReact{
 	void SquadReanchor(){squadanchor=pos.xy;squadanchorsaw=level.time;} //its spot moves with it (else the leash pulls it straight back: ping-pong)
 	int SquadLeash(int flags){
 		if(flags&CHF_FLEE||SquadLadBusy()){SquadReanchor();return flags;} //fleeing / backing off / ladder trip
-		if(!SquadFoe(target)||target.health<1)return flags;
+		bool onb=SquadOnBarrel();
+		if(!onb&&(!SquadFoe(target)||target.health<1))return flags;
 		if(squadtc>=2){ //fighting from cover: within 3 m of the spot, seen or not (peeks out to shoot)
 			if(level.Vec2Diff(squadtcspot,pos.xy).length()<sqai_coverleash*HDCONST_ONEMETRE)return flags;
 			movepos.xy=squadtcspot;
 			return flags|CHF_DONTCHANGEMOVEPOS;
 		}
+		if(onb)return flags; //barrel: only the cover leash
 		if(sqai_leash<=0||!checksight(target))return flags;
 		if(level.time-squadanchorsaw>TICRATE){squadanchor=pos.xy;squadsawsince=level.time;squadstarewait=SquadAI.Secs(2,3);} //sight regained after 1 s+: new spot
 		if(squadgapseen!=squadgapcd){squadgapseen=squadgapcd;squadanchor=pos.xy;} //just gap-jumped: its spot is where it landed, not back across
@@ -279,7 +281,7 @@ mixin class SquadQuickReact{
 	//always reaches 7 m, its fire 3.5 m). Not while it or a teammate stands that close to the barrel. Picks every 0.5 s, nearest barrel to you;
 	//back on you once the barrel blows or you are out of range. Not BFG, berserk, zombies, DERP runners, allies
 	actor squadbarrel,squadbarrelp;int squadbarrellook;
-	bool SquadOnBarrel(){return squadbarrel&&target==squadbarrel;} //shooting a barrel by you: lone hiding keeps its plan for after
+	bool SquadOnBarrel(){return squadbarrel&&target==squadbarrel;} //shooting a barrel by you: cover, firing position and lone hiding keep their plans for after
 	void SquadBarrelDrop(){
 		if(target==squadbarrel&&squadbarrelp&&squadbarrelp.health>0){target=squadbarrelp;lasttargetpos=squadbarrelp.pos;}
 		squadbarrel=null;squadbarrelp=null;
