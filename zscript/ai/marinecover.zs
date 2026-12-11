@@ -358,19 +358,77 @@ mixin class SquadCover{
 			if(squadlonec>=0.999){SquadLoneStop(1);return;}
 		}else squadlonestep=0; //a quiet second: the build-up starts small again (what it has gathered stays)
 	}
-	bool SquadMateNear(double r,actor skip=null){
-		let it=BlockThingsIterator.Create(self,r);
-		while(it.next()){let m=HDMobBase(it.thing);if(m&&m!=self&&m!=skip&&m.bfriendly==bfriendly&&m.SquadTeammate()&&!m.squadselfish&&distance3d(m)<=r)return true;}
+	//pinned down (sqai_sup): your bullets passing or landing within sqai_supr m of it (marinemorale.zs BulletSeg) for sqai_supbuild s
+	//with no gap over 0.6 s = no peeks, rushes, flanks, covering fire or firing positions, and it heads for cover even if it hasn't seen you;
+	//ends sqai_supquiet s after the last such bullet
+	int squadsupon; //0 no, 1 pinned down
+	int squadsupat,squadsupfrom; //last of your bullets near it (level.time); start of the run of fire it is in
+	override void SquadSupNear(){
+		if(!sqai_sup||bfriendly||bNOFEAR||squadselfish||SquadZed()||squadraised||health<1)return;
+		if(!squadsupat||level.time-squadsupat>TICRATE*6/10)squadsupfrom=level.time; //a gap: a new run of fire
+		squadsupat=level.time;
+	}
+	bool SquadHides(){return squadlone||squadsupon;} //alone in cover or pinned down
+	//won't step into your view while you fire (sqai_lof): out of view of every player who fired lately, the spot 1.5 m ahead in one's view = stops there
+	int squadlofon; //0 no, 1 waiting out of your view
+	int squadlofend; //why the last wait ended (log): 1 you stopped firing or looked away, 2 time up, 3 interrupted, 4 you have it in view
+	int squadloftil,squadlofnext,squadlofchk;vector2 squadlofprev;vector3 squadlofspot;
+	override bool SquadLofHeld(){return squadlofon&&health>0;}
+	bool SquadLofFree(){ //moves it makes whatever you do
+		return bfriendly||SquadZed()||squadraised||health<1||squadwndstate||squadzerkend||squadfleefrag||squadtc==3||squadbustph||squadgapfly||SquadLadBusy()||!target||!target.player||target.health<1;
+	}
+	//a player who fired within sqai_lofquiet s and is within sqai_lofrange m has pt on screen with a clear line (me = has this marine on screen now)
+	bool SquadLofSees(vector3 pt,bool me){
+		for(int i=0;i<MAXPLAYERS;i++){
+			if(!playeringame[i]||SquadMoraleHandler.FiredAgo(i)>sqai_lofquiet*TICRATE)continue;
+			let p=players[i].mo;
+			if(!p||p.health<1||p.Distance2D(self)>sqai_lofrange*HDCONST_ONEMETRE)continue;
+			if(me){if(absangle(p.angle,p.AngleTo(self))<=65&&p.CheckSight(self))return true;continue;}
+			vector2 d=level.Vec2Diff(p.pos.xy,pt.xy);
+			if(absangle(p.angle,VectorAngle(d.x,d.y))<=65&&SquadPointSeen(SquadEyeOf(p),pt,p))return true;
+		}
 		return false;
+	}
+	void SquadLofStop(int why){squadlofon=0;squadlofend=why;squadlofnext=why==2?level.time+TICRATE*10:level.time;}
+	override void SquadSupTick(){ //every tic (SquadRushHandler's aimees loop)
+		if(squadsupon){
+			if(!sqai_sup||health<1||level.time-squadsupat>sqai_supquiet*TICRATE||squadwndstate||squadzerkend)squadsupon=0;
+			else{squadhitat=0;squadrushtil=0;}
+		}else if(squadsupat&&level.time-squadsupat<=TICRATE*6/10&&squadsupat-squadsupfrom>=sqai_supbuild*TICRATE&&!squadwndstate&&!squadzerkend&&SquadFoe(target)&&target.health>0){
+			squadsupon=1;squadhitat=0;squadrushtil=0;squadrushcool=0;SquadFlStop();
+			if(squadtc==3){squadtc=1;squadtcgive=level.time+TICRATE*3;} //mid-peek: back behind its cover
+			else if(!squadtc)squadtcpick=level.time; //no cover yet: look for some now
+		}
+		if(squadlofon){
+			vel.xy=(0,0);
+			if(level.time<squadlofchk)return;
+			squadlofchk=level.time+4;
+			if(!sqai_lof||SquadLofFree())SquadLofStop(3);
+			else if(level.time>=squadloftil)SquadLofStop(2);
+			else if(SquadLofSees((0,0,0),true))SquadLofStop(4);
+			else if(!SquadLofSees(squadlofspot,false))SquadLofStop(1);
+			if(!squadlofon)squadlofprev=pos.xy;
+			return;
+		}
+		if(level.time&1)return;
+		vector2 d=level.Vec2Diff(squadlofprev,pos.xy),was=squadlofprev;squadlofprev=pos.xy;
+		if(!sqai_lof||level.time<squadlofnext||was==(0,0)||SquadLofFree())return;
+		double l=d.length();if(l<2||l>64)return; //standing, or teleported
+		if(SquadLofSees((0,0,0),true))return; //already on your screen: not stepping into it
+		vector2 at=pos.xy+d/l*(radius+HDCONST_ONEMETRE*1.5);
+		double fz=getzat(at.x,at.y,0,GZF_ABSOLUTEPOS);
+		vector3 pt=(at,fz+height*0.9); //head first (seen over a low wall or sill), then chest
+		if(!SquadLofSees(pt,false)){pt.z=fz+height*0.5;if(!SquadLofSees(pt,false))return;}
+		squadlofon=1;squadlofend=0;squadlofspot=pt;squadloftil=level.time+int(sqai_lofmax*TICRATE);squadlofchk=level.time+4;vel.xy=(0,0);
 	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
 		if(squadtc==2&&SquadOnBarrel())return false; //at cover, shooting a barrel by you: stays there (leashed to it); on the way to cover = HD's AI shoots it, cover picked again after
 		if(sqai_coverrange<=0||squadraised||health<1||!SquadFoe(target)||target.health<1){squadtc=0;return false;}
 		if(squadrushtil||level.time<squadrushcool){squadtc=0;return false;} //rushing the player, or rushed within sqai_rushnocover s: no cover
-		if(squadhitat&&!checksight(target))return false; //hit them, now hidden: the rush roll first (SquadRush, later this call)
+		if(squadhitat&&!squadsupon&&!checksight(target))return false; //hit them, now hidden: the rush roll first (SquadRush, later this call)
 		if(squadtc&&level.time-squadtcknew>squadtcforget){squadtc=0;return false;} //lost the player long enough: HD's AI
 		bool seen=checksight(target);
-		if(!squadtc&&!seen&&level.time-squadwndsaw>=sqai_coverengaged*TICRATE)return false; //engaged = saw the player within 3 s
+		if(!squadtc&&!seen&&!squadsupon&&SquadAgo(squadwndsaw)>=sqai_coverengaged*TICRATE)return false; //engaged = saw the player within 3 s
 		if(level.time>=squadtcpick&&(seen||!squadtc)){
 			squadtcpick=level.time+TICRATE;
 			if(!squadtc){if(SquadTcFind())squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));}
@@ -379,7 +437,7 @@ mixin class SquadCover{
 		if(squadtc==2){ //at cover: HD's AI (leashed to the spot) while the player is in view
 			if(SquadNadeStay(squadnadesafeg)){SquadTcMove(squadtcspot,missilestate,flags,speedmult);return true;} //frag about to blow: on the spot, no wandering or peeks
 			if(seen){squadtcnext=max(squadtcnext,level.time+SquadAI.Secs(sqai_peek0,sqai_peek1));return false;}
-			if(squadlone)return false; //alone: no peeks
+			if(SquadHides())return false; //alone or pinned down: no peeks
 			if(level.time<squadtcnext)return false;
 			if(!SquadTcPeekFind()){squadtcnext=level.time+TICRATE;return false;}
 			squadtc=3;squadtcpeekend=level.time+int(TICRATE*SquadMoodV(3,"sqai_mrpeek"));squadtcshot=false;squadtcpeeklast=squadtcpeekspot;squadtchaspeek=true;
@@ -1150,7 +1208,7 @@ mixin class SquadCover{
 	override bool SquadHoseStop(){return squadtc==1||squadtc==3||(target&&SquadLineFrom(pos+SquadGunPos(),target.pos+(0,0,target.height*0.6),target,0.5*HDCONST_ONEMETRE)!=0);} //teammate or wall in the line
 	bool SquadCfLine(){return !SquadLineFrom(pos+SquadGunPos(),lasttargetpos+(0,0,lasttargetheight*0.67),target);} //not into a wall or a teammate
 	bool SquadCoverFire(statelabel missilestate,int flags,double speedmult){
-		if(sqai_cfrange<=0||squadlone||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
+		if(sqai_cfrange<=0||SquadHides()||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
 		if(level.time>=squadcflook){
 			squadcflook=level.time+10;
 			double r=max(sqai_cfrange*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfrange),SquadMoodV(0,"sqai_mrcf"))*HDCONST_ONEMETRE;
@@ -1178,6 +1236,213 @@ mixin class SquadCover{
 			A_ThrowOffAim(3); //spray round the spot
 			if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
 		}
+		return true;
+	}
+	//Firing positions (sqai_fp): the player it knows of has stayed put sqai_fpafter s where it can't walk to (no walking route, or one over
+	//sqai_fpfar m longer than the straight line; ladders and jumps not counted; it leaves cover for it, not while running to cover or peeking) = it looks within sqai_fpwalk m of walking (route map) for a spot with a clear gun line to
+	//their body there or (no ladder/jump way either) to a point of their body it saw near that spot, walks there and fights from it: HD's shots when it sees
+	//them, bursts at that point when not, gives up after sqai_fphold s without a sight of them. Instead of crowding the foot of the ledge.
+	//Spots within sqai_fpmaxt s of running; none within sqai_fpstagger s of a teammate near setting out for one (it gets covering fire); high morale: only by a
+	//walk out of their view first (sqai_fphide), shaken/broken only by one (sqai_mrfphide), high morale takes the best spot. At cover: only after no shot at them for sqai_fpcover s (per morale sqai_mrfpcover0/2/3, 0 = never);
+	//shaken/broken meanwhile burst from cover at where they showed (sqai_mrfpburst).
+	vector3 squadfppt; //the point it aims at (squadfpon, squadfpspot: HDMobBase, teammates read them)
+	double squadfplen; //walk there (map units)
+	int squadfpnext,squadfpgive,squadfpshot,squadfprec,squadfpat,squadfpclear; //next search, give up then, next burst, next body point check, started (log), last tic with a clear shot while seen at the spot
+	int squadfpok,squadfpokchk,squadfpway,squadfpwayat,squadfpcb,squadfpmw; //last tic it had a clear shot at them (seen), next check; SquadFpFar result, next; next cover burst; a teammate's stagger ends then
+	array<double> squadfpx,squadfpy,squadfpz;array<int> squadfpt; //body points of its target it saw (world spots), when
+	//while it sees its target: which of 7 points on their body (head, chest, hips, 4 upper corners) its gun has a clear line to, kept 60 s
+	void SquadFpRecord(){
+		if(level.time<squadfprec||!target||!target.player||!checksight(target))return;
+		squadfprec=level.time+6;
+		vector3 g=pos+SquadGunPos();double r=target.radius*0.7,h=target.height;
+		for(int i=0;i<7;i++){
+			vector2 o=(0,0);if(i>=3)o=(i&1?r:-r,i<5?r:-r);
+			vector3 p=target.pos+(o,h*(i==0?0.9:i==1?0.6:i==2?0.3:0.85));
+			if(!SquadLineFrom(g,p,target))SquadFpKeep(p);
+		}
+	}
+	void SquadFpKeep(vector3 p){
+		int n=squadfpx.size(),old=0;
+		for(int i=0;i<n;i++){
+			if(level.Vec3Diff((squadfpx[i],squadfpy[i],squadfpz[i]),p).length()<8){squadfpt[i]=level.time;return;}
+			if(squadfpt[i]<squadfpt[old])old=i;
+		}
+		if(n<16){squadfpx.push(p.x);squadfpy.push(p.y);squadfpz.push(p.z);squadfpt.push(level.time);return;}
+		squadfpx[old]=p.x;squadfpy[old]=p.y;squadfpz[old]=p.z;squadfpt[old]=level.time;
+	}
+	//0 a walking route to its target at most sqai_fpfar m longer than the straight line, 1 none but a way with ladders/jumps (route map links), 2 no way at all (off the map too)
+	int SquadFpFar(){
+		let h=SquadRouteHandler.Get();
+		if(!h||!h.done)return 0;
+		int g=h.Near(target.pos.xy);
+		if(g<0)return 2;
+		if(h.WalkLen(pos.xy,g,distance2d(target)+sqai_fpfar*HDCONST_ONEMETRE)>=0)return 0; //walk to them at most sqai_fpfar m longer than the straight line
+		int gm=h.Near(pos.xy);
+		return gm>=0&&sqai_rtjump&&SquadRtJumps()&&h.SameWay(g,gm,true)?1:2;
+	}
+	//aim points: their chest where they camp (HD's aim point; it knows they stay there, as for camping frags), then (shown: no way up
+	//by ladder or jump either) body points it saw near that spot, newest first (6 at most), so it covers where they showed;
+	//its own spot first, then route map spots in walking order (40 checked, once for each kind of point), none within 1.5 m of a teammate or a teammate's firing spot
+	bool SquadFpFind(bool chest,bool shown,bool hidden){
+		let h=SquadRouteHandler.Get();
+		if(!h||!h.done)return false;
+		double m=HDCONST_ONEMETRE,rad=sqai_camprad*m;
+		array<double> ax,ay,az;int ng=0;
+		ax.push(target.pos.x);ay.push(target.pos.y);az.push(target.pos.z+target.height*0.67);ng++; //where HD's shot aims (A_LeadTarget): a line only to their head = no shot
+		array<int> used;
+		for(int k=0;shown&&k<6;k++){
+			int b=-1;
+			for(int i=0;i<squadfpx.size();i++){
+				if(used.Find(i)<used.size()||level.time-squadfpt[i]>TICRATE*60)continue;
+				vector3 p=(squadfpx[i],squadfpy[i],squadfpz[i]);
+				if(level.Vec2Diff(p.xy,squadcampspot.xy).length()>rad||abs(p.z-squadcampspot.z)>target.height*1.5)continue;
+				if(b<0||squadfpt[i]>squadfpt[b])b=i;
+			}
+			if(b<0)break;
+			used.push(b);ax.push(squadfpx[b]);ay.push(squadfpy[b]);az.push(squadfpz[b]);
+		}
+		if(!ax.size())return false;
+		vector3 g=pos+SquadGunPos();
+		array<int> ps;array<double> ds;
+		if(h.Reach(pos.xy,sqai_fpwalk*m,ps,ds)<0)return false;
+		array<double> matex,matey;bool mw=false;
+		let it=BlockThingsIterator.Create(self,sqai_fpwalk*m+2*m);
+		while(it.next()){
+			let mt=HDMobBase(it.thing);
+			if(!mt||mt==self||mt.health<1||mt.bfriendly!=bfriendly||!mt.SquadTeammate())continue;
+			matex.push(mt.pos.x);matey.push(mt.pos.y);
+			if(mt.squadfpon==1&&level.time<mt.squadfpgo+sqai_fpstagger*TICRATE){mw=true;squadfpmw=max(squadfpmw,mt.squadfpgo+int(sqai_fpstagger*TICRATE));} //a teammate set out less than sqai_fpstagger s ago: it goes after (they trickle out, never as a group)
+			if(mt.squadfpon){matex.push(mt.squadfpspot.x);matey.push(mt.squadfpspot.y);}
+		}
+		vector3 p0=pos,gp=SquadGunPos();double gy=gp.z;
+		for(int pass=chest?0:1;pass<(shown?2:1);pass++){ //first a line to their chest (own spot, then the walk), then to where they showed
+			for(int k=pass?ng:0;k<(pass?ax.size():ng);k++){vector3 to=(ax[k],ay[k],az[k]);if(SquadFpLine(g,to)){squadfpspot=pos.xy;squadfppt=to;squadfplen=0;return true;}}
+			for(int i=0,checks=0;!mw&&i<ps.size()&&checks<40;i++){
+			vector2 v=(h.px[ps[i]],h.py[ps[i]]);
+			if(ds[i]<m)continue;
+			if(SquadRunTics(ds[i])>sqai_fpmaxt*TICRATE)break; //walking order: the rest are farther
+			bool near=false;for(int k=0;k<matex.size()&&!near;k++)near=level.Vec2Diff(v,(matex[k],matey[k])).length()<1.5*m;
+			if(near)continue;
+			checks++;
+			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
+			int hit=-1;
+			for(int k=pass?ng:0;k<(pass?ax.size():ng)&&hit<0;k++){vector3 from=(v,z+gy),to=(ax[k],ay[k],az[k]);if(SquadFpLine(from,to))hit=k;}
+			if(hit<0)continue;
+			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+			if(!fits||hidden&&!SquadFpHiddenWay(h,ps[i],v))continue;
+			squadfpspot=v;squadfppt=(ax[hit],ay[hit],az[hit]);squadfplen=ds[i];
+			return true;
+		}
+		}
+		return false;
+	}
+	//hidden walk (normal morale first, shaken/broken only): the way to patch p (the last Reach) out of your eyes' view, but for its start and the last 3 m
+	bool SquadFpHiddenWay(SquadRouteHandler h,int p,vector2 spot){
+		vector3 eye=SquadEyeOf(target);
+		for(int q=p;q>=0&&h.rpar[q]>=0;q=h.rpar[q]){
+			vector2 w=(h.px[q],h.py[q]);
+			if(level.Vec2Diff(w,spot).length()<3*HDCONST_ONEMETRE)continue;
+			if(SquadPointSeen(eye,(w,level.PointInSector(w).floorplane.ZAtPoint(w)+height*0.85)))return false;
+		}
+		return true;
+	}
+	//shaken/broken at cover (sqai_mrfpburst): a burst every sqai_fpgap0-1 s at the newest point of your body it saw at your camping spot, if its gun has a line on it
+	bool SquadFpCoverBurst(statelabel missilestate){
+		if(level.time<squadfpcb)return false;
+		squadfpcb=level.time+SquadAI.Secs(sqai_fpgap0,sqai_fpgap1);
+		vector3 g=pos+SquadGunPos();double rad=sqai_camprad*HDCONST_ONEMETRE;int b=-1;
+		for(int i=0;i<squadfpx.size();i++){
+			if(level.time-squadfpt[i]>TICRATE*60||b>=0&&squadfpt[i]<=squadfpt[b])continue;
+			vector3 p=(squadfpx[i],squadfpy[i],squadfpz[i]);
+			if(level.Vec2Diff(p.xy,squadcampspot.xy).length()>rad||!SquadFpLine(g,p))continue;
+			b=i;
+		}
+		if(b<0)return false;
+		vector3 pt=(squadfpx[b],squadfpy[b],squadfpz[b]);
+		lasttargetpos=pt-(0,0,lasttargetheight*0.67);
+		A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.67);
+		A_ThrowOffAim(2);
+		if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+		return true;
+	}
+	//clear gun line to an aim point with HD's TryShoot margin (4 map units each way)
+	bool SquadFpLine(vector3 from,vector3 to){return !SquadLineFrom(from,to,target,4)&&!SquadLineFrom(from,to-(0,0,4),target)&&!SquadLineFrom(from,to+(0,0,4),target);}
+	bool SquadFpChest(){return SquadFpLine(pos+SquadGunPos(),target.pos+(0,0,target.height*0.67));} //gun line on its target's chest from here
+	void SquadFpStop(int why){
+		if(squadfpon){SquadRwEnd(SRW_FIREPOS);SquadAILog.Mob(self,String.Format("firing position: ends (%s)",why==1?"you left that spot":why==2?"couldn't walk there":why==3?"no sight of you":why==4?"line to you blocked":why==5?"no clear shot at you":why==6?"alone, hides":why==7?"wounded":why==8?"rushes you":why==9?"flanks":why==11?"pinned down by your fire":"other plan"));}
+		squadfpon=0;
+	}
+	bool SquadFirePos(statelabel missilestate,int flags,double speedmult){
+		if(SquadOnBarrel())return false; //shooting a barrel by you: its spot stays for after
+		if(SquadFoe(target))SquadFpRecord();
+		int why=!sqai_fp||!missilestate||squadselfish||SquadZed()||!SquadFoe(target)||target.health<1?10:squadlone?6:squadsupon?11:squadwndstate?7:squadrushtil?8:squadfl?9:0;
+		if(why){SquadFpStop(why);return false;}
+		SquadCampTrack();
+		double m=HDCONST_ONEMETRE;int hold=int(sqai_fphold*TICRATE);
+		bool seen=checksight(target);
+		if(seen&&level.time>=squadfpokchk){squadfpokchk=level.time+4;if(SquadFpChest())squadfpok=level.time;}
+		if(!squadfpon){
+			if(seen||squadtc==1||squadtc==3||!squadnadeknew||level.time-squadcampsince<sqai_fpafter*TICRATE)return false;
+			if(level.time>=squadfpwayat){squadfpwayat=level.time+TICRATE*2;squadfpway=SquadFpFar();}
+			if(!squadfpway)return false;
+			int b=SquadMood();
+			if(squadtc==2){ //at cover: leaves it only after no shot at you (seen with a clear line, or fired) for its morale's wait; 0 = never
+				double w=SquadMoodV(sqai_fpcover,"sqai_mrfpcover");
+				if(w<=0||level.time-max(squadfpok,squadtacfired)<w*TICRATE)return b>=2&&sqai_mrfpburst&&SquadFpCoverBurst(missilestate);
+			}
+			if(level.time<squadfpnext)return false;
+			squadfpnext=level.time+TICRATE*2;
+			bool hid=b>=2&&sqai_mrfphide||b==1&&sqai_fphide; //shaken/broken: a walk out of your view only; normal: that first, else an open one; high: the best spot
+			bool sh=squadfpway==2,open=!(b>=2&&sqai_mrfphide); //your chest before where you showed, a hidden walk before an open one
+			squadfpmw=0;
+			if(!(hid&&SquadFpFind(true,false,true)||open&&SquadFpFind(true,false,false)||sh&&hid&&SquadFpFind(false,true,true)||sh&&open&&SquadFpFind(false,true,false))){if(squadfpmw>level.time)squadfpnext=squadfpmw;return false;}
+			squadtc=0; //leaves its cover (the foot of your ledge hides it from you, but it can't hit you from there either)
+			squadfpat=level.time;squadfpclear=level.time;squadfpshot=level.time+SquadAI.Secs(sqai_fpgap0,sqai_fpgap1);
+			if(squadfplen<m){squadfpon=2;squadfpgive=level.time+hold;}
+			else{SquadRwGo(SRW_FIREPOS,squadfpspot,1.,true);squadfpon=1;squadfpgo=level.time;squadfpgive=level.time+SquadRunTics(squadfplen)*2+TICRATE*2;}
+			SquadAILog.Mob(self,String.Format("firing position: can't reach you, %s",squadfplen<m?"has a line on you from here":String.Format("walks %.0f m to a spot with a line on you",squadfplen/m)));
+		}
+		if(!seen&&level.Vec2Diff(target.pos.xy,squadfppt.xy).length()>sqai_camprad*m){SquadFpStop(1);squadfpnext=level.time+TICRATE;return false;}
+		state before=curstate;
+		if(squadfpon==1){
+			if(seen&&SquadFpChest()){SquadRwEnd(SRW_FIREPOS);squadfpon=2;squadfpgive=level.time+hold;} //a shot at you on the way: fights from here
+			else{
+				int r=SquadRwStep(SRW_FIREPOS,squadfpspot);
+				if(r==3)r=SquadRwAgain()?1:0; //left alone over a second: a fresh route from here
+				if(r==2){squadfpon=2;squadfpgive=level.time+hold;}
+				else if(r!=1||level.time>=squadfpgive){SquadFpStop(2);squadfpnext=level.time+TICRATE*3;return false;}
+				else{
+					super.A_HDChase("squadnomelee",missilestate,flags|CHF_DONTMOVE,speedmult);
+					squadwndknown=lasttargetpos;
+					SquadHoldPose(before);
+					SquadReanchor();
+					return true;
+				}
+			}
+		}
+		SquadRwEnd(SRW_FIREPOS);
+		if(seen){
+			squadfpgive=max(squadfpgive,level.time+hold);
+			if(SquadFpChest())squadfpclear=level.time;
+			else if(level.time-squadfpclear>TICRATE*2){SquadFpStop(5);squadfpnext=level.time+1;return false;} //sees only part of them, HD's shot won't go: a better spot
+		}else squadfpclear=level.time;
+		if(level.time>=squadfpgive){SquadFpStop(3);squadfpnext=level.time+TICRATE*5;return false;}
+		if(SquadCampNade())return true; //frags at your spot first
+		super.A_HDChase("squadnomelee",missilestate,flags|CHF_DONTMOVE,speedmult);
+		squadwndknown=lasttargetpos;
+		SquadReanchor();
+		if(curstate!=before)return true; //shooting you, pain, reload
+		if(!seen&&level.time>=squadfpshot){
+			squadfpshot=level.time+SquadAI.Secs(sqai_fpgap0,sqai_fpgap1);
+			if(!SquadFpLine(pos+SquadGunPos(),squadfppt)){SquadFpStop(4);squadfpnext=level.time+1;return false;} //a teammate or a moved body in the way: looks again
+			lasttargetpos=squadfppt-(0,0,lasttargetheight*0.67); //HD's aim (A_FaceLastTargetPos, A_LeadTarget): this point
+			A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.67);
+			A_ThrowOffAim(2);
+			if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+			return true;
+		}
+		if(seen)SquadHoldPose(before);
+		else{frame=4;angle+=clamp(deltaangle(angle,VectorAngle(squadfppt.x-pos.x,squadfppt.y-pos.y)),-15,15);}
 		return true;
 	}
 	//Reload run: a reload that starts while the player can see it waits; it runs to the nearest spot within sqai_reloadcover m
@@ -1345,7 +1610,57 @@ mixin class SquadCover{
 		}
 		setxyz(p0);
 		maxdropoffheight=mdoh;
-		return squadflroute>0;
+		if(squadflroute<=0)SquadFlankRoute(pa,aim,far,side);
+		return squadflroute>0?1:0;
+	}
+	//route map: the nearest flank spot by walking within sqai_rtflankwalk m (round corners, through doors, lifts, teleporters); the way there
+	//never gets closer to the player than 70% of the spot's own distance (round, not past them)
+	bool SquadFlankRoute(double pa,vector3 aim,double far,int side){
+		let h=SquadRouteHandler.Get();
+		if(!sqai_rtflank||!h||!h.done)return false;
+		array<int> ps;array<double> ds;
+		if(h.Reach(pos.xy,sqai_rtflankwalk*HDCONST_ONEMETRE,ps,ds)<0)return false;
+		vector3 p0=pos;int checks=0;
+		for(int i=0;i<ps.size()&&checks<60;i++){
+			int p=ps[i];vector2 v=(h.px[p],h.py[p]);
+			if(ds[i]<2*HDCONST_ONEMETRE)continue;
+			vector2 d=level.Vec2Diff(aim.xy,v);double td=d.length();
+			if(td<4*HDCONST_ONEMETRE||td>far||!SquadFlSide(pa,VectorAngle(d.x,d.y),side))continue;
+			if(h.ReachNear(p,aim.xy,td*0.7))continue;
+			checks++;
+			bool got=false; //smallest patches sit against walls and ledges (where the clear shots are): their centre may be too close to the wall
+			for(int k=0;k<9&&!got;k++){
+				vector2 w=k?v+AngleToVector(k*45,min(h.psz[p]*0.5,radius)):v;
+				if(k&&h.Near(w)!=p)continue;
+				let sc=level.PointInSector(w);double z=sc.floorplane.ZAtPoint(w);
+				setxyz((w,z));bool fits=CheckPosition(w)&&sc.ceilingplane.ZAtPoint(w)-z>=height;setxyz(p0); //TestMobjLocation compares against the floor it stands on now: spots lower down never fit
+				if(fits&&SquadFlankOk(w,pa,aim,far,side)){got=true;v=w;}
+			}
+			if(!got)continue;
+			squadflspot=v;squadflroute=ds[i];squadfl=3;
+			return true;
+		}
+		return false;
+	}
+	//a flank picked (squadflspot/squadflroute/squadfl set): give-up time, route walk, AI log
+	void SquadFlBegin(double speedmult){
+		squadtc=0;squadholdtil=-1;squadflend=0;
+		squadflgive=level.time+SquadRunTics(squadflroute)*2+TICRATE*2; //route: corners, doors and teammates in the way take longer than a straight run
+		if(squadfl==3)SquadRwGo(SRW_FLANK,squadflspot,clamp(speedmult,0.5,3));
+		SquadAILog.Mob(self,String.Format("flank: %s %.0f m %s(%.0f m straight)%s%s",squadflmate?"pincer with "..SquadAILog.Name(squadflmate)..",":"alone,",squadflroute/HDCONST_ONEMETRE,
+			squadfl==3?"round corners ":"",level.Vec2Diff(pos.xy,squadflspot).length()/HDCONST_ONEMETRE,squadflpin?", "..squadflpin.GetClassName().." holds":"",squadflblind?", your last known spot":""));
+	}
+	//the other half of a pincer: lead picked it, flanks off line pa on the given side; 0 no spot, 1 started, 2 already that far round
+	override int SquadPincerJoin(HDMobBase lead,HDMobBase pin,int side,double pa,bool blind,int next){
+		if(squadfl||SquadHides()||squadbustph||level.time<squadbustrushtil&&squadrushtil||health<1||squadwndstate||SquadZed()||squadselfish||lead.target!=target||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self))return 0;
+		if(blind&&!SquadAI.Known(lead.lasttargetpos))return 0; //lead has only HD's "don't know" spot
+		squadflnext=next;squadflblind=blind;
+		if(blind){lasttargetpos=lead.lasttargetpos;lasttargetheight=lead.lasttargetheight;} //told by the lead (shouted, like shared spotting)
+		int f=SquadFlankFind(pa,side);
+		if(f!=1){squadfl=0;return f;}
+		squadflpin=pin;squadflmate=lead;
+		SquadFlBegin(1.);
+		return 1;
 	}
 	bool SquadFlank(int flags,double speedmult){
 		if(sqai_flankrange<=0||SquadZed()||health<1||squadwndstate||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self)){SquadFlStop();return false;} //hurt is fine, bleeding (unpatched) is not, also mid-walk
@@ -1353,9 +1668,9 @@ mixin class SquadCover{
 		squadflknown=lasttargetpos;
 		if(!squadfl&&(squadbustph||level.time<squadbustrushtil&&squadrushtil))return false; //busting a door (and waiting out its frag) or rushing through the hole: no flank till that ends
 		if(!squadfl){
-			if(squadlone)return false; //alone in cover: no flank
-			bool sees=checksight(target),fresh=sees||level.time-squadwndsaw<=TICRATE*3;
-			bool known=sqai_flanklast>0&&level.time-max(squadwndsaw,squadflheard)<=sqai_flanklast*TICRATE;
+			if(SquadHides())return false; //alone in cover or pinned down: no flank
+			bool sees=checksight(target),fresh=sees||SquadAgo(squadwndsaw)<=TICRATE*3;
+			bool known=sqai_flanklast>0&&SquadAgo(max(squadwndsaw,squadflheard))<=sqai_flanklast*TICRATE;
 			if(level.time<squadflnext||!(fresh||known))return false;
 			squadflnext=level.time+TICRATE; //look again in 1 s
 			double r=sqai_flankrange*HDCONST_ONEMETRE;

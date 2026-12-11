@@ -23,6 +23,9 @@ extend class HDMobBase{
 	virtual void SquadDerpScan(){} //enemy DERPs around: pick between you and them (0.5 s), marinederp.zs
 	virtual void SquadBarrelScan(){} //a barrel near you: shoot it first (quickreact.zs)
 	virtual void SquadLoneTick(){} //alone in cover: hides till it finds its courage (marinecover.zs)
+	virtual void SquadSupNear(){} //one of your bullets passed or landed near it (marinemorale.zs BulletSeg): pinned-down meter (marinecover.zs)
+	virtual void SquadSupTick(){} //pinned down + won't step into your view while you fire (marinecover.zs)
+	virtual bool SquadLofHeld(){return false;}
 }
 mixin class SquadQuickReact{
 	int squadqr; //0 not rolled yet, 1 attacks first, 2 normal AI (rolled so, or already attacked)
@@ -60,7 +63,7 @@ mixin class SquadQuickReact{
 	//toward where it last saw them, until it sees them again or gives up after 10-18 s.
 	//An explosive hit instead fires another explosive at that spot 2-3 s later (SquadBoomShot)
 	double SquadRush(double speedmult){
-		if(squadlone)squadhitat=0; //alone in cover (marinecover.zs): no rush after hitting you
+		if(SquadHides())squadhitat=0; //alone in cover or pinned down (marinecover.zs): no rush after hitting you
 		if(squadhitat&&target&&!checksight(target)){
 			if(level.time-squadhitat<=sqai_rushwindow*TICRATE&&SquadAI.Roll(SquadMoodV(sqai_rushchance,"sqai_mrrush"))){
 				if(squadhitboom)squadboomat=level.time+SquadAI.Secs(sqai_boomdelay0,sqai_boomdelay1);
@@ -728,6 +731,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
 		if(missilestate&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
 		if(missilestate&&SquadWounded(flags,speedmult))return;
+		if(SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view: waits out of it (marinecover.zs SquadSupTick)
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
 		if(SquadBustStep(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door buster: planting, backing off, setting it off (marinebust.zs)
@@ -928,7 +932,7 @@ class SquadRushHandler:EventHandler{
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
 		for(int i=0;i<derps.size();i++)if(derps[i]&&derps[i].curstate==derps[i].FindState("noreallyfire"))derpfireat[i]=level.time; //its 1-tic muzzle flash frame
 		for(int i=0;i<derps.size();i++)if(derps[i])derps[i].bnevertarget=SquadAI.DerpDry(derps[i]); //out of ammo: HD's look skips it (DERPs never set it themselves)
-		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();} //every tic: mid-burst too
+		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();m.SquadSupTick();} //every tic: mid-burst too
 		shots.clear();
 		for(int i=0;i<derprush.size();i++){ //every tic: a DERP runner that stops to look or starts an attack goes straight back to running
 			let r=derprush[i];

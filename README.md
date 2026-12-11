@@ -35,6 +35,8 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 ### Cover-fire and Cross-fire
 
 - They scoot & shoot to cover and peek for potshots
+- Keep your fire on them and they stay pinned down in cover
+- They try not to walk into your view while you're shooting
 - Crossfire: they step out of each other's line of fire and won't use explosives near teammates
 - While one reloads, heals or flees, a nearby teammate will provide cover fire
 - They reload out of your sight when they can, and top off half-empty mags when things calm down
