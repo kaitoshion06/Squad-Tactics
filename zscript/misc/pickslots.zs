@@ -2,7 +2,9 @@
 // and so on up to 8 (more guns share key 8). Fists stay on key 1 after the first gun; items on
 // keys 9 and 0 and anything else that is not a gun keep their usual key. Off = engine slots.
 extend class HDPlayerPawn{
-	array<Weapon> sqpickorder;
+	// Gun types in pickup order: a type keeps its key while you carry one of it, so swapping in a
+	// duplicate (HD moves one into your spares) does not move it to the back.
+	array<class<Weapon> > sqpickorder;
 
 	// A gun: not wimpy, not fists, normally on keys 1-8.
 	bool SquadPickGun(Weapon w){
@@ -12,16 +14,18 @@ extend class HDPlayerPawn{
 		return found&&slot>=1&&slot<=8;
 	}
 
-	// Drop guns no longer carried, append new ones (inventory chain is newest first).
+	// Drop gun types no longer carried, append new ones (inventory chain is newest first).
 	void SquadPickTrack(){
 		for(int i=sqpickorder.size()-1;i>=0;i--){
-			let w=sqpickorder[i];
-			if(!w||w.owner!=self||!SquadPickGun(w))sqpickorder.delete(i);
+			let cls=sqpickorder[i];
+			if(!cls||!SquadPickGun(Weapon(FindInventory(cls,true))))sqpickorder.delete(i);
 		}
-		array<Weapon> fresh;
+		array<class<Weapon> > fresh;
 		for(inventory it=inv;it;it=it.inv){
 			let w=Weapon(it);
-			if(w&&sqpickorder.find(w)==sqpickorder.size()&&SquadPickGun(w))fresh.push(w);
+			if(!w)continue;
+			class<Weapon> cls=w.GetClass();
+			if(sqpickorder.find(cls)==sqpickorder.size()&&fresh.find(cls)==fresh.size()&&SquadPickGun(w))fresh.push(cls);
 		}
 		for(int i=fresh.size()-1;i>=0;i--)sqpickorder.push(fresh[i]);
 	}
@@ -31,7 +35,8 @@ extend class HDPlayerPawn{
 		ws.clear();
 		if(key>=1&&key<=8){
 			for(int i=0;i<sqpickorder.size();i++){
-				if(min(i+1,8)==key&&sqpickorder[i])ws.push(sqpickorder[i]);
+				let w=sqpickorder[i]?Weapon(FindInventory(sqpickorder[i],true)):null;
+				if(min(i+1,8)==key&&w)ws.push(w);
 			}
 		}
 		for(int j=player.weapons.SlotSize(key)-1;j>=0;j--){
