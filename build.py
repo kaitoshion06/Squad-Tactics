@@ -987,7 +987,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_slayertoggle.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1221,6 +1221,10 @@ SHORTY = [
     # no side saddle to load
     ('A_JumpIf(invoker.weaponstatus[SHOTS_SIDESADDLE]>=12,"nope");',
      'A_JumpIf(invoker.weaponstatus[SHOTS_SIDESADDLE]>=12||invoker is "SuperShorty","nope");'),
+    # firemode as a toggle (slayertoggle.zs); HD's hold check stays as the else branch
+    ('\t\t\tif(PressingFireMode()){\n',
+     '\t\t\tif(sqai_slayertoggle){if(invoker.SquadSlayerMode(PressingFireMode(),PressingReload())){setweaponstate("reloadss");return;}}\n'
+     '\t\t\telse if(PressingFireMode()){\n'),
     ('\t\t\tlet ggg=Slayer(spawn("Slayer",pos,ALLOW_REPLACE));\n',
      '\t\t\tlet ggg=Slayer(spawn(SquadAI.Roll(sqai_shorty)?"SuperShorty":"Slayer",pos,ALLOW_REPLACE));\n'),
     ("class SlayerRandom:IdleDummy{\n", SHORTY_CLASS + "class SlayerRandom:IdleDummy{\n"),
@@ -2263,6 +2267,7 @@ AI_MENU = [
         ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
         ("sqai_nowepmax", False, "No weapon count limit (encumbrance under 1)"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
+        ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)"),
         "Items",
@@ -2587,6 +2592,7 @@ _TIPS = {
     "sqai_deathdrop": "When you die, the gun in your hands falls to the floor.",
     "sqai_nowepmax": "Removes HD's limit on how many weapons you can carry when the Encumbrance Multiplier is under 1.",
     "sqai_glimpact": "Launcher grenades that hit before they arm still hurt and stick in enemies.",
+    "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
     "sqai_rollfumble": "How often you drop your gun while rolling, compared to HD's chance. At 1 about 1 roll in 4 drops it. 0 = never, 2 = twice as often.",
     "sqai_pushkept": "How much knockback you still take while carrying 1500 bulk or more. You take full knockback up to 600 bulk. 10 = always full.",
     "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
