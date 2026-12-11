@@ -46,7 +46,13 @@ mixin class SquadNades{
 	vector3 squadnadespot;
 	double squadnadeang; //arc angle picked for it (SquadArcClear)
 	int squadnadeknew; //level.time it first knew the player was at the current camp spot, 0 = not yet
-	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 8 s (saw them, or heard them:
+	double squadnadef; //where in the shortest-longest wait range this camp spot falls (0-1), rolled per camp spot
+	//tics from squadnadeknew before rolling: sqai_campknow0-1 s
+	int SquadCampWait(){
+		double lo=sqai_campknow0,hi=sqai_campknow1;
+		return int((min(lo,hi)+abs(hi-lo)*squadnadef)*TICRATE);
+	}
+	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 4-8 s (saw them, or heard them:
 	//its last known spot within 6 m of them; no line of sight needed after) = every 3 s a 1 in 3 roll to lob a frag there
 	//if 8-30 m away and the arc is clear; wind-up like HD's frag zombie (shout, pocket sound, 30 tics)
 	bool SquadCampNade(){
@@ -54,7 +60,7 @@ mixin class SquadNades{
 		double m=HDCONST_ONEMETRE;
 		if(!squadcampsince||level.Vec3Diff(squadcampspot,target.pos).length()>sqai_camprad*m){squadcampspot=target.pos;squadcampsince=level.time;squadnadeknew=0;}
 		bool seen=checksight(target);
-		if(!squadnadeknew&&(seen||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m))squadnadeknew=level.time;
+		if(!squadnadeknew&&(seen||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
 		if(squadnadeat){
 			if(level.time>squadnadeat+10){squadnadeat=0;squadnadecut=level.time;SquadShowFrag(false);return false;} //chase stopped running (pain, death, a state change): frag back in the pocket (hurt = SquadNadeHurt drops it)
 			if(level.time<squadnadeat){
@@ -68,7 +74,7 @@ mixin class SquadNades{
 			return false;
 		}
 		if(SquadBlurNade())return true;
-		if(!squadnadeknew||level.time-squadnadeknew<sqai_campknow*TICRATE||level.time<squadnaderoll)return false;
+		if(!squadnadeknew||level.time-squadnadeknew<SquadCampWait()||level.time<squadnaderoll)return false;
 		squadnaderoll=level.time+int(sqai_camproll*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
