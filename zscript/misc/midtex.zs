@@ -89,11 +89,11 @@ class SquadMidTex:EventHandler{
 			while((l=Wads.FindLump(k?"TEXTURE2":"TEXTURE1",l+1))>=0){
 				string s=Wads.ReadLump(l);
 				int n=s.length()>=4?U32(s,0):0;
-				if(n<1||4+n*4>s.length())continue;
+				if(n<1||4+n*4>int(s.length()))continue;
 				int c=Wads.GetLumpContainer(l);
 				for(int j=0;j<n;j++){
 					int o=U32(s,4+j*4);
-					if(o<0||o+22>s.length())continue;
+					if(o<0||o+22>int(s.length()))continue;
 					txn.push(Name8(s,o));txlump.push(l);txoff.push(o);txcont.push(c);
 				}
 			}
@@ -259,12 +259,12 @@ class SquadMidTex:EventHandler{
 		string pns=Wads.ReadLump(pn);
 		int np=pns.length()>=4?U32(pns,0):0;
 		int pc=U16(bs,bo+20);
-		if(bo+22+pc*10>bs.length())return null;
+		if(bo+22+pc*10>int(bs.length()))return null;
 		m.ok=true;
 		for(int k=0;k<pc;k++){
 			int po=bo+22+k*10;
 			int pi=U16(bs,po+4);
-			if(pi>=np||4+pi*8+8>pns.length()){m.ok=false;break;}
+			if(pi>=np||4+pi*8+8>int(pns.length())){m.ok=false;break;}
 			let src=Resolve(Name8(pns,4+pi*8),K_PATCH,depth+1);
 			if(!src){m.ok=false;break;}
 			Blit(m,src,S16(bs,po),S16(bs,po+2),0);
