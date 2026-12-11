@@ -260,10 +260,16 @@ mixin class SquadGap{ //every marine class mixes this in
 	bool SquadLadBusy(){return squadladph&&squadladph!=4&&!(squadladph==5&&level.time<squadladscan);} //on a ladder trip; owner waiting on top / fighting before fetching it = normal AI
 	bool SquadLadderStep(bool hold=false){
 		if(health<1)return false;
+		if(SquadRtOn()&&squadladchase&&squadwkfor==3&&SquadRwOf(SRW_LEDGE)&&!squadgapfly&&pos.z<=floorz+1&&(squadrtmv>=SquadRouteHandler.JK_LADUP?squadladph>=1&&squadladph<=2:squadrtsub==1)
+			&&target&&target.health>0&&CheckSight(target)){ //down after its target by route, not off the edge / on the ladder yet: it came into view, fights from here
+			SquadRwEnd(SRW_LEDGE);squadladchase=false;squadgapsaw=level.time;squadladscan=level.time+5*TICRATE;
+			SquadAILog.Mob(self,"stops going down: sees you, fights from here");
+			return false;
+		}
 		if(SquadRtOn())return !SquadLadWaiting(); //a route's jump/ladder/climb under way: the walker drives it (SquadRtMove); waiting to get on a ladder: its chase fights meanwhile
 		if(target&&CheckSight(target))squadgapsaw=level.time;
 		if(SquadRwOf(SRW_LEDGE)){ //walking round to a teammate instead of a ladder
-			if(squadwkfor!=2&&target&&target.health>0&&CheckSight(target)){SquadRwEnd(SRW_LEDGE);return false;} //its target in view comes first (also on the way down after it)
+			if(squadwkfor!=2&&target&&target.health>0&&CheckSight(target)){SquadRwEnd(SRW_LEDGE);if(squadwkfor==3)squadladchase=false;return false;} //its target in view comes first (also on the way down after it)
 			return SquadLedgeStep();
 		}
 		if(!squadladph){
@@ -546,6 +552,12 @@ mixin class SquadGap{ //every marine class mixes this in
 			if(squaddownt.health>0&&squaddownt.floorz>(squadladph==6?squadjgz:squadlad.foot.z)+maxstepheight){ //it climbed above where the trip ends: stays up
 				if(squadladph==6)squadladph=0;else SquadLadderQuit();
 				squaddownt=null;squadladchase=false;squadladscan=level.time+5*TICRATE;
+				return false;
+			}
+			if(squadladchase&&squaddownt.health>0&&target==squaddownt&&CheckSight(squaddownt)){ //it came into view on the way: fights from here (goes down again only after 10 s out of sight)
+				if(squadladph==6)squadladph=0;else SquadLadderQuit();
+				squaddownt=null;squadladchase=false;squadgapsaw=level.time;squadladscan=level.time+5*TICRATE;
+				SquadAILog.Mob(self,"stops going down: sees you, fights from here");
 				return false;
 			}
 		}
