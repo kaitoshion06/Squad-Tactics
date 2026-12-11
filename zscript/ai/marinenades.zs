@@ -45,6 +45,7 @@ mixin class SquadNades{
 	int squadnaderoll; //next roll (level.time)
 	vector3 squadnadespot;
 	double squadnadeang; //arc angle picked for it (SquadArcClear)
+	vector3 squadnadebank; //its bank throw wall point, (0,0,0) = straight at the spot
 	int squadnadeknew; //level.time it first knew the player was at the current camp spot, 0 = not yet
 	double squadnadef; //where in the shortest-longest wait range this camp spot falls (0-1), rolled per camp spot
 	//tics from squadnadeknew before rolling: sqai_campknow0-1 s
@@ -84,12 +85,13 @@ mixin class SquadNades{
 			if(level.time>squadnadeat+10){squadnadeat=0;squadnadecut=level.time;SquadShowFrag(false);return false;} //chase stopped running (pain, death, a state change): frag back in the pocket (hurt = SquadNadeHurt drops it)
 			if(level.time<squadnadeat){
 				frame=4;
-				angle+=clamp(deltaangle(angle,VectorAngle(squadnadespot.x-pos.x,squadnadespot.y-pos.y)),-20,20);
+				vector3 fc=squadnadebank!=(0,0,0)?squadnadebank:squadnadespot;
+				angle+=clamp(deltaangle(angle,VectorAngle(fc.x-pos.x,fc.y-pos.y)),-20,20);
 				return true;
 			}
 			squadnadeat=0;
 			SquadShowFrag(false);
-			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot,false,squadnadeang); //teammate walked near the spot: keep the frag, rolls again in 3 s
+			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot,false,squadnadeang,1,squadnadebank); //teammate walked near the spot: keep the frag, rolls again in 3 s
 			return false;
 		}
 		if(SquadBlurNade())return true;
@@ -132,8 +134,10 @@ mixin class SquadNades{
 	//stopping within 1.5 m of the spot with an open line on to it counts as clear): the usual arc first, then flatter ones
 	//(2.5 degree steps down to 10), then steeper (up to 70), none harder than its arm allows
 	vector3 squadlobspot; //spot the last clear arc was found for
+	double squadarcpad; //>0: tight gap (a blown door hole): 24 pieces, flat throws allowed (down to 10 degrees under level), and the path must also clear this much over it and a third more to each side
 	double squadlobang; //that arc's angle up
-	bool SquadArcClear(vector3 spot){
+	bool SquadArcClear(vector3 spot,bool bank=false){ //bank: no clear arc = a bank throw off a wall near the spot (SquadBankFind)
+		squadbankfor=(0,0,0);
 		double th0=SquadLobTh(spot);
 		for(int k=0;k<48;k++){
 			double th=k?(k<=24?th0-2.5*k:th0+2.5*(k-24)):th0;
@@ -141,6 +145,83 @@ mixin class SquadNades{
 			vector3 lv=SquadLobAt(spot,th);
 			if(lv==(0,0,0)||!SquadArcPath(spot,lv))continue;
 			squadlobspot=spot;squadlobang=th;
+			return true;
+		}
+		return bank&&sqai_fragbank&&SquadBankFind(spot);
+	}
+	//bank throw: a wall near the spot it bounces the frag off so that it stops within sqai_bankreach m of the spot with an open line on to it
+	//(round a corner). HD's frag hitting a wall comes off mirrored at 0.225 of its speed and stops about that speed x (17 + 0.18 x hit
+	//height over the floor) units further on (measured), so a bank only carries it a few metres. Wall spots every 24 units, hit 16/40/72 up,
+	//the usual arc and 15-55 degrees; the ones stopping closest are checked first (roll path, open line on to the spot, teammates, the arc)
+	vector3 squadbankfor,squadbankaim,squadbankrest; //spot the last bank throw was found for, the point it lobs at (just off the wall), where the frag should stop
+	int squadbankthrew; //level.time of its last bank throw (AI log)
+	bool SquadBankFind(vector3 spot){
+		double m=HDCONST_ONEMETRE,reach=sqai_bankreach*m;
+		let it=BlockLinesIterator.CreateFromPos(spot,64,reach+5*m);
+		array<double> bkx;array<double> bky;array<double> bknx;array<double> bkny;array<double> bkz;array<double> bkth;array<double> bkd;array<int> bkhz;
+		while(it.Next()){
+			line ln=it.CurLine;
+			vector2 v1=ln.v1.p,dl=ln.delta;double len=dl.length();
+			if(len<16)continue;
+			vector2 n=(dl.y,-dl.x)/len; //towards the front side
+			double sm=n dot level.Vec2Diff(v1,pos.xy);
+			if(abs(sm)<8)continue;
+			sector far=sm>0?ln.backsector:ln.frontsector;
+			if(sm<0){n=-n;if(!ln.backsector)continue;}
+			if(n dot level.Vec2Diff(v1,spot.xy)<4)continue; //spot on the far side
+			bool solid=!far||ln.flags&(Line.ML_BLOCKPROJECTILE|Line.ML_BLOCKEVERYTHING);
+			for(double l=8;l<=len-8;l+=24){
+				vector2 w=v1+dl*(l/len);
+				if(level.Vec2Diff(w,spot.xy).length()>reach+5*m)continue;
+				vector2 inr=w+n*8;sector ns=level.PointInSector(inr);
+				double fz=ns.floorplane.ZAtPoint(inr),ceil=ns.ceilingplane.ZAtPoint(inr);
+				for(int h=0;h<3;h++){
+					int hz=h==0?16:h==1?40:72;double hh=fz+hz;
+					if(hh>ceil-12)break;
+					if(!solid&&far.floorplane.ZAtPoint(w)<hh+8&&far.ceilingplane.ZAtPoint(w)>hh-8)continue; //an opening there, no wall
+					vector3 aim=(w+n*5,hh-4); //the frag's centre touches the wall at hh
+					double th0=SquadLobTh(aim);
+					for(int k=0;k<10;k++){ //usual, then flat ones (low ceilings: a corridor or a door hole leaves no room for a lob), then 15-55
+						double th=k==0?th0:k<5?-5+5*(k-1):5+10*(k-4);
+						if(k&&abs(th-th0)<2.5||th<0&&squadarcpad<=0)continue;
+						vector3 lv=SquadLobAt(aim,th);
+						if(lv==(0,0,0))continue;
+						vector2 vo=(lv.xy-2*(lv.xy dot n)*n)*0.225;
+						vector2 rest=w+vo*(17+0.18*hz);
+						double d=level.Vec2Diff(rest,spot.xy).length();
+						if(d>reach)continue;
+						bkx.push(w.x);
+						bky.push(w.y);
+						bknx.push(n.x);
+						bkny.push(n.y);
+						bkz.push(hh);
+						bkth.push(th);
+						bkd.push(d);
+						bkhz.push(hz);
+					}
+				}
+			}
+		}
+		let tr=new("SquadArcTracer");
+		for(int tries=0;tries<8&&bkd.size();tries++){
+			int b=0;for(int i=1;i<bkd.size();i++)if(bkd[i]<bkd[b])b=i;
+			vector2 w=(bkx[b],bky[b]),n=(bknx[b],bkny[b]);double hh=bkz[b],th=bkth[b];int hz=bkhz[b];
+			bkx.delete(b);bky.delete(b);bknx.delete(b);bkny.delete(b);bkz.delete(b);bkth.delete(b);bkd.delete(b);bkhz.delete(b);
+			vector3 aim=(w+n*5,hh-4);
+			vector3 lv=SquadLobAt(aim,th);
+			if(lv==(0,0,0))continue;
+			vector2 vo=(lv.xy-2*(lv.xy dot n)*n)*0.225;
+			vector2 rest=w+vo*(17+0.18*hz);
+			vector2 a=w+n*6;double fz=level.PointInSector(a).floorplane.ZAtPoint(a);
+			vector2 rd=level.Vec2Diff(a,rest);double rl=rd.length();
+			if(rl>1&&tr.Trace((a,fz+6),level.PointInSector(a),(rd/rl,0),rl,0)&&tr.results.HitType!=TRACE_HitNone)rest=tr.results.HitPos.xy-rd/rl*6; //rolls into something: stops there
+			if(level.Vec2Diff(rest,spot.xy).length()>reach)continue;
+			double rz=level.PointInSector(rest).floorplane.ZAtPoint(rest);
+			vector3 from=(rest,rz+8),to=spot+(0,0,24);vector3 ld=level.Vec3Diff(from,to);double ll=ld.length();
+			if(ll>1&&tr.Trace(from,level.PointInSector(rest),ld/ll,ll,0)&&tr.results.HitType!=TRACE_HitNone)continue; //no open line from there on to the spot
+			if(SquadBlastTeam((rest,rz),sqai_teamfrag*m)||level.Vec2Diff(pos.xy,rest).length()<8*m)continue; //never a stop within 8 m of itself
+			if(!SquadArcPath(aim,lv))continue;
+			squadbankfor=spot;squadbankaim=aim;squadbankrest=(rest,rz);squadlobspot=spot;squadlobang=th;
 			return true;
 		}
 		return false;
@@ -199,7 +280,11 @@ mixin class SquadNades{
 		return lv;
 	}
 	//th: arc angle picked at the wind-up (0 = the one SquadArcClear last picked for this spot, else the usual)
-	void SquadThrowFrag(vector3 spot,bool burst=false,double th=0){ //burst: goes off as it lands (a HERP doesn't move)
+	void SquadThrowFrag(vector3 spot,bool burst=false,double th=0,double miss=1,vector3 bank=(0,0,0)){ //burst: goes off as it lands (a HERP doesn't move); miss: scatter (m); bank: wall point of a bank throw (SquadBankFind)
+		if(bank!=(0,0,0)){
+			SquadAILog.Mob(self,String.Format("banks a frag off a wall %.1f m from its target spot, should stop %.1f m from it",level.Vec2Diff(bank.xy,spot.xy).length()/HDCONST_ONEMETRE,level.Vec2Diff(squadbankrest.xy,spot.xy).length()/HDCONST_ONEMETRE));
+			spot=bank;miss=min(miss,0.25);squadbankthrew=level.time;
+		}
 		vector3 aimed=spot;
 		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(burst?0.3:1.); //not a perfect throw
 		vector3 lv=th>0?SquadLobAt(spot,th):SquadLob(spot,aimed);
@@ -216,7 +301,7 @@ mixin class SquadNades{
 		squadfragthrew=level.time;
 		//cooked: goes off about 1.5 s after landing instead of rolling for up to 4 s (HD fuze 140 tics)
 		let fg=HDFragGrenade(gg);
-		if(fg)fg.fuze=clamp(140-(burst?3:52)-int(level.Vec2Diff(pos.xy,spot.xy).length()/max(lv.xy.length(),1.)),0,140);
+		if(fg)fg.fuze=clamp(140-(burst?3:bank!=(0,0,0)?55:52)-int(level.Vec2Diff(pos.xy,spot.xy).length()/max(lv.xy.length(),1.)),0,140);
 	}
 	//player frag near it (SquadRushHandler.NadeScan sends the closest free marine that sees it, 8-14 tics after one first does):
 	//it misjudges the fuze (thinks 75-160% of the real time is left) and goes only if that looks enough to run there, pick it

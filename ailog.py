@@ -48,6 +48,7 @@ FIELDS = [
     ("=((m.squadderpgo is \"HDFragGrenadeRoller\"||m.squadderpgo is \"HDFragGrenade\")&&m.vel.xy.length()<1&&m.distance3d(m.squadderpgo)>HDCONST_ONEMETRE*1.6)|SquadNades", "flag", "STUCK: running at your frag but not moving"),
     ("squadnadeknew", "stamp", "knows you are camping (saw or heard you there)"),
     ("squadblurthrew", "stamp", "frag at its guess of blurred you"),
+    ("squadbankthrew", "stamp", "banks a frag off a wall"),
     ("squadnadeat", "stamp", "winding up a grenade"),
     ("squadfragthrew", "stamp", "threw a frag"),
     ("squadnadecut", "stamp", "frag wind-up dropped (chase stopped)"),
