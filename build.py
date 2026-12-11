@@ -987,7 +987,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_slayertoggle.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_pickslots.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -2267,6 +2267,7 @@ AI_MENU = [
         ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
         ("sqai_nowepmax", False, "No weapon count limit (encumbrance under 1)"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
+        ("sqai_pickslots", False, "Weapon keys in pickup order"),
         ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)"),
@@ -2591,6 +2592,7 @@ _TIPS = {
     "sqai_vulcstrap": "Vulcanette altfire puts on a harness that steadies the gun. Off = HD's altfire, which switches fire speed.",
     "sqai_deathdrop": "When you die, the gun in your hands falls to the floor.",
     "sqai_nowepmax": "Removes HD's limit on how many weapons you can carry when the Encumbrance Multiplier is under 1.",
+    "sqai_pickslots": "Your first gun goes on key 1, the next on key 2 and so on, in the order you picked them up. Dropping a gun moves the later ones down a key. Fists stay on key 1, items keep keys 9 and 0. Off = HD's fixed keys.",
     "sqai_glimpact": "Launcher grenades that hit before they arm still hurt and stick in enemies.",
     "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
     "sqai_rollfumble": "How often you drop your gun while rolling, compared to HD's chance. At 1 about 1 roll in 4 drops it. 0 = never, 2 = twice as often.",
@@ -2704,7 +2706,7 @@ def main():
         out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION))  # AI log, off till sqai_log
         out.writestr("TRNSLATE", TRNSLATE)
         out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadAILog","SquadPickSlotHandler"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
         for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):

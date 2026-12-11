@@ -1,0 +1,110 @@
+// Weapon keys in pickup order (sqai_pickslots): the first gun you carry is on key 1, the next on 2
+// and so on up to 8 (more guns share key 8). Fists stay on key 1 after the first gun; items on
+// keys 9 and 0 and anything else that is not a gun keep their usual key. Off = engine slots.
+extend class HDPlayerPawn{
+	array<Weapon> sqpickorder;
+
+	// A gun: not wimpy, not fists, normally on keys 1-8.
+	bool SquadPickGun(Weapon w){
+		if(!w||!player||w.bwimpy_weapon||w.bcheatnotweapon||w is "HDFist")return false;
+		bool found;int slot,idx;
+		[found,slot,idx]=player.weapons.LocateWeapon(w.GetClass());
+		return found&&slot>=1&&slot<=8;
+	}
+
+	// Drop guns no longer carried, append new ones (inventory chain is newest first).
+	void SquadPickTrack(){
+		for(int i=sqpickorder.size()-1;i>=0;i--){
+			let w=sqpickorder[i];
+			if(!w||w.owner!=self||!SquadPickGun(w))sqpickorder.delete(i);
+		}
+		array<Weapon> fresh;
+		for(inventory it=inv;it;it=it.inv){
+			let w=Weapon(it);
+			if(w&&sqpickorder.find(w)==sqpickorder.size()&&SquadPickGun(w))fresh.push(w);
+		}
+		for(int i=fresh.size()-1;i>=0;i--)sqpickorder.push(fresh[i]);
+	}
+
+	// Carried weapons on a key (1-9, 0), first choice first.
+	void SquadPickKey(int key,out array<Weapon> ws){
+		ws.clear();
+		if(key>=1&&key<=8){
+			for(int i=0;i<sqpickorder.size();i++){
+				if(min(i+1,8)==key&&sqpickorder[i])ws.push(sqpickorder[i]);
+			}
+		}
+		for(int j=player.weapons.SlotSize(key)-1;j>=0;j--){
+			let w=Weapon(FindInventory(player.weapons.GetWeapon(key,j)));
+			if(w&&!SquadPickGun(w)&&ws.find(w)==ws.size())ws.push(w);
+		}
+	}
+
+	// All keys in order 1-9, 0.
+	void SquadPickAll(out array<Weapon> ws){
+		ws.clear();
+		array<Weapon> k;
+		for(int key=1;key<=10;key++){
+			SquadPickKey(key%10,k);
+			for(int i=0;i<k.size();i++)if(ws.find(k[i])==ws.size())ws.push(k[i]);
+		}
+	}
+
+	// Next usable weapon in ws after cur (or the first one).
+	Weapon SquadPickStep(array<Weapon> ws,Weapon cur,int dir,bool checkammo){
+		int n=ws.size();
+		if(!n)return null;
+		int at=cur?ws.find(cur):n;
+		int start=at<n?at:(dir>0?n-1:0);
+		for(int s=1;s<=n;s++){
+			let w=ws[((start+dir*s)%n+n)%n];
+			if(w&&(!checkammo||w.CheckAmmo(Weapon.EitherFire,false)))return w;
+		}
+		return null;
+	}
+
+	Weapon SquadPickCur(){
+		if(player.PendingWeapon!=WP_NOCHANGE&&player.PendingWeapon)return player.PendingWeapon;
+		return player.ReadyWeapon;
+	}
+
+	override Weapon PickWeapon(int slot,bool checkammo){
+		if(!sqai_pickslots||!player)return super.PickWeapon(slot,checkammo);
+		SquadPickTrack();
+		array<Weapon> ws;
+		SquadPickKey(slot,ws);
+		let w=SquadPickStep(ws,player.ReadyWeapon,1,checkammo);
+		return w?w:player.ReadyWeapon;
+	}
+
+	override Weapon PickNextWeapon(){
+		if(!sqai_pickslots||!player)return super.PickNextWeapon();
+		SquadPickTrack();
+		array<Weapon> ws;
+		SquadPickAll(ws);
+		let w=SquadPickStep(ws,SquadPickCur(),1,true);
+		return w?w:player.ReadyWeapon;
+	}
+
+	override Weapon PickPrevWeapon(){
+		if(!sqai_pickslots||!player)return super.PickPrevWeapon();
+		SquadPickTrack();
+		array<Weapon> ws;
+		SquadPickAll(ws);
+		let w=SquadPickStep(ws,SquadPickCur(),-1,true);
+		return w?w:player.ReadyWeapon;
+	}
+}
+
+// Keeps the pickup order current every tic, so a gun picked up and dropped between key presses
+// still lines up right.
+class SquadPickSlotHandler:EventHandler{
+	override void WorldTick(){
+		if(!sqai_pickslots)return;
+		for(int i=0;i<MAXPLAYERS;i++){
+			if(!playeringame[i])continue;
+			let p=HDPlayerPawn(players[i].mo);
+			if(p)p.SquadPickTrack();
+		}
+	}
+}
