@@ -130,13 +130,13 @@ class ShellShadeMarine:ShotgunMarine{ //(summon)
 			bshadow=false;
 		}
 	}
-	override void Tick(){ //HD's ShellShade: unseen standing still, flickers on the move, shows for 8 tics after a shot (frame F)
+	override void Tick(){ //HD's ShellShade flicker (1 tic in 8 on the move), also 1 tic in 16 standing still; shows for 12 tics (350 ms) after a shot (frame F)
 		super.Tick();
 		if(isFrozen()||!bshadow)return;
-		if(frame==5)invisticker=8;
+		if(frame==5)invisticker=12;
 		else if(invisticker>0)invisticker--;
 		bool invis=!invisticker&&(level.time&(1|2|4));
-		if(!invisticker&&frame<5&&abs(vel.x)<2&&abs(vel.y)<2)invis=true;
+		if(!invisticker&&frame<5&&abs(vel.x)<2&&abs(vel.y)<2)invis=(level.time&15)!=0;
 		bspecialfiredamage=invis;
 		if(invis)A_SetRenderStyle(0,STYLE_None);
 		else A_SetRenderStyle(1,STYLE_Fuzzy);
