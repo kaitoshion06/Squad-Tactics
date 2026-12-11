@@ -54,13 +54,32 @@ mixin class SquadNades{
 	}
 	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 4-8 s (saw them, or heard them:
 	//its last known spot within 6 m of them; no line of sight needed after) = every 3 s a 1 in 3 roll to lob a frag there
+//(a spot they step out of keeps its timers while they stay within sqai_campouter m, then sqai_camplinger s: SquadCampTrack)
 	//if 8-30 m away and the arc is clear; wind-up like HD's frag zombie (shout, pocket sound, 30 tics)
+	//camping spot + when it learned of it; once a tic is enough
+	int squadcamptic;
+	vector3 squadcampold;int squadcampoldsince,squadcampoldknew,squadcampleft;double squadcampoldf; //the spot they last left (level.time left, 0 = none) and its timers
+	void SquadCampTrack(){
+		if(!target||squadcamptic==level.time)return;
+		squadcamptic=level.time;
+		double m=HDCONST_ONEMETRE;
+		double r=sqai_camprad*m;
+		if(squadcampleft&&level.Vec3Diff(squadcampold,target.pos).length()<=max(r,sqai_campouter*m))squadcampleft=level.time; //the countdown starts once they are past the outer circle round the spot they left
+		if(!squadcampsince||level.Vec3Diff(squadcampspot,target.pos).length()>r){
+			//left the spot: back inside the one they left within sqai_camplinger s of leaving its outer circle = that spot and its timers again, else the old one is kept as the left one
+			bool back=squadcampleft&&level.time-squadcampleft<=sqai_camplinger*TICRATE&&level.Vec3Diff(squadcampold,target.pos).length()<=r;
+			vector3 os=squadcampspot;int osince=squadcampsince,oknew=squadnadeknew;double of=squadnadef;
+			if(back){squadcampspot=squadcampold;squadcampsince=squadcampoldsince;squadnadeknew=squadcampoldknew;squadnadef=squadcampoldf;}
+			else{squadcampspot=target.pos;squadcampsince=level.time;squadnadeknew=0;}
+			if(osince){squadcampold=os;squadcampoldsince=osince;squadcampoldknew=oknew;squadcampoldf=of;squadcampleft=level.time;}else squadcampleft=0;
+		}
+		if(!squadnadeknew&&(checksight(target)||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
+	}
 	bool SquadCampNade(){
 		if(SquadZed()||!SquadFoe(target)||target.health<1||SquadHas("HDFragGrenadeAmmo")<1){squadnadeat=0;SquadShowFrag(false);return false;}
 		double m=HDCONST_ONEMETRE;
-		if(!squadcampsince||level.Vec3Diff(squadcampspot,target.pos).length()>sqai_camprad*m){squadcampspot=target.pos;squadcampsince=level.time;squadnadeknew=0;}
+		SquadCampTrack();
 		bool seen=checksight(target);
-		if(!squadnadeknew&&(seen||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
 		if(squadnadeat){
 			if(level.time>squadnadeat+10){squadnadeat=0;squadnadecut=level.time;SquadShowFrag(false);return false;} //chase stopped running (pain, death, a state change): frag back in the pocket (hurt = SquadNadeHurt drops it)
 			if(level.time<squadnadeat){
