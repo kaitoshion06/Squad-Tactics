@@ -1,0 +1,50 @@
+// Weapon keys page (Squad Tactics AI > Weapon keys): one bindable row per weapon, "use <class>"
+// selects it if you carry it. Lists every weapon loaded (HD's and add-ons'), grouped by its usual
+// number key. HD's number keys keep working.
+class SquadWeaponKeys{
+	// HD weapons a player can carry (add-on ones too): named, not replaced by another class, not a powered-up twin.
+	static clearscope void List(out array<class<Weapon> > ws){
+		ws.clear();
+		array<string> tags;
+		for(int i=0;i<AllActorClasses.size();i++){
+			class<Weapon> c=(class<Weapon>)(AllActorClasses[i]);
+			if(!c||!(c is "HDWeapon")||c is "NullWeapon"||Actor.GetReplacement(c)!=c)continue; //NullWeapon: sprinting
+			let d=GetDefaultByType(c);
+			if(d.bPowered_Up)continue;
+			string tag=d.GetTag("");
+			if(tag==""||tag==c.GetClassName()||tag.IndexOf("(cheat!)")>=0)continue; //no tag: base classes and helpers
+			let pc=(class<Weapon>)(c.GetParentClass());
+			if(pc&&GetDefaultByType(pc).GetTag("")==tag)continue; //same name as its parent: a variant (downed bandaging, test backpack, abstract fist base)
+			int k=Key(c),j=0;
+			while(j<ws.size()&&(Key(ws[j])<k||(Key(ws[j])==k&&tags[j]<=tag)))j++;
+			ws.Insert(j,c);tags.Insert(j,tag);
+		}
+	}
+	// Sort order: keys 1-9, then 0, then weapons on no key.
+	static clearscope int Key(class<Weapon> c){
+		int s=GetDefaultByType(c).SlotNumber;
+		return s==0?10:s<0?11:s;
+	}
+}
+
+class SquadWeaponKeysMenu:OptionMenu{
+	override void Init(Menu parent,OptionMenuDescriptor desc){
+		if(!desc.mItems.size()){ //filled once per game session
+			array<class<Weapon> > ws;
+			SquadWeaponKeys.List(ws);
+			int last=-1;
+			for(int i=0;i<ws.size();i++){
+				int k=SquadWeaponKeys.Key(ws[i]);
+				if(k!=last){
+					if(last>=0)desc.mItems.Push(new("OptionMenuItemStaticText").Init(" "));
+					desc.mItems.Push(new("OptionMenuItemStaticText").Init(k==11?"No number key":"Usually on key "..(k%10),1));
+					last=k;
+				}
+				string tag=GetDefaultByType(ws[i]).GetTag();tag=tag.Left(1).MakeUpper()..tag.Mid(1);
+				desc.mItems.Push(new("OptionMenuItemControl").Init(tag,"use "..ws[i].GetClassName()));
+			}
+			if(!ws.size())desc.mItems.Push(new("OptionMenuItemStaticText").Init("No weapons loaded"));
+		}
+		super.Init(parent,desc);
+	}
+}

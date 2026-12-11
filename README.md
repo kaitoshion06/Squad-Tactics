@@ -86,6 +86,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - The Vulcanette has a harness like the BFG
 - New insulant armor that resists fire and some electricity, it spawns alongside the normal ones
 - A key to toggle your scope on and off
+- Bind any key to any weapon or item, add-on ones too
 - A slider for how often your gun slips out of your hands when you roll
 - An AI log option for bug reports
 
