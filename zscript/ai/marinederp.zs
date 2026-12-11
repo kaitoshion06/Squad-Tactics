@@ -67,7 +67,7 @@ mixin class SquadDerp{
 		squadxfat=level.time;
 		if(!fresh||squadselfish||squadwndstate||SquadLadBusy()||sqai_coverrange<=0||!SquadAI.Roll(sqai_xfcover))return; //wound care and ladder trips keep going
 		if(!SquadFindCover(pl,max(speed*0.29,1.)*sqai_xfsecs*TICRATE,false,dp))return;
-		squadtc=1;squadtcspot=squadcover;squadtchasvia=false;squadfl=0;
+		squadtc=1;squadtcspot=squadcover;squadtchasvia=false;SquadFlStop();
 		squadtcknew=level.time;squadtcpick=level.time+TICRATE;
 		squadtcgive=level.time+int(sqai_xfsecs*TICRATE)+TICRATE; //+1 s: shots on the way
 		squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));

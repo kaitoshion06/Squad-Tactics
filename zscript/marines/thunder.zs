@@ -158,6 +158,7 @@ class ThunderMarine:HDOperator{
 		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
 		speedmult=SquadRush(speedmult); //hit the player, lost sight: may rush (quickreact.zs)
 		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
+		if(SquadRouteChase(speedmult,flags,!hold&&!tbflee&&squadtc<2&&!SquadLadBusy())){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		state before=curstate;
 		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:SquadLeash(flags),speedmult);
 		if(tbflee&&curstate!=before)tbfleefire=level.time+random(18,35); //went to shoot: run 0.5-1 s before the next

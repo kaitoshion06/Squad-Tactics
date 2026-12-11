@@ -16,6 +16,15 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Friendly marines and bots use the same AI
 - In co-op, marines keep track of every player, not just one
   
+### Real-time Pathfinding
+
+- Marines know the map's layout and find their way around walls instead of walking into them
+- They use doors, lifts, teleporters, switches, ladders and jumps to reach you
+- They take turns at lifts, teleporters and narrow doors
+- Wounded or reloading marines run for cover around corners
+- Two marines may come at you from different sides at the same time
+- Works on any map, custom wads included
+  
 ### Cover-fire and Cross-fire
 
 - They scoot & shoot to cover and peek for potshots

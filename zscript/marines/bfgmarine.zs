@@ -152,6 +152,7 @@ class BFGMarine:HDOperator{
 		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
 		if(hold)backoff=false;
 		if(backoff)SquadReanchor();
+		if(SquadRouteChase(speedmult,flags,!hold&&!backoff&&squadtc<2&&!SquadLadBusy())){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		state before=curstate;
 		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:backoff?flags:SquadLeash(flags),speedmult);
 		squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing

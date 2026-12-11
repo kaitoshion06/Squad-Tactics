@@ -3,21 +3,24 @@ mixin class SquadGap{ //every marine class mixes this in
 	int squadgapcd; //gap jump allowed again at this level.time
 	int squadgapseen; //squadgapcd the leash last saw (a new value = it jumped)
 	SquadGapLand squadgapfly; //mid gap jump
+	bool squadgaphold; //a jump found this tic was held off for a walking route (SquadWalkFirst): no other direction tried
 	int squadgapsaw; //last chase tic it saw its target (no going down a ledge after it until 10 s unseen)
 	//gap jump: at a ledge with a same-height floor across, jump it (widest gap: Vulcanette/Rocket/BFG 3.5 m, SMG/Chainsaw 6 m, rest 5 m), 5-8 s cooldown
 	//true = mid-jump or just jumped: the caller skips the rest of its chase
 	bool SquadGapJump(bool hold=false){
-		if(squadgapfly)return true;
-		if(level.time<squadgapcd||health<1||pos.z>floorz||hold)return false;
+		if(squadgapfly||SquadRtOn()&&!SquadLadWaiting())return true; //mid-air / a route's jump, ladder or climb under way (SquadRtMove)
+		if(SquadLadWaiting()||level.time<squadgapcd||health<1||pos.z>floorz||hold||SquadRouteBack())return false; //falling back / walking a route: no jumps toward you
 		if(SquadClimbWall())return true;
+		squadgaphold=false;
 		if(target&&SquadGapTry(AngleTo(target)))return true;
-		return SquadGapTry(angle);
+		return !squadgaphold&&SquadGapTry(angle);
 	}
 	//wall climb, HD's CheckClimb made one go (HD's stops each tic the marine leaves its chase, e.g. to shoot when its head clears the edge; takes over HD's climb mid-wall):
 	//heading for its target (out of sight or higher up), wall right ahead rising more than a step up to the class limit
 	//(default maxdropoffheight, as HD: 64, Vulcanette/Rocket/BFG 48), room on top (the engine's move check at ledge height, as HD)
 	bool SquadClimbWall(){
 		let t=target;
+		if(SquadRouteBack())return false; //falling back / walking a route: never climbs toward you on the way
 		if(health<1||squadladph||!t||t.health<1||IsFriend(t)||absangle(angle,AngleTo(t))>70||(t.pos.z<=pos.z+maxstepheight&&CheckSight(t)))return false;
 		double e,top;
 		for(e=radius;e<=radius*HDCONST_SQRTTWO+1;e+=2){top=GetZAt(e);if(top>pos.z+maxstepheight)break;}
@@ -25,15 +28,15 @@ mixin class SquadGap{ //every marine class mixes this in
 		vector2 land=pos.xy+AngleToVector(angle,e+radius+2);
 		if(!level.IsPointInLevel((land,top+1))||abs(level.PointInSector(land).floorplane.ZAtPoint(land)-top)>maxstepheight)return false;
 		double z0=pos.z;SetZ(top);bool ok=CheckMove(land);SetZ(z0);
-		if(!ok)return false;
+		if(!ok||SquadWalkFirst())return false; //a walking route to its target: walks it instead (marineroute.zs)
 		let c=new("SquadWallClimb");c.mob=self;c.upz=top;c.land=land;squadgapfly=c;
 		squadgapcd=level.time+TICRATE; //new value = the leash re-anchors on the ledge
 		return true;
 	}
+	double SquadGapMax(){return ((self is "VulcanetteMarine"||self is "RocketMarine"||self is "BFGMarine")?sqai_gapheavy:(self is "SMGMarine"||self is "ChainsawMarine")?sqai_gaplight:sqai_gap)*HDCONST_ONEMETRE;}
 	bool SquadGapTry(double a){
-		double maxgap=(self is "VulcanetteMarine"||self is "RocketMarine"||self is "BFGMarine")?sqai_gapheavy:(self is "SMGMarine"||self is "ChainsawMarine")?sqai_gaplight:sqai_gap;
+		double maxgap=SquadGapMax();
 		if(maxgap<=0)return false;
-		maxgap*=HDCONST_ONEMETRE;
 		vector2 dir=AngleToVector(a);
 		double z0=pos.z,edge=-1,far=-1,reach=1.5*HDCONST_ONEMETRE; //"at the ledge" = drop within 1.5 m of its centre
 		for(double s=0;s<=reach+maxgap+4;s+=4){
@@ -57,6 +60,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		if(LineTrace(a,land+radius,0,TRF_THRUACTORS,height*0.5,data:lt)&&lt.HitType==TRACE_HitWall)return false;
 		if(!CheckPosition(lp))return false;
 		if(target&&Distance2D(target)-level.Vec2Diff(lp,target.pos.xy).length()<land*0.5)return false; //only real progress toward its target (sideways/away hops made it bounce across one gap)
+		if(target?SquadWalkFirst():SquadWalkWay(lp,1)>=0){squadgaphold=true;return false;} //a walking route there: walks it instead / waits for the answer (marineroute.zs)
 		angle=a;
 		vel=(dir*land/12.,GetGravity()*6.); //12 tics in the air
 		squadgapcd=level.time+SquadAI.Secs(sqai_gapcd0,sqai_gapcd1);
@@ -209,6 +213,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	int squadladsaw; //owner last saw a player near its height (level.time): no fetching its ladder for 15 s after
 	double squadladbest; //closest it got to where it walks
 	bool squadladdn; //this trip goes down the ladder (top to foot)
+	int squadladwait; //last tic it stood at a ladder's end waiting to get on: the player sees it and no teammate gives covering fire (SquadLadCover)
 	int squadladnoup,squadladnodown; //no regroup climb up / chase climb down before (level.time): stops up-down-up loops
 	bool squadladchase; //went down after its target: no regroup climb up while that target lives (else down-up-down every 50 s)
 	bool squadladreg; //this trip joins teammates up high: dropped once its target is in view
@@ -248,24 +253,34 @@ mixin class SquadGap{ //every marine class mixes this in
 		if(paused)squadladscan=max(squadladscan,squadladsaw+15*TICRATE); //also keeps SquadLadBusy off (normal AI)
 		return paused;
 	}
+	//getting on a ladder: only while no player has it on screen (facing it within 65 degrees, clear line), or a teammate is giving it covering fire (SquadNeedsCover counts a waiting climber).
+	//Once on, being seen changes nothing. Allies (their foes aren't players) never wait.
+	bool SquadLadWaiting(){return squadladwait&&level.time-squadladwait<=2;}
 	bool SquadLadBusy(){return squadladph&&squadladph!=4&&!(squadladph==5&&level.time<squadladscan);} //on a ladder trip; owner waiting on top / fighting before fetching it = normal AI
 	bool SquadLadderStep(bool hold=false){
 		if(health<1)return false;
+		if(SquadRtOn())return !SquadLadWaiting(); //a route's jump/ladder/climb under way: the walker drives it (SquadRtMove); waiting to get on a ladder: its chase fights meanwhile
 		if(target&&CheckSight(target))squadgapsaw=level.time;
+		if(SquadRwOf(SRW_LEDGE)){ //walking round to a teammate instead of a ladder
+			if(squadwkfor!=2&&target&&target.health>0&&CheckSight(target)){SquadRwEnd(SRW_LEDGE);return false;} //its target in view comes first (also on the way down after it)
+			return SquadLedgeStep();
+		}
 		if(!squadladph){
-			if(hold||level.time<squadladscan||pos.z>floorz+1)return false;
+			if(hold||level.time<squadladscan||pos.z>floorz+1||sqai_rtjump&&SquadRwActive())return false; //walking a route: it has its own ladders
 			squadladscan=level.time+2*TICRATE;
 			if(!SquadLadderAlly()&&!SquadLadderDown())return false;
+			if(SquadRwOf(SRW_LEDGE))return SquadLedgeStep();
 		}
 		return SquadLadderGo();
 	}
 	//idle marines (spawn/idle states, no chase running): a platform to join, or a ladder trip under way = into its chase (SquadLadderHandler, every second)
 	override void SquadLadderIdle(){
-		if(health<1||!(InStateSequence(curstate,SpawnState)||InStateSequence(curstate,FindState("idle"))))return;
+		if(health<1||SquadRtOn()||!(InStateSequence(curstate,SpawnState)||InStateSequence(curstate,FindState("idle"))))return;
 		if(squadfumbled){setstatelabel("see");return;} //its gun on the floor: go get it (chase hook)
 		if(squadselfish)return; //selfish: no ladders (chainsaw: no reload either)
 		let op=HDOperator(self); //lost its target with an empty gun (e.g. after fetching mags up a ladder): HD reloads only in its chase
 		if(op&&op.gunloaded<1&&!threat&&level.time>=squadrestil&&op.ReloadNow(2048)){setstatelabel("reload");return;}
+		if(SquadRwOf(SRW_LEDGE)){setstatelabel("see");return;} //walking round to a teammate: its chase drives the walk
 		if(!squadladph){
 			if(level.time<squadladscan||pos.z>floorz+1)return;
 			squadladscan=level.time+2*TICRATE;
@@ -276,10 +291,15 @@ mixin class SquadGap{ //every marine class mixes this in
 	//scavenging/resupply hook (SquadWalk): goal on a higher or lower platform = ladder up/down to it
 	override bool SquadLadderWalk(actor dest){
 		if(squadselfish)return false; //selfish: no ladders
+		if(SquadRtOn())return true; //a route's jump/ladder/climb under way
+		if(SquadRwOf(SRW_LEDGE))return SquadLedgeStep(); //walking round to it instead of a ladder
 		if(squadladph)return SquadLadderGo();
 		if(!dest||level.time<squadladscan||pos.z>floorz+1)return false;
 		double up=abs(dest.floorz-floorz);
 		if(up<=maxstepheight||up>16*HDCONST_ONEMETRE)return false;
+		int ww=SquadWalkWay(dest.pos.xy,1,true);
+		if(ww>0){SquadLedgeGo(dest.pos.xy,dest.floorz,2);return SquadLedgeStep();} //the route takes it there, ladders on the way included
+		if(ww==0||ww==-2)return false; //still looking: its own walk meanwhile / the route map knows no way: none
 		squadladscan=level.time+2*TICRATE;
 		return SquadLadderPlan((dest.pos.xy,dest.floorz))&&SquadLadderGo();
 	}
@@ -296,29 +316,40 @@ mixin class SquadGap{ //every marine class mixes this in
 			double up=a.floorz-floorz;
 			if(up<=max(maxstepheight,sqai_ladmin*m)||up>sqai_ladheight*m||distance2d(a)>sqai_ladrange*m)continue;
 			if(SquadLadder.OnPlatform(a.floorz,pos,sqai_ladrange*m)>=sqai_ladcrowd)continue;
+			int ww=SquadWalkWay(a.pos.xy,1,true);
+			if(ww>0){SquadLedgeGo(a.pos.xy,a.floorz,1);return true;} //a route up there (ladders on the way included): walks it (marineroute.zs)
+			if(ww==0)return false; //still looking: asked again on the next scan
+			if(ww==-2)continue; //the route map knows no way up to that one
 			if(SquadLadderPlan((a.pos.xy,a.floorz))){squadladreg=true;return true;}
 		}
 		return false;
 	}
-	//chase: its target 1 step to 16 m lower within 40 m and out of sight = ladder down after it
+	//chase: its target 1 step to 16 m lower within 40 m and out of sight 10 s = ladder down after it
 	bool SquadLadderDown(){
 		let t=target;
 		if(!t||t.health<1||level.time<squadladnodown||IsFriend(t)||health<SpawnHealth()*3/4)return false; //under 3/4 health: holds its ledge
 		if(level.time-squadgapsaw<10*TICRATE)return false; //saw it in the last 10 s: holds its height advantage
 		double dn=floorz-t.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE||CheckSight(t))return false;
+		if(sqai_rtjump&&SquadRtJumps()){ //a route down to it, ladders and jumps included: walks it to where it is (the chase by route goes by its last seen spot)
+			int w=SquadWalkWay(t.pos.xy,0,true);
+			if(w>0){SquadLedgeGo(t.pos.xy,t.floorz,3);squadladchase=true;return true;}
+			if(w!=-1)return false; //still looking / the route map knows no way: none
+		}else if(SquadWalkFirst())return false; //a walking route down to it: the chase by route walks it
 		squadladchase=SquadLadderPlan((t.pos.xy,t.floorz));
 		if(squadladchase)squaddownt=t;
 		return squadladchase;
 	}
 	//chainsaw marine (no ladders): its target 1 step to 16 m lower within 40 m, seen or not = safe jump down after it
 	bool SquadSawDown(){
+		if(SquadRtOn())return true;
 		if(squadladph==6)return SquadLadderGo();
 		let t=target;
 		if(!t||t.health<1||IsFriend(t)||level.time<squadladscan||pos.z>floorz+1)return false;
 		squadladscan=level.time+TICRATE;
 		double dn=floorz-t.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE)return false;
+		if(SquadWalkFirst())return false; //a walking route down to it: the chase by route walks it
 		if(!SquadJumpPlan((t.pos.xy,t.floorz),floorz,t.floorz))return false;
 		squaddownt=t;
 		return SquadLadderGo();
@@ -342,9 +373,39 @@ mixin class SquadGap{ //every marine class mixes this in
 		}
 		return false;
 	}
+	//a ladder end at p (floor z) a marine can step onto: floor within a step and headroom across its width (square turned along d), no wall or blocking line through that square
+	bool SquadLadStand(vector2 p,double z,vector2 d){
+		vector2 f=d*radius,s=(d.y,-d.x)*radius;
+		for(int i=0;i<5;i++){ //corners round the square, then the middle
+			vector2 c=i<4?p+f*(i<2?1:-1)+s*(i==0||i==3?1:-1):p;
+			if(!level.IsPointInLevel((c,z+1)))return false;
+			double fz=SquadFloorAt(c);
+			if(abs(fz-z)>maxstepheight||SquadCeilAt(c)<z+height)return false;
+			if(i<4){int j=(i+1)%4;if(!SquadWalkTracer.Clear(c,p+f*(j<2?1:-1)+s*(j==0||j==3?1:-1),z+maxstepheight+2,0,bnoblockmonst))return false;}
+		}
+		return true;
+	}
+	//route map (marineroute.zs): false only when it knows a and b are walking areas apart (map not built yet, or a spot off it = true)
+	bool SquadLadLinks(vector2 a,vector2 b){
+		let h=SquadRouteHandler.Get();
+		if(!h||!h.done)return true;
+		int pa=SquadLadPatch(h,a),pb=SquadLadPatch(h,b);
+		return pa<0||pb<0||h.SameWay(pa,pb,false);
+	}
+	//route patch under v on v's own floor (a patch square can poke a few units over a ledge onto the other floor)
+	int SquadLadPatch(SquadRouteHandler h,vector2 v){
+		int c=h.CellOf(v.x,v.y);if(c<0||c>=h.pnum.size())return -1;
+		double z=SquadFloorAt(v);
+		for(int k=h.pfirst[c],e=h.pfirst[c]+h.pnum[c];k<e;k++){
+			double r=h.psz[k]*0.5;
+			if(abs(v.x-h.px[k])<=r&&abs(v.y-h.py[k])<=r&&abs(SquadFloorAt((h.px[k],h.py[k]))-z)<=maxstepheight)return k;
+		}
+		return -1;
+	}
 	double SquadFloorAt(vector2 p){return level.PointInSector(p).floorplane.ZAtPoint(p);}
 	double SquadCeilAt(vector2 p){return level.PointInSector(p).ceilingplane.ZAtPoint(p);}
 	//way up/down to the floor at "at": a ladder already there (either way), else its own on the edge nearest to it
+	//only before the route map is ready (or with its routes' ladders off, sqai_rtjump): otherwise ladders come from routes (SquadWalkWay lad)
 	//shortcut: any ladder between those heights within 40 m counts as the same platform; check the top connects if maps have twin platforms
 	bool SquadLadderPlan(vector3 at){
 		squaddownt=null;
@@ -355,7 +416,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		if(down&&SquadJumpPlan(at,pz,gz))return true; //jumps down instead of a ladder when the fall can't put it down
 		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
 		while(l=SquadLadder(ti.Next())){
-			if(abs(l.top.z-pz)<=maxstepheight&&abs(l.foot.z-gz)<=maxstepheight&&level.Vec2Diff(pos.xy,down?l.top.xy:l.foot.xy).length()<40*m&&SquadLadReach(down?l.top.xy:l.foot.xy)){squadladdn=down;return SquadLadderJoin(l);}
+			if(abs(l.top.z-pz)<=maxstepheight&&abs(l.foot.z-gz)<=maxstepheight&&level.Vec2Diff(pos.xy,down?l.top.xy:l.foot.xy).length()<40*m&&SquadLadReach(down?l.top.xy:l.foot.xy)&&SquadLadLinks(down?l.foot.xy:l.top.xy,at.xy)){squadladdn=down;return SquadLadderJoin(l);}
 		}
 		if(!SquadCarriesLadder())return false;
 		//edges: walk out from the platform spot in 12 directions (toward the low spot first) till the floor drops; the foot must be on the low level
@@ -385,6 +446,10 @@ mixin class SquadGap{ //every marine class mixes this in
 			vector2 tf=level.Vec2Diff(top,foot);double tl=tf.length();
 			for(double s=4;s<tl;s+=4){double fz=SquadFloorAt(top+tf/tl*s);if(abs(fz-tz)>2&&abs(fz-lz)>2){wall=false;break;}}
 			if(!wall)continue;
+			if(!SquadLadStand(top,tz,d)||!SquadLadStand(foot,lz,d))continue; //it can stand on both ends (room, no wall or fence where it steps off)
+			if(!SquadWalkTracer.Clear(top,foot,tz+maxstepheight+2,radius-2,bnoblockmonst))continue; //no impassable line (railing, fence) on the edge it climbs over
+			if(!SquadLadLinks(down?foot:top,at.xy))continue; //the far end leads to where it is going (not a fenced-off pit or ledge)
+			if(!down&&!SquadWalkTracer.Clear(top,hp,tz+maxstepheight+2,radius*0.5,bnoblockmonst))continue; //up: it can walk from the top to where it is going
 			double fd=level.Vec2Diff(pos.xy,down?top:foot).length(); //the end it walks to
 			if(fd<best&&SquadLadReach(down?top:foot)){best=fd;bf=(foot,lz);bt=(top,tz);bw=e+d;ba=a;}
 		}
@@ -430,6 +495,7 @@ mixin class SquadGap{ //every marine class mixes this in
 			vector2 land=top+d*(radius*2+24)/8*t; //shortcut: lands where the hop carries it, nothing checked in between; check walls under ledges if they catch it in game
 			double lz=SquadFloorAt(land);
 			if(abs(lz-gz)>maxstepheight||!SquadSafeDrop(pz-lz)||SquadCeilAt(land)<lz+height||!SquadLadReach(top))continue;
+			if(!SquadRouteHandler.DropArc(top,d,pz,(radius*2+12)/8.,radius,height,GetGravity()))continue; //headroom and walls all along the hop, not just where it lands
 			best=edge;squadjtop=(top,pz);squadjang=a;squadjedge=pos.xy+d*hi;
 		}
 		if(best>=40*m)return false;
@@ -496,6 +562,7 @@ mixin class SquadGap{ //every marine class mixes this in
 			bnodropoff=false; //HD's chase sets it on the ground, it comes back there
 			if(!bdropoff){bdropoff=true;squadgapfly.undrop=true;} //the engine stops monsters stepping over a ledge
 			squadladph=0;squadladnoup=level.time+30*TICRATE;squadladscan=level.time+5*TICRATE;
+			squadladbad=squadjtop.xy;squadladbadtil=level.time+60*TICRATE; //no second hop from this spot for 60 s: one that bounces back (something its check missed) is not retried every few seconds
 			squadgapseen=squadgapcd-1; //leash: its spot is down here now
 			return true;
 		}
@@ -510,6 +577,15 @@ mixin class SquadGap{ //every marine class mixes this in
 			bool ready=l.owner==self||(l.placed&&!l.climber);
 			if(!ready&&d<3*m){squadladt=level.time;return false;} //owner still setting it up / someone on it: fight from by it
 			if(d<=12){
+				if(l.placed&&(!l.climber||l.climber==self)){
+					int cov=SquadLadCover();
+					if(!cov){ //seen, nobody covering: fights from the ladder's end till covered or out of sight
+						if(!SquadLadWaiting())SquadAILog.Mob(self,"waits at a ladder: player sees it, no covering fire");
+						squadladwait=level.time;return false;
+					}
+					SquadAILog.Mob(self,String.Format("gets on the ladder: %s%s",cov==2?"covering fire":"out of sight",SquadLadWaiting()?" (waited)":""));
+					squadladwait=0;
+				}
 				vel.xy=(0,0);angle=l.angle+180;
 				if(!l.placed){squadladph=2;squadladt=level.time+TICRATE;return true;} //1 s to stand it up
 				if(l.climber&&l.climber!=self)return true;
@@ -527,6 +603,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		case 3:{ //climbing
 			if(squadladfly)return true;
 			int i=l.users.find(self);if(i<l.users.size())l.users.delete(i);
+			if(l.left&&!l.users.size()&&abs(pos.z-en.z)<=8){A_StartSound("misc/ladder",CHAN_AUTO);l.Destroy();squadlad=null;squadladph=0;squadgapseen=squadgapcd-1;squadladscan=level.time+5*TICRATE;return false;} //left by its owner on a route: the last one up takes it
 			if(abs(pos.z-en.z)<=8){if(squadladdn)squadladnoup=level.time+30*TICRATE;else squadladnodown=level.time+20*TICRATE;}
 			if(abs(pos.z-en.z)>8||l.owner!=self){ //off (or fell off): free again
 				squadlad=null;squadladph=0;
@@ -554,9 +631,119 @@ mixin class SquadGap{ //every marine class mixes this in
 		}
 		return false;
 	}
+	//---- jumps, ladders, climbs inside a route (marineroute.zs step 9): the walker walks it to the take-off spot, this does the move ----
+	int squadrtmv,squadrtsub,squadrtj,squadrtping; //move kind under way (JK_*, 0 none), 1 to the take-off spot / 2 in the move, its jump, last tic the walker drove it
+	bool SquadRtOn(){return squadrtmv&&level.time-squadrtping<=2;} //a walker that stopped calling (destroyed without a word) never leaves the chase blocked
+	override bool SquadRtJumps(){return true;}
+	override bool SquadRtBusy(){return SquadRtOn();}
+	override void SquadRtAbility(SquadRoute r){
+		if(!sqai_rtjump||health<1)return;
+		double m=HDCONST_ONEMETRE;bool saw=self is "ChainsawMarine";
+		r.gapmax=SquadGapMax();if(r.gapmax>0)r.jm|=SquadRouteHandler.JK_GAP;
+		r.climbmax=default.maxdropoffheight;r.jm|=SquadRouteHandler.JK_CLIMB; //64, Vulcanette/Rocket/BFG 48 (SquadClimbWall)
+		if(saw&&sqai_sawjump>0){r.sawmax=sqai_sawjump*m;r.jm|=SquadRouteHandler.JK_SAWUP;}
+		if(!squadselfish&&sqai_ladheight>0){
+			r.ladmax=min(sqai_ladheight,16.)*m; //SquadLadderPlan's own limit
+			if(SquadCarriesLadder())r.jm|=SquadRouteHandler.JK_LADUP|SquadRouteHandler.JK_LADDN;
+		}
+		if(saw||!squadselfish){ //ShellShade: no planned jumps down (SquadLadderPlan); the drop must leave it over a quarter of its health (SquadJumpPlan)
+			double mx=(saw?sqai_sawjumpmax:sqai_jumpmax)*m;
+			while(mx>0&&!SquadSafeDrop(mx+maxstepheight))mx-=16;
+			if(mx>0){r.dnmax=mx;r.jm|=SquadRouteHandler.JK_DROP;}
+		}
+		r.jpen=sqai_rtledge?(sqai_rtledgemax>=100?1e5:sqai_rtledgemax*m):0; //each one must save more than the walk-first margin (off: whichever is shorter)
+	}
+	override int SquadRtMove(int ph,SquadRouteHandler h,int j){
+		if(ph==0){ //stopped: a ladder not climbed yet is left (one being climbed: the ladder code finishes it), jumps finish in the air on their own
+			if(squadrtmv>=SquadRouteHandler.JK_LADUP&&squadladph&&squadladph<=2)SquadLadderQuit();
+			squadrtmv=0;return 0;
+		}
+		if(health<1)return -1;
+		squadrtping=level.time;
+		int k=h.jkind[j];
+		vector2 a=(h.jax[j],h.jay[j]),b=(h.jbx[j],h.jby[j]),mp=(h.jmx[j],h.jmy[j]);
+		double bz=h.jbz[j];
+		if(ph==1){
+			static const string KN[]={"gap jump","jump down","wall climb","chainsaw jump up","ladder up","ladder down"};
+			int ki=0;while(ki<5&&!(k&(1<<ki)))ki++;
+			SquadAILog.Mob(self,String.Format("route: %s, %.1f m",KN[ki],k==SquadRouteHandler.JK_GAP?h.jw[j]/HDCONST_ONEMETRE:abs(bz-h.jaz[j])/HDCONST_ONEMETRE));
+			squadrtmv=k;squadrtj=j;squadrtsub=1;squadladt=level.time;squadladbest=1e9;
+			if(k>=SquadRouteHandler.JK_LADUP&&!SquadRtLadder(h,j)){squadrtmv=0;return -2;}
+			return 1;
+		}
+		if(!squadrtmv||squadrtj!=j)return -1;
+		if(k>=SquadRouteHandler.JK_LADUP){ //the ladder code: to its end, stand it up, climb
+			let l=squadlad;
+			if(squadladph>=4){ //the owner off at the far end: takes it along, or leaves it to the ones still using it (the last one up takes it)
+				if(l&&!l.users.size()){A_StartSound("misc/ladder",CHAN_AUTO);l.Destroy();}else if(l)l.left=true;
+				squadlad=null;squadladph=0;squadrtmv=0;return 2;
+			}
+			if(!squadladph){squadrtmv=0;return abs(pos.z-bz)<=maxstepheight?2:-2;} //off at the far end (not its own), or it gave up on the way
+			SquadLadderGo();
+			return SquadLadWaiting()?3:1; //3: waiting to get on (SquadLadCover), the walker's 25 s limit starts over
+		}
+		if(squadrtsub==2){if(squadgapfly||pos.z>floorz+1)return 1;squadrtmv=0;return 2;} //landed
+		if(pos.z>floorz+1)return 1;
+		if(level.Vec2Diff(pos.xy,a).length()>12){if(SquadLadderWalkTo(a))return 1;squadrtmv=0;return -2;} //onto the take-off spot (3 s without getting closer = a fresh route)
+		vector2 d=level.Vec2Diff(a,b);d/=max(d.length(),1.);
+		angle=VectorAngle(d.x,d.y);vel.xy=(0,0);
+		if(k==SquadRouteHandler.JK_CLIMB){ //straight up the wall, onto the ledge (SquadClimbWall)
+			vector2 land=mp+d*(radius+2);
+			double z0=pos.z;SetZ(bz);bool ok=CheckMove(land);SetZ(z0);
+			if(!ok||level.PointInSector(land).ceilingplane.ZAtPoint(land)<bz+height){squadrtmv=0;return -1;}
+			let c=new("SquadWallClimb");c.mob=self;c.upz=bz;c.land=land;squadgapfly=c;
+		}else if(k==SquadRouteHandler.JK_SAWUP){
+			if(!SquadSawUpGo(a,b,bz)){squadrtmv=0;return -1;}
+		}else{
+			if(k==SquadRouteHandler.JK_GAP){ //12 tics in the air (SquadGapTry)
+				double land=level.Vec2Diff(pos.xy,b).length();
+				vel=(d*land/12.,GetGravity()*6);
+			}else{ //hop off the edge (SquadLadderGo's jump down)
+				double de=max(0.,level.Vec2Diff(pos.xy,mp) dot d);
+				vel=(d*clamp((de+radius+8)/8,3.,12.),GetGravity()*4);
+				squadladnoup=level.time+30*TICRATE;
+			}
+			squadgapfly=new("SquadGapLand");squadgapfly.mob=self;
+			bnodropoff=false; //HD's no-ledge rule stops even a mid-air move over a deeper drop
+			if(!bdropoff){bdropoff=true;squadgapfly.undrop=true;}
+		}
+		squadgapcd=level.time+TICRATE;squadgapseen=squadgapcd-1; //leash: its spot is over there now
+		squadrtsub=2;
+		return 1;
+	}
+	//the ladder for a route's ladder leg: one already standing there (either way), else its own on that edge
+	bool SquadRtLadder(SquadRouteHandler h,int j){
+		bool down=h.jkind[j]==SquadRouteHandler.JK_LADDN;
+		vector2 a=(h.jax[j],h.jay[j]),b=(h.jbx[j],h.jby[j]),mp=(h.jmx[j],h.jmy[j]);
+		vector3 foot=down?(b,h.jbz[j]):(a,h.jaz[j]),top=down?(a,h.jaz[j]):(b,h.jbz[j]);
+		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
+		while(l=SquadLadder(ti.Next())){
+			if(abs(l.top.z-top.z)<=maxstepheight&&abs(l.foot.z-foot.z)<=maxstepheight&&level.Vec2Diff(l.foot.xy,foot.xy).length()<48){squadladdn=down;squaddownt=null;return SquadLadderJoin(l);}
+		}
+		if(!SquadCarriesLadder())return false;
+		vector2 nh=level.Vec2Diff(foot.xy,top.xy);nh/=max(nh.length(),1.); //toward the platform
+		l=SquadLadder(Actor.Spawn("SquadLadder",foot));
+		if(!l)return false;
+		l.owner=self;l.foot=foot;l.top=top;l.wall=mp-nh;l.angle=VectorAngle(-nh.x,-nh.y);
+		squadladmine=l;squadladdn=down;squaddownt=null;
+		return SquadLadderJoin(l);
+	}
 }
 class SquadWalkTracer:LineTracer{ //SquadLadReach: hits a wall a monster can't walk through (heights come from its floor samples)
 	bool blocked,monok; //monok: the walker has +noblockmonst (chainsaw marine after the player)
+	//no wall or blocking line from a to b at height z, along the middle and w to each side
+	static bool Clear(vector2 a,vector2 b,double z,double w,bool monok){
+		vector2 d=level.Vec2Diff(a,b);double l=d.length();
+		if(l<1)return true;
+		vector2 u=d/l,sd=(u.y,-u.x)*w;
+		let tr=new("SquadWalkTracer");tr.monok=monok;
+		for(int i=w>0?-1:0;i<=(w>0?1:0);i++){
+			vector3 e=(a+sd*i,z);
+			tr.Trace(e,level.PointInSector(e.xy),(u,0),l,0);
+			if(tr.blocked)return false;
+		}
+		return true;
+	}
 	override ETraceStatus TraceCallback(){
 		if(results.HitType==TRACE_HitActor)return TRACE_Skip;
 		if(results.HitType!=TRACE_HitWall)return TRACE_Stop;
@@ -571,7 +758,7 @@ class SquadLadder:Actor{
 	actor owner,climber;
 	vector3 foot,top; //where the climber stands below / steps off on the platform
 	vector2 wall; //just off the wall face (sections)
-	bool placed;
+	bool placed,left; //left: its owner walked on along a route while others still used it (the last one up takes it)
 	array<actor> users; //marines going up it (owner included till it is up)
 	array<actor> pieces;
 	static bool IsMarine(actor a){
@@ -615,6 +802,7 @@ class SquadLadder:Actor{
 		for(int i=users.size()-1;i>=0;i--)if(!users[i]||users[i].health<1)users.delete(i);
 		if(climber&&climber.health<1)climber=null;
 		if(!placed&&(!owner||owner.health<1))Destroy(); //owner died before standing it up
+		if(left&&!users.size()&&!climber){A_StartSound("misc/ladder",CHAN_AUTO);Destroy();} //left behind and nobody on it or heading up any more
 	}
 }
 class SquadLadderHandler:EventHandler{ //once a second: idle marines check for ladder business
@@ -695,6 +883,7 @@ class SquadLadderClimb:Thinker{
 		for(int i=0;i<8;i++){
 			vector2 p=en.xy+side*OX[i]*mob.radius*2.2+inw*OY[i]*mob.radius*2.2;
 			if(abs(level.PointInSector(p).floorplane.ZAtPoint(p)-en.z)>mob.maxstepheight)continue;
+			if(i&&!SquadWalkTracer.Clear(en.xy,p,en.z+mob.maxstepheight+2,0,mob.bnoblockmonst))continue; //never past a wall or railing from the ladder's end
 			mob.SetOrigin((p,en.z),true);
 			if(mob.TestMobjLocation()){Done();return;}
 		}
@@ -733,4 +922,4 @@ class SquadWallClimb:SquadGapLand{ //SquadClimbWall: straight up the wall, then 
 	}
 	void Done(){if(mob)mob.bnogravity=GetDefaultByType(mob.GetClass()).bnogravity;Destroy();}
 }
-extend class HDMobBase{virtual bool SquadSeeBelow(actor mo){return false;}virtual void SquadLadHurt(){}int squadladcool;} //marines only (SquadGap)
+extend class HDMobBase{virtual int SquadLadCover(){return 1;}virtual bool SquadSeeBelow(actor mo){return false;}virtual void SquadLadHurt(){}int squadladcool;} //marines only (SquadGap)

@@ -80,7 +80,7 @@ mixin class SquadQuickReact{
 	int squadtellat;
 	override void SquadFired(){
 		squadtacfired=level.time; //tactical reload: last shot (also the leash's no-shot check)
-		if(squadselfish||SquadZed()||health<1||!SquadFoe(target)||target.health<1||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
+		if(squadselfish||SquadZed()||health<1||!SquadFoe(target)||target.health<1||!SquadAI.Known(lasttargetpos)||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
 		squadtellat=level.time+max(1,int(sqai_tellcd*TICRATE));
 		double r=sqai_tellrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblur);
 		array<actor> web;web.push(self);
@@ -98,7 +98,7 @@ mixin class SquadQuickReact{
 		}
 	}
 	override bool SquadTold(actor p,vector3 spot){
-		if(squadselfish||SquadZed())return false;
+		if(squadselfish||SquadZed()||!SquadAI.Known(spot))return false;
 		if(!targetinsight){lasttargetpos=spot;squadblurat=level.time;} //HD's chase heads there; cover/wounded count it as hearing the player; fresh for blur frags
 		return true;
 	}
@@ -203,14 +203,58 @@ mixin class SquadQuickReact{
 		if(!squadexecgo)squadexecgo=level.time;
 		return true;
 	}
+	//you down out of its sight with walls between (sqai_rtexec): it walks a real route to you, the rest of the way the straight sprint
+	int squadexnext,squadexend,squadexck,squadexforce;double squadexlastd; //squadexforce: walk started because the straight sprint got stuck (a prop), no straight check till then; distance at the last route check //next route check (level.time), the walk gives up then, next "straight now?" check
+	void SquadExecWalkEnd(string why,int wait=0){
+		let w=SquadRwOf(SRW_EXEC);
+		if(w&&why!="")SquadAILog.Mob(self,String.Format("downed rush: %s after %.1f s",why,(level.time-w.began)/double(TICRATE)));
+		SquadRwEnd(SRW_EXEC);squadexlastd=0;
+		if(wait)squadexnext=level.time+wait;
+	}
+	bool SquadExecRoute(actor p,int flags,bool sight){
+		if(!sqai_rtexec||bfloat){SquadExecWalkEnd("other plan");return false;}
+		if(SquadRwOf(SRW_EXEC)&&distance3d(p)<=2.5*HDCONST_ONEMETRE){SquadExecWalkEnd("close");return false;}
+		if(sight&&SquadRwOf(SRW_EXEC)&&level.time>=squadexck&&level.time>=squadexforce){ //sees you: the straight sprint once nothing (a ledge, a railing) is in the way
+			squadexck=level.time+10;
+			let h=SquadRouteHandler.Get();int sw=h?h.Walk(-1,-1,pos.xy,p.pos.xy,radius,true):0;
+			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)){SquadExecWalkEnd("sees you");return false;}
+		}
+		double mult=self is "VulcanetteMarine"?1/1.7:1.; //the DERP-rush sprint pace (Vulcanette marines don't sprint)
+		int r=SquadRwStep(SRW_EXEC,p.pos.xy,mult);
+		if(r==3){SquadRwAgain();r=1;} //another behaviour had it for a while: a fresh route from here
+		if(r==4){SquadExecWalkEnd("you moved");r=0;}
+		if(r==1&&level.time>=squadexend)r=-1;
+		if(r==2){SquadExecWalkEnd("at your spot",TICRATE*2);return false;} //there: the straight sprint from here
+		if(r==-1){int why=squadrw&&squadrw.status<0?squadrw.why:0;SquadExecWalkEnd(String.Format("gave up (why %d)",why),why>=1&&why<=5?TICRATE*10:TICRATE*3);return false;}
+		if(r==0){
+			if(level.time<squadexnext)return false;
+			squadexnext=level.time+TICRATE; //looked over once a second
+			double dd=distance2d(p);bool stuck=squadexlastd>0&&dd>squadexlastd-HDCONST_ONEMETRE*0.5;squadexlastd=dd; //under 0.5 m closer since the last look
+			bool go=SquadRwPlan(p.pos.xy);
+			if(!go&&stuck&&dd>=3*HDCONST_ONEMETRE){ //a clear straight way it still can't run (a prop or a thing the map of walkable ground doesn't hold): the walker steers round it
+				let h=SquadRouteHandler.Get();
+				if(h&&h.done){int gm=h.Near(pos.xy),gg=h.Near(p.pos.xy);go=gm>=0&&gg>=0&&h.pgrp[gm]==h.pgrp[gg];squadrwto=p.pos.xy;squadrwd=dd;}
+				if(go)squadexforce=level.time+TICRATE*3;
+			}
+			if(!go)return false; //close, or a straight walk there that works: the straight sprint
+			SquadRwGo(SRW_EXEC,squadrwto,mult);squadrwspot=p.pos.xy;squadexend=level.time+TICRATE*40;squadexck=level.time+10;
+			SquadAILog.Mob(self,String.Format("downed rush: route to you, %.0f m straight",squadrwd/HDCONST_ONEMETRE));
+		}
+		if(squadderpgo==p)squadderpgo=null; //the straight sprint (it runs before this in the chase) stays off while walking
+		super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,1.7); //HD's chase for frames and sounds, the walker moves it
+		squadwndknown=lasttargetpos;
+		let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see"); //HD's unseen-target search stops to look round (no chase calls)
+		return true;
+	}
 	bool SquadExecRun(statelabel missilestate,int flags,double speedmult){
-		if(!SquadExecSafe())return false;
+		if(!SquadExecSafe()){SquadExecWalkEnd("not safe");return false;}
 		let p=target;
 		if(squadholdtil>0)squadholdtil=-1;
 		squadrushtil=0;squadboomat=0;
 		lasttargetpos=p.pos;
 		double d=distance3d(p);
 		bool sight=checksight(p);
+		if(SquadExecRoute(p,flags,sight))return true; //walls or a ledge between: a real route (sight alone doesn't end it)
 		if(!sight||d>2*HDCONST_ONEMETRE&&level.time>=squadsidetil){ //the DERP-rush sprint (no shots on the way), till 2 m; a sidestep under way finishes first
 			squadsidetil=0;
 			squadderpgo=p;squadderpgotil=level.time+TICRATE;
@@ -737,6 +781,7 @@ class SquadRushHandler:EventHandler{
 		if(e.Thing is "HDHumanoid")SquadStats(HDHumanoid(e.Thing));
 		let bb=HDBarrel(e.Thing);if(bb){for(int i=barrels.size()-1;i>=0;i--)if(!barrels[i])barrels.delete(i);barrels.push(bb);}
 		let am=HDMobBase(e.Thing);if(am&&am.SquadTough())aimees.push(am);
+		if(am&&am.SquadTeammate())am.bNOBLOCKMONST=true; //marines ignore monster-blocking map lines everywhere (walls and ledges still hold them)
 		if(e.Thing is "SlowProjectile"||e.Thing is "HDFireball"||e.Thing is "HDFragGrenade")shots.push(e.Thing);
 		if(e.Thing is "HDFragGrenade"||e.Thing is "HDFragGrenadeRoller"){
 			for(int i=0;i<frags.size();i++)if(frags[i] is "HDFragGrenade"&&frags[i].pos==e.Thing.pos){ //landed: HD swaps in a roller at the same spot
@@ -984,6 +1029,7 @@ class SquadRushHandler:EventHandler{
 //menu values (build.py AI_MENU: CVARINFO + MENUDEF, HD's add-on menu): chances are "x in 10", times in seconds
 class SquadAI{
 	static bool Roll(double in10){return frandom(0,10)<in10;}
+	static bool Known(vector3 v){return abs(v.xy.length()-32000)>1;} //false = HD's ResetTargetPos "don't know" spot (32000 out, straight ahead)
 	static int Secs(double a,double b){return int(frandom(min(a,b),max(a,b))*TICRATE);}
 	static int Rnd(int a,int b){return random(min(a,b),max(a,b));}
 	static bool DerpDry(actor d){let b=DERPBot(d);return b&&b.ammo<1;} //out of ammo: harmless, marines lose interest in it

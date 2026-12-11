@@ -156,6 +156,7 @@ class ChainsawMarine:HDHumanoid{
 				&&!leaprolled
 				&&floorz>=pos.z
 				&&checksight(target)
+				&&(abs(target.floorz-floorz)<=maxstepheight||!SquadWalkFirst()) //off or up a ledge at it: only with no walking route there (marineroute.zs)
 			){
 				leaprolled=true;
 				if(SquadAI.Roll(sqai_sawleap)&&d>meleerange+target.radius*2){
@@ -165,11 +166,14 @@ class ChainsawMarine:HDHumanoid{
 			}
 			//in sight: straight at it, never HD's keep-your-distance chase; HD's pathing only when blocked or out of sight
 			if(floorz>=pos.z&&checksight(target)){
-				angle=AngleTo(target);
-				if(d<meleerange+radius+target.radius){setstatelabel("melee");return;}
-				if(TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return;}
+				if(d<meleerange+radius+target.radius){angle=AngleTo(target);setstatelabel("melee");return;}
+				if(!SquadChWalking()){ //walking round a ledge/gap instead of jumping (SquadWalkFirst): the walker steers
+					angle=AngleTo(target);
+					if(TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return;}
+				}
 			}
 		}
+		if(SquadRouteChase(1,0,!SquadLadBusy())){A_HDChase(missilestate:null,flags:CHF_DONTMOVE);return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		A_HDChase(missilestate:null);
 	}
 	//jump up after its target (1 step to sqai_sawjump m higher, within 20 m): picks a ledge edge toward it with room to land, walks to the
@@ -188,25 +192,36 @@ class ChainsawMarine:HDHumanoid{
 				sawup=0;squadladbad=sawfoot;squadladbadtil=level.time+60*TICRATE;sawscan=level.time+TICRATE;
 				return false;
 			}
-			//at the take-off spot: straight up till above the ledge, then over to the landing spot (SquadGapLand)
 			sawup=0;
-			vector2 to=level.Vec2Diff(pos.xy,sawland);double l=to.length();
-			double g=GetGravity(),vz=sqrt(2*g*max(sawapex-floorz,1.)),z=floorz,v=vz;int above=0;
-			for(int i=0;i<200&&(v>0||z>sawtop);i++){z+=v;v-=g;if(z>=sawtop+2)above++;}
-			angle=VectorAngle(to.x,to.y);
-			vel=(0,0,vz);
-			squadgapcd=level.time+TICRATE;
-			squadgapfly=new("SquadGapLand");squadgapfly.mob=self;
-			squadgapfly.upz=sawtop+2;squadgapfly.updir=to/max(l,1.);squadgapfly.upspd=min(l/max(above-2,1),24.);
-			bnodropoff=false; //as the gap jump: HD's no-ledge rule also stops a mid-air move across the ledge's edge
-			if(!bdropoff){bdropoff=true;squadgapfly.undrop=true;}
+			SawJump(sawland,sawtop,sawapex);
 			return true;
 		}
 		if(!t||t.health<1||IsFriend(t)||maxup<=0||level.time<squadgapcd||level.time<sawscan||pos.z>floorz+1||t.floorz-floorz<=maxstepheight||Distance2D(t)>20*m)return false;
 		sawscan=level.time+TICRATE;
+		if(SquadWalkFirst())return false; //a walking route up to it: the chase by route walks it (marineroute.zs)
 		if(!SquadSawUpPlan(t,maxup))return false;
 		sawup=1;squadladt=level.time;squadladbest=1e9; //SquadLadderWalkTo's 3 s no-progress timer
 		return SquadSawUp();
+	}
+	//at the take-off spot: straight up till above the ledge, then over to the landing spot (SquadGapLand)
+	void SawJump(vector2 land,double top,double apex){
+		vector2 to=level.Vec2Diff(pos.xy,land);double l=to.length();
+		double g=GetGravity(),vz=sqrt(2*g*max(apex-floorz,1.)),z=floorz,v=vz;int above=0;
+		for(int i=0;i<200&&(v>0||z>top);i++){z+=v;v-=g;if(z>=top+2)above++;}
+		angle=VectorAngle(to.x,to.y);
+		vel=(0,0,vz);
+		squadgapcd=level.time+TICRATE;
+		squadgapfly=new("SquadGapLand");squadgapfly.mob=self;
+		squadgapfly.upz=top+2;squadgapfly.updir=to/max(l,1.);squadgapfly.upspd=min(l/max(above-2,1),24.);
+		bnodropoff=false; //as the gap jump: HD's no-ledge rule also stops a mid-air move across the ledge's edge
+		if(!bdropoff){bdropoff=true;squadgapfly.undrop=true;}
+	}
+	//a route's jump up (marineroute.zs step 9): arc under the lowest ceiling between take-off and landing, as SquadSawUpPlan
+	override bool SquadSawUpGo(vector2 foot,vector2 land,double top){
+		double apex=min(top+20,min(SquadCeilAt(foot),SquadCeilAt(land))-height-1);
+		if(apex<top+4)return false;
+		SawJump(land,top,apex);
+		return true;
 	}
 	//from its target's spot, out in 12 directions (toward the marine first) to the platform's edge: rise 1 step to maxup above the marine's floor,
 	//room to land (the engine's own move check at ledge height: its square box, wall ends, monster-blocking lines), straight walk to the take-off spot; nearest wins
