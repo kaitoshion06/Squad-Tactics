@@ -84,11 +84,17 @@ class ShotgunMarine:ZombieShotgunner{ //(summon)
 
 		SquadStockFrags();
 	}
+	override void SquadSkinFix(){
+		if(squadskinspr)return;
+		if(squadzerkend)squadskinspr=GetSpriteIndex("ALY1");
+		else if(squadraised)SquadDrawGun();
+		else squadskinspr=GetSpriteIndex(wep?"AL11":"ALY5");
+	}
 	override void postbeginplay(){
 		super.postbeginplay();
 		semi=squadsg==2||squadsg==3;
-		squadskin=GetSpriteIndex(wep?"AL11":"ALY5"); //Allied Marines shotgun / SSG marine, forced every tic by HDHumanoid.Tick
-		sprite=squadskin;
+		squadskinspr=GetSpriteIndex(wep?"AL11":"ALY5"); //Allied Marines shotgun / SSG marine, forced every tic by HDHumanoid.Tick
+		sprite=squadskinspr;
 		int m=random(1,3);
 		A_SetTranslation(m==1?"WhiteEnforcer":m==3?"BlackEnforcer":"BrownEnforcer"); //HD's Hunter operator colours
 		givearmour(1.,0.12,0.6); //like our other marines

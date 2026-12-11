@@ -36,6 +36,12 @@ class SquadAllyBotBot:BotBot{mixin SquadQuickReact;mixin SquadRocketRules;mixin 
 // gun code fires, then they are marines again (SquadRushHandler.WorldTick, once a second): own gun code, full marine AI.
 extend class HDHumanoid{
 	virtual bool SquadNative(){return false;} //held gun moved into the class's own gun fields: true
+	//save from before the forced sprite was saved by name (loads as 0): set it again
+	virtual void SquadSkinFix(){
+		if(squadskinspr||!bplayingid)return;
+		if(squadraised)SquadDrawGun();
+		else if(bhashelmet&&self is "ZombieShotgunner")squadskinspr=GetSpriteIndex("ALY3");
+	}
 	void SquadUnraise(){
 		for(int i=0;i<squadspare.size();i++)if(squadammo&&squadspare[i]>0)SquadPocket(squadammo,squadspare[i]);
 		squadspare.clear();
@@ -62,7 +68,7 @@ extend class ShotgunMarine{
 		gunloaded=squadmag;gunspent=0;
 		if(wep)squadsg=4;else if(squadsg>3)squadsg=1;
 		semi=squadsg==2||squadsg==3;
-		squadskin=GetSpriteIndex(wep?"AL11":"ALY5");
+		squadskinspr=GetSpriteIndex(wep?"AL11":"ALY5");
 		return true;
 	}
 }

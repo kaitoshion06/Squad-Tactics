@@ -1784,7 +1784,7 @@ mixin class SquadCover{
 		let it=BlockThingsIterator.Create(self,radius+32);
 		while(it.Next()){let w=HDWeapon(it.thing);if(w&&!w.owner&&w.GetAge()<1)w.vel=(vel.xy+RotateVector((frandom(2,5),0),angle+frandom(-70,70)),frandom(1,3));} //tossed aside 1-3 m (HD's drop barely moves it)
 		bsolid=true; //the shotgunner's deathdrop starts with A_NoBlocking
-		if(self is "ShotgunMarine")squadskin=GetSpriteIndex("ALY1");
+		if(self is "ShotgunMarine")squadskinspr=GetSpriteIndex("ALY1");
 		squadselfish=true; //no cover, helping, ladders, DERP kicks or rushes (the ShellShade gates)
 		health=spawnhealth();bloodloss=0;stunned=0;bnopain=true;bfrightened=false;
 		squadzerkgo=level.time+random(39,49); //stands still 1.1-1.4 s injecting

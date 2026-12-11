@@ -443,7 +443,8 @@ SCAV_FIELDS = """
 	array<actor> squadskip; //items it got stuck walking to, all ignored until squadskiptil
 	array<actor> squadfailed,squadnever; //items it ever got stuck on / stuck on twice (ignored for good: no 13 s walk-into-the-wall loop)
 	int squadskiptil;
-	int squadskin; //sprite index forced every tic (gun art), 0 = the class's own
+	transient bool squadskinchk; //not saved: false again after a load, SquadSkinFix runs once
+	SpriteID squadskinspr; //sprite forced every tic (gun art), 0 = the class's own; SpriteID = saved by name (a saved int pointed at another sprite once the sprite list changed)
 	TranslationID squadtrans; //own translation, saved at a zombieman's first pickup
 	bool squadtransset;
 
@@ -825,7 +826,7 @@ SCAV_FIELDS = """
 		bool shotgun=squadtype==SHG_HUNTER||squadtype==SHG_SLAYER;
 		if((bhashelmet&&self is "ZombieShotgunner")||self is "ShotgunMarine"||self is "ChainsawMarine"){ //helmeted jackboot / shotgun / sawless chainsaw marine (Doomguy body): Allied Marines art
 			int t=squadgun?squadtype:SHG_NONE;
-			squadskin=GetSpriteIndex(t==SHG_NONE?"ALY1":t==SHG_PISTOL?"ALY2":t==SHG_HUNTER?"ALY5":t==SHG_SLAYER?"AL11":"ALY3");
+			squadskinspr=GetSpriteIndex(t==SHG_NONE?"ALY1":t==SHG_PISTOL?"ALY2":t==SHG_HUNTER?"ALY5":t==SHG_SLAYER?"AL11":"ALY3");
 			return;
 		}
 		if(sprite==GetSpriteIndex("POSS")||sprite==GetSpriteIndex("PSZM")||sprite==GetSpriteIndex("SGZM")){ //zombieman: pistol or shotgun art
@@ -833,10 +834,10 @@ SCAV_FIELDS = """
 			//the SMG zombie's colours blacken palette 92-111, the shotgun's steel: rifle-zombie colours instead
 			if(shotgun&&self is "ZombieStormtrooper")A_SetTranslation("ZombieRifle");
 			else translation=squadtrans;
-			squadskin=GetSpriteIndex(squadtype==SHG_PISTOL?"PSZM":shotgun?"SGZM":"POSS");
+			squadskinspr=GetSpriteIndex(squadtype==SHG_PISTOL?"PSZM":shotgun?"SGZM":"POSS");
 		}
-		else if(sprite==GetSpriteIndex("SPOS")||sprite==GetSpriteIndex("SGRF"))squadskin=GetSpriteIndex(shotgun?"SPOS":"SGRF");
-		else if(sprite==GetSpriteIndex("CPOS")||sprite==GetSpriteIndex("VBRS"))squadskin=GetSpriteIndex(squadgun?"CPOS":"VBRS"); //unarmed Chaingunner: Berserker Commando art
+		else if(sprite==GetSpriteIndex("SPOS")||sprite==GetSpriteIndex("SGRF"))squadskinspr=GetSpriteIndex(shotgun?"SPOS":"SGRF");
+		else if(sprite==GetSpriteIndex("CPOS")||sprite==GetSpriteIndex("VBRS"))squadskinspr=GetSpriteIndex(squadgun?"CPOS":"VBRS"); //unarmed Chaingunner: Berserker Commando art
 	}
 	bool SquadInOwnStates(){
 		return instatesequence(curstate,resolvestate("squadsee"))
@@ -846,7 +847,8 @@ SCAV_FIELDS = """
 	override void Tick(){
 		super.Tick();
 		if(!self||isfrozen())return;
-		if(squadskin)sprite=squadskin; //class states re-set their own sprite (spawn); kept through death
+		if(!squadskinchk){squadskinchk=true;SquadSkinFix();}
+		if(squadskinspr)sprite=squadskinspr; //class states re-set their own sprite (spawn); kept through death
 		if(!squadraised)return;
 		//idle (no target): still looks for a gun or ammo every 2 s
 		if(--squadidle<1){
@@ -1123,7 +1125,7 @@ SHOTGUN_MARINE = [
 
 JACKBOOT_LOOK = [("\t\t\tsprite=GetSpriteIndex(\"PLAYA1\");\n",
                   "\t\t\tsprite=GetSpriteIndex(\"PLAYA1\");\n"
-                  "\t\t\tif(bplayingid)squadskin=GetSpriteIndex(\"ALY3\"); //Squad Tactics: ZM66 = Allied Marines machine gun\n")]
+                  "\t\t\tif(bplayingid)squadskinspr=GetSpriteIndex(\"ALY3\"); //Squad Tactics: ZM66 = Allied Marines machine gun\n")]
 GHOST_LOOK = [("\t\t#### E 20 A_SetScale(frandom(0.9,1.1));\n",
                "\t\t#### E 20{\n\t\t\tif(bplayingid&&sprite==GetSpriteIndex(\"PLAY\"))sprite=GetSpriteIndex(\"ALY3\"); //Squad Tactics\n"
                "\t\t\tA_SetScale(frandom(0.9,1.1));\n\t\t}\n")]
