@@ -903,6 +903,7 @@ SCAV_STATES = """	squadsee:
 		ALY1 A 0;
 		ALY2 A 0;
 		ALY3 A 0;
+		SSHG A 0;
 		ALY5 A 0;
 		ALY8 A 0;
 		AL10 A 0;
@@ -1185,7 +1186,7 @@ class SuperShorty:Slayer{
 	}
 	states{
 	select0: //Slayer: ready 7 tics in, this 5
-		SH2G A 0{invoker.swapbarrels=cvar.getcvar("hd_swapbarrels",player);}
+		SH2G A 0{A_SquadShortySprite();invoker.swapbarrels=cvar.getcvar("hd_swapbarrels",player);}
 		---- A 1 A_JumpIfInventory("NulledWeapon",1,"select1small");
 		---- A 0 A_TakeInventory("NulledWeapon");
 		---- A 1 A_Raise(14);
@@ -1195,7 +1196,8 @@ class SuperShorty:Slayer{
 		---- A 1 A_Raise(2);
 		wait;
 	deselect0: //Slayer: gone 8 tics in, this 5
-		SH2G A 0 A_JumpIfInventory("NulledWeapon",1,"deselect1small");
+		SH2G A 0 A_SquadShortySprite();
+		---- A 0 A_JumpIfInventory("NulledWeapon",1,"deselect1small");
 		---- A 1 A_Lower(1);
 		---- A 1 A_Lower(3);
 		---- A 1 A_Lower(8);
@@ -1206,6 +1208,15 @@ class SuperShorty:Slayer{
 	spawn:
 		SSHY A -1;
 		stop;
+	}
+}
+extend class Slayer{
+	//Super Shorty in hand: the SSG's own SHT2 pictures. A sprite pack with SHT2K0 draws SHT2 in the Slayer's
+	//frame order with its own offsets: use it as is; else SSHG (TEXTURES) puts vanilla SHT2 in HD's frame order.
+	action void A_SquadShortySprite(){
+		if(!(invoker is "SuperShorty")||!player)return;
+		let psp=player.FindPSprite(PSP_WEAPON);
+		if(psp)psp.sprite=GetSpriteIndex(Wads.CheckNumForName("SHT2K0",wads.ns_sprites,-1,false)>=0?"SHT2":"SSHG");
 	}
 }
 
@@ -1228,6 +1239,12 @@ SHORTY = [
     ('\t\t\tlet ggg=Slayer(spawn("Slayer",pos,ALLOW_REPLACE));\n',
      '\t\t\tlet ggg=Slayer(spawn(SquadAI.Roll(sqai_shorty)?"SuperShorty":"Slayer",pos,ALLOW_REPLACE));\n'),
     ("class SlayerRandom:IdleDummy{\n", SHORTY_CLASS + "class SlayerRandom:IdleDummy{\n"),
+    # the Slayer's states that name SH2G: a Shorty switches to SSHG right after (#### keeps it)
+    ('\t\tSH2G A 0 A_JumpIf(pressingunload()&&(pressinguse()||pressingzoom()),"cannibalize");\n',
+     '\t\tSH2G A 0 A_SquadShortySprite();\n\t\t#### A 0 A_JumpIf(pressingunload()&&(pressinguse()||pressingzoom()),"cannibalize");\n'),
+    ('\t\tSH2G B 1 offset(0,56);\n', '\t\tSH2G B 1 offset(0,56) A_SquadShortySprite();\n'),
+    ('\t\tSH2G C 5 A_StartSound("weapons/sshotl",8,CHANF_OVERLAP);\n',
+     '\t\tSH2G C 5{A_SquadShortySprite();A_StartSound("weapons/sshotl",8,CHANF_OVERLAP);}\n'),
 ]
 SHORTY_PACK = [("\t\t\t\tclass<inventory> addthis=(class<inventory>)(allactorclasses[si.randomizables[random(0,si.randomizables.size()-1)]]);\n",
                 "\t\t\t\tclass<inventory> addthis=(class<inventory>)(allactorclasses[si.randomizables[random(0,si.randomizables.size()-1)]]);\n"
@@ -1255,6 +1272,22 @@ TRNSLATE += 'SquadVulcRed="112:127=%[0,0,0]:[1.35,0.2,0.15]"\n'  # Vulcanette ma
 TRNSLATE += 'SquadSawGreen="112:127=%[0,0,0]:[0.3,0.6,0.25]"\n'  # chainsaw marine: dark-ish green suit (ALY7 = Doomguy palette)
 TEXTURES = "".join(f'sprite {n},35,22{{\n\toffset {o}\n\tpatch ARMSA0,0,0{{translation "{TINT}"}}\n}}\n'
                    for n, o in (("ARMFA0", "18,22"), ("ARMFB0", "0,-8")))  # same tint for the HUD icons (no translation param there)
+# Super Shorty in hand (SSHG): HD's Doom 2 layout of the Slayer frames, drawn only from the IWAD's SHT2 pictures;
+# A/K moved left so the barrel tips sit where the Slayer's do (screen x 159-160; SHT2A0's own offset puts them at 163-164)
+# SQSHCLN = SHT2A0 without its stray orange pixel (column 8, row 21): put together from four crops that skip it
+TEXTURES += ''.join(f'graphic optional {n},{w},{h}{{\n\tpatch SHT2A0,{px},{py}{{}}\n}}\n' for n, w, h, px, py in (
+    ("SQSHL", 8, 55, 0, 0), ("SQSHR", 50, 55, -9, 0), ("SQSHT", 1, 21, -8, 0), ("SQSHB", 1, 33, -8, -22)))
+TEXTURES += 'graphic optional SQSHCLN,59,55{\n' + ''.join(f'\tpatch {n},{x},{y}{{}}\n' for n, x, y in (
+    ("SQSHL", 0, 0), ("SQSHR", 9, 0), ("SQSHT", 8, 0), ("SQSHB", 8, 22))) + '}\n'
+TEXTURES += ('sprite optional SSHGA0,59,55{\n\toffset -130,-113\n\tpatch SQSHCLN,0,0{}\n}\n'
+             'sprite optional SSHGK0,59,55{\n\toffset -114,-105\n\txscale 0.90\n\tyscale 0.92\n\tpatch SQSHCLN,0,0{}\n}\n'
+             'sprite optional SSHGB0,81,80{\n\toffset -130,-118\n\txscale 0.95\n\tyscale 0.9\n\tpatch SHT2G0,0,0{}\n}\n'
+             'sprite optional SSHGC0,77,43{\n\toffset -150,-124\n\tpatch SHT2F0,-124,0{}\n}\n'
+             'sprite optional SSHGF0,77,85{\n\toffset -120,-100\n\tpatch SHT2G0,0,0{flipx}\n}\n')
+for _f in "DL":  # L/M = HD's one-shell frames (never on Doom 2): same as D/E
+    TEXTURES += f'sprite optional SSHG{_f}0,240,63{{\n\toffset -45,-125\n\tpatch SHT2E0,0,0{{}}\n}}\n'
+for _f in "EM":
+    TEXTURES += f'sprite optional SSHG{_f}0,88,51{{\n\toffset -120,-117\n\tpatch SHT2F0,0,0{{}}\n}}\n'
 LANGUAGE = ('[enu]\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWORN="insulated armor (worn)";\n'
             'PICKUP_SQUADINSULATED="Picked up the insulated armor.";\n'
             '[en enc eng eni ena enz default]\nTAG_SQUADINSULATED="insulated armour";\nTAG_SQUADINSULATEDWORN="insulated armour (worn)";\n'
