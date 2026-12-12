@@ -2362,7 +2362,7 @@ AI_MENU = [
     ("Special marines", [
         "Thunderbuster marine",
         ("sqai_tbkami", 1.0, 0, 10, 0.5, "Thunderbuster kamikaze chance (in 10)"),
-        ("sqai_tbkamirange", 7.0, 0, 20, 0.5, "Thunderbuster kamikaze, you within (m)"),
+        ("sqai_tbkamirange", 6.0, 0, 20, 0.5, "Thunderbuster kamikaze, you within (m)"),
         "Thunderbuster and BFG marines",
         ("sqai_shove0", 3.0, 0, 20, 0.5, "Shoves again after, shortest (s)"),
         ("sqai_shove1", 5.0, 0, 20, 0.5, "Shoves again after, longest (s)"),

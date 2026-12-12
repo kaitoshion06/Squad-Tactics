@@ -18,9 +18,9 @@ class ThunderMarine:HDOperator{
 	int tbzaps; //zaps left in this burst
 	double tbaimz; //aim height above the target's feet for this burst
 	int tbheat; //like the gun's own heat: no zap above 20, cools 1 per tic
-	int tbclosesince; //level.time the target first came within 6 m; kept till the Thunder Buster is back out (no reset by stepping out)
-	int tbfleefire; //backing off within 6 m: next pistol shot allowed at this level.time
-	bool tbpistol; //pistol out (within 6 m: backs off 2.5 s shooting it, then stands)
+	int tbclosesince; //level.time the target first came within 3.3 m; kept till the Thunder Buster is back out (no reset by stepping out)
+	int tbfleefire; //backing off within 3.3 m: next pistol shot allowed at this level.time
+	bool tbpistol; //pistol out (within 3.3 m: backs off 2.5 s shooting it, then stands)
 	int tbpistoltil; //pistol stays out at least till then
 	int shovedtil; //after a shove: no walking closer till then
 	int lastshove; //level.time of the last shove that landed
@@ -31,7 +31,7 @@ class ThunderMarine:HDOperator{
 		super.Tick();
 		if(isfrozen())return;
 		if(tbheat>0)tbheat--;
-		//10% kamikaze roll every 2 s while the player is within 7 m and in sight
+		//10% kamikaze roll every 4 s while the player is within 6 m and in sight
 		if(
 			!tbkamikaze
 			&&!squadraised
@@ -42,7 +42,7 @@ class ThunderMarine:HDOperator{
 			&&distance3d(target)<sqai_tbkamirange*HDCONST_ONEMETRE
 			&&checksight(target)
 		){
-			tbkamiroll=level.time+70;
+			tbkamiroll=level.time+140;
 			tbkamikaze=SquadAI.Roll(sqai_tbkami);
 			if(tbkamikaze){ //pistol away now, mid-burst or mid-reload too
 				tbpistol=false;
@@ -54,7 +54,7 @@ class ThunderMarine:HDOperator{
 				))setstatelabel("missile");
 			}
 		}
-		//backing off within 6 m: HD's pistol fire stands still, so keep stepping back (~2.5 m/s) between and during shots
+		//backing off within 3.3 m: HD's pistol fire stands still, so keep stepping back (~2.5 m/s) between and during shots
 		if(
 			tbpistol&&tbclosesince&&level.time-tbclosesince<88
 			&&target&&pos.z<=floorz
@@ -78,7 +78,7 @@ class ThunderMarine:HDOperator{
 		)setstatelabel("squadshove");
 	}
 	bool SquadPistolOK(){return !tbkamikaze&&(pistolloaded>0||SquadHas("HD9mMag15")>0);}
-	//pistol spent (or won the kamikaze roll) and the target within 6 m (7 m after the roll): detonator at it, own blast or not
+	//pistol spent (or won the kamikaze roll) and the target within 6 m (sqai_tbkamirange after the roll): detonator at it, own blast or not
 	bool SquadKamikaze(){return target&&distance3d(target)<(tbkamikaze?sqai_tbkamirange:6)*HDCONST_ONEMETRE&&!SquadPistolOK();}
 	void SquadPistolOut(){
 		tbpistol=true;
@@ -119,10 +119,10 @@ class ThunderMarine:HDOperator{
 			bool close=
 				target
 				&&target.health>0
-				&&distance3d(target)<6*HDCONST_ONEMETRE
+				&&distance3d(target)<3.3*HDCONST_ONEMETRE
 				&&checksight(target)
 			;
-			//back to the Thunder Buster 3 s after the swap, once the target is over 6 m away (or the pistol is spent)
+			//back to the Thunder Buster 3 s after the swap, once the target is over 3.3 m away (or the pistol is spent)
 			if(
 				tbpistol
 				&&(
@@ -130,7 +130,7 @@ class ThunderMarine:HDOperator{
 					||!SquadPistolOK()
 				)
 			){tbpistol=false;tbclosesince=0;} //Thunder Buster back out: next time up close backs off again
-			if(close&&SquadPistolOK()){ //within 6 m: pistol out, back away for 2.5 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
+			if(close&&SquadPistolOK()){ //within 3.3 m: pistol out, back away for 2.5 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
 				if(!tbpistol)SquadPistolOut();
 				if(!tbclosesince)tbclosesince=level.time;
 				if(level.time-tbclosesince<88){
@@ -232,7 +232,7 @@ class ThunderMarine:HDOperator{
 		goto super::melee;
 	aiming:
 		#### E 1{
-			bool near=lasttargetdist<16*HDCONST_ONEMETRE&&!SquadKamikaze();
+			bool near=level.Vec3Diff(pos,lasttargetpos).length()<14*HDCONST_ONEMETRE&&!SquadKamikaze(); //the spot it aims at (lasttargetdist goes stale: HD resets it to max range)
 			tbteamscat=!near&&SquadBlastTeam(lasttargetpos,11*HDCONST_ONEMETRE); //teammate near the blast spot: scattershot
 			tbscatter=near||tbteamscat;
 			if(SquadKamikaze())A_StartSound("squad/kamikaze",CHAN_VOICE); //battle cry
@@ -250,7 +250,7 @@ class ThunderMarine:HDOperator{
 		goto shoot;
 	shootthunder:
 		#### E 0{
-			if(!SquadKamikaze()&&target&&distance3d(target)<6*HDCONST_ONEMETRE){ //never the Thunder Buster up close: pistol, else back to running away
+			if(!SquadKamikaze()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE){ //never the Thunder Buster up close: pistol, else back to running away
 				if(SquadPistolOK())SquadPistolOut();
 				if(tbpistol&&pistolloaded>0)setstatelabel("shootpistol");
 				else setstatelabel("see");
@@ -261,7 +261,7 @@ class ThunderMarine:HDOperator{
 		}
 	firethunder:
 		#### F 1 bright{
-			if(gunloaded<1||tbzaps<1||tbheat>20||(tbscatter&&!SquadKamikaze()&&target&&distance3d(target)<6*HDCONST_ONEMETRE)){
+			if(gunloaded<1||tbzaps<1||tbheat>20||(tbscatter&&!SquadKamikaze()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE)){
 				setstatelabel("firethunderend");
 				return;
 			}
@@ -278,9 +278,10 @@ class ThunderMarine:HDOperator{
 					tbscatter=true;tbteamscat=true;tbzaps=99;
 					angle=sa;pitch=sp; //back on the body aim, not the floor spot
 					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
-				}else if(!SquadKamikaze()&&d.hittype!=TRACE_HitNone&&d.distance<12*HDCONST_ONEMETRE){
-					setstatelabel("firethunderend");
-					return;
+				}else if(!SquadKamikaze()&&d.hittype!=TRACE_HitNone&&d.distance<12*HDCONST_ONEMETRE){ //spot too close (ledge, step, low cover in the way): scattershot at the body instead
+					tbscatter=true;tbzaps=99;
+					A_FaceLastTargetPos(0,targetheight:tbaimz);
+					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
 				}
 			}
 			if(tbscatter&&d.hittype!=TRACE_HitNone&&(d.hittype!=TRACE_HitActor||SquadAI.Prop(d.hitactor,target))&&d.distance<max(level.Vec3Diff(pos,lasttargetpos).length()-2*HDCONST_ONEMETRE,6*HDCONST_ONEMETRE)){ //scattershot: beam stops at a wall or solid prop 2+ m short of the player (gone behind it) or within 6 m (its lightning arcs back): stop
