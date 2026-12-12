@@ -58,7 +58,7 @@ class SquadRouteHandler:EventHandler{
 	transient array<int> tfirst,tpline,tpnext; //switches/door lines per moving sector: tpline[q] for q=tfirst[sector], tpnext[q]...
 	transient array<int> tlfrom,tlto,tlline;transient array<double> tlx,tly,tdx,tdy; //teleporters: from patch (front side), to patch, line, line middle, destination
 	transient array<int> banl,banto; //lines a marine failed to use: skipped till banto
-	transient array<int> ckt,ckp;transient array<double> ckd; //walk length from a switch to the patch before its door (-1 = not in time)
+	transient Map<int,double> ck; //walk length from a switch (line ti) to the patch p before its door, key ti*patches+p (-1 = not in time)
 	transient array<int> jfrom,jto,jkind,jhead,jnext,gj;transient array<double> jmx,jmy,jax,jay,jbx,jby,jaz,jbz,jw;transient int jline0;
 	//jumps: from/to patch, kind, per patch first jump + next (jhead/jnext), the ledge line spot, take-off spot + floor, landing spot + floor, gap width;
 	//gj: per walking group, its group once jumps join groups (different = no route even with jumps)
@@ -74,7 +74,7 @@ class SquadRouteHandler:EventHandler{
 		px.clear();py.clear();pz.clear();pc.clear();psz.clear();psec.clear();pflag.clear();pgrp.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
-		banl.clear();banto.clear();ckt.clear();ckp.clear();ckd.clear();svia.clear();
+		banl.clear();banto.clear();ck.Clear();svia.clear();
 		jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
 		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -639,7 +639,7 @@ class SquadRouteHandler:EventHandler{
 		remote=!r.notrig;
 		int k=0;
 		while(hp.size()){
-			if(++k>=64){k=0;if(Over())return;}
+			if(k++&&Over())return; //checked every step: one step can cost milliseconds on big maps (door/switch checks)
 			int p=HPop();
 			if(sclo[p]==sid)continue;
 			sclo[p]=sid;r.nexp++;
@@ -873,10 +873,10 @@ class SquadRouteHandler:EventHandler{
 	bool InTime(int ti,Line t,int kind,Sector s,vector2 sp,int p,vector2 at){
 		int win=OpenTics(t,kind,s,at);
 		double need=-2;
-		for(int i=0;i<ckt.size();i++)if(ckt[i]==ti&&ckp[i]==p){need=ckd[i];break;}
-		if(need==-2){
-			if(ckt.size()>512){ckt.clear();ckp.clear();ckd.clear();}
-			need=WalkLen(sp,p,win<0?RT_TRIPMAX:min(RT_TRIPMAX,win*RT_RUNPT));ckt.push(ti);ckp.push(p);ckd.push(need);
+		int key=ti*px.size()+p;bool had;[need,had]=ck.CheckValue(key);
+		if(!had){
+			if(ck.CountUsed()>200000)ck.Clear();
+			need=WalkLen(sp,p,win<0?RT_TRIPMAX:min(RT_TRIPMAX,win*RT_RUNPT));ck.Insert(key,need);
 		}
 		return need>=0&&(win<0||need/RT_RUNPT+TICRATE<=win);
 	}
