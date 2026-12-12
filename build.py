@@ -837,7 +837,7 @@ SCAV_FIELDS = """
 			squadskinspr=GetSpriteIndex(squadtype==SHG_PISTOL?"PSZM":shotgun?"SGZM":"POSS");
 		}
 		else if(sprite==GetSpriteIndex("SPOS")||sprite==GetSpriteIndex("SGRF"))squadskinspr=GetSpriteIndex(shotgun?"SPOS":"SGRF");
-		else if(sprite==GetSpriteIndex("CPOS")||sprite==GetSpriteIndex("VBRS"))squadskinspr=GetSpriteIndex(squadgun?"CPOS":"VBRS"); //unarmed Chaingunner: Berserker Commando art
+		else if(sprite==GetSpriteIndex("CPOS")||sprite==GetSpriteIndex("VBRS")||(self is "VulcanetteMarine"&&(sprite==GetSpriteIndex("ALY6")||sprite==GetSpriteIndex("ALY1"))))squadskinspr=GetSpriteIndex(squadgun?"CPOS":"VBRS"); //unarmed Chaingunner: Berserker Commando art
 	}
 	bool SquadInOwnStates(){
 		return instatesequence(curstate,resolvestate("squadsee"))
