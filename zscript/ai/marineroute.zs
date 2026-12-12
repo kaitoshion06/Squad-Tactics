@@ -74,7 +74,7 @@ class SquadRouteHandler:EventHandler{
 		px.clear();py.clear();pz.clear();pc.clear();psz.clear();psec.clear();pflag.clear();pgrp.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
-		banl.clear();banto.clear();ck.Clear();svia.clear();
+		banl.clear();banto.clear();ck.Clear();svia.clear();xcst.clear();ikf.Clear();ikd.Clear();
 		jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
 		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -645,10 +645,10 @@ class SquadRouteHandler:EventHandler{
 			sclo[p]=sid;r.nexp++;
 			if(p==sgoal){Build(r,p);cur=null;return;}
 			if(r.nexp>RT_MAXEXP){r.state=3;r.why=4;cur=null;return;}
-			vector2 ein;bool edge;[edge,ein]=EntryOf(p,spar[p],svia[p],r.from);
+			vector2 ein;bool edge;[edge,ein]=EntryOf(p,spar[p],svia[p],r.from);int jin=edge&&svia[p]==-1&&spar[p]>=0?LinkIdx(spar[p],p):-1;
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
 				int n=lkto[j],f=lkflag[j];
-				if(edge&&sclo[n]!=sid&&!InsideOk(p,n,ein,r.climb))continue;
+				if(edge&&sclo[n]!=sid&&!InsideOk(p,n,ein,r.climb,jin))continue;
 				if(sclo[n]==sid||(f&LK_CLIMB&&!r.climb))continue;
 				double c=(px[n]-px[p],py[n]-py[p]).length();
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
@@ -723,11 +723,11 @@ class SquadRouteHandler:EventHandler{
 			int p=HeapPop(rhp,rhf);
 			if(rst[p]==rid+1)continue;
 			rst[p]=rid+1;outp.push(p);outd.push(rg[p]);
-			vector2 ein;bool edge;[edge,ein]=EntryOf(p,rpar[p],-1,from);
+			vector2 ein;bool edge;[edge,ein]=EntryOf(p,rpar[p],-1,from);int jin=edge&&rpar[p]>=0?LinkIdx(rpar[p],p):-1;
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
 				int n=lkto[j],f=lkflag[j];
 				if(rst[n]==rid+1||f&LK_CLIMB)continue;
-				if(edge&&!InsideOk(p,n,ein,false))continue;
+				if(edge&&!InsideOk(p,n,ein,false,jin))continue;
 				double c=(px[n]-px[p],py[n]-py[p]).length();
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
 				if(f&LK_DROP)c+=32;
@@ -761,9 +761,14 @@ class SquadRouteHandler:EventHandler{
 		if(Crossing(prev,p))return true,xe;
 		return false,(0,0);
 	}
-	bool InsideOk(int p,int n,vector2 ein,bool climb){
+	//jin: the link the marine came in by (its entry spot is that crossing), -1 = entered another way; walks across a patch are fixed geometry, so they are kept per in/out link pair
+	transient Map<int,int> ikf,ikd;
+	bool InsideOk(int p,int n,vector2 ein,bool climb,int jin=-1){
 		if(!Crossing(p,n))return false;
-		vector2 xo=xs;int f=Walk(p,p,ein,xo);
+		vector2 xo=xs;int f,key=-1;bool had;
+		if(jin>=0){int o=LinkIdx(p,n)-lkfirst[p];if(o>=0&&o<64)key=jin*64+o;}
+		if(key>=0){[f,had]=ikf.CheckValue(key);if(had)dynline=ikd.Get(key);}
+		if(!had){f=Walk(p,p,ein,xo);if(key>=0){ikf.Insert(key,f);ikd.Insert(key,dynline);}}
 		if(f<0||f&LK_CLIMB&&!climb)return false;
 		return !(f&LK_DYN)||InsideTrig(p,ein,xo)>=0; //door/lift inside: only if something the marine can use opens it
 	}
@@ -777,7 +782,20 @@ class SquadRouteHandler:EventHandler{
 	}
 	//the stored crossing from patch p into n (same pick as LinksOf): xe = spot 8 inside n, xfl = link flags; sets dynline
 	transient vector2 xe,xs;transient int xfl; //xs: the same crossing's spot 8 inside p
+	int LinkIdx(int p,int n){for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++)if(lkto[j]==n)return j;return -1;}
+	//crossings are fixed geometry (door/lift lines only flag LK_DYN here): worked out once per link
+	transient array<int> xcst,xcfl,xcdl;transient array<double> xcxe,xcye,xcxs,xcys; //xcst: 0 not yet, 1 found, 2 none
 	bool Crossing(int p,int n){
+		int j=LinkIdx(p,n);if(j<0)return CrossingNow(p,n);
+		int nl=lkto.size();
+		if(xcst.size()!=nl){xcst.resize(nl);xcfl.resize(nl);xcdl.resize(nl);xcxe.resize(nl);xcye.resize(nl);xcxs.resize(nl);xcys.resize(nl);for(int i=0;i<nl;i++)xcst[i]=0;}
+		if(xcst[j]==2)return false;
+		if(xcst[j]==1){xe=(xcxe[j],xcye[j]);xs=(xcxs[j],xcys[j]);xfl=xcfl[j];dynline=xcdl[j];return true;}
+		bool ok=CrossingNow(p,n);xcst[j]=ok?1:2;
+		if(ok){xcxe[j]=xe.x;xcye[j]=xe.y;xcxs[j]=xs.x;xcys[j]=xs.y;xcfl[j]=xfl;xcdl[j]=dynline;}
+		return ok;
+	}
+	bool CrossingNow(int p,int n){
 		double h=psz[p]*0.5;
 		for(int side=0;side<4;side++){
 			vector2 nrm=side==0?(1,0):side==1?(-1,0):side==2?(0,1):(0,-1);
