@@ -107,7 +107,7 @@ class SquadMoraleHandler:EventHandler{
 		if(!h.rh)return;
 		vector3 seg=e-a;double len=seg.length();if(len<1)return;
 		vector3 dir=seg/len,mid=a+seg*0.5;
-		double r=sqai_mrnearr*HDCONST_ONEMETRE,rs=b.target.player&&sqai_sup?sqai_supr*HDCONST_ONEMETRE:0,rr=max(r,rs);
+		double r=sqai_mrnearr*HDCONST_ONEMETRE,rs=b.target.player&&sqai_sup?sqai_supr*HDCONST_ONEMETRE:0,rw=b.target.player&&sqai_wake?sqai_wakebullet*HDCONST_ONEMETRE:0,rr=max(max(r,rs),rw);
 		for(int j=0;j<h.rh.aimees.size();j++){
 			let m=h.rh.aimees[j];
 			if(!m||m.health<1||m==b.target||!m.SquadFoe(b.target))continue;
@@ -115,6 +115,7 @@ class SquadMoraleHandler:EventHandler{
 			if((c-mid).length()>len*0.5+rr+m.radius)continue;
 			vector3 p=a+dir*clamp((c-a) dot dir,0,len);
 			double dd=(c-p).length();
+			if(dd<=m.radius+rw)m.SquadWakeShot(b.target); //your bullet near a sleeping marine wakes it (marinewake.zs)
 			if(dd<=m.radius+rs)m.SquadSupNear(); //your bullet near it: pinned-down meter (marinecover.zs)
 			if(dd<m.radius||dd>m.radius+r)continue;
 			int k=h.nearm.find(m);
@@ -127,6 +128,7 @@ class SquadMoraleHandler:EventHandler{
 	override void WorldThingDied(WorldEvent e){
 		let d=HDMobBase(e.Thing);
 		if(!d||!d.SquadTough()||!rh)return;
+		HDMobBase.SquadWakeDeath(d,e.Inflictor); //sleeping teammates seeing it wake (marinewake.zs)
 		int k=downs.find(d);if(k<downs.size())downs.delete(k);
 		if(d.squadmrspent)return; //got back up or was raised once: its death no longer moves morale
 		int s=d.bfriendly;bool seen=false;

@@ -991,7 +991,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1845,6 +1845,10 @@ AI_MENU = [
         ("sqai_sight1", 0.35, 0, 3, 0.05, "Reaction time, longest (s)"),
         ("sqai_heavysight", 0.0, 0, 2, 0.05, "Extra aim time, Vulcanette + Rocket (s)"),
         ("sqai_qrnormal", 2.5, 0, 10, 0.5, "Chance to skip the quick first shot (in 10)"),
+        "Waking up in a fight",
+        ("sqai_wake", True, "Sleeping marines wake in a fight nearby"),
+        ("sqai_wakebullet", 3.0, 0, 10, 0.5, "Wakes on your bullets within (m)"),
+        ("sqai_wakeseen", 30.0, 0, 100, 5, "Wakes seeing a teammate fight within (m)"),
         "Firing when it sees you",
         ("sqai_nadeshoot", True, "Shoots at once at a grenade in your hand"),
         ("sqai_urge", 3.0, 0, 10, 0.5, "Fires for sure after seeing you for (s)"),
@@ -2517,6 +2521,9 @@ _TIPS = {
     # First sight
     "sqai_sight0 sqai_sight1": "How long a marine takes to shoot after it first sees you." + _RANGE,
     "sqai_heavysight": "Extra time before the slow, heavy guns fire after first seeing you. 0 = as fast as the others.",
+    "sqai_wake": "Marines that have not noticed you yet, including ones the map sets to ambush (deaf), wake up and join in when your bullets land close to them or when they see a teammate fighting or getting killed nearby. Off = they only wake the usual way (ambush ones only on seeing you).",
+    "sqai_wakebullet": "A sleeping marine wakes when one of your bullets passes or lands this close to it.",
+    "sqai_wakeseen": "A sleeping marine wakes when a teammate this close and in its line of sight is fighting or gets killed.",
     "sqai_qrnormal": "Most marines snap off a quick first shot when they spot you. This is the chance one skips it and fights normally.",
     "sqai_nadeshoot": "When it sees a grenade in your hand it fires at once, skipping its reaction time, cover and flanking.",
     "sqai_urge": "A marine that sees you but holds its fire gets a rising chance to shoot every half second, and fires for sure after this long. 0 = off.",
