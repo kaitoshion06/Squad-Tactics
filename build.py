@@ -1334,7 +1334,9 @@ TOUGH_SHOTGUN = [('if(target&&distance3d(target)<100)setstatelabel("see");',
 
 # Marine rush (quickreact.zs): a bullet that reaches the player's body tells the shooting mob (before armour, so a hit it "saw")
 MORALE_PDMG = [("\t\tint originaldamage=damage;\n",
-                "\t\tif(source&&source!=self&&damage>0&&mod!=\"bleedout\"&&mod!=\"invisiblebleedout\")SquadMoraleHandler.PlayerHit(source); //Squad Tactics: any monster hitting you raises marine morale (marinemorale.zs)\n\t\tint originaldamage=damage;\n")]
+                "\t\tif(source&&source!=self&&damage>0&&mod!=\"bleedout\"&&mod!=\"invisiblebleedout\")SquadMoraleHandler.PlayerHit(source,self); //Squad Tactics: any monster hitting you raises marine morale (marinemorale.zs)\n\t\tint originaldamage=damage;\n")]
+MORALE_WOUND = [("\t\tif(!HDBleedingWound.canbleed(bleeder))return null;\n",
+                 "\t\tif(!HDBleedingWound.canbleed(bleeder))return null;\n\t\tSquadMoraleHandler.PlayerWounded(bleeder); //Squad Tactics: hits on you that wound count fully for marine morale (marinemorale.zs)\n")]
 MORALE_BULLET = [("\t\t\t\tvector3 crackpos=oldcrackpos;\n",
                   "\t\t\t\tSquadMoraleHandler.BulletSeg(self,oldcrackpos,newpos); //Squad Tactics: close calls for shared morale (marinemorale.zs)\n\t\t\t\tvector3 crackpos=oldcrackpos;\n")]
 MORALE_INCAP = [("\tvoid A_Capacitated(){\n\t\tincapacitated=0;\n",
@@ -1404,7 +1406,7 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
-           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG,
+           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
@@ -2102,7 +2104,8 @@ AI_MENU = [
         "Close calls and hits on you",
         ("sqai_mrnear", 0.01, 0, 1, 0.01, "Close call (points)"),
         ("sqai_mrnearr", 1.0, 0, 5, 0.25, "Bullet counts as a close call within (m)"),
-        ("sqai_mrphit", 1.0, 0, 5, 0.25, "Gained per hit on you (points)"),
+        ("sqai_mrphit", 1.0, 0, 5, 0.25, "Gained per hit that wounds you (points)"),
+        ("sqai_mrphitarmor", 0.5, 0, 5, 0.25, "Gained per hit that doesn't wound you (points)"),
         ("sqai_mrphitcool", 2.5, 0, 30, 0.5, "Hits on you count once every (s)"),
         ("sqai_mrallypdown", 2.0, 0, 10, 0.25, "Allies lose when you go down or die (points)"),
         ("sqai_mrallyhit", 0.05, 0, 1, 0.01, "Allies gain per hit on a monster (points)"),
@@ -2705,7 +2708,8 @@ _TIPS = {
     "sqai_mrnearr": "How close a bullet has to pass a marine's body to count as a close call.",
     "sqai_mrpknock": "Hostile marine morale gained when any player gets knocked down.",
     "sqai_mrpdead": "Hostile marine morale gained when any player dies, also after a knockdown.",
-    "sqai_mrphit": "Marine morale gained when any monster hits you (marines, zombies, demons, melee, fireballs, blasts).",
+    "sqai_mrphit": "Marine morale gained when any monster hits you and wounds you (bleeding wound or burn; marines, zombies, demons, melee, fireballs, blasts).",
+    "sqai_mrphitarmor": "Marine morale gained when a monster hits you without wounding you, like a bullet your armour stops.",
     "sqai_mrphitcool": "After a hit on you counts, further hits count again only after this long, whoever lands them.",
     "sqai_mrallypdown": "Allied marine morale lost when you get knocked down or die.",
     "sqai_mrallyhit": "Allied marine morale gained when an ally hits a monster, at most once every half second.",

@@ -10,6 +10,7 @@ class SquadMoraleHandler:EventHandler{
 	array<HDMobBase> nearq;array<int> nearqat; //close calls waiting a few tics: dropped if that marine gets hit (the bullet passed close on its way in)
 	array<actor> bhit;array<int> bhitat; //marines a bullet hit lately (HD can work out the hit before or after the same bullet's close call)
 	int phitat; //last counted hit on you (level.time): one per sqai_mrphitcool s, any attacker
+	actor phitwho;int phitpat,pwoundat,phitold,phithp;string phitby; //a hit on you waiting a tic: HD works out its wound after the damage call (bullets: after the impact hit)
 	int hitat[2]; //last counted hit on a foe per side (one per 0.5 s)
 	double minor[2]; //close calls + hits on foes this second (capped at sqai_mrminor)
 	bool pdown[MAXPLAYERS],pdead[MAXPLAYERS];
@@ -154,11 +155,27 @@ class SquadMoraleHandler:EventHandler{
 		int k=h.bhit.find(m);if(k<h.bhit.size())h.bhitat[k]=level.time;else{h.bhit.push(m);h.bhitat.push(level.time);}
 	}
 	//any monster hit you (HD's player damage, build.py MORALE_PDMG: HD turns hits into wounds, so WorldThingDamaged misses most): marines gain, once per sqai_mrphitcool s whoever hits
-	static void PlayerHit(actor a){
+	static void PlayerHit(actor a,actor you=null){
 		let h=Get();if(!h||!a||a.player||!a.bismonster||a.bfriendly)return;
 		Fought(a);Attacked(a);
 		if(h.phitat&&level.time-h.phitat<sqai_mrphitcool*TICRATE)return;
-		h.phitat=level.time;h.Add(0,sqai_mrphit,"hit on you by "..a.GetTag());
+		if(h.phitwho||!you)return; //a hit this tic already waits
+		let p=HDPlayerPawn(you);
+		h.phitwho=you;h.phitpat=level.time;h.phitby=a.GetTag();h.phithp=you.health;
+		h.phitold=p?p.burncount+p.aggravateddamage+p.oldwoundcount:0;
+	}
+	//HD gave you a bleeding wound (build.py MORALE_WOUND on wounds.zs)
+	static void PlayerWounded(actor who){
+		if(!who||!who.player)return;
+		let h=Get();if(h)h.pwoundat=level.time;
+	}
+	//the waiting hit: full gain if it wounded you (bleeding wound, burn, lasting damage), sqai_mrphitarmor if not (armour stopped it, bruise only)
+	void PlayerHitCheck(){
+		if(level.time<=phitpat)return;
+		let p=HDPlayerPawn(phitwho);
+		bool w=pwoundat>=phitpat||(p&&p.burncount+p.aggravateddamage+p.oldwoundcount>phitold)||((hd_nobleed||hd_disintegrator)&&phitwho&&phitwho.health<phithp);
+		phitwho=null;phitat=phitpat;
+		Add(0,w?sqai_mrphit:sqai_mrphitarmor,"hit on you by "..phitby..(w?"":" (no wound)"));
 	}
 	//a marine hit a foe that is not you (allies hitting monsters, marines hitting allies): once per 0.5 s per side
 	static void FoeHit(HDMobBase a){
@@ -169,6 +186,7 @@ class SquadMoraleHandler:EventHandler{
 	override void WorldTick(){
 		if(!rh)rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(newshots.size())CheckShots();
+		if(phitwho)PlayerHitCheck();
 		for(int i=nearq.size()-1;i>=0;i--)if(!nearq[i]||level.time-nearqat[i]>=4){if(nearq[i])Add(nearq[i].bfriendly,-sqai_mrnear,"",0);nearq.delete(i);nearqat.delete(i);}
 		if(!(level.time%TICRATE)){
 			double b0=Base(0); //hostile marines: high slowly drops, shaken/broken slowly rises nonstop up to the settle level; normal stays put
