@@ -617,8 +617,8 @@ SCAV_FIELDS = """
 		}
 		if(squadgoal){
 			if(
-				distance2d(squadgoal)<radius+squadgoal.radius+8
-				&&abs(squadgoal.pos.z-pos.z)<height*0.5
+				distance2d(squadgoal)<radius+squadgoal.radius+32
+				&&abs(squadgoal.pos.z-pos.z)<=height
 			){
 				setstatelabel("squadtake");
 				return;
@@ -659,7 +659,7 @@ SCAV_FIELDS = """
 		let inv=Inventory(squadgoal);
 		squadgoal=null;
 		squadlook=0;
-		if(!inv||inv.owner||distance2d(inv)>radius+inv.radius+16)return;
+		if(!inv||inv.owner||distance2d(inv)>radius+inv.radius+32)return;
 		let w=HDWeapon(inv);
 		if(w){
 			if(!SquadWantsGun(w)||(squadgun&&!SquadDry()))return;
@@ -1596,8 +1596,8 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 		}
 		if(!squadgoal)return;
 		if(
-			distance2d(squadgoal)<radius+squadgoal.radius+8
-			&&abs(squadgoal.pos.z-pos.z)<height*0.5
+			distance2d(squadgoal)<radius+squadgoal.radius+32
+			&&abs(squadgoal.pos.z-pos.z)<=height
 		){
 			setstatelabel("squadtake");
 			return;
@@ -3039,8 +3039,7 @@ def main():
         art = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sprites")  # gunart.py, pistolart.py, sgzmart.py, marineart.py
         for f in sorted(os.listdir(art)):
             out.write(os.path.join(art, f), "sprites/" + f)
-        here = os.path.dirname(os.path.abspath(__file__))  # brightmaps for the unarmed Chaingunner's sprites
-        out.write(os.path.join(here, "GLDEFS"), "GLDEFS")
+        here = os.path.dirname(os.path.abspath(__file__))
         for f in sorted(glob.glob(os.path.join(here, "zscript", "*", "*.zs"))):  # our code: zscript/ai, marines, misc
             out.write(f, "zscript/squad_" + os.path.basename(f))
         for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
@@ -3055,8 +3054,6 @@ def main():
         out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadAILog","SquadPickSlotHandler","SquadMidTex"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
-        for f in sorted(os.listdir(os.path.join(here, "brightmaps"))):
-            out.write(os.path.join(here, "brightmaps", f), "brightmaps/" + f)
     if BROKEN:
         sys.exit(f"{len(BROKEN)} patch(es) no longer fit HD, NOT installed:\n\n" + "\n\n".join(BROKEN))
     print("built", OUT)
