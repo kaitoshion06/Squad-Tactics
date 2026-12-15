@@ -1337,6 +1337,10 @@ MORALE_PDMG = [("\t\tint originaldamage=damage;\n",
                 "\t\tif(source&&source!=self&&damage>0&&mod!=\"bleedout\"&&mod!=\"invisiblebleedout\")SquadMoraleHandler.PlayerHit(source); //Squad Tactics: any monster hitting you raises marine morale (marinemorale.zs)\n\t\tint originaldamage=damage;\n")]
 MORALE_BULLET = [("\t\t\t\tvector3 crackpos=oldcrackpos;\n",
                   "\t\t\t\tSquadMoraleHandler.BulletSeg(self,oldcrackpos,newpos); //Squad Tactics: close calls for shared morale (marinemorale.zs)\n\t\t\t\tvector3 crackpos=oldcrackpos;\n")]
+MORALE_INCAP = [("\tvoid A_Capacitated(){\n\t\tincapacitated=0;\n",
+                 "\tvoid A_Capacitated(){\n\t\tincapacitated=0;\n\t\tsquadfakingincap=false; //Squad Tactics: Play Dead ended (marinemorale.zs)\n"),
+                ("\t\tincapacitated=1;\n\n\t\tsetstatelabel(\"spawn\");\n",
+                 "\t\tsquadfakingincap=!!(flags&HDINCAP_FAKING); //Squad Tactics: Play Dead does not move morale (marinemorale.zs)\n\t\tincapacitated=1;\n\n\t\tsetstatelabel(\"spawn\");\n")]
 RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\tSquadMoraleHandler.BulletHit(hitactor); //Squad Tactics: shared morale (marinemorale.zs): a bullet hitting a marine cancels its close call\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
@@ -1399,7 +1403,7 @@ PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/a
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
-           "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY,
+           "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,

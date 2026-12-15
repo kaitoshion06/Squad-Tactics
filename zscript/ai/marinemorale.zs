@@ -211,7 +211,8 @@ class SquadMoraleHandler:EventHandler{
 		}
 		for(int i=0;i<MAXPLAYERS;i++){ //you down or dead: marines up, allies down
 			let hp=HDPlayerPawn(playeringame[i]?players[i].mo:null);
-			bool dead=hp&&hp.health<1,dn=hp&&hp.incapacitated>0&&!dead;
+			if(hp&&hp.incapacitated<=0)hp.squadfakingincap=false;
+			bool dead=hp&&hp.health<1,dn=hp&&hp.incapacitated>0&&!dead&&!hp.squadfakingincap;
 			if((dn||dead)&&!pdown[i]&&!pdead[i])Add(1,-sqai_mrallypdown,dead?"you killed":"you knocked down");
 			if(dn&&!pdown[i])Add(0,sqai_mrpknock,"you knocked down");
 			if(dead&&!pdead[i])Add(0,sqai_mrpdead,"you killed"); //counts even after a knockdown
@@ -231,6 +232,10 @@ class SquadMoraleHandler:EventHandler{
 		int col=v>=8?Font.CR_GREEN:v>=4?Font.CR_WHITE:v>=2?Font.CR_YELLOW:Font.CR_RED;
 		Screen.DrawText(SmallFont,col,Screen.GetWidth()-(SmallFont.StringWidth(t)+6)*sc,(6+row*(SmallFont.GetHeight()+2))*sc,t,DTA_ScaleX,sc,DTA_ScaleY,sc);
 	}
+}
+
+extend class HDPlayerPawn{
+	bool squadfakingincap; //true while lying down via Play Dead (HDINCAP_FAKING, build.py MORALE_INCAP)
 }
 
 extend class HDMobBase{
