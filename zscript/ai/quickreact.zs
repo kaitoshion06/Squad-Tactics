@@ -194,6 +194,7 @@ mixin class SquadQuickReact{
 	//sprint in and shoot from 2 m. Only while it feels safe: no other standing player in its sight, none of your DERPs/HERPs within
 	//20 m in its sight, no live player grenade within 16 m, no pin out in your hands. Safe = no dodging, cover, flanking, holding, leash
 	int squadexecat,squadexecgo; //last tic it knew you were down (0 = doesn't know); this rush started (level.time, 0 = none)
+	override bool SquadExecuting(){return squadexecgo>0&&target&&SquadIsDown(target);} //HD's A_ThrowOffAim skips its random throw-off
 	override void SquadHeardDown(actor p){
 		if(SquadZed()||squadselfish||health<1||!sqai_exec)return;
 		lastheard=p;

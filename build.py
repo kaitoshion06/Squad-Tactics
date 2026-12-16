@@ -1260,6 +1260,9 @@ BLUR = [('\t\ttag "$TAG_BLURSPHERE";\n', '\t\ttag "$TAG_BLURSPHERE";\n\t\thdpick
 # protection, burning 40% shorter; garrison sprite tinted (TINT); handler puts one beside 1 in 5 map armours. Enemies don't aim around it.
 INSULATED = [("class GarrisonArmour:HDArmour replaces GreenArmor{\n",
               '#include "zscript/squad_insulated.zs"\nclass GarrisonArmour:HDArmour replaces GreenArmor{\n')]
+# Downed player (marinecover.zs SquadDownWind/SquadDownShot, sqai_downaim): a longer wind-up, then bullets on the body
+DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tA_SetTics(lag);\n"),
+            ("\t\tif(!inaccuracy)return;\n", "\t\tif(!inaccuracy||SquadExecuting())return; //Squad Tactics: finishing you off, no throw-off (quickreact.zs)\n")]
 INSULATED_AIM = [("\t\t\t&&HDArmourWorn.Find(target)\n",
                   '\t\t\t&&HDArmourWorn.Find(target)\n\t\t\t&&!(HDArmourWorn.Find(target) is "SquadInsulatedArmourWorn") //Squad Tactics: stops no bullets\n')]
 TINT = "0:255=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"  # garrison sprite's median shade -> A35912 (163,89,18)
@@ -1409,7 +1412,7 @@ PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPu
 ROLL_FUMBLE = [("&&hdw.bweaponbusy\n\t\t\t\t&&!random(0,40)", "&&hdw.bweaponbusy\n\t\t\t\t&&frandom(0,41)<sqai_rollfumble")]
 # Allied bots (allies.zs): HD's added-bot rifleman spawns through replacement, so it gets the marine AI copy
 BOT_ALLY = [('\t\tBotBot bb=BotBot(spawn("BotBot",pos));\n', '\t\tBotBot bb=BotBot(spawn("BotBot",pos,ALLOW_REPLACE)); //Squad Tactics: allied bot AI (allies.zs)\n')]
-PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM + DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
@@ -1918,6 +1921,8 @@ AI_MENU = [
         ("sqai_exec", True, "Finishes you off when you go down"),
         ("sqai_exechear", 20.0, 0, 50, 1, "Hears you go down within (m)"),
         ("sqai_rtexec", True, "Walks a real route to you when you're down"),
+        ("sqai_downaim", True, "Aims carefully at you when you're down"),
+        ("sqai_downwind", 1.5, 0, 5, 0.5, "Wind-up before shooting you down (s)"),
         ("sqai_teabag", 2.5, 0, 10, 0.5, "ZM66/SMG marines teabag your body (in 10)"),
     ]),
     ("Dodging your aim", [
@@ -2577,6 +2582,8 @@ _TIPS = {
     "sqai_fleshchance": "Chance a marine that hears you use Second Flesh rushes you while you heal.",
     "sqai_exec": "When it sees or hears you go down and nothing else threatens it, it sprints in and shoots you from close range.",
     "sqai_exechear": "Marines within this distance hear you go down.",
+    "sqai_downaim": "A marine that can see you lying down takes a longer wind-up, then puts every bullet into your body, at any distance.",
+    "sqai_downwind": "How long a marine aims at you while you're down before it fires.",
     "sqai_teabag": "After you die, ZM66 and SMG marines walk over to your body and crouch up and down on it.",
     "sqai_rtexec": "When you go down out of its sight with walls between, a marine coming to finish you off walks a real route to you (through doors, lifts and teleporters) instead of running into walls. Off = the straight run as before.",
     # Dodging your aim

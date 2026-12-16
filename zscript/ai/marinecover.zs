@@ -2138,5 +2138,34 @@ class SquadMuzzle play{
 		if(!shot)return;
 		vector2 t=Turn(me,shot.pos);
 		shot.angle+=t.x;shot.pitch+=t.y;
+		let m=hdmobbase(me);
+		if(m&&m.squaddownlock>level.time)m.SquadDownShot(shot,t);
+	}
+}
+//you down in its view (sqai_downaim): A_StartAim waits sqai_downwind (DOWN_AIM hook), then till 3 s without a shot every bullet goes into
+//your body's middle, bullet drop allowed for; shotgun pellets keep their spread round that point
+extend class HDMobBase{
+	int squaddownlock; //lock-on lasts till (level.time, 0 = none)
+	virtual bool SquadExecuting(){return false;} //finishing off a downed foe (quickreact.zs)
+	int SquadDownWind(int lag){
+		squaddownlock=0;
+		let p=HDPlayerPawn(target);
+		if(!sqai_downaim||!SquadTeammate()||!p||p.incapacitated<1||p.health<1||!checksight(p))return lag;
+		if(!SquadExecuting())lag=max(lag,int(sqai_downwind*TICRATE)); //finishing you off: HD's own aim time, its sprint does the rest
+		squaddownlock=level.time+lag+3*TICRATE;
+		return lag;
+	}
+	void SquadDownShot(actor shot,vector2 t){
+		let p=HDPlayerPawn(target);
+		if(!p||p.incapacitated<1||p.health<1){squaddownlock=0;return;}
+		squaddownlock=level.time+3*TICRATE; //held while it keeps shooting (hose bursts)
+		vector3 d=level.Vec3Diff(shot.pos,p.pos+(0,0,p.height*0.5));
+		double dist=max(1,d.xy.length()),wp=-VectorAngle(dist,d.z);
+		if(shot.gravity&&shot.speed>0&&dist>shot.speed){ //the same drop sum as HD's DropAdjust
+			int n=int(dist/shot.speed);if(shot.pushfactor)n=int(n*(1+shot.pushfactor));
+			wp-=min(atan(n*(n+1)*0.5*shot.gravity/dist),80);
+		}
+		shot.angle+=deltaangle(angle+t.x,VectorAngle(d.x,d.y)); //marine's own aim line -> the body, offsets (pellets) kept
+		shot.pitch+=wp-(pitch+t.y);
 	}
 }
