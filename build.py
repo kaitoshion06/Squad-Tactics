@@ -991,7 +991,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1419,6 +1419,19 @@ THERMAL = [  # thermal mode on the light amp goggles (misc/thermal.zs)
     ("\t\t\tif(oldliteamp){\n", "\t\t\tif(SquadThermalTick(nv,spent)){}else //Squad Tactics: thermal goggles (thermal.zs)\n\t\t\tif(oldliteamp){\n"),
     ("\t\t\tint cmd=player.cmd.buttons;\n\t\t\tif(cmd&BT_USE){\n", "\t\t\tint cmd=player.cmd.buttons;\n\t\t\tif(invoker.SquadThermalUse(cmd)){}else //Squad Tactics: Zoom + use = thermal mode (thermal.zs)\n\t\t\tif(cmd&BT_USE){\n"),
 ]
+NVSCENE_PICKUP = [  # night vision under the HUD (misc/nvscene.zs): HD's shader calls go through SquadNiteVis
+    ("\t\tif(IsConsolePlayer())PPShader.SetEnabled(shaderName,enabled);\n", "\t\tif(IsConsolePlayer())SquadNiteVis.Enable(shaderName,enabled); //Squad Tactics: night vision under the HUD (nvscene.zs)\n"),
+    ("PPShader.SetUniform1f(shaderName,", "PPShader.SetUniform1f(SquadNiteVis.Name(shaderName),"),
+    ("PPShader.SetUniform2f(shaderName,", "PPShader.SetUniform2f(SquadNiteVis.Name(shaderName),"),
+    ("PPShader.SetUniform3f(shaderName,", "PPShader.SetUniform3f(SquadNiteVis.Name(shaderName),"),
+    ("PPShader.SetUniform1i(shaderName,", "PPShader.SetUniform1i(SquadNiteVis.Name(shaderName),"),
+]
+NVSCENE_OFF = [('PPShader.SetEnabled("NiteVis",false);', 'SquadNiteVis.Enable("NiteVis",false); //Squad Tactics: night vision under the HUD (nvscene.zs)')]
+# Same uniforms as HD's NiteVis in its gldefs.txt, run on the 3D view ("scene") instead of the whole screen.
+NVSCENE_GLDEFS = ('HardwareShader PostProcess scene{\n\tName "SquadNiteVis"\n\tShader "nitevis.fp" 330\n\tUniform float exposure\n'
+    '\tUniform float timer\n\tUniform int u_resfactor\n\tUniform int u_hscan\n\tUniform int u_vscan\n\tUniform int u_scanfactor\n'
+    '\tUniform float u_scanstrength\n\tUniform int u_posterize\n\tUniform vec3 u_posfilter\n\tUniform vec3 u_negfilter\n'
+    '\tUniform float u_whiteclip\n\tUniform float u_desat\n}\n\n')
 THERMAL_SCOPES = {  # thermal goggles on scope pictures (misc/thermal.zs SquadThermCam): file -> (camera texture suffix, width, height)
     "zm66": ("ZM66", 720, 720), "liberator": ("LIB", 720, 720), "bossrifle": ("BOSS", 720, 720),
     "brontornis": ("BRON", 720, 720), "launcher": ("RLAUN", 720, 720), "thunderbuster": ("TB", 308, 224)}
@@ -1430,7 +1443,7 @@ THERMAL_PALS = "IGB"  # thermal colours (sqai_thermpal): iron, gray, blue
 THERMAL_ANIMDEFS = "".join(f"cameratexture SQT{v}{p}_{k} {w} {h}\n" for k, w, h in THERMAL_SCOPES.values() for v in "CR" for p in THERMAL_PALS)
 THERMAL_CAMGLDEFS = "".join(f'HardwareShader Texture SQT{v}{p}_{k}{{\n\tShader "shaders/squadthermcam{v.lower()}{p.lower()}.fp"\n}}\n' for k, w, h in THERMAL_SCOPES.values() for v in "CR" for p in THERMAL_PALS)
 
-PATCHES = {"zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
@@ -2536,6 +2549,7 @@ AI_MENU = [
         ("sqai_thermreal", True, "Thermal sensor look (coarse, grainy)"),
         ("sqai_thermpal", 0, ["Iron", "Gray", "Blue"], "Thermal colours"),
         ("sqai_thermrange", 100.0, 0, 300, 25, "Thermal: heat dims a step every (m)"),
+        ("sqai_nvscene", True, "Night vision leaves the HUD alone"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)"),
         "Items",
@@ -2979,6 +2993,7 @@ _TIPS = {
     "sqai_thermrange": "Air soaks up a little heat with distance, so far things look slightly cooler: one step dimmer for every this many metres. Warm things never fade out completely. 0 = no fade.",
     "sqai_thermcool": "How long a body takes to cool down fully in thermal view. It fades step by step from hot to cold.",
     "sqai_thermreal": "Makes the thermal view look like a real sensor: coarser pixels, slightly soft, more grain, a faint stripe pattern and darker edges. Off = a sharp, clean picture.",    "sqai_thermdrain": "Battery use in thermal mode, as times what the goggles use at their highest brightness. 3 = about 10 minutes per battery bar.",
+    "sqai_nvscene": "Night vision goggles colour only the view, not the HUD or menus. Off = the goggles colour the whole screen like normal.",
     "sqai_magfast": "The mag manager loads and unloads mags twice as fast.",
     "sqai_packfast": "Holding reload or unload in the backpack moves items faster.",
     "sqai_vulcstrap": "Vulcanette altfire puts on a harness that steadies the gun. Off = HD's altfire, which switches fire speed.",
@@ -3120,7 +3135,7 @@ def main():
             out.writestr(f"shaders/squadthermcamc{_p.lower()}.fp", f"#define SQPAL {_i}\n" + _cam)
             out.writestr(f"shaders/squadthermcamr{_p.lower()}.fp", f"#define SQREAL 1\n#define SQPAL {_i}\n" + _cam)
         out.writestr("ANIMDEFS", THERMAL_ANIMDEFS)
-        out.writestr("GLDEFS", 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n}\n' + THERMAL_CAMGLDEFS)
+        out.writestr("GLDEFS", NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n}\n' + THERMAL_CAMGLDEFS)
         out.writestr("textures/sqthsky.png", black_png(64, 64))  # thermal sky
         out.writestr("TEXTURES", TEXTURES)
         out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadAILog","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler"\n}\n')
