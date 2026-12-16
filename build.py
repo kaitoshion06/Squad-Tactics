@@ -991,7 +991,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1275,6 +1275,8 @@ for name, suit in (("Thunderer", THUNDER), ("Silverer", SILVER), ("Pinker", PINK
                  f'Black{name}={suit},"48:79=66:79","18:21=68:68","213:213=66:66"\n')
 TRNSLATE += 'SquadVulcRed="112:127=%[0,0,0]:[1.35,0.2,0.15]"\n'  # Vulcanette marine: red suit (ALY6 = Doomguy palette)
 TRNSLATE += 'SquadSawGreen="112:127=%[0,0,0]:[0.3,0.6,0.25]"\n'  # chainsaw marine: dark-ish green suit (ALY7 = Doomguy palette)
+for _k in range(1, 9):  # thermal heat key (misc/thermal.zs, shaders/squadthermal.fp): green 0, blue full, red = heat; 8 = alive, lower = cooling body
+    TRNSLATE += f'SqHeat{_k}="0:255=%[{0.25 + 0.45 * _k / 8:.3f},0,1]:[{0.25 + 0.75 * _k / 8:.3f},0,1]"\n'
 TEXTURES = "".join(f'sprite {n},35,22{{\n\toffset {o}\n\tpatch ARMSA0,0,0{{translation "{TINT}"}}\n}}\n'
                    for n, o in (("ARMFA0", "18,22"), ("ARMFB0", "0,-8")))  # same tint for the HUD icons (no translation param there)
 # Super Shorty in hand (SSHG): HD's Doom 2 layout of the Slayer frames, drawn only from the IWAD's SHT2 pictures;
@@ -1411,16 +1413,34 @@ PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPu
 ROLL_FUMBLE = [("&&hdw.bweaponbusy\n\t\t\t\t&&!random(0,40)", "&&hdw.bweaponbusy\n\t\t\t\t&&frandom(0,41)<sqai_rollfumble")]
 # Allied bots (allies.zs): HD's added-bot rifleman spawns through replacement, so it gets the marine AI copy
 BOT_ALLY = [('\t\tBotBot bb=BotBot(spawn("BotBot",pos));\n', '\t\tBotBot bb=BotBot(spawn("BotBot",pos,ALLOW_REPLACE)); //Squad Tactics: allied bot AI (allies.zs)\n')]
-PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+THERMAL = [  # thermal mode on the light amp goggles (misc/thermal.zs)
+    ("\t\tsuper.Tick();\n", "\t\tsuper.Tick();\n\t\tSquadThermalWatch(); //Squad Tactics: thermal goggles (thermal.zs)\n"),
+    ("\tvoid UndoFullbright(){\n\t\tif(!owner||!owner.player)return;\n", "\tvoid UndoFullbright(){\n\t\tSquadThermalOff(!worn); //Squad Tactics: thermal goggles (thermal.zs)\n\t\tif(!owner||!owner.player)return;\n"),
+    ("\t\t\tif(oldliteamp){\n", "\t\t\tif(SquadThermalTick(nv,spent)){}else //Squad Tactics: thermal goggles (thermal.zs)\n\t\t\tif(oldliteamp){\n"),
+    ("\t\t\tint cmd=player.cmd.buttons;\n\t\t\tif(cmd&BT_USE){\n", "\t\t\tint cmd=player.cmd.buttons;\n\t\t\tif(invoker.SquadThermalUse(cmd)){}else //Squad Tactics: Zoom + use = thermal mode (thermal.zs)\n\t\t\tif(cmd&BT_USE){\n"),
+]
+THERMAL_SCOPES = {  # thermal goggles on scope pictures (misc/thermal.zs SquadThermCam): file -> (camera texture suffix, width, height)
+    "zm66": ("ZM66", 720, 720), "liberator": ("LIB", 720, 720), "bossrifle": ("BOSS", 720, 720),
+    "brontornis": ("BRON", 720, 720), "launcher": ("RLAUN", 720, 720), "thunderbuster": ("TB", 308, 224)}
+def _thermscope(k):
+    if k == "TB":
+        return [('name ctex="HDXCAM_TB";', 'name ctex=SquadThermCam.Tex("HDXCAM_TB"); //Squad Tactics: thermal scope (thermal.zs)')]
+    return [(f'(hpc,"HDXCAM_{k}"', f'(hpc,SquadThermCam.Tex("HDXCAM_{k}")'), (f'CheckForTexture("HDXCAM_{k}"', f'CheckForTexture(SquadThermCam.Tex("HDXCAM_{k}")')]
+THERMAL_PALS = "IGB"  # thermal colours (sqai_thermpal): iron, gray, blue
+THERMAL_ANIMDEFS = "".join(f"cameratexture SQT{v}{p}_{k} {w} {h}\n" for k, w, h in THERMAL_SCOPES.values() for v in "CR" for p in THERMAL_PALS)
+THERMAL_CAMGLDEFS = "".join(f'HardwareShader Texture SQT{v}{p}_{k}{{\n\tShader "shaders/squadthermcam{v.lower()}{p.lower()}.fp"\n}}\n' for k, w, h in THERMAL_SCOPES.values() for v in "CR" for p in THERMAL_PALS)
+
+PATCHES = {"zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
-           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND,
+           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
-              for z in ("rifle", "shotgun", "pist", "vulc", "nazi")}}
+              for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
+           **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
 
 
 # ---- Enemy ammo reserves (AMMO, applied after PATCHES on the same files) ----
@@ -2509,6 +2529,13 @@ AI_MENU = [
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
         ("sqai_pickslots", False, "Weapon keys in pickup order"),
         ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
+        ("sqai_thermal", True, "Light amp thermal mode (Zoom + use)"),
+        ("sqai_thermdrain", 3.0, 1, 10, 0.5, "Thermal battery drain (x full brightness)"),
+        ("sqai_thermglow", True, "Thermal: dark world with glow round heat"),
+        ("sqai_thermcool", 45.0, 5, 180, 5, "Bodies cool down in thermal in (s)"),
+        ("sqai_thermreal", True, "Thermal sensor look (coarse, grainy)"),
+        ("sqai_thermpal", 0, ["Iron", "Gray", "Blue"], "Thermal colours"),
+        ("sqai_thermrange", 100.0, 0, 300, 25, "Thermal: heat dims a step every (m)"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)"),
         "Items",
@@ -2946,6 +2973,12 @@ _TIPS = {
     "sqai_adcfgap": "Time between covering fire bursts, multiplied. Under 1 = more often.",
     # Miscellaneous
     "sqai_midtex": "Bars, grates and fences drawn in a line's middle texture stop bullets where they are drawn. Shots pass through the see-through gaps. Enemies treat the solid parts as walls when checking for a clear shot. Off = bullets fly through like HD.",
+    "sqai_thermal": "Hold Zoom and use the light amp goggles to switch them between thermal and night vision. Living monsters, barrels, loaded batteries, fire, explosions, projectiles and muzzle flashes glow hot. Bodies cool down over time. Cloaked monsters show too. Use + use sets the thermal strength like HD's brightness. Off = HD's goggles only.",
+    "sqai_thermglow": "On = the map goes dark and light from fire, lamps and explosions glows on nearby walls and floors. Off = the map shows as dim cold shapes, the same in light and darkness, and only warm things glow.",
+    "sqai_thermpal": "Colours of the thermal view, like the different modes real thermal cameras have. Iron = dark purple cold, then red, orange and yellow to white hot. Gray = black and white, the hotter the whiter. Blue = dark navy cold, then blue and cyan to white hot. Scopes follow it too.",
+    "sqai_thermrange": "Air soaks up a little heat with distance, so far things look slightly cooler: one step dimmer for every this many metres. Warm things never fade out completely. 0 = no fade.",
+    "sqai_thermcool": "How long a body takes to cool down fully in thermal view. It fades step by step from hot to cold.",
+    "sqai_thermreal": "Makes the thermal view look like a real sensor: coarser pixels, slightly soft, more grain, a faint stripe pattern and darker edges. Off = a sharp, clean picture.",    "sqai_thermdrain": "Battery use in thermal mode, as times what the goggles use at their highest brightness. 3 = about 10 minutes per battery bar.",
     "sqai_magfast": "The mag manager loads and unloads mags twice as fast.",
     "sqai_packfast": "Holding reload or unload in the backpack moves items faster.",
     "sqai_vulcstrap": "Vulcanette altfire puts on a harness that steadies the gun. Off = HD's altfire, which switches fire speed.",
@@ -2975,7 +3008,7 @@ TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
 
 def ai_menu_lumps():
     """CVARINFO, MENUDEF, KEYCONF (reset alias) from AI_MENU."""
-    cv, menus, subs, names = [], [], [], []
+    cv, menus, subs, names, vals = [], [], [], [], []
 
     def row(r, tips=True):
         if isinstance(r, str):
@@ -2988,6 +3021,10 @@ def ai_menu_lumps():
         if isinstance(d, bool):
             cv.append(f"server bool {n}={str(d).lower()};")
             return [f'\tSquadOption "{r[2]}", "{n}", "OnOff"'] + tip + [f'\tStaticText "{t}"' for t in r[3:]]  # gold when changed (quickreact.zs)
+        if isinstance(r[2], list):  # choice: (name, default index, [value names], label)
+            cv.append(f"server int {n}={d};")
+            vals.append(f'OptionValue "{n}"{{' + "".join(f'\n\t{i}, "{v}"' for i, v in enumerate(r[2])) + "\n}\n")
+            return [f'\tSquadOption "{r[3]}", "{n}", "{n}"'] + tip
         lo, hi, st, label, *sub = r[2:]
         assert lo <= d <= hi, n
         cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
@@ -3022,7 +3059,16 @@ def ai_menu_lumps():
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
                 'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n')
     menus.append('OptionMenu "SquadWeaponKeys"{\n\tClass "SquadWeaponKeysMenu"\n\tTitle "Weapon keys"\n}\n')  # rows filled in code
-    return "\n".join(cv) + "\n", top + "\n".join(menus), keyconf
+    return "\n".join(cv) + "\n", "\n".join(vals) + top + "\n".join(menus), keyconf
+
+
+def black_png(w, h):
+    """All-black RGB PNG (thermal goggles' sky)."""
+    import struct, zlib
+    def chunk(k, d):
+        return struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d) & 0xffffffff)
+    raw = b"\0" * ((3 * w + 1) * h)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
 def install(src, dst):
@@ -3068,8 +3114,16 @@ def main():
             out.writestr(lump, text)
         out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION))  # AI log, off till sqai_log
         out.writestr("TRNSLATE", TRNSLATE)
+        out.write(os.path.join(here, "shaders", "squadthermal.fp"), "shaders/squadthermal.fp")  # thermal goggles (misc/thermal.zs)
+        _cam = open(os.path.join(here, "shaders", "squadthermcam.fp"), encoding="utf-8").read()  # thermal scopes: clean + sensor look
+        for _i, _p in enumerate(THERMAL_PALS):  # one shader per look x colours (sqai_thermpal)
+            out.writestr(f"shaders/squadthermcamc{_p.lower()}.fp", f"#define SQPAL {_i}\n" + _cam)
+            out.writestr(f"shaders/squadthermcamr{_p.lower()}.fp", f"#define SQREAL 1\n#define SQPAL {_i}\n" + _cam)
+        out.writestr("ANIMDEFS", THERMAL_ANIMDEFS)
+        out.writestr("GLDEFS", 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n}\n' + THERMAL_CAMGLDEFS)
+        out.writestr("textures/sqthsky.png", black_png(64, 64))  # thermal sky
         out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadAILog","SquadPickSlotHandler","SquadMidTex"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadAILog","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler"\n}\n')
         out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
     if BROKEN:

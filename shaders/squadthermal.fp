@@ -1,0 +1,60 @@
+// Thermal goggles (Squad Tactics). u_glow 1 (default look): black world, brightness = heat. u_glow 0: the world is drawn evenly lit (no sector or dynamic light), so it becomes a dim, cold
+// band with its shapes kept. Warm things carry a colour key from their heat translation (green 0, blue full, red = heat):
+// those map to the hot end. Additive glows on top of them push the scene past 1.0 and read hot too.
+// u_real 1 = sensor look: coarse pixels, soft blur, more grain, fixed column pattern, darker edges.
+// colours (sqai_thermpal): 0 iron, 1 gray (white hot), 2 blue
+vec3 heat(float t){
+	if(u_pal>1.5){  // blue: dark navy cold, blue, cyan, white hot
+		if(t<0.3)return mix(vec3(0.0,0.01,0.05),vec3(0.02,0.1,0.42),t/0.3);
+		if(t<0.6)return mix(vec3(0.02,0.1,0.42),vec3(0.1,0.55,0.95),(t-0.3)/0.3);
+		if(t<0.85)return mix(vec3(0.1,0.55,0.95),vec3(0.65,0.92,1.0),(t-0.6)/0.25);
+		return mix(vec3(0.65,0.92,1.0),vec3(1.0),(t-0.85)/0.15);
+	}
+	if(u_pal>0.5)return vec3(0.02+0.98*pow(t,0.9));  // gray: white hot
+	if(t<0.15)return mix(vec3(0.0,0.0,0.03),vec3(0.08,0.0,0.3),t/0.15);
+	if(t<0.35)return mix(vec3(0.08,0.0,0.3),vec3(0.5,0.0,0.45),(t-0.15)/0.2);
+	if(t<0.55)return mix(vec3(0.5,0.0,0.45),vec3(0.9,0.15,0.05),(t-0.35)/0.2);
+	if(t<0.75)return mix(vec3(0.9,0.15,0.05),vec3(1.0,0.6,0.0),(t-0.55)/0.2);
+	if(t<0.9)return mix(vec3(1.0,0.6,0.0),vec3(1.0,0.95,0.3),(t-0.75)/0.15);
+	return mix(vec3(1.0,0.95,0.3),vec3(1.0),(t-0.9)/0.1);
+}
+float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+// heat value 0-1 of one scene sample
+float tval(vec2 uv){
+	vec3 c=texture(InputTexture,uv).rgb;
+	float m=max(c.r,max(c.g,c.b));
+	if(c.b>0.2&&c.g<0.03*c.b&&c.r>0.2*c.b){
+		float h=clamp((c.r/c.b-0.25)/0.75,0.0,1.0);
+		return 0.36+0.64*h;
+	}
+	if(m>1.02)return 0.45+0.55*clamp((m-1.0)/0.8,0.0,1.0);
+	if(u_glow>0.5){
+		// glow look: black world, brightness = heat (lit spots round fire and lamps glow)
+		float g=max(dot(c,vec3(0.3,0.59,0.11)),m*0.6);
+		return 1.0-exp(-g*u_gain*1.6);
+	}
+	float l=dot(min(c,vec3(1.0)),vec3(0.3,0.59,0.11));
+	return 0.05+0.2*clamp(l*u_gain,0.0,1.0);
+}
+void main(){
+	vec2 sz=vec2(textureSize(InputTexture,0));
+	float t;
+	if(u_real>0.5){
+		// about 240 sensor lines, each sample a small blurred cross
+		float cell=max(1.0,floor(sz.y/240.0));
+		vec2 c0=(floor(TexCoord*sz/cell)+0.5)*cell;
+		vec2 o=vec2(cell)/sz;
+		vec2 uv=c0/sz;
+		t=tval(uv)*0.4+(tval(uv+vec2(o.x,0.0))+tval(uv-vec2(o.x,0.0))+tval(uv+vec2(0.0,o.y))+tval(uv-vec2(0.0,o.y)))*0.15;
+		vec2 px=floor(TexCoord*sz/cell);
+		t+=(rnd(px+vec2(u_time*7.0,u_time*3.0))-0.5)*0.09;
+		t+=(rnd(vec2(px.x,0.5))-0.5)*0.03;
+		vec2 d=TexCoord-0.5;
+		t*=1.0-dot(d,d)*0.7;
+	}else{
+		t=tval(TexCoord);
+		vec2 px=floor(TexCoord*sz/2.0);
+		t+=(rnd(px+vec2(u_time*7.0,u_time*3.0))-0.5)*0.04;
+	}
+	FragColor=vec4(heat(clamp(t,0.0,1.0)),1.0);
+}
