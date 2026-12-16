@@ -991,7 +991,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1299,6 +1299,14 @@ LANGUAGE = ('[enu]\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWOR
 BFGZAP = [  # BFG ball zaps read their shooter: a removed shooter (marine) = VM abort
     ("\tvoid A_BFGBallZap(){\n", "\tvoid A_BFGBallZap(){\n\t\tif(!target)return; //Squad Tactics: shooter gone\n"),
     ("\tvoid A_BFGBallSplodeZap(){\n", "\tvoid A_BFGBallSplodeZap(){\n\t\tif(!target)return; //Squad Tactics: shooter gone\n"),
+    # sqai_bfgnomove (bfgnomove.zs): a player's ball, tail and sparks ignore the player's movement
+    ("a.vel+=caller.vel*0.9-spot*0.03;", "a.vel+=SquadBfgMove(caller)*0.9-spot*0.03;"),
+    ("bbb.vel=inflictor.vel+ballvel*4.;", "bbb.vel=SquadBfgMove(inflictor)+ballvel*4.;"),
+    ("bbb.vel=inflictor.vel+ballvel*bbb.speed;", "bbb.vel=SquadBfgMove(inflictor)+ballvel*bbb.speed;"),
+]
+# HDFireball adds its shooter's movement again on its first tic; skipped for a player's BFG ball (sqai_bfgnomove)
+BFGBALL_MOVE = [
+    ("\t\t\tvel+=target.vel;\n", "\t\t\tif(!(self is \"BFGBalle\")||!BFG9k.SquadBfgNoMove(target))vel+=target.vel;\n"),
 ]
 
 # Tough marines (SquadTough() true via SquadQuickReact on every gun marine + chainsaw.zs): health and painchance
@@ -1401,7 +1409,7 @@ PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPu
 ROLL_FUMBLE = [("&&hdw.bweaponbusy\n\t\t\t\t&&!random(0,40)", "&&hdw.bweaponbusy\n\t\t\t\t&&frandom(0,41)<sqai_rollfumble")]
 # Allied bots (allies.zs): HD's added-bot rifleman spawns through replacement, so it gets the marine AI copy
 BOT_ALLY = [('\t\tBotBot bb=BotBot(spawn("BotBot",pos));\n', '\t\tBotBot bb=BotBot(spawn("BotBot",pos,ALLOW_REPLACE)); //Squad Tactics: allied bot AI (allies.zs)\n')]
-PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
@@ -2491,6 +2499,7 @@ AI_MENU = [
         ("sqai_magfast", True, "Mag manager twice as fast"),
         ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
         ("sqai_vulcstrap", True, "Vulcanette harness on altfire"),
+        ("sqai_bfgnomove", False, "BFG ball ignores your movement"),
         ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
         ("sqai_nowepmax", False, "No weapon count limit (encumbrance under 1)"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
@@ -2939,6 +2948,7 @@ _TIPS = {
     "sqai_glimpact": "Launcher grenades that hit before they arm still hurt and stick in enemies.",
     "sqai_rollfumble": "How often you drop your gun while rolling, compared to HD's chance. At 1 about 1 roll in 4 drops it. 0 = never, 2 = twice as often.",
     "sqai_pushkept": "How much knockback you still take while carrying 1500 bulk or more. You take full knockback up to 600 bulk. 10 = always full.",
+    "sqai_bfgnomove": "Your BFG ball flies straight where you aim at its normal speed, whether you stand, run or strafe. Its tail and the sparks at the gun ignore your movement too. Off = HD, where your movement is added to the ball (twice).",
     "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
     "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
     "sqai_insulated": "Chance insulated armour spawns next to armour lying on the map.",
