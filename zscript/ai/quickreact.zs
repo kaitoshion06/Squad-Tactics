@@ -227,8 +227,23 @@ mixin class SquadQuickReact{
 			for(int i=0;i<h.derps.size()&&safe;i++){let d=h.derps[i];if(d&&d.health>0&&!SquadAI.DerpDry(d)&&d.bfriendly!=bfriendly&&distance3d(d)<20*HDCONST_ONEMETRE&&checksight(d))safe=false;}
 			for(int i=0;i<h.herps.size()&&safe;i++){let d=h.herps[i];if(d&&d.health>0&&d.bfriendly!=bfriendly&&distance3d(d)<20*HDCONST_ONEMETRE&&checksight(d))safe=false;}
 		}
-		if(!safe){squadexecgo=0;return false;}
+		if(!safe||!SquadExecPick(p,h)){squadexecgo=0;return false;}
 		if(!squadexecgo)squadexecgo=level.time;
+		return true;
+	}
+	//one marine per downed foe sprints in, the rest fight from where they stand (with the lock-on wind-up, marinecover.zs).
+	//The first one that feels safe takes it; for 1/7 s a nearer one (by 1 m+) still can. It keeps it while it feels safe
+	//(calls this at least every 2 s); dead, gone or no longer safe = the next one that feels safe takes over.
+	bool SquadExecPick(actor p,SquadRushHandler h){
+		if(!h)return true;
+		int i=h.exdown.find(p);
+		if(i>=h.exdown.size()){h.exdown.push(p);h.exby.push(null);h.exseen.push(0);h.exlock.push(0);}
+		let by=h.exby[i];
+		if(by==self){h.exseen[i]=level.time;return true;}
+		bool held=by&&by.health>0&&level.time-h.exseen[i]<=TICRATE*2;
+		if(held&&!(level.time<h.exlock[i]&&distance3d(p)<by.distance3d(p)-HDCONST_ONEMETRE))return false;
+		if(!held)h.exlock[i]=level.time+5;
+		h.exby[i]=self;h.exseen[i]=level.time;
 		return true;
 	}
 	//you down out of its sight with walls between (sqai_rtexec): it walks a real route to you, the rest of the way the straight sprint
@@ -787,6 +802,7 @@ class SquadRushHandler:EventHandler{
 	array<HDMobBase> fragguy; //per frag: the marine running at it / holding it
 	array<int> fragat; //per frag: 0 no marine saw it yet, >0 reaction ends (level.time), -1 decided
 	array<bool> fragheard; //per frag: throw heard (marines within 10 m of the thrower)
+	array<actor> exdown; array<HDMobBase> exby; array<int> exseen,exlock; //per downed foe: the one marine finishing it off, its last safe check, nearer-marine window end (SquadExecPick)
 	int shotscan; //PlayerShot: last tic scanned
 	//a player bullet whose line passes within 3 m of a marine the player can see = that marine was shot at (tactical reload waits)
 	static void PlayerShot(actor pm){
