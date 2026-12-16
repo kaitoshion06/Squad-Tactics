@@ -1256,15 +1256,14 @@ SHORTY_PACK = [("\t\t\t\tclass<inventory> addthis=(class<inventory>)(allactorcla
 # Blur Sphere loadout code "blr" (free in HD + installed add-ons); any refid also lists it in the loadout editor
 BLUR = [('\t\ttag "$TAG_BLURSPHERE";\n', '\t\ttag "$TAG_BLURSPHERE";\n\t\thdpickup.refid "blr"; //Squad Tactics\n')]
 
-# Insulated armour (insulated.zs, packed as zscript/squad_insulated.zs): fire 20%, electricity 70%, no bullet/claw
-# protection, burning 40% shorter; garrison sprite tinted (TINT); handler puts one beside 1 in 5 map armours. Enemies don't aim around it.
+# Insulated armour (insulated.zs, packed as zscript/squad_insulated.zs): radiation suit fire/cold/electricity cuts + Garrison
+# level armour; garrison sprite tinted (TINT); handler swaps 2 in 10 map Garrison armours for it and
+# puts one beside 2 in 10 map Battle armours.
 INSULATED = [("class GarrisonArmour:HDArmour replaces GreenArmor{\n",
               '#include "zscript/squad_insulated.zs"\nclass GarrisonArmour:HDArmour replaces GreenArmor{\n')]
 # Downed player (marinecover.zs SquadDownWind/SquadDownShot, sqai_downaim): a longer wind-up, then bullets on the body
 DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tA_SetTics(lag);\n"),
             ("\t\tif(!inaccuracy)return;\n", "\t\tif(!inaccuracy||SquadExecuting())return; //Squad Tactics: finishing you off, no throw-off (quickreact.zs)\n")]
-INSULATED_AIM = [("\t\t\t&&HDArmourWorn.Find(target)\n",
-                  '\t\t\t&&HDArmourWorn.Find(target)\n\t\t\t&&!(HDArmourWorn.Find(target) is "SquadInsulatedArmourWorn") //Squad Tactics: stops no bullets\n')]
 TINT = "0:255=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"  # garrison sprite's median shade -> A35912 (163,89,18)
 TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite itself, tinted
 THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
@@ -1412,7 +1411,7 @@ PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPu
 ROLL_FUMBLE = [("&&hdw.bweaponbusy\n\t\t\t\t&&!random(0,40)", "&&hdw.bweaponbusy\n\t\t\t\t&&frandom(0,41)<sqai_rollfumble")]
 # Allied bots (allies.zs): HD's added-bot rifleman spawns through replacement, so it gets the marine AI copy
 BOT_ALLY = [('\t\tBotBot bb=BotBot(spawn("BotBot",pos));\n', '\t\tBotBot bb=BotBot(spawn("BotBot",pos,ALLOW_REPLACE)); //Squad Tactics: allied bot AI (allies.zs)\n')]
-PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": INSULATED_AIM + DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+PATCHES = {"zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
@@ -2514,7 +2513,8 @@ AI_MENU = [
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)"),
         "Items",
         ("sqai_shorty", 2.5, 0, 10, 0.5, "Slayers that spawn as Super Shorties (in 10)"),
-        ("sqai_insulated", 2.0, 0, 10, 0.5, "Insulated armour beside map armour (in 10)"),
+        ("sqai_insulated", 2.0, 0, 10, 0.5, "Map Garrison armour as insulated (in 10)"),
+        ("sqai_insbattle", 2.0, 0, 10, 0.5, "Insulated armour beside map Battle (in 10)"),
         "Robots",
         ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
         ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
@@ -2958,7 +2958,8 @@ _TIPS = {
     "sqai_bfgnomove": "Your BFG ball flies straight where you aim at its normal speed, whether you stand, run or strafe. Its tail and the sparks at the gun ignore your movement too. Off = HD, where your movement is added to the ball (twice).",
     "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
     "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
-    "sqai_insulated": "Chance insulated armour spawns next to armour lying on the map.",
+    "sqai_insulated": "Chance each Garrison armour placed on the map is insulated armour instead.",
+    "sqai_insbattle": "Chance insulated armour spawns next to each Battle armour placed on the map.",
     "sqai_dronemissile": "Your DERPs and HERPs shoot at Revenant missiles near them.",
     "sqai_hacksecret": "DERPs and HERPs hacked to fight you stay hidden until they open fire.",
     "sqai_derphum": "Every DERP not in idle mode keeps making the turret whirring noise, at half the turret's pace, also while it aims, shoots or is stuck. Like HD's whirring, a friendly DERP's noise now and then calls monsters to it. Off = HD's sounds.",

@@ -1,14 +1,17 @@
-// Squad Tactics insulated armour: worn bulk 10, carried 70, stops no bullets or claws; fire does 20% (incl. burning and
-// imp balls, which HD deals as "electrical"), electricity 70%, burning lasts 40% less. Packed as
-// zscript/squad_insulated.zs, included from armour.zs. Looks = garrison sprite ARMSA0 tinted dark orange tan
-// (translation SquadInsulated; HUD icons ARMFA0/ARMFB0 = the same tint in TEXTURES, build.py). Loadout ari / awi.
-// 1 in 5 map armours (garrison or battle) get one beside them.
+// Squad Tactics insulated armour: radiation suit hazard protection + Garrison level kevlar. Durability 80, carried 700,
+// worn 112 (Battle's weights), speed cap 2.5. Fire/cold (burning too): small hits stopped, the rest cut to an eighth;
+// electricity (imp balls too) cut to a thirtieth; nukage goes through. Everything else = HD's armour code at
+// Garrison thickness. Packed as zscript/squad_insulated.zs, included from armour.zs. Looks = garrison sprite ARMSA0
+// tinted dark orange tan (translation SquadInsulated; HUD icons ARMFA0/ARMFB0 = the same tint in TEXTURES, build.py).
+// Loadout ari / awi. Map Garrison armour is this instead 2 in 10 (sqai_insulated); 2 in 10 map Battle armours get
+// one beside them (sqai_insbattle).
+const SQUADCONST_INSULATED=80;
 
 class SquadInsulatedArmour:HDArmour{
 	default{
 		-hdpickup.droptranslation //always tan, never the wearer's colours
-		hdmagammo.maxperunit HDCONST_GARRISONARMOUR;
-		hdmagammo.magbulk 70; //carried spare (garrison 360)
+		hdmagammo.maxperunit SQUADCONST_INSULATED;
+		hdmagammo.magbulk ENC_BATTLEARMOUR; //carried spare
 		inventory.icon "ARMFB0";
 		inventory.pickupmessage "$PICKUP_SQUADINSULATED";
 		tag "$TAG_SQUADINSULATED";
@@ -31,12 +34,12 @@ class SquadInsulatedArmour:HDArmour{
 class SquadInsulatedArmourWorn:HDArmourWorn{
 	default{
 		tag "$TAG_SQUADINSULATEDWORN";
-		HDPickup.bulk 10; //worn (garrison 36)
-		HDArmourWorn.durability HDCONST_GARRISONARMOUR;
+		HDPickup.bulk (ENC_BATTLEARMOUR*0.16); //worn, same as Battle
+		HDArmourWorn.durability SQUADCONST_INSULATED;
 		HDArmourWorn.armoursprite "ARMFA0";
 		HDArmourWorn.armourback "ARMER0";
 		HDArmourWorn.thickness 1;
-		HDArmourWorn.hindrance 3.;
+		HDArmourWorn.hindrance 2.5;
 		HDPickup.refid "awi";
 	}
 	//HD's version with the player-colour translation dropped, so the icon stays tan
@@ -53,56 +56,57 @@ class SquadInsulatedArmourWorn:HDArmourWorn{
 			Font.CR_DARKGRAY,scale:(0.5,0.5)
 		);
 	}
-	//burning: HD's own per-tic change (cooling, rolling, water, flare-ups) runs 1/0.6 as fast = on fire 40% shorter.
-	//jumps over 3 are new fire (hits, Heat.Inflict), left alone; flare-ups are at most +3 a tic.
-	double lastheat;
-	override void DoEffect(){
-		super.DoEffect();
-		let h=owner?Heat(owner.findinventory("Heat")):null;
-		if(!h){lastheat=0;return;}
-		if(h.realamount<=lastheat+3.)h.realamount=lastheat+(h.realamount-lastheat)/0.6;
-		lastheat=h.realamount;
-	}
-	static double Kept(name mod,actor inflictor){
-		if(mod=='hot'||mod=='balefire'||inflictor is "HDImpBall")return 0.2;
-		return mod=='electrical'?0.7:1.;
-	}
-	//burn ticks come flagged DMG_NO_ARMOR: still cut, the suit is for exactly that
+	//hazards: the radiation suit's cuts, but soaking wears the armour instead of bursting it. Burn ticks come
+	//flagged DMG_NO_ARMOR: still cut, the suit is for exactly that. Anything else = HD's Garrison-thickness armour.
 	override int,name,int,double,int,int,int HandleDamage(
 		int damage,name mod,int flags,actor inflictor,actor source,
 		double towound,int toburn,int tostun,int tobreak
 	){
-		double keep=Kept(mod,inflictor);
-		if(keep<1.&&owner&&damage>0){
-			double d=damage*keep;
-			int kept=int(d);
-			if(frandom(0,1)<d-kept)kept++; //1-point burn ticks still average 20%
-			doDamageArmour(random(0,(damage-kept)>>2)); //soaking it wears the suit
-			damage=kept;
+		if(owner&&damage>0&&(mod=='hot'||mod=='cold'||mod=='electrical')){
+			int was=damage;
+			if(mod=='electrical'){
+				int old=damage>>2;
+				damage=old>>3;
+				if(!damage&&random(0,old))damage=1;
+			}else if(damage<random(0,21))damage=0;
+			else{
+				int old=damage>>1;
+				damage=old>>2;
+				if(!damage&&random(0,old))damage=1;
+			}
+			doDamageArmour(random(0,(was-damage)>>2));
 			if(durability<1)destroy();
+			return damage,mod,flags,towound,toburn,tostun,tobreak;
 		}
+		[damage,mod,flags,towound,toburn,tostun,tobreak]=super.HandleDamage(damage,mod,flags,inflictor,source,towound,toburn,tostun,tobreak);
 		return damage,mod,flags,towound,toburn,tostun,tobreak;
-	}
-	override double,double OnBulletImpact(
-		HDBulletActor bullet,double pen,double penshell,double hitangle,
-		double deemedwidth,vector3 hitpos,vector3 vu,bool hitactoristall
-	){
-		return pen,penshell; //no bullet protection, no bullet wear
 	}
 }
 
 class SquadInsulatedHandler:EventHandler{
 	array<actor> armours;
 	override void WorldThingSpawned(WorldEvent e){
-		name n=e.thing.getclassname();
-		if(level.maptime<35&&(n=='GarrisonArmour'||n=='BattleArmour'))armours.push(e.thing); //map armour only, not dropped or tossed later
+		if(level.maptime<35&&(e.thing.getclassname()=='GarrisonArmour'||e.thing.getclassname()=='BattleArmour'))armours.push(e.thing); //map armour only, not dropped or tossed later
 	}
 	override void WorldTick(){
 		for(int i=0;i<armours.size();i++){
 			let a=Inventory(armours[i]);
-			if(a&&!a.owner&&SquadAI.Roll(sqai_insulated))SpawnBeside(a); //loadout ones have an owner by now
+			if(!a||a.owner)continue; //loadout ones have an owner by now
+			if(a.getclassname()=='BattleArmour'){if(SquadAI.Roll(sqai_insbattle))SpawnBeside(a);}
+			else if(SquadAI.Roll(sqai_insulated))Swap(a);
 		}
 		armours.clear();
+	}
+	//same spot, angle and specials (a map pickup can trigger a script)
+	static void Swap(inventory a){
+		let it=actor.Spawn("SquadInsulatedArmour",a.pos);
+		it.angle=a.angle;
+		it.special=a.special;
+		for(int i=0;i<5;i++)it.args[i]=a.args[i];
+		int t=a.tid;
+		a.ChangeTid(0);
+		it.ChangeTid(t);
+		a.destroy();
 	}
 	//both sprites are ~36 wide and centred: 37 apart just clears them. Random side, else the other, else none.
 	static actor SpawnBeside(actor a){
