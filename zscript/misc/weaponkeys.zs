@@ -29,7 +29,10 @@ class SquadWeaponKeys{
 
 class SquadWeaponKeysMenu:OptionMenu{
 	override void Init(Menu parent,OptionMenuDescriptor desc){
-		if(!desc.mItems.size()){ //filled once per game session
+		bool filled=false; //weapon rows go below the MENUDEF rows, once per game session
+		for(int i=0;i<desc.mItems.size();i++)if(desc.mItems[i] is "OptionMenuItemControl")filled=true;
+		if(!filled){
+			if(desc.mItems.size())desc.mItems.Push(new("OptionMenuItemStaticText").Init(" "));
 			array<class<Weapon> > ws;
 			SquadWeaponKeys.List(ws);
 			int last=-1;

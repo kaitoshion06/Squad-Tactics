@@ -2531,44 +2531,57 @@ AI_MENU = [
     ]),
     "Everything else",
     # not marine AI: player gear, items, robots, other enemies
-    ("Miscellaneous", [
-        "Your gear",
-        ("sqai_magfast", True, "Mag manager twice as fast"),
-        ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
+    ("Your weapons", [
+        "Handling",
+        ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
         ("sqai_vulcstrap", True, "Vulcanette harness on altfire"),
         ("sqai_bfgnomove", False, "BFG ball ignores your movement"),
-        ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
-        ("sqai_nowepmax", False, "No weapon count limit (encumbrance under 1)"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
-        ("sqai_pickslots", False, "Weapon keys in pickup order"),
-        ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
-        ("sqai_thermal", True, "Light amp thermal mode (Zoom + use)"),
-        ("sqai_thermdrain", 3.0, 1, 10, 0.5, "Thermal battery drain (x full brightness)"),
-        ("sqai_thermglow", True, "Thermal: dark world with glow round heat"),
-        ("sqai_thermcool", 45.0, 5, 180, 5, "Bodies cool down in thermal in (s)"),
-        ("sqai_thermreal", True, "Thermal sensor look (coarse, grainy)"),
-        ("sqai_thermpal", 0, ["Iron", "Gray", "Blue"], "Thermal colours"),
-        ("sqai_thermrange", 100.0, 0, 300, 25, "Thermal: heat dims a step every (m)"),
-        ("sqai_nvscene", True, "Night vision leaves the HUD alone"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
+        "Carrying and reloading",
+        ("sqai_magfast", True, "Mag manager twice as fast"),
+        ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
+        ("sqai_nowepmax", False, "No weapon count limit (encumbrance under 1)"),
         ("sqai_pushkept", 4.0, 0, 10, 0.5, "Knockback at 1500 bulk or more (in 10)"),
+        ("sqai_deathdrop", True, "You drop the gun in your hand when you die"),
+    ]),
+    ("Goggles", [
+        "Thermal mode",
+        ("sqai_thermal", True, "Light amp thermal mode (Zoom + use)"),
+        ("sqai_thermdrain", 3.0, 1, 10, 0.5, "Battery drain (x full brightness)"),
+        ("sqai_thermpal", 0, ["Iron", "Gray", "Blue"], "Colours"),
+        ("sqai_thermglow", True, "Dark world with glow round heat"),
+        ("sqai_thermreal", True, "Sensor look (coarse, grainy)"),
+        ("sqai_thermcool", 45.0, 5, 180, 5, "Bodies cool down in (s)"),
+        ("sqai_thermrange", 100.0, 0, 300, 25, "Heat dims a step every (m)"),
+        "Night vision",
+        ("sqai_nvscene", True, "Leaves the HUD alone"),
+    ]),
+    ("Items and map", [
         "Items",
         ("sqai_shorty", 2.5, 0, 10, 0.5, "Slayers that spawn as Super Shorties (in 10)"),
         ("sqai_insulated", 2.0, 0, 10, 0.5, "Map Garrison armour as insulated (in 10)"),
         ("sqai_insbattle", 2.0, 0, 10, 0.5, "Insulated armour beside map Battle (in 10)"),
-        "Robots",
+        "Map",
+        ("sqai_midtex", True, "Shots hit the solid parts of grates and bars"),
+    ]),
+    ("Robots and enemies", [
+        "DERPs and HERPs",
         ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
         ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
         ("sqai_derphum", True, "Active DERPs always whir"),
-        "Enemies",
+        "Revenant missiles",
         ("sqai_bonerloiter", True, "Hovering Revenant missiles blow up"),
         ("sqai_blastboner", True, "Explosions set off Revenant missiles"),
         ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Explosion sets off missiles within (m)"),
+        "Other enemies",
         ("sqai_soundfade", 15, 0, 120, 5, "Enemies forget your noise after (s)"),
         ("sqai_pirate", True, "Ninja Pirates come back after running"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
-        "Map",
-        ("sqai_midtex", True, "Shots hit the solid parts of grates and bars"),
+    ]),
+    # its weapon rows are added in code (misc/weaponkeys.zs)
+    ("Weapon keys", [
+        ("sqai_pickslots", False, "Weapon keys in pickup order"),
     ]),
     ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
@@ -2986,36 +2999,36 @@ _TIPS = {
     "sqai_adcfrange": "How much farther away marines give covering fire.",
     "sqai_adcfgap": "Time between covering fire bursts, multiplied. Under 1 = more often.",
     # Miscellaneous
-    "sqai_midtex": "Bars, grates and fences drawn in a line's middle texture stop bullets where they are drawn. Shots pass through the see-through gaps. Enemies treat the solid parts as walls when checking for a clear shot. Off = bullets fly through like HD.",
-    "sqai_thermal": "Hold Zoom and use the light amp goggles to switch them between thermal and night vision. Living monsters, barrels, loaded batteries, fire, explosions, projectiles and muzzle flashes glow hot. Bodies cool down over time. Cloaked monsters show too. Use + use sets the thermal strength like HD's brightness. Off = HD's goggles only.",
-    "sqai_thermglow": "On = the map goes dark and light from fire, lamps and explosions glows on nearby walls and floors. Off = the map shows as dim cold shapes, the same in light and darkness, and only warm things glow.",
-    "sqai_thermpal": "Colours of the thermal view, like the different modes real thermal cameras have. Iron = dark purple cold, then red, orange and yellow to white hot. Gray = black and white, the hotter the whiter. Blue = dark navy cold, then blue and cyan to white hot. Scopes follow it too.",
-    "sqai_thermrange": "Air soaks up a little heat with distance, so far things look slightly cooler: one step dimmer for every this many metres. Warm things never fade out completely. 0 = no fade.",
-    "sqai_thermcool": "How long a body takes to cool down fully in thermal view. It fades step by step from hot to cold.",
-    "sqai_thermreal": "Makes the thermal view look like a real sensor: coarser pixels, slightly soft, more grain, a faint stripe pattern and darker edges. Off = a sharp, clean picture.",    "sqai_thermdrain": "Battery use in thermal mode, as times what the goggles use at their highest brightness. 3 = about 10 minutes per battery bar.",
-    "sqai_nvscene": "Night vision goggles colour only the view, not the HUD or menus. Off = the goggles colour the whole screen like normal.",
+    "sqai_midtex": "Bullets stop on the solid parts of grates, bars and fences and pass through the gaps. Off = they fly through.",
+    "sqai_thermal": "Hold Zoom and use the light amp goggles to switch to thermal. Warm things glow, bodies cool down. Off = HD's goggles only.",
+    "sqai_thermglow": "On = dark map, fire and lamps light up nearby walls. Off = dim cold map, only warm things glow.",
+    "sqai_thermpal": "Thermal colours. Iron = purple to yellow, Gray = black to white, Blue = navy to cyan.",
+    "sqai_thermrange": "Far things look a step cooler every this many metres. 0 = no fade.",
+    "sqai_thermcool": "How long a body takes to go cold.",
+    "sqai_thermreal": "Grainy, coarse picture like a real sensor. Off = sharp and clean.",    "sqai_thermdrain": "Battery use, as times the goggles at full brightness. 3 = about 10 minutes per bar.",
+    "sqai_nvscene": "Night vision colours only the view, not the HUD. Off = whole screen like HD.",
     "sqai_magfast": "The mag manager loads and unloads mags twice as fast.",
     "sqai_packfast": "Holding reload or unload in the backpack moves items faster.",
-    "sqai_vulcstrap": "Vulcanette altfire puts on a harness that steadies the gun. Off = HD's altfire, which switches fire speed.",
+    "sqai_vulcstrap": "Altfire puts on a harness that steadies the gun. Off = HD's fire speed switch.",
     "sqai_deathdrop": "When you die, the gun in your hands falls to the floor.",
-    "sqai_nowepmax": "Removes HD's limit on how many weapons you can carry when the Encumbrance Multiplier is under 1.",
-    "sqai_pickslots": "Your first gun goes on key 1, the next on key 2 and so on, in the order you picked them up. Dropping a gun moves the later ones down a key. Fists stay on key 1, items keep keys 9 and 0. Off = HD's fixed keys.",
+    "sqai_nowepmax": "No limit on how many weapons you carry when Encumbrance is under 1.",
+    "sqai_pickslots": "Guns go on keys 1, 2, 3 and so on in the order you picked them up. Off = HD's fixed keys.",
     "sqai_glimpact": "Launcher grenades that hit before they arm still hurt and stick in enemies.",
-    "sqai_rollfumble": "How often you drop your gun while rolling, compared to HD's chance. At 1 about 1 roll in 4 drops it. 0 = never, 2 = twice as often.",
-    "sqai_pushkept": "How much knockback you still take while carrying 1500 bulk or more. You take full knockback up to 600 bulk. 10 = always full.",
-    "sqai_bfgnomove": "Your BFG ball flies straight where you aim at its normal speed, whether you stand, run or strafe. Its tail and the sparks at the gun ignore your movement too. Off = HD, where your movement is added to the ball (twice).",
-    "sqai_slayertoggle": "Tap firemode to switch the Slayer between one barrel and both barrels. The choice stays through reloads and gun swaps. Firemode + reload still loads the side saddle. Off = hold firemode for both barrels like HD.",
+    "sqai_rollfumble": "How often rolling drops your gun, times HD's chance (about 1 roll in 4). 0 = never.",
+    "sqai_pushkept": "Knockback you still take at 1500 bulk or more. Full knockback up to 600 bulk. 10 = always full.",
+    "sqai_bfgnomove": "The BFG ball flies straight where you aim, whether you stand or run. Off = your movement adds to it.",
+    "sqai_slayertoggle": "Tap firemode to switch between one and both barrels. Off = hold firemode like HD.",
     "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
-    "sqai_insulated": "Chance each Garrison armour placed on the map is insulated armour instead.",
-    "sqai_insbattle": "Chance insulated armour spawns next to each Battle armour placed on the map.",
+    "sqai_insulated": "Chance a map Garrison armour is insulated instead.",
+    "sqai_insbattle": "Chance insulated armour spawns next to a map Battle armour.",
     "sqai_dronemissile": "Your DERPs and HERPs shoot at Revenant missiles near them.",
     "sqai_hacksecret": "DERPs and HERPs hacked to fight you stay hidden until they open fire.",
-    "sqai_derphum": "Every DERP not in idle mode keeps making the turret whirring noise, at half the turret's pace, also while it aims, shoots or is stuck. Like HD's whirring, a friendly DERP's noise now and then calls monsters to it. Off = HD's sounds.",
+    "sqai_derphum": "Active DERPs keep whirring, which can draw monsters to them. Off = HD's sounds.",
     "sqai_bonerloiter": "A Revenant missile that hovers in one spot blows up.",
     "sqai_blastboner": "Explosions set off Revenant missiles near them.",
     "sqai_blastbonerm": "How close an explosion has to be to set off a Revenant missile.",
-    "sqai_soundfade": "Enemies forget where they heard you after this much quiet. 0 = they remember for good.",
-    "sqai_pirate": "Hurt Ninja Pirates run away for 3 to 10 seconds, then come back. Off = they keep running like in HD.",
+    "sqai_soundfade": "Enemies forget where they heard you after this much quiet. 0 = never.",
+    "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 10 s, then come back. Off = they keep running.",
     "sqai_scavenge": "Raised zombies and marines without a gun look around for one.",
 }
 TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
@@ -3055,25 +3068,28 @@ def ai_menu_lumps():
             continue
         title, rows = item
         mn = "SquadAI_" + re.sub(r"\W", "", title)
+        if title == "Weapon keys":  # bindable weapon rows filled in code (misc/weaponkeys.zs)
+            mn = "SquadWeaponKeys"
         if title == "Adaptive Tactics":  # its own section: switch in the main menu, sliders on the page
             subs += ['\tStaticText " "', '\tStaticText "Adaptive Tactics", 1', '\tSquadOption "On", "sqai_adapton", "OnOff"',
                      f'\tSubmenu "Counter-doctrine settings", "{mn}"']
         else:
             subs.append(f'\tSubmenu "{title}", "{mn}"')
         m = [f'OptionMenu "{mn}"{{', f'\tTitle "{title}"']
+        if title == "Weapon keys":
+            m.insert(1, '\tClass "SquadWeaponKeysMenu"')
         for r in rows:
             m += row(r)
         menus.append("\n".join(m) + "\n}\n")
     assert not set(TIPS) - set(names), f"tooltips for missing settings: {sorted(set(TIPS) - set(names))}"
     top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
-           + "\n".join(subs) + '\n\tStaticText " "\n\tSubmenu "Weapon keys", "SquadWeaponKeys"'  # one bindable row per weapon (misc/weaponkeys.zs)
+           + "\n".join(subs)
            + '\n\tStaticText " "\n\tSafeCommand "Reset everything to defaults", "sqai_reset"\n}\n')
     keyconf = 'alias sqai_reset "' + ";".join("resetcvar " + n for n in names) + '"\n'
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
                 'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n')
-    menus.append('OptionMenu "SquadWeaponKeys"{\n\tClass "SquadWeaponKeysMenu"\n\tTitle "Weapon keys"\n}\n')  # rows filled in code
     return "\n".join(cv) + "\n", "\n".join(vals) + top + "\n".join(menus), keyconf
 
 
