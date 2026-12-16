@@ -58,7 +58,8 @@ class SquadRouteHandler:EventHandler{
 	transient array<int> tfirst,tpline,tpnext; //switches/door lines per moving sector: tpline[q] for q=tfirst[sector], tpnext[q]...
 	transient array<int> tlfrom,tlto,tlline;transient array<double> tlx,tly,tdx,tdy; //teleporters: from patch (front side), to patch, line, line middle, destination
 	transient array<int> banl,banto; //lines a marine failed to use: skipped till banto
-	transient Map<int,double> ck; //walk length from a switch (line ti) to the patch p before its door, key ti*patches+p (-1 = not in time)
+	const RT_CACHESZ=131072; //open-addressed cache capacity (power of 2; ZScript 4.5 has no Map)
+	transient array<int> ckk;transient array<double> ckv; //walk length from a switch (line ti) to the patch p before its door, key ti*patches+p (-1 = not in time)
 	transient array<int> jfrom,jto,jkind,jhead,jnext,gj;transient array<double> jmx,jmy,jax,jay,jbx,jby,jaz,jbz,jw;transient int jline0;
 	//jumps: from/to patch, kind, per patch first jump + next (jhead/jnext), the ledge line spot, take-off spot + floor, landing spot + floor, gap width;
 	//gj: per walking group, its group once jumps join groups (different = no route even with jumps)
@@ -74,7 +75,7 @@ class SquadRouteHandler:EventHandler{
 		px.clear();py.clear();pz.clear();pc.clear();psz.clear();psec.clear();pflag.clear();pgrp.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
-		banl.clear();banto.clear();ck.Clear();svia.clear();xcst.clear();ikf.Clear();ikd.Clear();
+		banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();
 		jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
 		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -761,14 +762,35 @@ class SquadRouteHandler:EventHandler{
 		if(Crossing(prev,p))return true,xe;
 		return false,(0,0);
 	}
+	static int CacheSlot(array<int> keys,int key,out int slot){
+		if(!keys.size()){keys.resize(RT_CACHESZ);for(int i=0;i<RT_CACHESZ;i++)keys[i]=-1;}
+		int h=((key^(key>>16))*0x45d9f3b)&(RT_CACHESZ-1);
+		slot=-1;
+		for(int j=0;j<8;j++){
+			int s=(h+j)&(RT_CACHESZ-1);
+			if(keys[s]==key)return s;
+			if(keys[s]<0){slot=s;return -1;}
+		}
+		slot=(h+(key&7))&(RT_CACHESZ-1);
+		return -1;
+	}
 	//jin: the link the marine came in by (its entry spot is that crossing), -1 = entered another way; walks across a patch are fixed geometry, so they are kept per in/out link pair
-	transient Map<int,int> ikf,ikd;
+	transient array<int> ikk,ikf,ikd;
 	bool InsideOk(int p,int n,vector2 ein,bool climb,int jin=-1){
 		if(!Crossing(p,n))return false;
-		vector2 xo=xs;int f,key=-1;bool had;
+		vector2 xo=xs;int f=0,key=-1,slot=-1,hit=-1;
 		if(jin>=0){int o=LinkIdx(p,n)-lkfirst[p];if(o>=0&&o<64)key=jin*64+o;}
-		if(key>=0){[f,had]=ikf.CheckValue(key);if(had)dynline=ikd.Get(key);}
-		if(!had){f=Walk(p,p,ein,xo);if(key>=0){ikf.Insert(key,f);ikd.Insert(key,dynline);}}
+		if(key>=0){
+			hit=CacheSlot(ikk,key,slot);
+			if(hit>=0){f=ikf[hit];dynline=ikd[hit];}
+		}
+		if(hit<0){
+			f=Walk(p,p,ein,xo);
+			if(key>=0){
+				if(ikf.size()!=RT_CACHESZ){ikf.resize(RT_CACHESZ);ikd.resize(RT_CACHESZ);}
+				ikk[slot]=key;ikf[slot]=f;ikd[slot]=dynline;
+			}
+		}
 		if(f<0||f&LK_CLIMB&&!climb)return false;
 		return !(f&LK_DYN)||InsideTrig(p,ein,xo)>=0; //door/lift inside: only if something the marine can use opens it
 	}
@@ -891,10 +913,14 @@ class SquadRouteHandler:EventHandler{
 	bool InTime(int ti,Line t,int kind,Sector s,vector2 sp,int p,vector2 at){
 		int win=OpenTics(t,kind,s,at);
 		double need=-2;
-		int key=ti*px.size()+p;bool had;[need,had]=ck.CheckValue(key);
-		if(!had){
-			if(ck.CountUsed()>200000)ck.Clear();
-			need=WalkLen(sp,p,win<0?RT_TRIPMAX:min(RT_TRIPMAX,win*RT_RUNPT));ck.Insert(key,need);
+		int key=ti*px.size()+p,slot=-1,hit=key>=0?CacheSlot(ckk,key,slot):-1;
+		if(hit>=0)need=ckv[hit];
+		else{
+			need=WalkLen(sp,p,win<0?RT_TRIPMAX:min(RT_TRIPMAX,win*RT_RUNPT));
+			if(key>=0){
+				if(ckv.size()!=RT_CACHESZ)ckv.resize(RT_CACHESZ);
+				ckk[slot]=key;ckv[slot]=need;
+			}
 		}
 		return need>=0&&(win<0||need/RT_RUNPT+TICRATE<=win);
 	}
