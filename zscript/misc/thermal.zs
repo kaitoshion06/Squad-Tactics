@@ -8,9 +8,12 @@
 // sqai_thermpal = colours (iron, gray white hot, blue). sqai_thermreal = sensor look (coarse, soft, grainy).
 // Sensor behaviour: grain follows scene contrast (sqai_thermagc), smear (sqai_thermsmear), calibration click (sqai_thermnuc). Battery drain: sqai_thermdrain times the goggles' spend at
 // full brightness. Hooks in liteamp.zs (build.py THERMAL).
+// Co-op: like HD's night vision, only the wearer's own PC draws the look (sky, heat colours, bright flags, ghosts and trails);
+// the heat lists and the ghost/trail actors themselves are kept the same on every PC so the games stay in step.
 extend class PortableLiteAmp{
 	bool squadthermal;  // this pair is set to thermal
 	bool squadthermon;  // thermal look applied (sky swapped, warm things translated)
+	bool squadskyon;  // this PC swapped the sky (only the wearer's own PC draws the look, like HD's night vision)
 	int squadthermlast;  // last tic the thermal look was drawn
 	int squadthermscan;
 	TextureID squadsky1,squadsky2;
@@ -61,7 +64,7 @@ extend class PortableLiteAmp{
 			squadsky1=level.skytexture1;
 			squadsky2=level.skytexture2;
 			let blk=TexMan.CheckForTexture("SQTHSKY",TexMan.Type_Any);
-			if(blk.IsValid())level.ChangeSky(blk,blk);
+			if(blk.IsValid()&&IsConsolePlayer()){level.ChangeSky(blk,blk);squadskyon=true;}
 			squadthermscan=0;
 			squadhaveang=false;
 		}
@@ -125,8 +128,8 @@ extend class PortableLiteAmp{
 			if(owner.Distance3D(a)>50*HDCONST_ONEMETRE)continue;
 			let tr=SquadThermalTrail(Spawn("SquadThermalTrail",a.prev,ALLOW_REPLACE));
 			if(!tr)continue;
-			tr.Copy(a,owner,squadheatlv[i]-2);
 			tr.amp=self;
+			tr.Copy(a,owner,squadheatlv[i]-2);
 			n++;
 		}
 	}
@@ -155,9 +158,10 @@ extend class PortableLiteAmp{
 		return hb&&hb.battery>=0;
 	}
 	// Hot: fire, projectiles, sparks, flashes, lit lamps (missiles or drawn bright, not items/monsters/our copies).
+	// Bright = by its class (the glow look sets the flag at runtime on the wearer's PC only; co-op PCs must agree here).
 	static bool SquadIsHot(actor a){
 		if(a.bismonster||a is "Inventory"||a is "SquadThermalGhost"||a is "SquadThermalTrail"||a.player||a.bcorpse)return false;
-		return a.bmissile||a.bbright||(a.curstate&&a.curstate.bfullbright);
+		return a.bmissile||GetDefaultByType(a.GetClass()).bbright||(a.curstate&&a.curstate.bfullbright);
 	}
 
 	// Heat level now: 8 = alive/hot, a body drops a level per 1/8 of sqai_thermcool, 0 = cold.
@@ -191,16 +195,16 @@ extend class PortableLiteAmp{
 		SquadHeatSet(squadwarm.size()-1,SquadHeatRange(a,died>=0?SquadHeatLevel(squadwarm.size()-1):8));
 		SquadHeatBright(squadwarm.size()-1);
 	}
+	// Co-op: every PC keeps the same lists (heat levels, ghosts, trails); only the wearer's own PC paints the colours.
 	void SquadHeatSet(int i,int lv){
 		let a=squadwarm[i];
-		a.A_SetTranslation("SqHeat"..clamp(lv,1,8));
-		squadheatid[i]=a.translation;
+		if(IsConsolePlayer()){
+			a.A_SetTranslation("SqHeat"..clamp(lv,1,8));
+			squadheatid[i]=a.translation;
+		}
 		squadheatlv[i]=lv;
 	}
-	bool SquadHeatTracked(actor a){
-		//a tracked one wears a heat translation: anything else is new for sure, no list search (slaughter maps)
-		return squadheatid.find(a.translation)<squadheatid.size()&&squadwarm.find(a)<squadwarm.size();
-	}
+	bool SquadHeatTracked(actor a){return squadwarm.find(a)<squadwarm.size();}
 	// New actor while thermal is on (SquadThermalHandler.WorldThingSpawned).
 	void SquadHeatSpawned(actor a){
 		if(SquadIsWarm(a))SquadHeatAdd(a,-1);
@@ -236,7 +240,7 @@ extend class PortableLiteAmp{
 			if(lv>0){
 				lv=SquadHeatRange(a,lv);
 				if(lv!=squadheatlv[i])SquadHeatSet(i,lv);
-				else if(a.translation!=squadheatid[i]){squadwarmset[i]=a.translation;SquadHeatSet(i,lv);}
+				else if(IsConsolePlayer()&&a.translation!=squadheatid[i]){squadwarmset[i]=a.translation;SquadHeatSet(i,lv);}
 				SquadHeatBright(i);
 				if(!squadghost[i]&&a.bismonster&&a.health>0&&SquadThermalGhost.Hidden(a)){
 					let g=SquadThermalGhost(Spawn("SquadThermalGhost",a.pos,ALLOW_REPLACE));
@@ -252,13 +256,13 @@ extend class PortableLiteAmp{
 	void SquadHeatBright(int i){
 		let a=squadwarm[i];
 		if(!a)return;
-		if(sqai_thermglow){if(!a.bbright){a.bbright=true;squadbright[i]=true;}}
+		if(sqai_thermglow&&IsConsolePlayer()){if(!a.bbright){a.bbright=true;squadbright[i]=true;}}
 		else if(squadbright[i]){a.bbright=false;squadbright[i]=false;}
 	}
 	void SquadHeatDrop(int i){
 		let a=squadwarm[i];
 		if(a&&squadbright[i])a.bbright=false;
-		if(a&&a.translation==squadheatid[i])a.translation=squadwarmset[i];
+		if(a&&IsConsolePlayer()&&a.translation==squadheatid[i])a.translation=squadwarmset[i];
 		if(squadghost[i])squadghost[i].Destroy();
 		squadwarm.delete(i);squadwarmset.delete(i);squadheatid.delete(i);squadheatlv.delete(i);squaddied.delete(i);squadghost.delete(i);squadbright.delete(i);
 	}
@@ -275,7 +279,8 @@ extend class PortableLiteAmp{
 		}
 		if(!full)return;
 		squadthermon=false;
-		if(squadsky1.IsValid())level.ChangeSky(squadsky1,squadsky2);
+		if(squadskyon&&squadsky1.IsValid())level.ChangeSky(squadsky1,squadsky2);
+		squadskyon=false;
 		for(int i=squadwarm.size()-1;i>=0;i--)SquadHeatDrop(i);
 	}
 
@@ -288,14 +293,20 @@ extend class PortableLiteAmp{
 // The screen shader's on/off belongs to the renderer, not the game: a load or new game drops the goggles without
 // switching it off. Every tic it goes off unless your goggles have thermal on (same idea as HD's NiteVis check).
 class SquadThermalHandler:EventHandler{
-	PortableLiteAmp therm;  // console player's goggles while their thermal look is on
+	array<PortableLiteAmp> therms;  // every player's goggles with the thermal look on (all players, so co-op machines stay the same)
 	array<actor> dead;  // monsters that died within sqai_thermcool, for bodies seen after thermal goes on
 	array<int> deadtic;
 	override void WorldTick(){
-		let mo=players[consoleplayer].mo;
-		let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
-		therm=amp&&amp.squadthermon?amp:null;
-		if(!therm)PPShader.SetEnabled("SquadThermal",false);
+		therms.clear();
+		bool mine=false;
+		for(int i=0;i<MAXPLAYERS;i++){
+			let mo=playeringame[i]?players[i].mo:null;
+			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
+			if(!amp||!amp.squadthermon)continue;
+			therms.push(amp);
+			if(i==consoleplayer)mine=true;
+		}
+		if(!mine)PPShader.SetEnabled("SquadThermal",false);  // screen only, this machine's own view
 		if(!(level.maptime%35)){
 			int cool=int(max(1,sqai_thermcool)*TICRATE);
 			for(int i=dead.size()-1;i>=0;i--)if(!dead[i]||dead[i].health>0||level.maptime-deadtic[i]>=cool){dead.delete(i);deadtic.delete(i);}
@@ -305,7 +316,8 @@ class SquadThermalHandler:EventHandler{
 		if(e.thing&&e.thing.bismonster&&sqai_thermal){dead.push(e.thing);deadtic.push(level.maptime);}
 	}
 	override void WorldThingSpawned(WorldEvent e){
-		if(therm&&e.thing&&therm.squadthermon)therm.SquadHeatSpawned(e.thing);
+		if(!e.thing)return;
+		for(int i=0;i<therms.size();i++)if(therms[i]&&therms[i].squadthermon)therms[i].SquadHeatSpawned(e.thing);
 	}
 }
 
@@ -329,7 +341,7 @@ class SquadThermalGhost:Actor{
 		scale=m.scale;floorclip=m.floorclip;
 		translation=m.translation;
 		bxflip=m.bxflip;
-		A_SetRenderStyle(1.,Hidden(m)?STYLE_Normal:STYLE_None);
+		A_SetRenderStyle(1.,Hidden(m)&&amp&&amp.IsConsolePlayer()?STYLE_Normal:STYLE_None);  // drawn on the wearer's PC only
 	}
 	override void Tick(){
 		if(!master||master.health<1||!amp||!amp.squadthermon||!amp.owner){Destroy();return;}
@@ -362,6 +374,7 @@ class SquadThermalTrail:Actor{
 		bwallsprite=m.bwallsprite;bflatsprite=m.bflatsprite;bforcexybillboard=m.bforcexybillboard;
 		lv=heat;
 		A_SetTranslation("SqHeat"..clamp(lv,1,8));
+		if(!amp||!amp.IsConsolePlayer())A_SetRenderStyle(1.,STYLE_None);  // drawn on the wearer's PC only
 	}
 	override void Tick(){
 		age++;lv-=2;
