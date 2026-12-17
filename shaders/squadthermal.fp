@@ -18,7 +18,12 @@ vec3 heat(float t){
 	if(t<0.9)return mix(vec3(1.0,0.6,0.0),vec3(1.0,0.95,0.3),(t-0.75)/0.15);
 	return mix(vec3(1.0,0.95,0.3),vec3(1.0),(t-0.9)/0.1);
 }
-float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+// grain: an integer hash, fresh per cell and per tic (the old sin hash with a time shift slid one pattern across the screen)
+float grain(vec2 p,float t){
+	uint h=uint(int(p.x))*0x8da6b343u^uint(int(p.y))*0xd8163841u^uint(int(t))*0xcb1ab31fu;
+	h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;
+	return float(h>>8)*(1.0/16777216.0);
+}
 // heat value 0-1 of one scene sample
 float tval(vec2 uv){
 	vec3 c=texture(InputTexture,uv).rgb;
@@ -47,14 +52,14 @@ void main(){
 		vec2 uv=c0/sz;
 		t=tval(uv)*0.4+(tval(uv+vec2(o.x,0.0))+tval(uv-vec2(o.x,0.0))+tval(uv+vec2(0.0,o.y))+tval(uv-vec2(0.0,o.y)))*0.15;
 		vec2 px=floor(TexCoord*sz/cell);
-		t+=(rnd(px+vec2(u_time*7.0,u_time*3.0))-0.5)*0.09;
-		t+=(rnd(vec2(px.x,0.5))-0.5)*0.03;
+		t+=(grain(px,u_time)-0.5)*0.09;
+		t+=(grain(vec2(px.x,0.0),-1.0)-0.5)*0.03;
 		vec2 d=TexCoord-0.5;
 		t*=1.0-dot(d,d)*0.7;
 	}else{
 		t=tval(TexCoord);
 		vec2 px=floor(TexCoord*sz/2.0);
-		t+=(rnd(px+vec2(u_time*7.0,u_time*3.0))-0.5)*0.04;
+		t+=(grain(px,u_time)-0.5)*0.04;
 	}
 	FragColor=vec4(heat(clamp(t,0.0,1.0)),1.0);
 }
