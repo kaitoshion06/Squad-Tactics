@@ -113,6 +113,15 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 ---
 
+## Co-op notes
+
+- Squad Tactics works in co-op! Everyone needs the same mods, the same versions and the same load order
+- Doom co-op runs the whole game on every player's PC at once, so it moves at the pace of the slowest connection. Have whoever has the best connection host
+- Feels laggy? The host can turn on "Extra Tics" in Options > Network Options, which helps when the connection drops packets. "Stabilize Connections" in the same menu is worth trying too
+- Marines hunt every player, and Adaptive Tactics learns from the whole team
+
+---
+
 ## [Download the latest release here!](https://github.com/kaitoshion06/Squad-Tactics/releases/latest)
 (targets the latest Hideous Destructor release)
 
