@@ -2485,7 +2485,7 @@ AI_MENU = [
         ("sqai_adclosemix2", 1.15, 1, 5, 0.05, "Rifle + Vulcanette marines, medium (x)"),
         ("sqai_adclosemix", 1.2, 1, 5, 0.05, "Rifle + Vulcanette marines, a lot (x)"),
         ("sqai_adclosecover", 1.5, 1, 3, 0.1, "Cover search range, times as far"),
-        "You shoot from far away",
+        "You shoot from far away or use the Boss rifle",
         ("sqai_adlongdodge", 2.0, 1, 5, 0.1, "Chance to dodge your aim, times"),
         ("sqai_adlonghold", 1.5, 1, 3, 0.1, "Stays in cover after losing you (x)"),
         ("sqai_adlongflank", 4.0, 0, 10, 0.5, "Flank chance, plus (in 10)"),

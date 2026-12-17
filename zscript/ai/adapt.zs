@@ -214,6 +214,6 @@ class SquadAdaptHandler:EventHandler{
 		if(inf is "HDB_frag"&&!(inf is "HDB_fragBronto"))a.lv[SquadAdapt.SA_BOOM]+=d;
 		else if(inf is "BeamSpot"||inf is "LingeringThunder"||(!inf&&(e.DamageType=='electrical'||e.DamageType=='Balefire')))a.lv[SquadAdapt.SA_BOOM]+=d; //Thunder Buster detonator mode: beam hit (no inflictor), spot blast, lingering zaps; scattershot (BeamSpotFlash) doesn't count
 		if(inf is "HDB_00"||inf is "HDB_wad"||inf is "HDB_9"||inf is "HDB_355")a.lv[SquadAdapt.SA_CLOSE]+=d; //shotguns, SMG, pistol, revolver: distance alone would flag every Doom map
-		else if(src.Distance3D(t)>=40*HDCONST_ONEMETRE)a.lv[SquadAdapt.SA_LONG]+=d;
+		else if(src.Distance3D(t)>=40*HDCONST_ONEMETRE||(inf is "HDB_776"&&src.player.readyweapon is "BossRifle"))a.lv[SquadAdapt.SA_LONG]+=d; //Boss rifle counts at any distance
 	}
 }
