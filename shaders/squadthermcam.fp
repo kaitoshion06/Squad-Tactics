@@ -32,6 +32,15 @@ float tval(vec2 uv){
 	float l=dot(c,vec3(0.3,0.59,0.11));
 	return 0.05+0.2*clamp(l*1.2,0.0,1.0);
 }
+// scene contrast: coldest and hottest of a 6 x 4 grid; a flat scene gets stronger grain, something hot in view less
+float agc(){
+	float lo=1.0,hi=0.0;
+	for(int y=0;y<4;y++)for(int x=0;x<6;x++){
+		float v=tval(vec2((float(x)+0.5)/6.0,(float(y)+0.5)/4.0));
+		lo=min(lo,v);hi=max(hi,v);
+	}
+	return mix(1.8,0.6,smoothstep(0.05,0.5,hi-lo));
+}
 void SetupMaterial(inout Material mat){
 	vec2 uv=vTexCoord.st;
 	vec2 sz=vec2(textureSize(tex,0));
@@ -42,12 +51,12 @@ void SetupMaterial(inout Material mat){
 	vec2 c0=(px+0.5)*cell/sz;
 	vec2 o=vec2(cell)/sz;
 	t=tval(c0)*0.4+(tval(c0+vec2(o.x,0.0))+tval(c0-vec2(o.x,0.0))+tval(c0+vec2(0.0,o.y))+tval(c0-vec2(0.0,o.y)))*0.15;
-	t+=(grain(px,floor(timer*35.0))-0.5)*0.09;
+	t+=(grain(px,floor(timer*35.0))-0.5)*0.09*agc();
 	t+=(grain(vec2(px.x,0.0),-1.0)-0.5)*0.03;
 #else
 	t=tval(uv);
 	vec2 px=floor(uv*sz/2.0);
-	t+=(grain(px,floor(timer*35.0))-0.5)*0.04;
+	t+=(grain(px,floor(timer*35.0))-0.5)*0.04*agc();
 #endif
 	mat.Base=vec4(heat(clamp(t,0.0,1.0)),1.0);
 	mat.Normal=ApplyNormalMap(uv);

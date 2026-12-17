@@ -5,7 +5,8 @@
 // get a heat translation (SqHeat1-8, TRNSLATE from build.py: green 0, blue full, red = heat) that the shader reads as
 // hot: living monsters, barrels, loaded batteries, and fire/projectiles/sparks (missiles or drawn bright). Corpses
 // cool down step by step over sqai_thermcool seconds. Hidden monsters (cloaked, blurred, faded) get a solid copy.
-// sqai_thermpal = colours (iron, gray white hot, blue). sqai_thermreal = sensor look (coarse, soft, grainy). Battery drain: sqai_thermdrain times the goggles' spend at
+// sqai_thermpal = colours (iron, gray white hot, blue). sqai_thermreal = sensor look (coarse, soft, grainy).
+// Sensor behaviour: grain follows scene contrast (sqai_thermagc), smear (sqai_thermsmear), calibration click (sqai_thermnuc). Battery drain: sqai_thermdrain times the goggles' spend at
 // full brightness. Hooks in liteamp.zs (build.py THERMAL).
 extend class PortableLiteAmp{
 	bool squadthermal;  // this pair is set to thermal
@@ -20,6 +21,9 @@ extend class PortableLiteAmp{
 	array<int> squaddied;  // tic it died, -1 = alive / not a body
 	array<actor> squadghost;  // its solid copy while hidden
 	array<bool> squadbright;  // we set its bright flag (glow look: the dark world needs warm things drawn bright)
+	double squadlastang,squadlastpit;  // view last tic, for the turn smear (sqai_thermsmear)
+	bool squadhaveang;
+	int squadnucnext,squadnucend,squadnucdone;  // calibration (sqai_thermnuc): next one, shutter open again, last one done
 
 	const SQTH_DRAIN=NITEVIS_MAX/10;  // HD's spend per drain step at full brightness
 	const SQTH_FULL=playerinfo.NUMCOLORMAPS+1;  // HD's fullbright colormap (DoFullbright)
@@ -59,6 +63,7 @@ extend class PortableLiteAmp{
 			let blk=TexMan.CheckForTexture("SQTHSKY",TexMan.Type_Any);
 			if(blk.IsValid())level.ChangeSky(blk,blk);
 			squadthermscan=0;
+			squadhaveang=false;
 		}
 		SquadWarmBodies();
 		squadthermlast=level.maptime;
@@ -68,8 +73,62 @@ extend class PortableLiteAmp{
 		SetShaderU1f("SquadThermal","u_real",sqai_thermreal?1.:0.);
 		SetShaderU1f("SquadThermal","u_glow",sqai_thermglow?1.:0.);
 		SetShaderU1f("SquadThermal","u_pal",sqai_thermpal);
+		SetShaderU1f("SquadThermal","u_agc",sqai_thermagc?1.:0.);
+		SquadThermalTurn();
+		SquadThermalNuc();
+		if(sqai_thermsmear)SquadTrails();
 		spent+=int(SQTH_DRAIN*sqai_thermdrain);
 		return true;
+	}
+
+	// Turn smear: the picture's shift per tic while the view turns (the screen is about fov x 1.18 wide and fov x 0.82
+	// high in degrees). The shader blends in fading copies along it; snaps (teleports) are left out.
+	void SquadThermalTurn(){
+		let p=owner.player;
+		double tx=0,ty=0;
+		if(sqai_thermsmear&&squadhaveang){
+			double fv=max(p.fov,5.);
+			tx=-deltaangle(squadlastang,owner.angle)/(fv*1.18);
+			ty=-(owner.pitch-squadlastpit)/(fv*0.82);
+			if(abs(tx)>0.3||abs(ty)>0.3)tx=ty=0;
+			tx=clamp(tx,-0.06,0.06);ty=clamp(ty,-0.06,0.06);
+		}
+		squadlastang=owner.angle;squadlastpit=owner.pitch;squadhaveang=true;
+		SetShaderU1f("SquadThermal","u_tx",tx);
+		SetShaderU1f("SquadThermal","u_ty",ty);
+	}
+	// Calibration: every 60-120 s of use (and on switching on after a long break) a click and 0.4 s of flat picture
+	// (the shutter in front of the sensor). The sensor look's column stripes are gone after it, back in full over 60 s.
+	void SquadThermalNuc(){
+		int t=level.maptime;
+		if(squadnucnext-t>130*TICRATE||squadnucdone>t){squadnucnext=t;squadnucdone=squadnucend=0;}  // new map: maptime starts again
+		if(sqai_thermnuc&&t>=squadnucnext){
+			squadnucnext=t+random(60*TICRATE,120*TICRATE);
+			squadnucend=t+14;
+			squadnucdone=t;
+			owner.A_StartSound("weapons/fmswitch",CHAN_AUTO,CHANF_OVERLAP,0.5);
+		}
+		bool shut=sqai_thermnuc&&t<squadnucend;
+		SetShaderU1f("SquadThermal","u_shut",shut?1.:0.);
+		SetShaderU1f("SquadThermal","u_fpn",sqai_thermnuc?clamp((t-squadnucdone)/(60.*TICRATE),0.,1.):1.);
+	}
+	// Moving heat smear: every tic a moving living monster or hot thing within 50 m leaves a cooling copy at its last
+	// spot (SquadThermalTrail), at most 96 a tic.
+	void SquadTrails(){
+		int n=0;
+		for(int i=0;i<squadwarm.size()&&n<96;i++){
+			let a=squadwarm[i];
+			if(!a||squadheatlv[i]<3)continue;
+			if(!(a.bismonster&&a.health>0)&&squaddied[i]!=-2)continue;
+			vector3 mv=a.pos-a.prev;
+			if(mv dot mv<9.||mv dot mv>250000.)continue;
+			if(owner.Distance3D(a)>50*HDCONST_ONEMETRE)continue;
+			let tr=SquadThermalTrail(Spawn("SquadThermalTrail",a.prev,ALLOW_REPLACE));
+			if(!tr)continue;
+			tr.Copy(a,owner,squadheatlv[i]-2);
+			tr.amp=self;
+			n++;
+		}
 	}
 
 	// Warm: living monsters, unexploded barrels, and batteries plus anything with one loaded lying in the world
@@ -97,7 +156,7 @@ extend class PortableLiteAmp{
 	}
 	// Hot: fire, projectiles, sparks, flashes, lit lamps (missiles or drawn bright, not items/monsters/our copies).
 	static bool SquadIsHot(actor a){
-		if(a.bismonster||a is "Inventory"||a is "SquadThermalGhost"||a.player||a.bcorpse)return false;
+		if(a.bismonster||a is "Inventory"||a is "SquadThermalGhost"||a is "SquadThermalTrail"||a.player||a.bcorpse)return false;
 		return a.bmissile||a.bbright||(a.curstate&&a.curstate.bfullbright);
 	}
 
@@ -275,6 +334,39 @@ class SquadThermalGhost:Actor{
 	override void Tick(){
 		if(!master||master.health<1||!amp||!amp.squadthermon||!amp.owner){Destroy();return;}
 		Copy();
+	}
+	states{
+	spawn:
+		TNT1 A -1;
+		stop;
+	}
+}
+
+// Cooling copy a moving warm or hot thing leaves at its last spot (sqai_thermsmear): set back a little from the
+// viewer so the real one draws over it, two heat steps cooler each tic, gone after 3 tics.
+class SquadThermalTrail:Actor{
+	PortableLiteAmp amp;
+	int lv,age;
+	default{
+		+nointeraction +noblockmap +nogravity +bright +notonautomap +dontsplash
+		radius 1;height 1;
+	}
+	void Copy(actor m,actor viewer,int heat){
+		vector2 away=(pos.xy-viewer.pos.xy);
+		double l=away.length();
+		if(l>1.)SetOrigin(pos+((away/l)*4.,0),false);
+		angle=m.angle;
+		sprite=m.sprite;frame=m.frame;
+		scale=m.scale;floorclip=m.floorclip;
+		bxflip=m.bxflip;
+		bwallsprite=m.bwallsprite;bflatsprite=m.bflatsprite;bforcexybillboard=m.bforcexybillboard;
+		lv=heat;
+		A_SetTranslation("SqHeat"..clamp(lv,1,8));
+	}
+	override void Tick(){
+		age++;lv-=2;
+		if(age>3||lv<1||!amp||!amp.squadthermon){Destroy();return;}
+		A_SetTranslation("SqHeat"..lv);
 	}
 	states{
 	spawn:

@@ -2554,6 +2554,9 @@ AI_MENU = [
         ("sqai_thermreal", True, "Sensor look (coarse, grainy)"),
         ("sqai_thermcool", 45.0, 5, 180, 5, "Bodies cool down in (s)"),
         ("sqai_thermrange", 100.0, 0, 300, 25, "Heat dims a step every (m)"),
+        ("sqai_thermagc", True, "Grain stronger on flat scenes"),
+        ("sqai_thermsmear", True, "Moving heat leaves a short trail"),
+        ("sqai_thermnuc", True, "Recalibration click every 1-2 minutes"),
         "Night vision",
         ("sqai_nvscene", True, "Leaves the HUD alone"),
     ]),
@@ -3004,6 +3007,9 @@ _TIPS = {
     "sqai_thermglow": "On = dark map, fire and lamps light up nearby walls. Off = dim cold map, only warm things glow.",
     "sqai_thermpal": "Thermal colours. Iron = purple to yellow, Gray = black to white, Blue = navy to cyan.",
     "sqai_thermrange": "Far things look a step cooler every this many metres. 0 = no fade.",
+    "sqai_thermagc": "Like a real camera: grain shows most on walls all one temperature, least with something hot in view.",
+    "sqai_thermsmear": "The sensor reacts a little slowly: moving monsters, fire and a fast turn of your view leave a short fading trail.",
+    "sqai_thermnuc": "Every 1-2 minutes the goggles click and the picture goes flat for 0.4 s while they recalibrate. The sensor look's stripes are gone after it and slowly come back.",
     "sqai_thermcool": "How long a body takes to go cold.",
     "sqai_thermreal": "Grainy, coarse picture like a real sensor. Off = sharp and clean.",    "sqai_thermdrain": "Battery use, as times the goggles at full brightness. 3 = about 10 minutes per bar.",
     "sqai_nvscene": "Night vision colours only the view, not the HUD. Off = whole screen like HD.",
@@ -3151,7 +3157,7 @@ def main():
             out.writestr(f"shaders/squadthermcamc{_p.lower()}.fp", f"#define SQPAL {_i}\n" + _cam)
             out.writestr(f"shaders/squadthermcamr{_p.lower()}.fp", f"#define SQREAL 1\n#define SQPAL {_i}\n" + _cam)
         out.writestr("ANIMDEFS", THERMAL_ANIMDEFS)
-        out.writestr("GLDEFS", NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n}\n' + THERMAL_CAMGLDEFS)
+        out.writestr("GLDEFS", NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n\tUniform float u_agc\n\tUniform float u_tx\n\tUniform float u_ty\n\tUniform float u_shut\n\tUniform float u_fpn\n}\n' + THERMAL_CAMGLDEFS)
         out.writestr("textures/sqthsky.png", black_png(64, 64))  # thermal sky
         out.writestr("TEXTURES", TEXTURES)
         out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadAILog","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler"\n}\n')

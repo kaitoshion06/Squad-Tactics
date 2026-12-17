@@ -1,7 +1,8 @@
 // Thermal goggles (Squad Tactics). u_glow 1 (default look): black world, brightness = heat. u_glow 0: the world is drawn evenly lit (no sector or dynamic light), so it becomes a dim, cold
 // band with its shapes kept. Warm things carry a colour key from their heat translation (green 0, blue full, red = heat):
 // those map to the hot end. Additive glows on top of them push the scene past 1.0 and read hot too.
-// u_real 1 = sensor look: coarse pixels, soft blur, more grain, fixed column pattern, darker edges.
+// u_real 1 = sensor look: coarse pixels, soft blur, more grain, fixed column pattern (u_fpn = its strength, gone right
+// after a calibration), darker edges.
 // colours (sqai_thermpal): 0 iron, 1 gray (white hot), 2 blue
 vec3 heat(float t){
 	if(u_pal>1.5){  // blue: dark navy cold, blue, cyan, white hot
@@ -41,25 +42,54 @@ float tval(vec2 uv){
 	float l=dot(min(c,vec3(1.0)),vec3(0.3,0.59,0.11));
 	return 0.05+0.2*clamp(l*u_gain,0.0,1.0);
 }
+// scene contrast (sqai_thermagc): coldest and hottest of a 6 x 4 grid. A flat scene gets stronger grain, like a
+// camera stretching its contrast; something hot in view gets less.
+float agc(){
+	if(u_agc<0.5)return 1.0;
+	float lo=1.0,hi=0.0;
+	for(int y=0;y<4;y++)for(int x=0;x<6;x++){
+		float v=tval(vec2((float(x)+0.5)/6.0,(float(y)+0.5)/4.0));
+		lo=min(lo,v);hi=max(hi,v);
+	}
+	return mix(1.8,0.6,smoothstep(0.05,0.5,hi-lo));
+}
+// heat at uv; while the view turns (sqai_thermsmear, u_tx/u_ty = picture shift per tic) the sensor still holds
+// a fading bit of the last tics, so hot things leave a short trail behind them
+float heatat(vec2 uv){
+	float t=tval(uv);
+	vec2 d=vec2(u_tx,u_ty);
+	if(dot(d,d)<0.000001)return t;
+	float w=1.0,sum=t;
+	for(int k=1;k<4;k++){
+		float wk=pow(0.5,float(k));
+		sum+=tval(uv-d*float(k))*wk;
+		w+=wk;
+	}
+	return max(t,sum/w);
+}
 void main(){
 	vec2 sz=vec2(textureSize(InputTexture,0));
 	float t;
+	float g=agc();
 	if(u_real>0.5){
 		// about 240 sensor lines, each sample a small blurred cross
 		float cell=max(1.0,floor(sz.y/240.0));
 		vec2 c0=(floor(TexCoord*sz/cell)+0.5)*cell;
 		vec2 o=vec2(cell)/sz;
 		vec2 uv=c0/sz;
-		t=tval(uv)*0.4+(tval(uv+vec2(o.x,0.0))+tval(uv-vec2(o.x,0.0))+tval(uv+vec2(0.0,o.y))+tval(uv-vec2(0.0,o.y)))*0.15;
+		t=heatat(uv)*0.4+(tval(uv+vec2(o.x,0.0))+tval(uv-vec2(o.x,0.0))+tval(uv+vec2(0.0,o.y))+tval(uv-vec2(0.0,o.y)))*0.15;
 		vec2 px=floor(TexCoord*sz/cell);
-		t+=(grain(px,u_time)-0.5)*0.09;
-		t+=(grain(vec2(px.x,0.0),-1.0)-0.5)*0.03;
+		// u_shut 1 = calibration shutter in front of the sensor: one flat temperature
+		if(u_shut>0.5)t=0.3;
+		t+=(grain(px,u_time)-0.5)*0.09*g;
+		t+=(grain(vec2(px.x,0.0),-1.0)-0.5)*0.03*u_fpn;
 		vec2 d=TexCoord-0.5;
 		t*=1.0-dot(d,d)*0.7;
 	}else{
-		t=tval(TexCoord);
+		t=heatat(TexCoord);
+		if(u_shut>0.5)t=0.3;
 		vec2 px=floor(TexCoord*sz/2.0);
-		t+=(grain(px,u_time)-0.5)*0.04;
+		t+=(grain(px,u_time)-0.5)*0.04*g;
 	}
 	FragColor=vec4(heat(clamp(t,0.0,1.0)),1.0);
 }
