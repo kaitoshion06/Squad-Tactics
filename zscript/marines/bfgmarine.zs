@@ -276,7 +276,7 @@ class BFGMarine:HDOperator{
 	}
 }
 
-//Cap: at most sqai_capbfg BFG marines and sqai_capsaw chainsaw marines per sqai_capper monsters on a map (rounded; menu, default 5 / 5 / 100). Map-start extras
+//Cap: at most sqai_capbfg BFG marines and sqai_capsaw chainsaw marines per sqai_capper monsters on a map (rounded; menu, default 15 / 15 / 100). Map-start extras
 //are swapped back to a fresh roll of the monster they replaced; later spawns over the cap stay the monster.
 class SquadMarineCapHandler:EventHandler{
 	bool loaded;
