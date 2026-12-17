@@ -86,7 +86,7 @@ class SquadInsulatedArmourWorn:HDArmourWorn{
 class SquadInsulatedHandler:EventHandler{
 	array<actor> armours;
 	override void WorldThingSpawned(WorldEvent e){
-		if(level.maptime<35&&(e.thing.getclassname()=='GarrisonArmour'||e.thing.getclassname()=='BattleArmour'))armours.push(e.thing); //map armour only, not dropped or tossed later
+		if(e.thing&&level.maptime<35&&(e.thing.getclassname()=='GarrisonArmour'||e.thing.getclassname()=='BattleArmour'))armours.push(e.thing); //map armour only, not dropped or tossed later
 	}
 	override void WorldTick(){
 		for(int i=0;i<armours.size();i++){

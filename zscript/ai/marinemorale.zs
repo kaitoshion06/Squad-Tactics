@@ -139,7 +139,7 @@ class SquadMoraleHandler:EventHandler{
 	override void WorldThingRevived(WorldEvent e){let d=HDMobBase(e.Thing);if(d&&d.SquadTough())d.squadmrspent=true;}
 	override void WorldThingDamaged(WorldEvent e){
 		let src=e.DamageSource;
-		if(!src||src==e.Thing)return;
+		if(!src||!e.Thing||src==e.Thing)return;
 		let m=HDMobBase(e.Thing);
 		if(m)BulletHit(m);
 		if(e.Damage<1||e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout")return;
