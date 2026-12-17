@@ -11,6 +11,11 @@ class SquadRouteHandler:EventHandler{
 	const RT_CLIMB=64; //marine wall climb while chasing (SquadClimbWall; Vulcanette/Rocket/BFG 48)
 	const RT_DROP=64; //deepest one-way drop link (HDOperator maxdropoffheight)
 	const RT_BUDGET=2.0; //ms of build work per tic
+	//co-op: every machine must do the same work each tic, so the budget counts work instead of the clock: units of about one
+	//microsecond on a mid PC (measured on a 63-marine map), RT_BUDGET ms worth per tic. Per budget check: search step, then build stages 1-6;
+	//a Reach (door/lift timing walk) adds RT_WREACH per patch it visited
+	static const double RT_WSTAGE[]={1.,0.06,0.08,3.,5.5,0.35,0.04};
+	const RT_WREACH=5.1;
 	//line flags
 	const LF_HARD=1; //wall for clearance: one-sided, blocking, step too high or too low a gap
 	const LF_BLOCK=2; //can't be crossed
@@ -87,12 +92,17 @@ class SquadRouteHandler:EventHandler{
 		for(int i=0;i<level.sectors.size();i++){let sc=level.sectors[i];smove.push(sc.CountTags()>0&&sc.GetTag(0)!=0);}
 		for(int i=0;i<level.lines.size();i++){let ln=level.lines[i];if(ln.special&&ln.backsector)smove[ln.backsector.Index()]=true;}
 	}
-	bool Over(){return MSTimeF()-t0>RT_BUDGET;}
+	transient double work; //co-op work units used this slice
+	bool Over(){
+		if(!multiplayer)return MSTimeF()-t0>RT_BUDGET;
+		work+=RT_WSTAGE[done?0:clamp(stage,0,6)];
+		return work>RT_BUDGET*1000;
+	}
 
 	override void WorldTick(){
 		if(done){QTick();Searches();return;}
 		if(stage<1||stage>6)return;
-		t0=MSTimeF();buildtics++;
+		t0=MSTimeF();work=0;buildtics++;
 		while(stage>=1&&stage<=6&&!Over()){
 			if(stage==1)StepLines();
 			else if(stage==2)StepRaster();
@@ -610,7 +620,7 @@ class SquadRouteHandler:EventHandler{
 		Searches(RT_BUDGET-0.5);
 	}
 	void Searches(double used=0){
-		t0=MSTimeF()-used;
+		t0=MSTimeF()-used;work=used*1000;
 		while(!Over()){
 			if(!cur){
 				while(queue.size()&&(queue[0].cancel||queue[0].state>1))queue.Delete(0);
@@ -742,7 +752,10 @@ class SquadRouteHandler:EventHandler{
 	//walking length from spot a to patch p within maxd, -1 = farther or no way
 	double WalkLen(vector2 a,int p,double maxd){
 		array<int> op;array<double> od;
-		if(p<0||Reach(a,maxd,op,od,8000)<0)return -1;
+		if(p<0)return -1;
+		int rr=Reach(a,maxd,op,od,8000);
+		work+=op.size()*RT_WREACH;
+		if(rr<0)return -1;
 		int i=op.Find(p);
 		if(i<op.size())return od[i];
 		if(!(pflag[p]&PF_EDGE))return -1;
