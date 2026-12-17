@@ -11,6 +11,7 @@ class SquadAdapt:Thinker{
 	array<double> lv;
 	const BLURNEAR=20; //m: an enemy this close with you as its target
 	double lvdmg,lvshots,lvkills,lvhurt,lvsecs,lvtotal,lvmaxhp;
+	array<double> lvhurtp; //damage taken per player number (co-op: clean goes by whoever took the most); lvhurt = that most
 	int lvbuckat; //one count per shotgun blast, not per pellet
 	name lvmap; //map the counts belong to
 	array<string> report; //on screen for the map's first 5 s
@@ -48,6 +49,7 @@ class SquadAdapt:Thinker{
 	void Reset(){
 		for(int i=0;i<SA_N;i++)lv[i]=0;
 		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;lvtotal=0;lvmaxhp=0;
+		lvhurtp.clear();
 	}
 	//one map moves it up 1/8 at most, down sqai_adaptdecay times that
 	void Move(int k,double score,double rate){meter[k]+=clamp(clamp(score,0,1)-meter[k],-rate*sqai_adaptdecay,rate);}
@@ -143,14 +145,23 @@ class SquadAdaptHandler:EventHandler{
 			for(int i=0;i<a.report.size();i++)Console.PrintfEx(PRINT_HIGH|PRINT_NONOTIFY,"  %s",a.report[i]);
 		}
 		if(level.maptime%TICRATE)return;
-		let pm=players[consoleplayer].mo;
-		if(!pm||pm.health<1)return;
+		//every player counts the same on every machine (co-op runs one shared game): a second counts while anyone lives,
+		//blurred if any living player is blurred and hunted, battle armour as the share of living players wearing it
+		int alive=0,armoured=0;bool blur=false;
+		for(int i=0;i<MAXPLAYERS;i++){
+			let pm=playeringame[i]?players[i].mo:null;
+			if(!pm||pm.health<1)continue;
+			alive++;
+			a.lvmaxhp=max(a.lvmaxhp,pm.GetMaxHealth(true));
+			let bs=HDBlurSphere(pm.FindInventory("HDBlurSphere"));
+			if(!blur&&bs&&bs.intensity>0&&Hunted(pm))blur=true;
+			if(pm.FindInventory("BattleArmourWorn"))armoured++;
+		}
+		if(!alive)return;
 		a.lvsecs++;
 		a.lvtotal=max(a.lvtotal,level.total_monsters);
-		a.lvmaxhp=max(a.lvmaxhp,pm.GetMaxHealth(true));
-		let bs=HDBlurSphere(pm.FindInventory("HDBlurSphere"));
-		if(bs&&bs.intensity>0&&Hunted(pm))a.lv[SquadAdapt.SA_BLUR]++;
-		if(pm.FindInventory("BattleArmourWorn"))a.lv[SquadAdapt.SA_BATTLE]++;
+		if(blur)a.lv[SquadAdapt.SA_BLUR]++;
+		a.lv[SquadAdapt.SA_BATTLE]+=armoured/double(alive);
 	}
 	//a living enemy within BLURNEAR m has you as its target (walls in between don't matter)
 	static bool Hunted(actor pm){
@@ -185,7 +196,14 @@ class SquadAdaptHandler:EventHandler{
 	override void WorldThingDamaged(WorldEvent e){
 		let t=e.Thing,src=e.DamageSource,inf=e.Inflictor;
 		if(!a||!t||e.Damage<1||t.health+e.Damage<=0)return; //corpse hits don't count
-		if(t.player){if(t.player==players[consoleplayer])a.lvhurt+=e.Damage;return;} //all damage you take, any source
+		if(t.player){ //all damage you take, any source
+			int pn=t.PlayerNumber();
+			if(pn<0)return;
+			while(a.lvhurtp.size()<=pn)a.lvhurtp.push(0);
+			a.lvhurtp[pn]+=e.Damage;
+			a.lvhurt=max(a.lvhurt,a.lvhurtp[pn]);
+			return;
+		}
 		if(!src)return;
 		bool bot=(src is "DERPBot"||src is "HERPBot")&&src.bfriendly;
 		if(!(src.player||bot)||!t.bISMONSTER||t.bFRIENDLY)return;
