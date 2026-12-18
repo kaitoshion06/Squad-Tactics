@@ -1,4 +1,5 @@
 # Squad Tactics: Improved AI for Hideous Destructor
+Version 5.0.2, for Hideous Destructor 5.0
 
 Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideous_Destructor) with the goal of adding complex and fun behaviors to enemies.
 
@@ -7,56 +8,48 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 ## New, never-before-seen behaviors for enemy marines!
 
 ### Flanks, Ambushes and Teamwork
-
-- They coordinate flanking maneuvers with each other
+- They coordinate flanking and pincer maneuvers with each other
 - They react fast when they first see you & might rush you if they score a direct hit
 - A marine that shoots at you tells nearby allies where you are
 - They patch up downed teammates and stim them back on their feet
-- They may hide still in ambush position when they hear you coming >:)
-- Friendly marines and bots use the same AI
-- In co-op, marines keep track of every player, not just one
-  
-### Morale
+- When they run from you, they shut the door behind them, and may set traps
+- When they hear you coming, they may hide still with their gun up instead of looking for you
 
-- Enemy marines share one morale. Losing teammates shakes them, and hurting or downing you makes them bolder
-- Bold marines get aggressive: more rushes, more flanks, more hosing you down
-- Shaken marines turn careful: they fall back, regroup into small groups, cover each other's moves and fire in bursts from cover
-- Morale never changes how well they shoot. It changes how they fight, so low morale doesn't mean easy kills
-  
 ### Real-time Pathfinding
-
-- Marines know the map's layout and find their way around walls instead of walking into them
+- Marines know the map's layout and properly find their way around walls
 - They use doors, lifts, teleporters, switches, ladders and jumps to reach you
 - They take turns at lifts, teleporters and narrow doors
+- They form search parties to find you, track fresh blood and take note of warm dead bodies
 - Wounded or reloading marines run for cover around corners
 - Two marines may come at you from different sides at the same time
 - Works on any map, custom wads included
-  
-### Cover-fire and Cross-fire
 
+### Cover-fire and Cross-fire
 - They scoot & shoot to cover and peek for potshots
 - Keep your fire on them and they stay pinned down in cover
 - They try not to walk into your view while you're shooting
 - Crossfire: they step out of each other's line of fire and won't use explosives near teammates
 - While one reloads, heals or flees, a nearby teammate will provide cover fire
 - They reload out of your sight when they can, and top off half-empty mags when things calm down
-  
-### Unique Behaviors
 
-- Some of them like to just stand there and hose you down on full auto
+### Morale
+- Enemy marines share one morale. Losing teammates shakes them, and hurting or downing you makes them bolder
+- Bold marines get aggressive: more rushes, more flanks, more hosing you down
+- Shaken marines turn careful: they fall back, regroup into small groups, cover each other's moves and fire in bursts from cover
+- Morale changes how they fight, and low morale doesn't necessarily mean easier kills
+
+### Unique Behaviors
+- Marines can set up tripwires near doors and narrow corridors, and avoid or jump over tripwires when possible
+- Marines can breach-frag-clear with doorbusters and frags or tear gas
+- Some like to stand there and hose you down on full auto
 - Wounded marines flee, find cover, use stims and heal from a safe distance
-- When they run from you, they shut the door behind them
 - They can hear certain actions from the player and act accordingly
-- If they lose you they fan out to search nearby rooms, leaving one to guard your last spot
-- High morale keeps them searching longer; shaken and broken marines give up sooner. A body you made starts a search too
 - May flush you out with nades if you stay in one area too long
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
-- If you're hurt and hiding behind a door, they may blow it open with a door buster and rush in, or toss a nade in first
 - Hurt marines might try to KAMIKAZE with grenades or otherwise!
 - Some go out with a stim or a berserk before rushing you down
 
 ### Scavenging and Self-Defense
-
 - They carry a limited amount of ammo, and search for new weapons and ammo when dry
 - If they knock you out, they might grab your own gun to finish you off with it
 - If you go down and it's safe, they walk up and finish you off
@@ -68,66 +61,74 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - They listen and avoid HERPs, and prefer to use explosives against them
 
 ### Advanced Movement
-
 - They leap across platforms
 - They climb walls to chase you, and chainsaw marines jump up ledges to reach you
 - They may attempt to dodge your shots
 - They may place and climb ladders up and down for several reasons, and prefer to take high ground
 - They take fall damage and may drop their gun in a fall
 - They won't walk off high ledges... except for one psychotic type
-  
-### Adaptive Tactics
 
-- Enemies adapt to how you play over a playthrough, MGSV-style. Lean on shotguns and SMGs and you meet more rifle marines. Snipe from far away and you meet more snipers, and they dodge and flank more. Use lots of explosives and they throw your grenades back faster. Wear battle armour and you meet more shotguns and rockets. Can be turned off
-  
-#### and many more, smaller things!
+---
+
+## Adaptive Tactics
+
+- Enemies adapt to how you play over a playthrough, MGSV-style. Lean on shotguns and SMGs and you meet more rifle marines. Snipe from far away and you meet more snipers, and they dodge and flank more. Use lots of explosives and they throw your grenades back faster. Wear battle armor and you meet more shotguns and rockets. Can be turned off
 
 ---
 
 ## New marine types!
 
-- Thunderbuster, Rocketeer, Vulcanette, Chainsaw and BFG
-- SMG marines with an underbarrel grenade launcher
-- Reworked invisible ShellShade marines that only look out for themselves
+- Thunderbuster marines prefer Detonator mode for when you're far away and swap to Scattershot when you're close
+- Rocketeer marines wield a Rocket Launcher and favor Rocket mode, only using Grenade mode for specific conditions
+- Vulcanette marines are like regular Chaingunners, but not as dumb
+- Chainsaw marines are selfish maniacs that can quickly close the distance
+- BFG marines laugh maniacally to themselves and hardly hesitate to sacrifice their own to take you down
 - Sniper marines keep their distance, settle a red laser on you for a careful Boss rifle shot, and hip-fire when you get close
-- Optional: Chaingunner spawns can be any marine type, with a weight for each
 
 ---
 
-## New weapons!
+## AI Presets
+
+- Squad Tactics AI > Presets: Standard, Casual, Guns Only, Veteran, Overrun and All Marines
+- Casual slows their reactions, cuts rushes, flanks, special marines and carried grenades, and turns Adaptive Tactics off
+- Guns Only leaves rifles, SMGs, shotguns and Vulcanettes: no rocket, Thunder, sniper, BFG or chainsaw marines, no grenade launchers, and no carried frags, smoke or tear gas. Marine minimum increased slightly. Adaptive Tactics off
+- Veteran makes them quicker to shoot, rush and flank, raises the marine minimum, brings more heavy and special marines with higher limits, and ramps Adaptive Tactics faster
+- Overrun makes every natural spawn able to become a marine, piles on heavy and special marines with generous limits, raises the kamikaze chance and ramps Adaptive Tactics fastest
+- All Marines is Standard with the marine minimum to 100%. Almost every enemy possible becomes a marine
+- Save your own presets: type a name and pick "Save current settings as a preset". You can have up to 8 unique presets.
+- Presets change marine behavior, kit, spawns and Adaptive Tactics only. Your weapons, goggles, items, robots, personal colors and logging are left alone
+
+---
+
+## New weapons and items!
 
 - SMG with an underbarrel grenade launcher
-- Sawn-off Slayer (Super Shorty)
-- Smoke grenades: thrown like frags, they pop 2 seconds after the spoon and the cloud blows downwind until a wall or shut door stops it. Monsters can't see you through it, thermal goggles can, and lasers glow in it. Some map frags are smoke grenades instead
-- Marines carry smoke too: to hide a retreat, cover a fleeing teammate, mask a rush or walk through it once it hides you from them. Snipers carry smoke and throw it when you close in. Pick the smoke colour with the firemode key
-- Tear gas grenades: thrown like frags, the cloud makes anyone breathing it cough, shoot wide and see less far. Humans walk out of it and won't walk into it, demons only see and aim a little worse, and robots, skeletons, Lost Souls and ghosts don't breathe. In it your view goes blurry and you cough (monsters hear it); heavy doses wobble your aim and take your breath. HD's radsuit protects you, and a stim clears it sooner. Some map frags are tear gas instead
-- Marines carry tear gas too: they throw it at you when you camp, or toss a can through a door and shut it before going in. Like smoke, the cloud drifts downwind and stops at walls and shut doors
-
----
-
-## Laser sights
-
-- Laser sights are items: use one with a gun in hand to mount it on that gun. It stays with the gun; toggle it with its key, or hold Use and press Mag Manager to take it off
-- The beam and dot follow your gun's real line of fire, stand out in smoke, and come in preset, custom and rainbow colours
-- Guns on the floor show their laser sight, with the lens in its last holder's colour
-- Marines notice your laser dot or beam: it can wake them and tells them where you are
+- Super Shorty double-barrel that's much lighter and faster than the Slayer but more inaccurate and unwieldy
+- Smoke grenades: they pop 2 seconds after the spoon and the cloud blows downwind until a wall or shut door stops it. Monsters can't see you through it, thermal goggles can, and lasers glow in it. Marines may blindly fire at it
+- Marines carry smoke too: to hide a retreat, cover a fleeing teammate, mask a rush or walk through it once it hides you from them. Snipers always carry smoke and throw it when you close in
+- Tear gas grenades: the cloud makes anyone breathing it cough, shoot wide and see less far. Humans avoid it, demons only see and aim a little worse, while robots, skeletons, Lost Souls and ghosts aren't affected. In it your view goes blurry and you cough (monsters hear it); heavy doses wobble your aim and take your stamina. The radsuit protects you, and a stim clears its effects sooner
+- Marines carry tear gas too: they throw it at you when you camp, or toss a can through a door and shut it hoping to box you in
+- Laser sights: use one with a gun in hand to mount it. It stays with the gun; toggle it with its key, or hold Use and press Mag Manager to take it off
+- The laser beam and dot follow your gun's real line of fire, glow in smoke and are completely customizable
+- A thermal mode for the light amp goggles: hold Zoom and Use to toggle. Fire, living enemies, barrels, batteries and anything with a battery in it glow. Invisible enemies show up, everything else goes dark, and the battery drains faster. Entirely customizable including a realistic mode.
 
 ---
 
 ## Other stuff (QoL)
 
-- Everything is configurable in-game (HD Options > Squad Tactics AI). Go nuts!!!
 - Zombies that lose their gun get back up and go looking for another one, yours included
 - Unarmed grenades from grenade launchers now actually hurt, and can go through enemies or get stuck inside them and blow up shortly after
 - Robots are much better at shooting down Revenant missiles, nearby explosions detonate them, and they blow up on their own if they hover the same spot for too long
 - Ninja Pirates vary in how cowardly or aggressive they get once hurt, instead of always running away
 - The Vulcanette has a harness like the BFG
-- New insulant armor, basically a radiation suit with Garrison armor on top, but less durable and almost as heavy as a battle armor
-- Thermal mode for the light amp goggles, uses 3x as much battery
+- New insulant armor that resists fire and some electricity, it spawns alongside the normal ones
 - A key to toggle your scope on and off
 - Bind any key to any weapon or item, add-on ones too
+- Marines notice your laser dot or beam, it can wake them and tells them where you are
 - A slider for how often your gun slips out of your hands when you roll
 - An AI log option for bug reports
+
+Everything is configurable in-game! Literally every possible value! Go nuts!!!
 
 ---
 
@@ -148,16 +149,6 @@ You may also download the latest [Unstable](https://github.com/kaitoshion06/Squa
 Load the Squad Tactics pk3 after Hideous Destructor.
 
 ---
-
-## Future features and improvements (note: I still consider this project to be in a Beta stage at best)
-
-- This project will continuously look to improve and expand on AI behavior, eventually for all enemies (mostly Marines for now)
-- Eventually more enemy attack patterns may be included
-- New Demonic and Marine enemies may be included
-- More items may be introduced
-- More and improved sprite work is required
-- Further improvement and additions to teamwork behaviors
-- In-depth team morale behavior
 
 ## Art credits
 
