@@ -266,7 +266,7 @@ mixin class SquadGap{ //every marine class mixes this in
 			SquadAILog.Mob(self,"stops going down: sees you, fights from here");
 			return false;
 		}
-		if(SquadRtOn())return !SquadLadWaiting(); //a route's jump/ladder/climb under way: the walker drives it (SquadRtMove); waiting to get on a ladder: its chase fights meanwhile
+		if(SquadRtOn()){SquadRwKeep();return !SquadLadWaiting();} //a route's jump/ladder/climb under way: the walker drives it (SquadRtMove); waiting to get on a ladder: its chase fights meanwhile
 		if(target&&CheckSight(target))squadgapsaw=level.time;
 		if(SquadRwOf(SRW_LEDGE)){ //walking round to a teammate instead of a ladder
 			if(squadwkfor!=2&&target&&target.health>0&&CheckSight(target)){SquadRwEnd(SRW_LEDGE);if(squadwkfor==3)squadladchase=false;return false;} //its target in view comes first (also on the way down after it)
@@ -298,7 +298,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//scavenging/resupply hook (SquadWalk): goal on a higher or lower platform = ladder up/down to it
 	override bool SquadLadderWalk(actor dest){
 		if(squadselfish)return false; //selfish: no ladders
-		if(SquadRtOn())return true; //a route's jump/ladder/climb under way
+		if(SquadRtOn()){SquadRwKeep();return true;} //a route's jump/ladder/climb under way
 		if(SquadRwOf(SRW_LEDGE))return SquadLedgeStep(); //walking round to it instead of a ladder
 		if(squadladph)return SquadLadderGo();
 		if(!dest||level.time<squadladscan||pos.z>floorz+1)return false;
@@ -349,7 +349,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//chainsaw marine (no ladders): its target 1 step to 16 m lower within 40 m, seen or not = safe jump down after it
 	bool SquadSawDown(){
-		if(SquadRtOn())return true;
+		if(SquadRtOn()){SquadRwKeep();return true;}
 		if(squadladph==6)return SquadLadderGo();
 		let t=target;
 		if(!t||t.health<1||IsFriend(t)||level.time<squadladscan||pos.z>floorz+1)return false;
@@ -587,9 +587,10 @@ mixin class SquadGap{ //every marine class mixes this in
 		case 1:{ //to the end it gets on at (foot, or top going down)
 			if(squadladreg&&target&&target.health>0&&CheckSight(target)){SquadLadderQuit();squadladscan=level.time+5*TICRATE;return false;} //joining teammates: its target in view comes first
 			double d=level.Vec2Diff(pos.xy,st.xy).length();
-			bool ready=l.owner==self||(l.placed&&!l.climber);
-			if(!ready&&d<3*m){squadladt=level.time;return false;} //owner still setting it up / someone on it: fight from by it
+			bool ready=l.placed?!l.climber||l.climber==self:l.owner==self; //standing: its own too waits while a teammate climbs (blocked at the foot = gave up on its own ladder)
+			if(!ready&&d<3*m){squadladt=level.time;squadladbest=1e9;return false;} //owner still setting it up / someone on it: fight from by it
 			if(d<=12){
+				squadladbest=1e9;squadladt=level.time; //at its end counts as progress: shoved off while waiting = walks back, no give-up
 				if(l.placed&&(!l.climber||l.climber==self)){
 					int cov=SquadLadCover();
 					if(!cov){ //seen, nobody covering: fights from the ladder's end till covered or out of sight

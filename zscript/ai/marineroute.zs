@@ -1001,6 +1001,9 @@ class SquadRouteHandler:EventHandler{
 		bool fS=l.frontsector==s;
 		if(fS||l.backsector==s)return m+(fS?-nf:nf)*24; //from outside the door/lift: its side wall, or the side a walk-over edge is stepped over from (Press uses it within reach)
 		vector2 a=m+nf*24,b=m-nf*24;
+		double ff=l.frontsector.floorplane.ZatPoint(m),bf=l.backsector.floorplane.ZatPoint(m),fc=l.frontsector.ceilingplane.ZatPoint(m),bc=l.backsector.ceilingplane.ZatPoint(m);
+		if(fc-ff<RT_H)return b;if(bc-bf<RT_H)return a; //no room to stand on that side
+		if(abs(ff-bf)>RT_STEP)return ff<bf?a:b; //a switch on a step's face is pressed from the low side, never from on top
 		return (a-from).length()<(b-from).length()?a:b;
 	}
 	//uses a line as the marine (monster-use restrictions lifted for this one use; locks still apply)
@@ -1268,6 +1271,7 @@ class SquadRouteWalker:Thinker{
 	transient SquadRoute rt; //not saved: asks again after a load
 	int status,why,wi,replans,stuckn,chkat,doorat,doorwait,began,doneat,opened;vector2 chkfrom;
 	int progwi,progat;double progd;
+	vector2 stuckspot;bool stuckonce; //where its last re-plan for being stuck happened: stuck again within 1.5 m = the same snag, gives up at once
 	int lasti,frz,badmask,propside,propstick;vector2 lastpos; //a push that doesn't move it (the engine refuses a step the check allowed): that way is skipped till it moves //progress check: 1 m closer to the current waypoint every 3 s, else re-plan (catches running in place)
 	int ping,idle; //idle > 0: only moves it while the caller set ping within that many tics (its own AI took over meanwhile)
 	bool nbm; //the marine's own +noblockmonst, put back when the walk ends or its own AI moves it
@@ -1284,6 +1288,11 @@ class SquadRouteWalker:Thinker{
 		return w;
 	}
 	override void OnDestroy(){if(rt)rt.cancel=true;JumpStop();Pass(false);super.OnDestroy();}
+	bool SameSnag(){ //stuck where it got stuck before the last re-plan: the same route would snag the same way
+		bool same=stuckonce&&level.Vec2Diff(stuckspot,mo.pos.xy).length()<1.5*HDCONST_ONEMETRE;
+		stuckonce=true;stuckspot=mo.pos.xy;
+		return same;
+	}
 	void Replan(){if(rt)rt.cancel=true;rt=null;wi=0;JumpStop();}
 	void Fail(int w){status=-1;why=w;if(rt)rt.cancel=true;JumpStop();Pass(false);}
 	//---- jumps, ladders, climbs in the route (step 9): at the take-off spot the marine's own move takes over (SquadRtMove), the walk goes on from where it lands
@@ -1608,7 +1617,7 @@ class SquadRouteWalker:Thinker{
 		if(wi!=progwi||l<progd-(fin?0.3:1)*HDCONST_ONEMETRE||!progat){progwi=wi;progd=l;progat=level.time;}
 		else if(level.time-progat>(fin?TICRATE:TICRATE*3)){
 			if(fin){progat=0;if(++wi>=n){if(trip){EndTrip(h);return;}status=2;doneat=level.time;mo.vel.xy*=0.3;Pass(false);}return;} //on to the next point / there
-			progat=0;stuckn=0;Replan();if(++replans>3)Fail(10);return;
+			progat=0;stuckn=0;if(SameSnag()){Fail(10);return;}Replan();if(++replans>3)Fail(10);return;
 		}
 		if(l<0.01){if(wi+1<n)wi++;return;}
 		to/=l;
@@ -1641,7 +1650,7 @@ class SquadRouteWalker:Thinker{
 			if(face)mo.angle+=clamp(Actor.deltaangle(mo.angle,atan2(dir.y,dir.x)),-20,20);
 		}else mo.vel.xy*=0.5;
 		if(level.time>=chkat){
-			if(level.Vec2Diff(chkfrom,mo.pos.xy).length()<0.3*HDCONST_ONEMETRE){if(++stuckn>=2){stuckn=0;Replan();if(++replans>3)Fail(10);}}
+			if(level.Vec2Diff(chkfrom,mo.pos.xy).length()<0.3*HDCONST_ONEMETRE){if(++stuckn>=2){stuckn=0;if(SameSnag()){Fail(10);return;}Replan();if(++replans>3)Fail(10);}}
 			else stuckn=0;
 			chkat=level.time+TICRATE;chkfrom=mo.pos.xy;
 		}
@@ -1675,6 +1684,7 @@ extend class HDMobBase{
 	SquadRouteWalker squadrw;int squadrwby,squadrwping,squadrwcheck;vector2 squadrwspot; //the walk, its owner, last tic the owner kept it going, next "spot moved" check, the spot asked for (the walk's goal can sit up to 8.5 m off it)
 	SquadRouteWalker SquadRwOf(int by){return squadrw&&squadrwby==by?squadrw:null;}
 	bool SquadRwClaimed(int by){return squadrw&&squadrwby!=by&&squadrw.status>=0&&squadrw.status<2;} //another behaviour's walk still under way (paused or not: its owner ends it)
+	void SquadRwKeep(){if(squadrw&&squadrw.status>=0){squadrw.ping=level.time;squadrwping=level.time;}} //its walk is on a jump/ladder/climb leg (SquadRtMove drives it): still its own, not dropped (SquadRwStep 3)
 	bool SquadRwActive(int by=0){return squadrw&&(!by||squadrwby==by)&&squadrw.status>=0&&level.time-squadrwping<=8;}
 	SquadRouteWalker SquadRwGo(int by,vector2 to,double mult=1,bool face=true,int idle=8){
 		SquadRwEnd();
@@ -1780,6 +1790,11 @@ extend class HDMobBase{
 	}
 	//to a teammate / a pickup on another floor by a walking route instead of a ladder or a jump down
 	void SquadLedgeGo(vector2 to,double gz,int why){
+		if(abs(level.PointInSector(to).floorplane.ZatPoint(to)-gz)>maxstepheight){ //on a ledge lip (an item resting over the edge line): the map point reads the other floor, the walk would end below it
+			vector2 best=to;double bd=1e9;
+			for(int r=8;r<=24;r+=8)for(int a=0;a<360;a+=45){vector2 v=to+AngleToVector(a,r);if(abs(level.PointInSector(v).floorplane.ZatPoint(v)-gz)<=maxstepheight&&r<bd){bd=r;best=v;}}
+			to=best;
+		}
 		SquadRwGo(SRW_LEDGE,to);squadwkgz=gz;squadwkfor=why;
 		SquadAILog.Mob(self,String.Format("takes a route to %s",why==1?"a teammate":why==2?"a pickup":"its target"));
 	}
@@ -1789,7 +1804,7 @@ extend class HDMobBase{
 		if(abs(floorz-squadwkgz)<=maxstepheight&&level.Vec2Diff(pos.xy,squadrwspot).length()<3*HDCONST_ONEMETRE){SquadRwEnd(SRW_LEDGE);return false;}
 		int r=SquadRwStep(SRW_LEDGE,squadrwspot);
 		if(r==1)return true;
-		if(r==-1)squadwkoff=level.time+20*TICRATE; //no way after all (stuck, a door that never opened): ladders and jumps as before for 20 s
+		if(r==-1||r==2&&abs(floorz-squadwkgz)>maxstepheight)squadwkoff=level.time+20*TICRATE; //no way after all (or "there" on the wrong floor) (stuck, a door that never opened): ladders and jumps as before for 20 s
 		SquadRwEnd(SRW_LEDGE);
 		return false;
 	}
