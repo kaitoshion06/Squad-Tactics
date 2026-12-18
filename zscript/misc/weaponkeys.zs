@@ -47,7 +47,22 @@ class SquadWeaponKeysMenu:OptionMenu{
 				desc.mItems.Push(new("OptionMenuItemControl").Init(tag,"use "..ws[i].GetClassName()));
 			}
 			if(!ws.size())desc.mItems.Push(new("OptionMenuItemStaticText").Init("No weapons loaded"));
+			desc.mItems.Push(new("OptionMenuItemStaticText").Init(" "));
+			desc.mItems.Push(new("OptionMenuItemSquadKeysReset").Init("Reset everything in this page to default","sqai_reset_weaponkeys"));
 		}
 		super.Init(parent,desc);
+	}
+}
+
+//weapon keys page reset (build.py MENUDEF has no row for it here: this is added after the weapon rows).
+//sqai_reset_weaponkeys resets sqai_pickslots; the key binds go back to unbound (they have no default).
+class OptionMenuItemSquadKeysReset:OptionMenuItemSafeCommand{
+	override bool MenuEvent(int mkey,bool fromcontroller){
+		if(mkey==Menu.MKEY_MBYes){
+			array<class<Weapon> > ws;
+			SquadWeaponKeys.List(ws);
+			for(int i=0;i<ws.size();i++)Bindings.UnbindACommand("use "..ws[i].GetClassName());
+		}
+		return Super.MenuEvent(mkey,fromcontroller);
 	}
 }

@@ -3404,10 +3404,16 @@ TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
 MENU_HIDE = {**{f"sqai_cg{k}": ("sqai_cgall", 1) for k in ("vulc", "rocket", "thunder", "sniper")},
              **{f"sqai_cga{k}": ("sqai_cgall", 0) for k in ("zm66", "smg", "sg", "vulc", "rocket", "thunder", "sniper", "saw", "bfg")}}
 
+# per-page reset button label and the SquadAIMenu alias (its own rows: sqai_log + the Adaptive Tactics switch)
+PAGE_RESET = "Reset everything in this page to default"
+PAGE_RESET_ALIAS = "sqai_reset_top"
+
 
 def ai_menu_lumps():
-    """CVARINFO, MENUDEF, KEYCONF (reset alias) from AI_MENU."""
+    """CVARINFO, MENUDEF, KEYCONF (all-pages + per-page reset aliases) from AI_MENU."""
     cv, menus, subs, names, vals = [], [], [], [], []
+    pages = []  # (title, alias, page cvars) for the per-page reset buttons
+    top_names = []  # settings shown on SquadAIMenu itself
 
     def row(r, tips=True):
         if isinstance(r, str):
@@ -3443,6 +3449,7 @@ def ai_menu_lumps():
             continue
         if isinstance(item[0], str) and item[0].startswith("sqai_"):  # a setting shown on the top menu itself
             subs += row(item, tips=False)
+            top_names.append(item[0])
             continue
         title, rows = item
         mn = "SquadAI_" + re.sub(r"\W", "", title)
@@ -3451,21 +3458,32 @@ def ai_menu_lumps():
         if title == "Adaptive Tactics":  # its own section: switch in the main menu, sliders on the page
             subs += ['\tStaticText " "', '\tStaticText "Adaptive Tactics", 1', '\tSquadOption "On", "sqai_adapton", "OnOff"',
                      f'\tSubmenu "Counter-doctrine settings", "{mn}"']
+            top_names.append("sqai_adapton")  # the switch on SquadAIMenu is part of that page
         else:
             subs.append(f'\tSubmenu "{title}", "{mn}"')
         m = [f'OptionMenu "{mn}"{{', f'\tTitle "{title}"']
         if title == "Weapon keys":
             m.insert(1, '\tClass "SquadWeaponKeysMenu"')
+        before = len(names)
         for r in rows:
             m += row(r)
+        alias = "sqai_reset_" + re.sub(r"\W", "", title).lower()
+        pages.append((title, alias, names[before:]))
+        if title != "Weapon keys":  # that page adds its rows and its reset button in SquadWeaponKeysMenu.Init
+            m += ['\tStaticText " "', f'\tSafeCommand "{PAGE_RESET}", "{alias}"']
         menus.append("\n".join(m) + "\n}\n")
     assert AI_MENU_USER <= set(names), f"AI_MENU_USER: no such row {sorted(AI_MENU_USER - set(names))}"
     assert not set(TIPS) - set(names), f"tooltips for missing settings: {sorted(set(TIPS) - set(names))}"
+    assert len({a for _, a, _ in pages}) == len(pages), "duplicate page reset alias"
+    assert not ({a for _, a, _ in pages} | {"sqai_reset", PAGE_RESET_ALIAS}) & set(names)
+    top_cvars = list(dict.fromkeys(top_names))
     top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
            + "\n".join(subs)
-           + '\n\tStaticText " "\n\tSafeCommand "Reset everything to defaults", "sqai_reset"\n}\n')
-    keyconf = 'alias sqai_reset "' + ";".join("resetcvar " + n for n in names) + '"\n'
+           + f'\n\tStaticText " "\n\tSafeCommand "{PAGE_RESET}", "{PAGE_RESET_ALIAS}"\n'
+           + '\tStaticText " "\n\tSafeCommand "Reset everything in all pages to default", "sqai_reset"\n}\n')
+    aliases = [("sqai_reset", names), (PAGE_RESET_ALIAS, top_cvars)] + [(a, ns) for _, a, ns in pages]
+    keyconf = "".join(f'alias {a} "' + ";".join("resetcvar " + n for n in ns) + '"\n' for a, ns in aliases)
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
                 'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n'
