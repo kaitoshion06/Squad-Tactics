@@ -1079,7 +1079,10 @@ VULC_MARINE = [
      ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
 ]
 GAS_CHASE = [("\t\tif(onground)CheckFootstepSound();\n",  # tear gas: humans walk out of it, never into it (misc/teargas.zs)
-              "\t\tif(onground)CheckFootstepSound();\n\t\tint sqgas=SquadGas.Chase(self,speedmult);if(sqgas>1)return;if(sqgas)flags|=CHF_DONTMOVE; //Squad Tactics: tear gas (teargas.zs)\n")]
+              "\t\tif(onground)CheckFootstepSound();\n\t\tint sqgas=SquadGas.Chase(self,speedmult);if(sqgas>1)return;if(sqgas)flags|=CHF_DONTMOVE; //Squad Tactics: tear gas (teargas.zs)\n"
+              "\t\tint sqhz=SquadMonHaz(speedmult);if(sqhz>1)return;if(sqhz)flags|=CHF_DONTMOVE; //Squad Tactics: other monsters keep off marine door busters and tripwires they know (marinebust.zs)\n")]
+DARK_LOOK = [("\t\t\t\t\t&&checksight(other)\n",  # darkness: noticing a player in the first place (misc/darkness.zs)
+              "\t\t\t\t\t&&checksight(other)&&!SquadDarkHandler.Hides(self,other) //Squad Tactics: darkness (darkness.zs)\n")]
 SMOKE_SIGHT = [("\t\t;\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n",
                 "\t\t;\n\t\tif(targetinsight&&SquadSmoke.Hides(self,target))targetinsight=false; //Squad Tactics: smoke grenade clouds block sight (smoke.zs)\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n")]
 NO_SPRINT = [("\t\t\t//hurry up!\n\t\t\tspeedmult*=1.7;\n",
@@ -1985,6 +1988,7 @@ AI_MENU = [
         ("sqai_bustwindow", 15.0, 0, 30, 0.5, "Or after a hit, if you hide within (s)"),
         ("sqai_bustsafe", 3.0, 2, 20, 0.5, "Backs off before setting it off (m)"),
         ("sqai_bustheard", 4.0, 0, 10, 0.5, "Sets it off hearing you at the door within (m)"),
+        ("sqai_bustmonsters", True, "Other monsters back off from its buster"),
         ("sqai_bustnade", 5.0, 0, 10, 0.5, "Frag through the hole first (in 10)"),
         "Up close",
         ("sqai_shove", 6.0, 0, 10, 0.5, "Shove you, then shoot (in 10)"),
@@ -3065,6 +3069,7 @@ _TIPS = {
     "sqai_busthp": "You count as hurt (busting the door even without a hit) at or below this much health.",
     "sqai_bustsafe": "How far it walks back the way it came before setting the buster off. It stops sooner if a corner hides it from the door past this distance. Teammates near the buster hold it up, ones this close step away first, and other monsters that noticed it back off this far.",
     "sqai_bustheard": "While backing off or waiting to set it off, a marine that hears you this close to the door on the far side (your gunfire, a pain grunt, pulling a grenade pin or throwing it) sets it off right away, once it is as far from the buster as above and no teammate is near it. 0 = off.",
+    "sqai_bustmonsters": "Other monsters (demons too) within 10 m that notice a marine's planted buster back off as far as above, out of its view if a short walk allows, and wait till it goes off (15 s at most). Ones just outside it don't walk toward it. They miss it at the chance on the Tripwires rows.",
     "sqai_bustnade": "Chance it lobs a frag through the hole before it rushes (needs a frag and a clear throw).",
     "sqai_rtchase": "Out of your sight with walls between, it walks a real route to where it last knew you were (through doors, lifts and teleporters) instead of bumping along walls. A straight walk there stays the normal chase. Off = the normal chase only.",
     "sqai_rushnocover": "After a rush it won't take cover for this long.",

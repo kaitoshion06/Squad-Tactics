@@ -310,6 +310,7 @@ extend class HDMobBase{
 			else{ddd.stuckheight=dz;ddd.stucktier=0;}
 		}
 		squadbustdb=ddd;squaddbs--;
+		SquadBustMark.Make(ddd,self); //other monsters notice it (sqai_bustmonsters)
 		return true;
 	}
 	//a teammate within sqai_bustsafe m of the door on its far side (squadbustdoor/squadbustside set): already through to you
@@ -417,7 +418,10 @@ extend class HDMobBase{
 	void SquadBustBoom(){
 		squadbustdb.bincombat=true;squadbustdb.setstatelabel("death"); //as HD's detonator (SetDB)
 		squadbustph=4;squadbustt0=level.time;
-		SquadAILog.Mob(self,String.Format("door buster: sets it off %.1f m away",Distance2D(squadbustdb)/HDCONST_ONEMETRE));
+		int near=0,knew=0;double r=sqai_bustsafe*HDCONST_ONEMETRE; //other monsters still inside the back-off distance (they take the blast)
+		let it=BlockThingsIterator.Create(squadbustdb,r+64);
+		while(it.Next()){let o=HDMobBase(it.thing);if(!o||o==self||o.health<1||!o.bismonster||o.SquadTeammate()||squadbustdb.Distance2D(o)>=r+o.radius)continue;near++;if(o.squadbmk&&o.squadbmk.db==squadbustdb)knew++;}
+		SquadAILog.Mob(self,String.Format("door buster: sets it off %.1f m away%s%s",Distance2D(squadbustdb)/HDCONST_ONEMETRE,squadbustheardf?" (heard you)":"",near?String.Format(", %d other monster%s still near it (%d knew it)",near,near>1?"s":"",knew):""));
 	}
 	//every chase tic (quickreact.zs early in A_HDChase, SquadRouteChase for the others): true = it stands (or its bust walk moves it), the caller runs its chase with CHF_DONTMOVE
 	void SquadBustUse(bool off){
@@ -670,6 +674,74 @@ extend class HDMobBase{
 		}
 		return false;
 	}
+	//---- other monsters (sqai_bustmonsters) at a marine's planted buster they noticed (SquadBustMark): inside sqai_bustsafe m = walks off,
+	//out of its view if a short walk allows, waits there till it went off (15 s at most); just outside heading toward it = holds there ----
+	int squadbmph,squadbmt0,squadbmw0,squadbmchk,squadbmhold;vector2 squadbmto;SquadBustMark squadbmk,squadbmdone; //1 walking off, 2 waiting, 3 held at the edge
+	bool SquadBustMonOn(){return sqai_bustmonsters&&sqai_bust&&health>0&&bismonster&&!player&&!SquadTeammate();}
+	//chase hook (HAZ_CHASE -> SquadMonHaz): 2 = its own walk (chase skipped), 1 = stays put (still turns and attacks), 0 = usual chase
+	int SquadBustMon(double speedmult){
+		if(squadbmph==1){
+			if(!squadbmk||!squadbmk.Live()){squadbmph=0;return 0;}
+			bool late=level.time-squadbmw0>TICRATE*5;
+			if(late||SquadMonWalk(squadbmto,speedmult)){
+				squadbmph=2;vel.xy*=0.3;squadbmchk=level.time+4;squadbmhold=1;
+				SquadAILog.Mob(self,String.Format("door buster: %s, waits %.1f m from it%s",late?"walk off cut short after 5 s":"backed off",Distance2D(squadbmk.db)/HDCONST_ONEMETRE,SquadWire.Sees(pos+(0,0,height*0.8),squadbmk.db.pos,1e9)?"":" out of its view"));
+			}
+			return 2;
+		}
+		if(level.time<squadbmchk)return squadbmhold;
+		squadbmchk=level.time+4;squadbmhold=0;
+		if(!SquadBustMonOn()){squadbmph=0;squadbmk=null;return 0;}
+		double m=HDCONST_ONEMETRE,safe=sqai_bustsafe*m;
+		if(squadbmk&&(!squadbmk.Live()||level.time-squadbmt0>TICRATE*15)){
+			if(squadbmph==2)SquadAILog.Mob(self,squadbmk.Live()?"door buster: waited 15 s, back to its chase":"door buster: went off, back to its chase");
+			if(squadbmk.Live())squadbmdone=squadbmk;
+			squadbmk=null;squadbmph=0;
+		}
+		SquadBustMark bk=null;double bd=1e9;
+		let it=ThinkerIterator.Create("SquadBustMark",SquadBustMark.STATNUM);SquadBustMark k;
+		while(k=SquadBustMark(it.Next())){if(k==squadbmdone||!k.Live()||!k.Knows(self))continue;double d=Distance2D(k.db);if(d<bd){bd=d;bk=k;}}
+		if(!bk){if(squadbmph==3)SquadAILog.Mob(self,"door buster: gone, back to its chase");squadbmph=0;return 0;}
+		if(bk!=squadbmk){squadbmk=bk;squadbmt0=level.time;squadbmph=0;}
+		if(bd<safe+radius){ //inside: walks off
+			if(!SquadBustMonSpot(bk,safe)){squadbmto=pos.xy+level.Vec2Diff(bk.db.pos.xy,pos.xy).unit()*(safe+radius+16-bd);}
+			squadbmph=1;squadbmw0=level.time;
+			SquadAILog.Mob(self,String.Format("door buster: backs off %.1f m",level.Vec2Diff(pos.xy,squadbmto).length()/m));
+			return 2;
+		}
+		if(squadbmph==2){squadbmhold=1;return 1;} //backed off: waits it out
+		vector2 g=target?level.Vec2Diff(pos.xy,target.pos.xy):AngleToVector(angle),b=level.Vec2Diff(pos.xy,bk.db.pos.xy);
+		bool toward=bd<safe+2*m+radius&&g.length()>1&&((g.unit()) dot (b.unit()))>0.3;
+		if(toward){if(squadbmph!=3)SquadAILog.Mob(self,"door buster: holds off at its edge");squadbmph=3;squadbmhold=1;return 1;}
+		if(squadbmph==3){squadbmph=0;SquadAILog.Mob(self,"door buster: no longer heading at it, back to its chase");}
+		return 0;
+	}
+	//its back-off spot: sqai_bustsafe m+ from the buster on its own side of the door, a straight walk of 6 m at most; out of the buster's view first, then the shortest walk
+	bool SquadBustMonSpot(SquadBustMark k,double safe){
+		double m=HDCONST_ONEMETRE;let h=SquadRouteHandler.Get();
+		vector3 b=k.db.pos,p0=pos;double best=1e9;bool bhid=false;vector2 bv;Line ln=k.db.stuckline;int my=ln?level.PointOnLineSide(pos.xy,ln):0;
+		for(int i=0;i<16;i++){
+			vector2 dir=AngleToVector(i*22.5);
+			for(double dd=safe+radius+16;dd<=safe+3*m;dd+=24){
+				vector2 v=b.xy+dir*dd;double wl=level.Vec2Diff(pos.xy,v).length();
+				if(wl>6*m||ln&&level.PointOnLineSide(v,ln)!=my)continue;
+				if(h&&h.done){int sw=h.Walk(-1,-1,pos.xy,v,radius,true);if(sw<0||sw&SquadRouteHandler.LK_DYN)continue;}
+				double fz=level.PointInSector(v).floorplane.ZAtPoint(v);
+				setxyz((v,bnogravity?max(pos.z,fz):fz));bool fits=TestMobjLocation();setxyz(p0);
+				if(!fits)continue;
+				bool hid=!SquadWire.Sees((v,fz+height*0.8),b,1e9);
+				if(hid&&!bhid||hid==bhid&&wl<best){best=wl;bv=v;bhid=hid;}
+			}
+		}
+		if(best>=1e9)return false;
+		squadbmto=bv;return true;
+	}
+	//HAZ_CHASE hook on mob_ai.zs (A_HDChase, every monster but marines): marine door busters and tripwires it knows
+	int SquadMonHaz(double speedmult){
+		if(player||health<1||SquadTeammate())return 0;
+		int r=SquadBustMon(speedmult);if(r)return r;
+		return SquadWireMonChase(speedmult);
+	}
 	//distance to its own live frag (thrown or rolling), -1 = none left
 	double SquadBustOwnFrag(bool landed=false){ //landed: rolling ones only
 		double best=-1;
@@ -727,6 +799,35 @@ extend class DoorBusterPlanted{
 		A_SpawnChunks("BigWallChunk",15);
 		A_StartSound("weapons/bigcrack",CHAN_BODY,CHANF_OVERLAP);
 		return true;
+	}
+}
+//a marine's planted buster: other monsters (not marines) within 10 m with a clear line roll once each time it comes into view,
+//sqai_tripmissmon in 10 miss it (flyers too: the blast reaches them)
+class SquadBustMark:Thinker{
+	const STATNUM=Thinker.STAT_USER+9;
+	DoorBusterPlanted db;HDMobBase by;array<HDMobBase> known,inview;int seeat;
+	static void Make(DoorBusterPlanted d,HDMobBase by){let k=new("SquadBustMark");k.ChangeStatNum(STATNUM);k.db=d;k.by=by;}
+	bool Live(){return db&&db.stuckline&&!db.bnointeraction;}
+	bool Knows(HDMobBase m){return m&&known.Find(m)<known.size();}
+	override void Tick(){
+		if(!Live()){Destroy();return;}
+		if(level.time<seeat)return;
+		seeat=level.time+9;
+		array<HDMobBase> now;double r=10*HDCONST_ONEMETRE;
+		if(sqai_bustmonsters){
+			vector3 b=db.pos;
+			let it=BlockThingsIterator.CreateFromPos(b.x,b.y,b.z,0,r,false);
+			while(it.Next()){
+				let m=HDMobBase(it.thing);
+				if(!m||!m.SquadBustMonOn()||Knows(m)||now.Find(m)<now.size())continue;
+				if(!SquadWire.Sees(m.pos+(0,0,m.height*0.9),b,r))continue;
+				now.push(m);
+				if(inview.Find(m)<inview.size())continue;
+				if(SquadAI.Roll(10-sqai_tripmissmon)){known.push(m);SquadAILog.Mob(m,"door buster: notices a marine's buster");}
+				else SquadAILog.Mob(m,"door buster: misses a marine's buster");
+			}
+		}
+		inview.Move(now);
 	}
 }
 //player noises a marine at its door buster hears through the door (SquadBustHeard): gunfire (PlayerShot), pain grunts and other voice
