@@ -89,6 +89,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Thunderbuster, Rocketeer, Vulcanette, Chainsaw and BFG
 - SMG marines with an underbarrel grenade launcher
 - Reworked invisible ShellShade marines that only look out for themselves
+- Optional: Chaingunner spawns can be any marine type, with a weight for each
 
 ---
 

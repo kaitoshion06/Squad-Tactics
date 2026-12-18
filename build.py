@@ -2482,6 +2482,7 @@ AI_MENU = [
         ("sqai_mixrocket", 1, 0, 30, 1, "Rocket marine, weight"),
         ("sqai_mixthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
         "Marine mix: Chaingunner spawns",
+        ("sqai_cgall", False, "Any marine type can replace Chaingunners"),
         ("sqai_cgvulc", 8, 0, 30, 1, "Vulcanette marine, weight"),
         ("sqai_cgrocket", 1, 0, 30, 1, "Rocket marine, weight"),
         ("sqai_cgthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
@@ -3085,7 +3086,7 @@ _TIPS = {
     # Spawning
     "sqai_spzombie": "Chance each Zombieman and Shotgun Guy on a map spawns as a marine instead.",
     "sqai_spimp": "Chance each Imp on a map spawns as a marine instead.",
-    "sqai_spchain": "Chance each Chaingunner on a map spawns as a Vulcanette, Thunder Buster or Rocket marine instead.",
+    "sqai_spchain": "Chance each Chaingunner on a map spawns as a marine instead. Which type comes from the Chaingunner mix below.",
     "sqai_sppinky": "Chance each Pinky and Spectre on a map spawns as a chainsaw marine instead.",
     "sqai_spknight": "Chance each Hell Knight on a map spawns as a chainsaw marine instead.",
     "sqai_spbig": "Chance each Arachnotron, Mancubus and Baron on a map spawns as a BFG marine instead.",
@@ -3199,7 +3200,9 @@ def ai_menu_lumps():
         assert lo <= d <= hi, n
         cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
         dec = len(f"{st:g}".partition(".")[2])
-        return [f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}'] + tip + [f'\tStaticText "{t}"' for t in sub]
+        hide = MENU_HIDE.get(n)  # (cvar, value): row hidden while that cvar has that value (UZDoom graycheck 'Hide')
+        hide = f', "{hide[0]}", {hide[1]}, "Hide"' if hide else ""
+        return [f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}{hide}'] + tip + [f'\tStaticText "{t}"' for t in sub]
 
     for item in AI_MENU:
         if isinstance(item, str):  # top-menu heading over the pages below it
