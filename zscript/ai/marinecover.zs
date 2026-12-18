@@ -376,6 +376,7 @@ mixin class SquadCover{
 	int squadlofend; //why the last wait ended (log): 1 you stopped firing or looked away, 2 time up, 3 interrupted, 4 you have it in view
 	int squadloftil,squadlofnext,squadlofchk;vector2 squadlofprev;vector3 squadlofspot;
 	override bool SquadLofHeld(){return squadlofon&&health>0;}
+	override bool SquadAwayRun(){return super.SquadAwayRun()||squadwndstate==1||squadwndstate==6||squadfb||SquadRwOf(SRW_COVER)||InStateSequence(curstate,ResolveState("squadreloadrun"));} //fleeing, backing off, falling back, cover/reload runs: shuts doors behind it (marinedoor.zs)
 	bool SquadLofFree(){ //moves it makes whatever you do
 		return bfriendly||SquadZed()||squadraised||health<1||squadwndstate||squadzerkend||squadfleefrag||squadtc==3||squadbustph||squadgapfly||SquadLadBusy()||!target||!target.player||target.health<1;
 	}

@@ -2099,6 +2099,8 @@ AI_MENU = [
         ("sqai_panicstep", 1.0, 0, 10, 0.5, "Chance added per further kill (in 10)"),
         ("sqai_panicwin", 2.0, 0.5, 10, 0.5, "Kills count as quick within (s)"),
         ("sqai_panicr", 16.0, 0, 50, 1, "Sees the kill within (m)"),
+        "Doors",
+        ("sqai_doorshut", True, "Shut doors behind them when running away"),
         "Fearless marines",
         ("sqai_wndfearstim", 5.0, 0, 10, 0.5, "Stims at once, checked first (in 10)"),
         "Shot while firing",
@@ -2681,6 +2683,7 @@ _TIPS = {
     # First sight
     "sqai_sight0 sqai_sight1": "How long a marine takes to shoot after it first sees you." + _RANGE,
     "sqai_heavysight": "Extra time before the slow, heavy guns fire after first seeing you. 0 = as fast as the others.",
+    "sqai_doorshut": "A marine running away from you (wounded, panicking, falling back, or running to cover or to reload) shuts the door it just came through, as long as nobody is in the doorway, no teammate is running close behind, and you can open it again from your side. Off = doors stay open.",
     "sqai_wake": "Marines that have not noticed you yet, including ones the map sets to ambush (deaf), wake up and join in when your bullets land close to them or when they see a teammate fighting or getting killed nearby. Off = they only wake the usual way (ambush ones only on seeing you).",
     "sqai_wakebullet": "A sleeping marine wakes when one of your bullets passes or lands this close to it.",
     "sqai_wakeseen": "A sleeping marine wakes when a teammate this close and in its line of sight is fighting or gets killed.",
