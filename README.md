@@ -100,6 +100,15 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 ---
 
+## Laser sights
+
+- Laser sights are items: use one with a gun in hand to mount it on that gun. It stays with the gun; toggle it with its key, or hold Use and press Mag Manager to take it off
+- The beam and dot follow your gun's real line of fire, stand out in smoke, and come in preset, custom and rainbow colours
+- Guns on the floor show their laser sight, with the lens in its last holder's colour
+- Marines notice your laser dot or beam: it can wake them and tells them where you are
+
+---
+
 ## Other stuff (QoL)
 
 - Everything is configurable in-game (HD Options > Squad Tactics AI). Go nuts!!!

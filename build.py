@@ -945,6 +945,8 @@ DEATH_DROP = [("\t\t\tif(www)www.OnPlayerDeathOrIncap();\n\t\t\tif(player.attack
 # Any gun a player drops (knocked loose, incapacitated, fumbled, fall, or dropped by hand): every raised scavenger
 # within 30 m makes it its first pick, used while unarmed or dry, even instead of punching (SquadFindGoal, A_SquadChase)
 DROPPED = [("\t\t\tif(hd_encumbrance<1.){\n", "\t\t\tif(hd_encumbrance<1.&&!sqai_nowepmax){ //Squad Tactics\n"),
+            ("\t\t\tif(ttt!=\"\")hdp.wephelptext=\"\\cu\"..gettag()..\"\\n\"..ttt;\n",
+             "\t\t\tif(ttt!=\"\")hdp.wephelptext=\"\\cu\"..gettag()..\"\\n\"..ttt..SquadLaserSight.HelpLine(self); //Squad Tactics: laser take-off combo\n"),
             ("\toverride void OnDrop(Actor dropper){\n\t\tif(bjustchucked&&target){\n",
             "\toverride void OnDrop(Actor dropper){\n"
             "\t\tif(dropper&&dropper.player&&HDHumanoid.SquadGunType(self)){ //Squad Tactics\n"
@@ -2617,6 +2619,13 @@ AI_MENU = [
     ("Weapon keys", [
         ("sqai_pickslots", False, "Weapon keys in pickup order"),
     ]),
+    ("Multiplayer", [
+        "What you see of other players",
+        ("sqai_laserothers", True, "See other players' laser sights"),
+        ("sqai_laserothercol", 0, ["Their own colour"] + [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Other players' laser colour"),
+        ("sqai_laserothercustom", "#ff2020", "Custom colour for other players' lasers"),
+        ("sqai_laserotherlight", True, "Other players' laser dots light up walls"),
+    ]),
     ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
 
@@ -3159,6 +3168,36 @@ _TIPS = {
     "sqai_rollfumble": "How often rolling drops your gun, times HD's chance (about 1 roll in 4). 0 = never.",
     "sqai_pushkept": "Knockback you still take at 1500 bulk or more. Full knockback up to 600 bulk. 10 = always full.",
     "sqai_bfgnomove": "The BFG ball flies straight where you aim, whether you stand or run. Off = your movement adds to it.",
+    "sqai_laser": "A laser sight item: use it with a gun in hand to mount it on that gun for good. Keys under Squad Tactics in Controls turn it on/off and take it off. Off = no beams, no new laser sights.",
+    "sqai_lasercolor": "Colour of your own laser: beam, dot and glow. Rainbow cycles through every colour. Other players see it in this colour unless they picked one colour for everyone.",
+    "sqai_laserothercol": "Co-op: Their own colour = each player's laser in the colour they picked. Any other choice = every other player's laser in that colour, on your screen only.",
+    "sqai_laserlight": "The coloured light your laser dot casts on walls, floors and whoever it lands on. Off = the dot and beam still show, without the light. Your screen only.",
+    "sqai_laserotherlight": "Co-op: the coloured light other players' laser dots cast around them. Off = their dots and beams still show, without the light. Your screen only.",
+    "sqai_snlight": "The red light a sniper marine's laser dot casts on walls, floors and you. Off = the dot and beam still show, without the light. Your screen only.",
+    "sqai_sncolor": "Colour of sniper marines' lasers on your screen: beam, dot and its light. Rainbow cycles through every colour.",
+    "sqai_sncustom": "Sniper marines' laser colour when Sniper laser colour is set to Custom.",
+    "sqai_lasercustom": "Your laser's colour when Laser sight colour is set to Custom. On guns lying on the floor the lens shows the closest of the listed colours.",
+    "sqai_laserothercustom": "Co-op: the colour every other player's laser is drawn in when Other players' laser colour is set to Custom. Your screen only.",
+    "sqai_smokecustom": "Colour of your smoke when the smoke grenade's firemode pick is on Custom.",
+    "sqai_laserothers": "Co-op: draws other players' laser beams, dots and glow. Off = you only see your own laser; marines still notice everyone's.",
+    "sqai_laserseen": "Marines that see your laser dot (up to 50 m) or the beam close by (15 m) learn where you are; sleeping ones wake up.",
+    "sqai_lasersniper": "Chance a killed sniper marine's dropped rifle still has its laser sight on it.",
+    "sqai_smoke": "Smoke grenades: thrown like frags (slot 0), the can puffs a grey cloud. Monsters can't see you through it or inside it, they still hear you. Thermal goggles see through it. Off = no smoke grenades found, clouds block nothing.",
+    "sqai_smokefind": "Chance each frag placed in the map is a smoke grenade instead. Dropped frags never change.",
+    "sqai_smokesecs": "How long the can puffs smoke. Then the last of it drifts off downwind.",
+    "sqai_gas": "Tear gas grenades: thrown like frags (slot 0), the can hisses a cloud. Breathing it makes eyes stream and makes you and monsters cough. Marines and zombies shoot wide, see less far, walk out of it and won't walk into it. Demons see and aim a little worse. Robots, skeletons, Lost Souls and ghosts don't breathe. HD's radsuit protects you. Off = none found, clouds do nothing.",
+    "sqai_gasfind": "Chance each frag placed in the map is a tear gas grenade instead (rolled after the smoke grenade roll). Dropped frags never change.",
+    "sqai_gassecs": "How long the can hisses gas. Then the cloud drifts off downwind. Indoors the last of it hangs around twice as long.",
+    "sqai_gassize": "The gas drifts downwind into a cloud this long, thickest at the can. Thinner than smoke: you see through a few metres of it.",
+    "sqai_gasrate": "How fast a dose builds up while you breathe it right at the can (100 = worst). Thinner gas downwind builds it slower. Light under 25, heavy over 60.",
+    "sqai_gaslight": "Out of the cloud, a light dose wears off in this time. The worst effects go first, watery eyes and coughing last.",
+    "sqai_gasheavy": "Out of the cloud, a full dose wears off in this time. Doses in between take a time in between.",
+    "sqai_gasstim": "While HD's stim is still working in you, the gas wears off this much sooner.",
+    "sqai_gasshake": "How much your aim sways with a medium or heavy dose (up to 2 degrees at x1).",
+    "sqai_gascough": "Gassed people and monsters cough. Your coughing is a noise monsters within 15 m can hear.",
+    "sqai_gasaim": "Extra spread on a gassed marine or zombie's shots at a full dose. Demons get half.",
+    "sqai_smokesize": "Each map has its own light wind: the smoke drifts downwind into a wall this long, thickest at the can. A wall downwind cuts it short and it piles up wider. Indoors the air barely moves: shorter and fatter.",
+    "sqai_laserweapon": "Chance a laser sight lies next to each weapon placed in the map, at map start.",
     "sqai_slayertoggle": "Tap firemode to switch between one and both barrels. Off = hold firemode like HD.",
     "sqai_shorty": "Chance a Slayer on the map is a Super Shorty instead.",
     "sqai_insulated": "Chance a map Garrison armour is insulated instead.",
@@ -3190,15 +3229,18 @@ def ai_menu_lumps():
         assert not tips or n in TIPS and '"' not in TIPS[n], f"{n}: add a tooltip to _TIPS"
         tip = [f'\tTooltip "{TIPS[n]}"'] if tips else []  # must follow its item directly
         if isinstance(d, bool):
-            cv.append(f"server bool {n}={str(d).lower()};")
+            cv.append(f"{scope} bool {n}={str(d).lower()};")
             return [f'\tSquadOption "{r[2]}", "{n}", "OnOff"'] + tip + [f'\tStaticText "{t}"' for t in r[3:]]  # gold when changed (quickreact.zs)
+        if isinstance(d, str) and d.startswith("#"):  # colour picker (Player Setup's sliders): (name, "#rrggbb", label)
+            cv.append(f'{scope} color {n}="{d[1:3]} {d[3:5]} {d[5:7]}";')
+            return [f'\tColorPicker "{r[2]}", "{n}"'] + tip
         if isinstance(r[2], list):  # choice: (name, default index, [value names], label)
-            cv.append(f"server int {n}={d};")
+            cv.append(f"{scope} int {n}={d};")
             vals.append(f'OptionValue "{n}"{{' + "".join(f'\n\t{i}, "{v}"' for i, v in enumerate(r[2])) + "\n}\n")
             return [f'\tSquadOption "{r[3]}", "{n}", "{n}"'] + tip
         lo, hi, st, label, *sub = r[2:]
         assert lo <= d <= hi, n
-        cv.append(f"server {'int' if isinstance(d, int) else 'float'} {n}={d};")
+        cv.append(f"{scope} {'int' if isinstance(d, int) else 'float'} {n}={d};")
         dec = len(f"{st:g}".partition(".")[2])
         hide = MENU_HIDE.get(n)  # (cvar, value): row hidden while that cvar has that value (UZDoom graycheck 'Hide')
         hide = f', "{hide[0]}", {hide[1]}, "Hide"' if hide else ""
@@ -3235,7 +3277,9 @@ def ai_menu_lumps():
     keyconf = 'alias sqai_reset "' + ";".join("resetcvar " + n for n in names) + '"\n'
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
-                'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n')
+                'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n'
+                'alias squad_laser "netevent sqlaser_toggle"\nalias squad_laseroff "netevent sqlaser_remove"\n'
+                'addmenukey "Laser sight on/off" squad_laser\naddmenukey "Take laser sight off the gun" squad_laseroff\n')
     cv.append("server int sqai_defaultsver=0;")  # hidden: default-migration progress, never reset by sqai_reset
     return "\n".join(cv) + "\n", "\n".join(vals) + top + "\n".join(menus), keyconf
 

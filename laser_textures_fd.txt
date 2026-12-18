@@ -1,0 +1,1144 @@
+sprite SQ00A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMA0,31,6{}
+}
+sprite SQ01A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMB0,31,6{}
+}
+sprite SQ02A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMC0,31,6{}
+}
+sprite SQ03A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMD0,31,6{}
+}
+sprite SQ04A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLME0,31,6{}
+}
+sprite SQ05A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMF0,31,6{}
+}
+sprite SQ06A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMG0,31,6{}
+}
+sprite SQ07A0,49,21{
+	offset 24,21
+	patch LAUNA0,0,0{}
+	patch SQLMH0,31,6{}
+}
+sprite SQ00B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMA0,32,6{}
+}
+sprite SQ01B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMB0,32,6{}
+}
+sprite SQ02B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMC0,32,6{}
+}
+sprite SQ03B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMD0,32,6{}
+}
+sprite SQ04B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLME0,32,6{}
+}
+sprite SQ05B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMF0,32,6{}
+}
+sprite SQ06B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMG0,32,6{}
+}
+sprite SQ07B0,45,21{
+	offset 25,21
+	patch LAUNB0,0,0{}
+	patch SQLMH0,32,6{}
+}
+sprite SQ60A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67A0,50,12{
+	offset 25,12
+	patch HUNTA0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ60B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67B0,50,12{
+	offset 25,12
+	patch HUNTB0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ60C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67C0,50,12{
+	offset 25,12
+	patch HUNTC0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ60D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67D0,50,12{
+	offset 25,12
+	patch HUNTD0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ60E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67E0,50,12{
+	offset 25,12
+	patch HUNTE0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ60F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67F0,50,12{
+	offset 25,12
+	patch HUNTF0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ60G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMA0,34,3{}
+}
+sprite SQ61G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMB0,34,3{}
+}
+sprite SQ62G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMC0,34,3{}
+}
+sprite SQ63G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMD0,34,3{}
+}
+sprite SQ64G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLME0,34,3{}
+}
+sprite SQ65G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMF0,34,3{}
+}
+sprite SQ66G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMG0,34,3{}
+}
+sprite SQ67G0,50,12{
+	offset 25,12
+	patch HUNTG0,0,0{}
+	patch SQLMH0,34,3{}
+}
+sprite SQ70A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77A0,52,10{
+	offset 26,12
+	patch SLAYA0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQ70B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77B0,52,10{
+	offset 26,12
+	patch SLAYB0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQ70C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77C0,52,10{
+	offset 26,12
+	patch SLAYC0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQ70D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77D0,52,10{
+	offset 26,12
+	patch SLAYD0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQ70E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77E0,54,10{
+	offset 26,12
+	patch SLAYE0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQ70F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77F0,52,10{
+	offset 26,12
+	patch SLAYF0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQ70G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMA0,42,4{}
+}
+sprite SQ71G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMB0,42,4{}
+}
+sprite SQ72G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMC0,42,4{}
+}
+sprite SQ73G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMD0,42,4{}
+}
+sprite SQ74G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLME0,42,4{}
+}
+sprite SQ75G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMF0,42,4{}
+}
+sprite SQ76G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMG0,42,4{}
+}
+sprite SQ77G0,52,10{
+	offset 26,12
+	patch SLAYG0,0,0{}
+	patch SQLMH0,42,4{}
+}
+sprite SQD0A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMA0,34,5{}
+}
+sprite SQD1A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMB0,34,5{}
+}
+sprite SQD2A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMC0,34,5{}
+}
+sprite SQD3A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMD0,34,5{}
+}
+sprite SQD4A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLME0,34,5{}
+}
+sprite SQD5A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMF0,34,5{}
+}
+sprite SQD6A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMG0,34,5{}
+}
+sprite SQD7A0,47,19{
+	offset 24,19
+	patch SMGNA0,0,0{}
+	patch SQLMH0,34,5{}
+}
+sprite SQD0B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMA0,34,5{}
+}
+sprite SQD1B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMB0,34,5{}
+}
+sprite SQD2B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMC0,34,5{}
+}
+sprite SQD3B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMD0,34,5{}
+}
+sprite SQD4B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLME0,34,5{}
+}
+sprite SQD5B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMF0,34,5{}
+}
+sprite SQD6B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMG0,34,5{}
+}
+sprite SQD7B0,47,11{
+	offset 24,11
+	patch SMGNB0,0,0{}
+	patch SQLMH0,34,5{}
+}
+sprite SQD0C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMA0,34,5{}
+}
+sprite SQD1C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMB0,34,5{}
+}
+sprite SQD2C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMC0,34,5{}
+}
+sprite SQD3C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMD0,34,5{}
+}
+sprite SQD4C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLME0,34,5{}
+}
+sprite SQD5C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMF0,34,5{}
+}
+sprite SQD6C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMG0,34,5{}
+}
+sprite SQD7C0,47,19{
+	offset 24,19
+	patch SMGNC0,0,0{}
+	patch SQLMH0,34,5{}
+}
+sprite SQD0D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMA0,34,5{}
+}
+sprite SQD1D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMB0,34,5{}
+}
+sprite SQD2D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMC0,34,5{}
+}
+sprite SQD3D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMD0,34,5{}
+}
+sprite SQD4D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLME0,34,5{}
+}
+sprite SQD5D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMF0,34,5{}
+}
+sprite SQD6D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMG0,34,5{}
+}
+sprite SQD7D0,47,11{
+	offset 24,11
+	patch SMGND0,0,0{}
+	patch SQLMH0,34,5{}
+}
+sprite SQE0A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMA0,15,6{}
+}
+sprite SQE1A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMB0,15,6{}
+}
+sprite SQE2A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMC0,15,6{}
+}
+sprite SQE3A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMD0,15,6{}
+}
+sprite SQE4A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLME0,15,6{}
+}
+sprite SQE5A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMF0,15,6{}
+}
+sprite SQE6A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMG0,15,6{}
+}
+sprite SQE7A0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTA0,0,0{}
+	patch SQLMH0,15,6{}
+}
+sprite SQE0B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMA0,18,6{}
+}
+sprite SQE1B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMB0,18,6{}
+}
+sprite SQE2B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMC0,18,6{}
+}
+sprite SQE3B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMD0,18,6{}
+}
+sprite SQE4B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLME0,18,6{}
+}
+sprite SQE5B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMF0,18,6{}
+}
+sprite SQE6B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMG0,18,6{}
+}
+sprite SQE7B0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTB0,0,0{}
+	patch SQLMH0,18,6{}
+}
+sprite SQE0C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMA0,15,6{}
+}
+sprite SQE1C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMB0,15,6{}
+}
+sprite SQE2C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMC0,15,6{}
+}
+sprite SQE3C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMD0,15,6{}
+}
+sprite SQE4C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLME0,15,6{}
+}
+sprite SQE5C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMF0,15,6{}
+}
+sprite SQE6C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMG0,15,6{}
+}
+sprite SQE7C0,27,15{
+	xscale 1.5
+	yscale 1.5
+	offset 13,15
+	patch PISTC0,0,0{}
+	patch SQLMH0,15,6{}
+}
+sprite SQE0D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMA0,18,6{}
+}
+sprite SQE1D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMB0,18,6{}
+}
+sprite SQE2D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMC0,18,6{}
+}
+sprite SQE3D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMD0,18,6{}
+}
+sprite SQE4D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLME0,18,6{}
+}
+sprite SQE5D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMF0,18,6{}
+}
+sprite SQE6D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMG0,18,6{}
+}
+sprite SQE7D0,30,15{
+	xscale 1.5
+	yscale 1.5
+	offset 16,15
+	patch PISTD0,0,0{}
+	patch SQLMH0,18,6{}
+}
+sprite SQG0A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMA0,44,23{}
+}
+sprite SQG1A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMB0,44,23{}
+}
+sprite SQG2A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMC0,44,23{}
+}
+sprite SQG3A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMD0,44,23{}
+}
+sprite SQG4A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLME0,44,23{}
+}
+sprite SQG5A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMF0,44,23{}
+}
+sprite SQG6A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMG0,44,23{}
+}
+sprite SQG7A0,56,25{
+	offset 28,20
+	patch BFUGA0,0,0{}
+	patch SQLMH0,44,23{}
+}
+sprite SQH0A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMA0,20,6{}
+}
+sprite SQH1A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMB0,20,6{}
+}
+sprite SQH2A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMC0,20,6{}
+}
+sprite SQH3A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMD0,20,6{}
+}
+sprite SQH4A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLME0,20,6{}
+}
+sprite SQH5A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMF0,20,6{}
+}
+sprite SQH6A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMG0,20,6{}
+}
+sprite SQH7A0,50,18{
+	offset 25,17
+	patch VULCA0,0,0{}
+	patch SQLMH0,20,6{}
+}
+sprite SQI0A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMA0,43,11{}
+}
+sprite SQI1A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMB0,43,11{}
+}
+sprite SQI2A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMC0,43,11{}
+}
+sprite SQI3A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMD0,43,11{}
+}
+sprite SQI4A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLME0,43,11{}
+}
+sprite SQI5A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMF0,43,11{}
+}
+sprite SQI6A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMG0,43,11{}
+}
+sprite SQI7A0,51,16{
+	offset 29,16
+	patch PLASA0,0,0{}
+	patch SQLMH0,43,11{}
+}
