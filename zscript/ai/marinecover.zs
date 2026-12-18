@@ -424,17 +424,26 @@ mixin class SquadCover{
 		if(!SquadLofSees(pt,false)){pt.z=fz+height*0.5;if(!SquadLofSees(pt,false))return;}
 		squadlofon=1;squadlofend=0;squadlofspot=pt;squadloftil=level.time+int(sqai_lofmax*TICRATE);squadlofchk=level.time+4;vel.xy=(0,0);
 	}
+	//how long it waits at cover after losing you, by morale (high / normal / shaken / broken), Adaptive Tactics' longer hold on top
+	int SquadCoverHold(){
+		int b=SquadMood();
+		double lo=b==0?sqai_coverforgethi0:b==2?sqai_coverforgetlow0:b==3?sqai_coverforgetbr0:sqai_coverforgetnm0;
+		double hi=b==0?sqai_coverforgethi1:b==2?sqai_coverforgetlow1:b==3?sqai_coverforgetbr1:sqai_coverforgetnm1;
+		int t=int(SquadAI.Secs(lo,hi)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));
+		SquadAILog.Mob(self,String.Format("cover: waits %.1f s after losing you (%s morale)",t/double(TICRATE),b==0?"high":b==2?"shaken":b==3?"broken":"normal"));
+		return t;
+	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
 		if(squadtc==2&&SquadOnBarrel())return false; //at cover, shooting a barrel by you: stays there (leashed to it); on the way to cover = HD's AI shoots it, cover picked again after
 		if(sqai_coverrange<=0||squadraised||health<1||!SquadFoe(target)||target.health<1){squadtc=0;return false;}
 		if(squadrushtil||level.time<squadrushcool){squadtc=0;return false;} //rushing the player, or rushed within sqai_rushnocover s: no cover
 		if(squadhitat&&!squadsupon&&!checksight(target))return false; //hit them, now hidden: the rush roll first (SquadRush, later this call)
-		if(squadtc&&level.time-squadtcknew>squadtcforget){squadtc=0;return false;} //lost the player long enough: HD's AI
+		if(squadtc&&!squadlone&&level.time-squadtcknew>squadtcforget){squadtc=0;return false;} //lost the player long enough: HD's AI
 		bool seen=checksight(target);
 		if(!squadtc&&!seen&&!squadsupon&&SquadAgo(squadwndsaw)>=sqai_coverengaged*TICRATE)return false; //engaged = saw the player within 3 s
 		if(level.time>=squadtcpick&&(seen||!squadtc)){
 			squadtcpick=level.time+TICRATE;
-			if(!squadtc){if(SquadTcFind())squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));}
+			if(!squadtc){if(SquadTcFind())squadtcforget=SquadCoverHold();}
 			else if(SquadAnySees(SquadEyeOf(target),(squadtcspot,getzat(squadtcspot.x,squadtcspot.y,0,GZF_ABSOLUTEPOS)+height*0.85)))SquadTcFind(); //flanked
 		}
 		if(squadtc==2){ //at cover: HD's AI (leashed to the spot) while the player is in view
@@ -1054,7 +1063,7 @@ mixin class SquadCover{
 			SquadFbStop(1);
 			if(!squadwndstate&&!squadfbopen){ //fights from this cover (peeks and all)
 				squadtc=2;squadtcspot=at;squadtcknew=level.time;squadtcnext=level.time+SquadAI.Secs(sqai_peek0,sqai_peek1);
-				squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));
+				squadtcforget=SquadCoverHold();
 			}
 			return true;
 		}

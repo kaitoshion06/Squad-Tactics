@@ -108,6 +108,7 @@ mixin class SquadQuickReact{
 		squadtacfired=level.time; //tactical reload: last shot (also the leash's no-shot check)
 		if(squadselfish||SquadZed()||health<1||!SquadFoe(target)||target.health<1||!SquadAI.Known(lasttargetpos)||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
 		squadtellat=level.time+max(1,int(sqai_tellcd*TICRATE));
+		SquadSearchHandler.Shout(self);
 		double r=sqai_tellrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblur);
 		array<actor> web;web.push(self);
 		array<int> hop;hop.push(0);
@@ -722,7 +723,23 @@ class SquadFaceGuard:Thinker{
 	}
 }
 mixin class SquadQuickChase{
-	override void A_HDChase(
+	int squadchasein,squadchaselogat; //chase calls nested in this tic: a state that jumps straight back into the chase can't loop forever
+	override void A_HDChase(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(squadchasein>=4){ //4 deep: a state loop (state -> chase -> state ...), stop here instead of overflowing the engine
+			vel.xy=(0,0);
+			if(level.time>=squadchaselogat){squadchaselogat=level.time+TICRATE*5;SquadAILog.Mob(self,String.Format("chase loop stopped: %s, search phase %d, holding %d, cover %d",SquadStateName(),squadsrph,SquadHolding(),squadtc));}
+			return;
+		}
+		squadchasein++;
+		SquadChaseBody(meleestate,missilestate,flags,speedmult);
+		squadchasein--;
+	}
+	string SquadStateName(){
+		static const string SQUADSTATENAMES[]={"see","missile","melee","roam","roam2","pain","spawn","idle","spawn2","reload","squadmissile"};
+		for(int i=0;i<SQUADSTATENAMES.size();i++){let st=FindStateByString(SQUADSTATENAMES[i]);if(st&&InStateSequence(curstate,st))return "state "..SQUADSTATENAMES[i];}
+		return "state ?";
+	}
+	void SquadChaseBody(
 		statelabel meleestate,
 		statelabel missilestate,
 		int flags,
@@ -950,7 +967,7 @@ class SquadRushHandler:EventHandler{
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
 		for(int i=0;i<derps.size();i++)if(derps[i]&&derps[i].curstate==derps[i].FindState("noreallyfire"))derpfireat[i]=level.time; //its 1-tic muzzle flash frame
 		for(int i=0;i<derps.size();i++)if(derps[i])derps[i].bnevertarget=SquadAI.DerpDry(derps[i]); //out of ammo: HD's look skips it (DERPs never set it themselves)
-		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();m.SquadSupTick();m.SquadWakeTick();} //every tic: mid-burst too
+		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();m.SquadSrTick();m.SquadSupTick();m.SquadWakeTick();m.SquadDoorTick();} //every tic: mid-burst too
 		shots.clear();
 		for(int i=0;i<derprush.size();i++){ //every tic: a DERP runner that stops to look or starts an attack goes straight back to running
 			let r=derprush[i];

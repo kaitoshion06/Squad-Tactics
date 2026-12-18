@@ -47,6 +47,8 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Wounded marines flee, find cover, use stims and heal from a safe distance
 - When they run from you, they shut the door behind them
 - They can hear certain actions from the player and act accordingly
+- If they lose you they fan out to search nearby rooms, leaving one to guard your last spot
+- High morale keeps them searching longer; shaken and broken marines give up sooner. A body you made starts a search too
 - May flush you out with nades if you stay in one area too long
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
 - If you're hurt and hiding behind a door, they may blow it open with a door buster and rush in, or toss a nade in first

@@ -70,7 +70,7 @@ mixin class SquadDerp{
 		squadtc=1;squadtcspot=squadcover;squadtchasvia=false;SquadFlStop();
 		squadtcknew=level.time;squadtcpick=level.time+TICRATE;
 		squadtcgive=level.time+int(sqai_xfsecs*TICRATE)+TICRATE; //+1 s: shots on the way
-		squadtcforget=int(SquadAI.Secs(sqai_coverforget0,sqai_coverforget1)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));
+		squadtcforget=SquadCoverHold();
 		squadxfrun=true;
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads, pain, falls finish first
 		setstatelabel("see"); //break off the burst: the run starts now
