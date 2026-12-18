@@ -42,6 +42,7 @@ FIELDS = [
     ("squadrg", "state", "regroup (morale)", {0: "stopped", 1: "walking to a teammate in view", 2: "looking for a way to a teammate", 3: "walking a route to a teammate"}),
     ("squadsrph", "state", "search", {0: "stopped", 1: "guards your last spot", 2: "searches rooms", 3: "stays put after the search", 4: "walks back to where it lost you", 5: "waits where it lost you", 6: "time up, waits for the others"}),
     ("squadsrend", "state", "search ended", {1: "sees you", 2: "new clue where you are", 3: "hit by you", 4: "morale broken", 5: "other plan", 6: "search off", 7: "you're gone", 8: "can't walk to any room near your last spot", 9: "fighting something else"}),
+    ("squadbloodat", "stamp", "follows your blood"),
     ("squadwph", "state", "tripwire", {0: "none", 1: "to the first wall", 2: "sticks the gum on", 3: "crosses with the string", 4: "sets the frag"}),
     ("squadwend", "state", "tripwire ended", {1: "set", 2: "saw you", 3: "string broken", 4: "stuck", 5: "interrupted"}),
     ("squadlone", "state", "hiding alone", {0: "stopped", 1: "in cover, no teammate near"}),

@@ -250,6 +250,26 @@ mixin class SquadSearch{
 	vector2 squadsrhome,squadsrvel,squadsrtrail,squadsrgspot;vector3 squadsrlast,squadsrpsp,squadsrgsp;int squadsrpst,squadsrgat; //gsp/gat: the spot it gave up on and when (no new search there without a new clue) //pst/psp: a search put off for another plan (its start, its spot)
 	SquadSearchGroup squadsrg;
 	array<actor> squadsrbodies;
+	vector3 squadblpos; //the drop it last followed (a spot it must stand on before it counts as checked, for 10 s)
+	int squadbldat,squadblchk,squadbloodat; //bldat: when what it knows of you was new (saw you, or the drop it followed was made); bloodat: last followed a drop (log)
+	//your blood (misc/blood.zs): the newest drop of yours made since it last knew where you were, under sqai_bloodfresh s old, within
+	//sqai_bloodsee m with a clear line = its new guess of your spot (searchers drop the search and go there, the next drop leads on)
+	void SquadBloodLook(){
+		squadblchk=level.time+TICRATE/2+random(0,2);
+		if(!sqai_bloodtrail||!sqai_bloodkeep)return;
+		let bh=SquadBloodHandler.Get();if(!bh)return;
+		vector3 eye=(pos.xy,pos.z+height*0.85);double r=sqai_bloodsee*HDCONST_ONEMETRE;
+		int oldest=level.time-int(sqai_bloodfresh*TICRATE),checks=0;
+		for(int i=bh.trail.size()-1;i>=0;i--){
+			let p=bh.trail[i];if(!p)continue;
+			if(p.made<oldest||p.made<=squadbldat)break;
+			if(p.bleeder!=target||level.Vec3Diff(eye,p.pos).length()>r)continue;
+			if(SquadLineFrom(eye,p.pos+(0,0,4))==2){if(++checks>=8)break;continue;}
+			lasttargetpos=p.pos;squadblpos=p.pos;squadsrlast=lasttargetpos;squadsrclue=level.time;squadbldat=p.made;squadbloodat=level.time;
+			SquadAILog.Mob(self,String.Format("blood: follows your blood (%.0f s old, %.1f m off)",(level.time-p.made)/double(TICRATE),level.Vec3Diff(pos,p.pos).length()/HDCONST_ONEMETRE));
+			return;
+		}
+	}
 	override int SquadSrPhase(){return squadsrph;}
 	override SquadSearchGroup SquadSrGroupOf(){return squadsrg;}
 	override bool SquadSrWasGuard(){return squadsrguard;}
@@ -323,10 +343,11 @@ mixin class SquadSearch{
 		bool foe=SquadSrFoe();
 		if(foe){
 			if(level.Vec3Diff(lasttargetpos,squadsrlast).length()>HDCONST_ONEMETRE*1.5){ //heard, told or hit: a new spot (HD's own drift of an unseen spot is a few units a tic)
-				let sh=SquadSearchHandler.Get();if(!sh||!sh.IsChecked(target,lasttargetpos,squadsrclue)&&!(squadblurat>=level.time-1&&sh.blindat>=level.time-1))squadsrclue=level.time; //a teammate's older spot of you, found empty or shouted blind, is no news
+				let sh=SquadSearchHandler.Get();if(!sh||!sh.IsChecked(target,lasttargetpos,squadsrclue)&&!(squadblurat>=level.time-1&&sh.blindat>=level.time-1)){squadsrclue=level.time;squadbldat=level.time;} //a teammate's older spot of you, found empty or shouted blind, is no news
 			}
 			squadsrlast=lasttargetpos;
-			if(targetinsight){squadsrclue=level.time;squadsrhome=pos.xy;squadsrvel=target.vel.xy;}
+			if(targetinsight){squadsrclue=level.time;squadsrhome=pos.xy;squadsrvel=target.vel.xy;squadbldat=level.time;}
+			else if(level.time>=squadblchk)SquadBloodLook();
 		}
 		vector2 tb=level.Vec2Diff(pos.xy,squadsrtrail);if(tb.length()>HDCONST_ONEMETRE*1.5){squadsrback=VectorAngle(tb.x,tb.y);squadsrtrail=pos.xy;} //the way it came
 		if(squadsrph){
@@ -360,6 +381,10 @@ mixin class SquadSearch{
 		let sh=SquadSearchHandler.Get();if(!sh||sh.IsChecked(target,lasttargetpos,squadsrclue))return;
 		double fz=getzat(lasttargetpos.x,lasttargetpos.y,0,GZF_ABSOLUTEPOS);
 		bool on=l<1.5*mt&&abs(fz-floorz)<=maxstepheight;
+		if(squadbloodat&&level.time-squadbloodat<TICRATE*10&&level.Vec2Diff(lasttargetpos.xy,squadblpos.xy).length()<2*mt){ //a drop of your blood (HD jitters its guess a few units a step): walks up to it to look for the next one
+			if(!on&&level.Vec2Diff(pos.xy,squadblpos.xy).length()>=1.5*mt)return;
+			on=true;
+		}
 		if(!on&&(absangle(angle,VectorAngle(d.x,d.y))>60||SquadLineFrom((pos.xy,pos.z+height*0.85),(lasttargetpos.xy,fz+32))==2))return;
 		sh.Checked(target,lasttargetpos);
 		SquadAILog.Mob(self,String.Format("search: your last spot is empty (%s)",on?"stood on it":"saw it"));

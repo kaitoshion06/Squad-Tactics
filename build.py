@@ -994,7 +994,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_blood.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1357,6 +1357,8 @@ MORALE_PDMG = [("\t\tint originaldamage=damage;\n",
                 "\t\tif(source&&source!=self&&damage>0&&mod!=\"bleedout\"&&mod!=\"invisiblebleedout\")SquadMoraleHandler.PlayerHit(source,self); //Squad Tactics: any monster hitting you raises marine morale (marinemorale.zs)\n\t\tint originaldamage=damage;\n")]
 MORALE_WOUND = [("\t\tif(!HDBleedingWound.canbleed(bleeder))return null;\n",
                  "\t\tif(!HDBleedingWound.canbleed(bleeder))return null;\n\t\tSquadMoraleHandler.PlayerWounded(bleeder); //Squad Tactics: hits on you that wound count fully for marine morale (marinemorale.zs)\n")]
+BLOOD_DROP = [("\t\t\tblood.gravity=HDCONST_GRAVITY;\n",
+               "\t\t\tblood.gravity=HDCONST_GRAVITY;\n\t\t\tSquadBloodHandler.Drop(bleeder,blood); //Squad Tactics: bleeding drops stay on the floor (blood.zs)\n")]
 MORALE_BULLET = [("\t\t\t\tvector3 crackpos=oldcrackpos;\n",
                   "\t\t\t\tSquadMoraleHandler.BulletSeg(self,oldcrackpos,newpos); //Squad Tactics: close calls for shared morale (marinemorale.zs)\n\t\t\t\tvector3 crackpos=oldcrackpos;\n")]
 MORALE_INCAP = [("\tvoid A_Capacitated(){\n\t\tincapacitated=0;\n",
@@ -1462,7 +1464,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
-           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND,
+           "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
@@ -2108,6 +2110,10 @@ AI_MENU = [
         ("sqai_srchrecruit_on", True, "Searchers bring idle teammates along"),
         ("sqai_srchrecruit", 15.0, 0, 60, 1, "Brings teammates it sees within (m)"),
         ("sqai_srchsleep", False, "Also wakes sleeping teammates to search"),
+        "Your blood",
+        ("sqai_bloodtrail", True, "Follows your fresh blood on the floor"),
+        ("sqai_bloodfresh", 60.0, 10, 300, 5, "Follows blood newer than (s)"),
+        ("sqai_bloodsee", 10.0, 2, 30, 1, "Sees blood on the floor within (m)"),
     ]),
     ("Teamwork", [
         "Telling teammates where you are",
@@ -2756,6 +2762,11 @@ AI_MENU = [
         ("sqai_insbattle", 2.0, 0, 10, 0.5, "Insulated armour beside map Battle (in 10)"),
         "Map",
         ("sqai_midtex", True, "Shots hit the solid parts of grates and bars"),
+        "Blood",
+        ("sqai_bloodkeep", True, "Blood from wounds stays on the floor"),
+        ("sqai_bloodstay", 180.0, 30, 600, 30, "Your blood stays for (s)"),
+        ("sqai_bloodstaym", 180.0, 30, 600, 30, "Human enemies' blood stays for (s)"),
+        ("sqai_bloodmax", 400, 50, 2000, 50, "Most blood drops on the floor at once"),
     ]),
     ("Robots and enemies", [
         "DERPs and HERPs",
@@ -2916,7 +2927,7 @@ def ai_preset_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 4
+DEFAULTS_VERSION = 5
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3008,6 +3019,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_tripset': (2.5,),
 }, 4: {
     'sqai_bustsafe': (8.0,),
+}, 5: {
+    'sqai_bloodstay': (120.0,),
+    'sqai_bloodstaym': (60.0,),
 }}
 
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
@@ -3097,6 +3111,9 @@ _TIPS = {
     "sqai_srch0 sqai_srch1": "How long a marine with normal morale searches before it gives up." + _RANGE,
     "sqai_srchlow0 sqai_srchlow1": "How long a shaken marine searches before it gives up. Losing morale mid-search cuts it to this." + _RANGE,
     "sqai_srchstay": "When the search is over this many in 10 stay where they are, the rest walk back to where they lost you. Both wait there till they see or hear you.",
+    "sqai_bloodtrail": "A marine after you that sees a drop of your blood, newer than the last time it knew where you were, goes to it, and from there on to the next one. A trail leads it to you; when you stop bleeding the trail ends and it searches from the last drop. Needs blood that stays (Everything else > Items and map).",
+    "sqai_bloodfresh": "Older drops still show on the floor but marines ignore them, so the trail leads to where you went, not where you bled long ago.",
+    "sqai_bloodsee": "How far a marine spots a drop of your blood on the floor, with a clear line to it.",
     "sqai_srchbody": "A marine that sees a teammate's body you made this close wakes up and joins the search for you, or starts one from the body.",
     "sqai_srchrecruit_on": "Searchers that see an idle teammate bring it along into the search.",
     "sqai_srchrecruit": "How close an idle teammate has to be for a searcher to bring it along.",
@@ -3505,6 +3522,10 @@ _TIPS = {
     "sqai_thermagc": "Grain shows most on walls all one temperature, least with something hot in view.",
     "sqai_thermsmear": "The sensor reacts a little slowly: moving monsters, fire and a fast turn of your view leave a short fading trail.",
     "sqai_thermnuc": "Every 1-2 minutes the goggles click and the picture goes flat for 0.4 s while they recalibrate. The sensor look's stripes are gone after it and slowly come back.",
+    "sqai_bloodkeep": "Blood dripping from bleeding wounds (yours and human enemies') stays on the floor at full strength instead of fading in a few seconds, then fades over 10 seconds. Monster blood and the spray from hits fade as before.",
+    "sqai_bloodstay": "How long a drop of your blood stays before it fades.",
+    "sqai_bloodstaym": "How long a drop of a human enemy's blood stays before it fades.",
+    "sqai_bloodmax": "Past this many drops on the floor the oldest start fading early, so long fights don't slow the game down.",
     "sqai_thermcool": "How long a body takes to go cold.",
     "sqai_thermreal": "Grainy, coarse picture like a real sensor. Off = sharp and clean.",    "sqai_thermdrain": "Battery use, as times the goggles at full brightness. 3 = about 10 minutes per bar.",
     "sqai_nvscene": "Night vision colours only the view, not the HUD. Off = whole screen like HD.",
@@ -3801,7 +3822,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadBustHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadBustHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
