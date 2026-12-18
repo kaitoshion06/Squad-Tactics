@@ -41,7 +41,7 @@ FIELDS = [
     ("squadfbend", "state", "fall back ended", {1: "at cover", 2: "blocked", 3: "too late", 4: "interrupted"}),
     ("squadrg", "state", "regroup (morale)", {0: "stopped", 1: "walking to a teammate in view", 2: "looking for a way to a teammate", 3: "walking a route to a teammate"}),
     ("squadsrph", "state", "search", {0: "stopped", 1: "guards your last spot", 2: "searches rooms", 3: "stays put after the search", 4: "walks back to where it lost you", 5: "waits where it lost you", 6: "time up, waits for the others"}),
-    ("squadsrend", "state", "search ended", {1: "sees you", 2: "new clue where you are", 3: "hit by you", 4: "morale broken", 5: "other plan", 6: "search off", 7: "you're gone"}),
+    ("squadsrend", "state", "search ended", {1: "sees you", 2: "new clue where you are", 3: "hit by you", 4: "morale broken", 5: "other plan", 6: "search off", 7: "you're gone", 8: "can't walk to any room near your last spot", 9: "fighting something else"}),
     ("squadlone", "state", "hiding alone", {0: "stopped", 1: "in cover, no teammate near"}),
     ("squadloneend", "state", "hiding alone ended", {1: "found its courage", 2: "time up", 3: "teammate near", 4: "interrupted"}),
     ("squadsupon", "state", "pinned down", {0: "over", 1: "by your fire"}),

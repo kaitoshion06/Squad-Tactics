@@ -264,6 +264,7 @@ mixin class SquadSearch{
 	}
 	bool SquadSrBusy(){return squadwndstate||squadzerkend||squadsupon||squadlone||squadfl||squadfpon||squadrg||squadrushtil||squadtc||SquadExecuting()||SquadHelpTarget()!=null;}
 	bool SquadSrFoe(){return target&&SquadIsPlayer(target)&&target.health>0&&SquadFoe(target);}
+	bool SquadSrOther(){return target&&target!=self&&!SquadIsPlayer(target)&&target.health>0&&target.bshootable&&IsHostile(target);} //fighting another enemy (a DERP, an ally)
 	//ready to search: no idea where you are (no sight, hearing or report since its last known spot was checked empty), nothing else to do
 	bool SquadSrReady(){
 		if(!sqai_search||bfriendly||health<1||SquadZed()||squadraised||level.time<squadsrno||SquadSrBusy()||squadbustph)return false;
@@ -285,7 +286,7 @@ mixin class SquadSearch{
 	}
 	void SquadSrStop(int why){
 		if(squadsrg)squadsrg.Release(self);
-		if(squadsrph&&why)SquadAILog.Mob(self,String.Format("search: ends (%s)",why==1?"sees you":why==2?"new clue where you are":why==3?"hit by you":why==4?"morale broken":why==5?"other plan":why==6?"search off":why==8?"can't walk to any room near your last spot":"you're gone"));
+		if(squadsrph&&why)SquadAILog.Mob(self,String.Format("search: ends (%s)",why==1?"sees you":why==2?"new clue where you are":why==3?"hit by you":why==4?"morale broken":why==5?"other plan":why==6?"search off":why==8?"can't walk to any room near your last spot":why==9?"fighting something else":"you're gone"));
 		if(why==5&&squadsrg&&(squadsrph==SSR_GUARD||squadsrph==SSR_SEARCH)){squadsrpst=squadsrstart;squadsrpsp=squadsrg.spot;}else squadsrpst=0;
 		squadsrg=null;squadsrph=0;squadsrend=why;squadsrroom=-1;squadsrlook=0;squadsrguard=false;
 		SquadRwEnd(SRW_SEARCH);SquadRwEnd(SRW_RETURN);
@@ -300,6 +301,7 @@ mixin class SquadSearch{
 	}
 	override bool SquadSrRecruitOk(){
 		if(health<1||bfriendly||SquadZed()||squadraised||SquadIsDown(self))return false;
+		if(SquadSrOther())return false; //busy with another enemy: left to it
 		if(squadsrph==SSR_STAY||squadsrph==SSR_WAIT)return true;
 		if(squadsrph||SquadSrFoe())return false;
 		return !SquadAsleep()||sqai_srchsleep;
@@ -328,7 +330,7 @@ mixin class SquadSearch{
 		}
 		vector2 tb=level.Vec2Diff(pos.xy,squadsrtrail);if(tb.length()>HDCONST_ONEMETRE*1.5){squadsrback=VectorAngle(tb.x,tb.y);squadsrtrail=pos.xy;} //the way it came
 		if(squadsrph){
-			if(!foe){SquadSrStop(7);return;}
+			if(!foe){SquadSrStop(SquadSrOther()?9:7);return;}
 			if(targetinsight){SquadSrStop(1);return;}
 			if(squadsrshot){lasttargetpos=target.pos;squadsrlast=lasttargetpos;squadsrclue=level.time;SquadSrStop(3);return;} //your shot gives you away
 			if(squadsrclue>squadsrstart){SquadSrStop(CheckSight(target)?1:2);return;} //HD moves its spot of you a tic before it counts you as seen
