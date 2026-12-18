@@ -556,6 +556,7 @@ class SquadSmoke play{
 	static bool Hides(Actor looker,Actor target,bool log=true){
 		if(!looker||!target)return false;
 		if(SquadGas.SightCut(looker,target,log))return true; //gassed eyes see less far (teargas.zs)
+		if(SquadDarkHandler.Hides(looker,target,log))return true; //you stand in the dark (darkness.zs)
 		if(!sqai_smoke&&!sqai_gas)return false;
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		if(!h||!h.clouds.size())return false;

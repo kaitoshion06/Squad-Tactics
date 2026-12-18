@@ -994,7 +994,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_blood.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1469,7 +1469,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
@@ -2786,6 +2786,24 @@ AI_MENU = [
         ("sqai_pirate", True, "Ninja Pirates come back after running"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
     ]),
+    ("Darkness", [
+        ("sqai_dark", True, "Monsters see you less far in the dark"),
+        "Light levels",
+        ("sqai_darklit", 145, 0, 256, 1, "Lit from light level"),
+        ("sqai_darkdim", 128, 0, 256, 1, "Dim from light level"),
+        ("sqai_darkdark", 96, 0, 256, 1, "Dark from light level (below = pitch black)"),
+        "How far monsters see you",
+        ("sqai_darkrdim", 50.0, 1, 100, 1, "In dim light (m)"),
+        ("sqai_darkrdark", 40.0, 1, 100, 1, "In the dark (m)"),
+        ("sqai_darkrblack", 15.0, 1, 100, 1, "In pitch black (m)"),
+        ("sqai_darkdemon", 1.0, 1, 5, 0.25, "Demons see farther (x)"),
+        ("sqai_darkfast", 1.5, 1, 3, 0.1, "Running (x)"),
+        ("sqai_darkcrouch", 0.4, 0.1, 1, 0.1, "Crouched (x)"),
+        ("sqai_darkstill", 0.6, 0.1, 1, 0.1, "Standing still (x)"),
+        "Light giving you away",
+        ("sqai_darkflash", 1.5, 0, 5, 0.5, "Your gun flash shows you for (s)"),
+        ("sqai_darklinger", 1.0, 0, 5, 0.5, "Light still counts after it goes (s)"),
+    ]),
     # its weapon rows are added in code (misc/weaponkeys.zs)
     ("Weapon keys", [
         ("sqai_pickslots", False, "Weapon keys in pickup order"),
@@ -3587,6 +3605,19 @@ _TIPS = {
     "sqai_soundfade": "Enemies forget where they heard you after this much quiet. 0 = never.",
     "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 5 s, then come back. Off = they keep running.",
     "sqai_scavenge": "Raised zombies and marines without a gun look around for one.",
+    "sqai_dark": "All monsters see you less far when you stand in a dark spot. Lamps, fires and glowing things near you light you up. Off = they see you in pitch black as in daylight.",
+    "sqai_darklit": "Where the light at your spot is this level or brighter, monsters see you as far as normal. Doom light runs from 0 to 255.",
+    "sqai_darkdim": "Light from this level up to the lit level counts as dim.",
+    "sqai_darkdark": "Light from this level up to the dim level counts as dark. Anything lower is pitch black.",
+    "sqai_darkrdim": "How far monsters see you while you stand in dim light.",
+    "sqai_darkrdark": "How far monsters see you while you stand in the dark.",
+    "sqai_darkrblack": "How far monsters see you while you stand in pitch black.",
+    "sqai_darkdemon": "Demons and other non-human monsters see you this many times farther in the dark than humans do. At x1 they see as far as humans.",
+    "sqai_darkfast": "Running or sprinting makes you easier to spot in the dark: sight range times this.",
+    "sqai_darkcrouch": "Crouching makes you harder to spot in the dark: sight range times this, moving or not.",
+    "sqai_darkstill": "Standing still (not crouched) makes you harder to spot in the dark: sight range times this.",
+    "sqai_darkflash": "After each shot your muzzle flash shows you as if you stood in full light for this long.",
+    "sqai_darklinger": "When you step out of light, or your gun flash ends, monsters keep seeing you as before for this long.",
 }
 TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
 
@@ -3827,7 +3858,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadBustHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
