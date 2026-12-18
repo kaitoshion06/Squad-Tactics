@@ -2765,6 +2765,135 @@ AI_MENU = [
     ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
 
+# AI presets. Everything in AI_MENU before "Everything else" (marine behaviour, kit, spawns and
+# Adaptive Tactics), except per-player rows, is what a preset owns. Values not listed here are reset
+# to their AI_MENU defaults when a preset is applied; player-side options are never touched.
+# The first table entry is the menu label, the second its overrides, the third its tooltip.
+PRESET_SLOTS = 8        # "Your presets" save slots
+PRESET_CHUNK = 240      # chars per hidden string cvar (server string cvars are limited to 255)
+PRESET_CHUNKS = 16      # chars per saved preset (3840 = roughly 200 changed settings)
+PRESETS = [
+    ("Standard", {}, "The default Squad Tactics settings."),
+    ("Casual", {
+        "sqai_sight0": 0.4, "sqai_sight1": 0.55,
+        "sqai_qrnormal": 6.0, "sqai_urge": 6.0,
+        "sqai_rushchance": 3.0, "sqai_flankchance": 2.0,
+        "sqai_topup": 10,
+        "sqai_sppinky": 0.3, "sqai_spknight": 0.2, "sqai_spbig": 0.3, "sqai_spvile": 0.4,
+        "sqai_capbfg": 8, "sqai_capsaw": 6, "sqai_capsniper": 8,
+        "sqai_campfragchance": 6.0, "sqai_kamichance": 0.5,
+        "sqai_adapton": False,
+    }, "Slower reactions, fewer rushes, flanks, special marines and grenades. Adaptive Tactics off."),
+    ("Guns Only", {
+        "sqai_topup": 30,
+        "sqai_adapton": False,
+        "sqai_mixrocket": 0, "sqai_mixthunder": 0, "sqai_mixsniper": 0,
+        "sqai_cgrocket": 0, "sqai_cgthunder": 0, "sqai_cgsniper": 0,
+        "sqai_capbfg": 0, "sqai_capsaw": 0, "sqai_capsniper": 0,
+        "sqai_nearbfg": 0.0, "sqai_nearsaw": 0.0, "sqai_cellthunder": 0.0,
+        "sqai_zmgl": 0.0, "sqai_smggl": 0.0,
+        "sqai_campfragchance": 0.0,
+        "sqai_smokecarry": 0.0, "sqai_smokecarrysmg": 0.0, "sqai_smokegroup": 0,
+        "sqai_gasmarines": False, "sqai_snsmoke": False,
+        "sqai_tbkami": 0.0, "sqai_kamichance": 0.0, "sqai_blurnade": 0.0,
+    }, "Rifle, SMG, shotgun and Vulcanette marines only: no heavy or special marines, grenade launchers, frags, smoke or tear gas. Marine minimum 30%, no Adaptive Tactics."),
+    ("Veteran", {
+        "sqai_qrnormal": 1.0, "sqai_urge": 2.0,
+        "sqai_rushchance": 7.0, "sqai_flankchance": 6.0,
+        "sqai_topup": 40,
+        "sqai_adaptstart": 1, "sqai_adaptmaps": 4,
+        "sqai_mixvulc": 4, "sqai_mixrocket": 2, "sqai_mixthunder": 2, "sqai_mixsniper": 2,
+        "sqai_cgvulc": 10, "sqai_cgrocket": 2, "sqai_cgthunder": 2, "sqai_cgsniper": 2,
+        "sqai_capbfg": 20, "sqai_capsaw": 20, "sqai_capsniper": 20,
+    }, "Faster reactions, more rushes and flanks, more heavy and special marines, marine minimum 40%, faster Adaptive Tactics."),
+    ("Overrun", {
+        "sqai_topup": 100,
+        "sqai_spzombie": 10.0, "sqai_spimp": 10.0, "sqai_spchain": 10.0,
+        "sqai_sppinky": 10.0, "sqai_spknight": 10.0, "sqai_spbig": 10.0, "sqai_spvile": 10.0,
+        "sqai_mixzm66": 10, "sqai_mixsmg": 10, "sqai_mixsg": 10, "sqai_mixvulc": 10,
+        "sqai_mixrocket": 5, "sqai_mixthunder": 5, "sqai_mixsniper": 5,
+        "sqai_cgall": True,
+        "sqai_capbfg": 30, "sqai_capsaw": 30, "sqai_capsniper": 30,
+        "sqai_adaptstart": 1, "sqai_adaptmaps": 3,
+        "sqai_kamichance": 3.0,
+    }, "Every natural spawn can be a marine, marine minimum 100%, many heavy and special marines, faster Adaptive Tactics."),
+    ("All Marines", {"sqai_topup": 100}, "Every replaceable map-start enemy becomes a marine (marine minimum 100%); otherwise Standard."),
+]
+
+
+def preset_managed():
+    """AI_MENU rows a preset owns: marine behaviour, kit, spawns and Adaptive Tactics (not 'Everything else')."""
+    rows = []
+    for item in AI_MENU:
+        if isinstance(item, str):
+            if item == "Everything else":
+                break
+            continue
+        rs = [item] if isinstance(item[0], str) and item[0].startswith("sqai_") else item[1]
+        for r in rs:
+            if isinstance(r, str) or not isinstance(r, tuple) or not r or not isinstance(r[0], str) or not r[0].startswith("sqai_"):
+                continue
+            if r[0] in AI_MENU_USER:
+                continue
+            assert not isinstance(r[1], str), f"preset cvar {r[0]} is not numeric"
+            rows.append(r)
+    assert len(rows) == len({r[0] for r in rows}), "duplicate preset cvar"
+    return rows
+
+
+def preset_value_text(row, v):
+    """A preset value in the same form SquadPresets.Snapshot() writes (and validates its slider range)."""
+    d = row[1]
+    if isinstance(d, bool):
+        assert isinstance(v, bool), row[0]
+        return "1" if v else "0"
+    assert not isinstance(v, bool) and isinstance(v, (int, float)), row[0]
+    lo, hi, step = row[2], row[3], row[4]
+    assert lo <= v <= hi, f"{row[0]}: {v} outside {lo}..{hi}"
+    if isinstance(d, int):
+        assert isinstance(v, int), f"{row[0]}: expected int"
+        return str(v)
+    assert abs((v - lo) / step - round((v - lo) / step)) < 1e-6, f"{row[0]}: {v} not on step {step}"
+    return f"{float(v):.6f}"
+
+
+def preset_data(overrides):
+    """Canonical 'v1|name=value;...' snapshot text for a built-in preset's overrides."""
+    rows = preset_managed()
+    byname = {r[0]: r for r in rows}
+    assert set(overrides) <= set(byname), f"preset cvar(s) missing from AI_MENU: {sorted(set(overrides) - set(byname))}"
+    out = []
+    for r in rows:
+        n = r[0]
+        if n in overrides:
+            assert r[1] != overrides[n], f"{n}: override equals its default"
+            out.append(f"{n}={preset_value_text(r, overrides[n])}")
+    return "v1|" + ";".join(out)
+
+
+def ai_preset_lump():
+    """Generated ZScript data for presets (zscript/squad_presetdata.zs)."""
+    def zs(s):
+        return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    rows = preset_managed()
+    out = ["// Generated by build.py from AI_MENU and PRESETS. Built-in preset data and the cvars a preset owns.",
+           "class SquadPresetData{",
+           f"\tstatic int Slots(){{return {PRESET_SLOTS};}}",
+           f"\tstatic int ChunkSize(){{return {PRESET_CHUNK};}}",
+           f"\tstatic int Chunks(){{return {PRESET_CHUNKS};}}",
+           "\tstatic const string CVARS[]={"]
+    out += [f"\t\t{zs(r[0])}" + ("," if i < len(rows) - 1 else "") for i, r in enumerate(rows)]
+    out += ["\t};", "\tstatic const string BUILTIN_NAMES[]={" ]
+    out += [f"\t\t{zs(name)}" + ("," if i < len(PRESETS) - 1 else "") for i, (name, _, _) in enumerate(PRESETS)]
+    out += ["\t};", "\tstatic const string BUILTIN_TIPS[]={" ]
+    out += [f"\t\t{zs(tip)}" + ("," if i < len(PRESETS) - 1 else "") for i, (_, _, tip) in enumerate(PRESETS)]
+    out += ["\t};", "\tstatic const string BUILTIN_DATA[]={" ]
+    data = [preset_data(ov) for _, ov, _ in PRESETS]
+    out += [f"\t\t{zs(d)}" + ("," if i < len(data) - 1 else "") for i, d in enumerate(data)]
+    out += ["\t};", "}", ""]
+    return "\n".join(out)
+
+
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
 DEFAULTS_VERSION = 2
@@ -3479,9 +3608,12 @@ def ai_menu_lumps():
     top_cvars = list(dict.fromkeys(top_names))
     top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
+           '\tStaticText " "\n\tSubmenu "Presets...", "SquadPresetMenu"\n'
            + "\n".join(subs)
            + f'\n\tStaticText " "\n\tSafeCommand "{PAGE_RESET}", "{PAGE_RESET_ALIAS}"\n'
-           + '\tStaticText " "\n\tSafeCommand "Reset everything in all pages to default", "sqai_reset"\n}\n')
+           + '\tStaticText " "\n\tSafeCommand "Reset everything in all pages to default", "sqai_reset"\n}\n'
+           'OptionMenu "SquadPresetMenu"{\n\tTitle "Presets"\n\tClass "SquadPresetMenu"\n}\n'
+           'OptionMenu "SquadPresetDeleteMenu"{\n\tTitle "Delete a saved preset"\n\tClass "SquadPresetDeleteMenu"\n}\n')
     aliases = [("sqai_reset", names), (PAGE_RESET_ALIAS, top_cvars)] + [(a, ns) for _, a, ns in pages]
     keyconf = "".join(f'alias {a} "' + ";".join("resetcvar " + n for n in ns) + '"\n' for a, ns in aliases)
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
@@ -3490,6 +3622,15 @@ def ai_menu_lumps():
                 'alias squad_laser "netevent sqlaser_toggle"\nalias squad_laseroff "netevent sqlaser_remove"\n'
                 'addmenukey "Laser sight on/off" squad_laser\naddmenukey "Take laser sight off the gun" squad_laseroff\n')
     cv.append("server int sqai_defaultsver=0;")  # hidden: default-migration progress, never reset by sqai_reset
+    # hidden: saved user presets, config-only (not sent to other players) and local to this computer.
+    # String cvars hold at most 255 chars, so each preset is split into chunks. "nosave" here means
+    # CVAR_CONFIG_ONLY (still saved to the config file), not a forgetful cvar; it also makes
+    # SetString take effect at once instead of waiting for the server-cvar change queue.
+    for i in range(PRESET_SLOTS):
+        cv.append(f'nosave string sqai_up_name{i}="";')
+        for c in range(PRESET_CHUNKS):
+            cv.append(f'nosave string sqai_up_data{i}_{c}="";')
+    cv.append('user string sqai_presetname="My preset";')  # hidden: name typed in the Save row (kept per player, not reset)
     return "\n".join(cv) + "\n", "\n".join(vals) + top + "\n".join(menus), keyconf
 
 
@@ -3601,6 +3742,7 @@ def main():
         for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
             out.write(os.path.join(here, "sounds", f"sqbfglf{i}.ogg"), f"sounds/sqbfglf{i}.ogg")
         out.writestr("LANGUAGE", LANGUAGE)
+        out.writestr("zscript/squad_presetdata.zs", ai_preset_lump())  # generated: built-in presets + preset-owned cvars
         lumps = ai_menu_lumps()
         for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), lumps):  # marine AI menu
             out.writestr(lump, text)

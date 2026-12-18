@@ -1,6 +1,8 @@
 // Squad Tactics: marines attack the player on first sight after their own reaction time, 0.25-0.35 s like HD's operator (no loitering,
 // no flinching from gunfire), then HD's normal AI. The menu roll sqai_qrnormal (default 2.5 in 10) skips the quick first shot.
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
+#include "zscript/squad_presetdata.zs"
+#include "zscript/squad_presets.zs"
 extend class HDMobBase{
 	bool squadally; //allied bot with the marine AI (allies.zs)
 	static bool SquadIsPlayer(actor t){return t&&(t.player||t is "BotBot");} //a player or HD's bot for a player slot
