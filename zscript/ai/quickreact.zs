@@ -730,6 +730,7 @@ mixin class SquadQuickChase{
 	){
 		bNOTARGETSWITCH=target&&target.health>0&&!targetinsight&&(lastheard==target||SquadRushHandler.SoundMark(cursector)==target||checksight(target)); //HD's out-of-sight retarget drops a target its own look picks straight back up (sector sound mark, or in view past its glance): flip every second + a new random last spot each time
 		if(squadgapfly||!SquadHolding()&&!squadfpon&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		SquadDropMate(); //never a teammate as its target (marinecover.zs)
 		SquadNextPlayer();
 		if((threat is "HDFragGrenade"||threat is "HDFragGrenadeRoller")&&!SquadNadeStay(threat)&&(squadtc||squadwndstate)&&squadfleefrag!=threat)SquadFragFlee(threat); //HD's fear of a frag: stays while its cover blocks the blast, else runs (HD's own flee barely moves it from cover)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload

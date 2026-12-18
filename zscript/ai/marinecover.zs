@@ -2044,10 +2044,19 @@ extend class HDMobBase{
 	int squadfleeat; //last tic HD's chase ran away (CHF_FLEE or frightened; build.py NO_SPRINT list)
 	int squadnobackat; //last tic SquadFaceGuard turned it side-on
 	virtual bool SquadBusyMove(){return level.time-squadfleeat<12;} //running away, to cover, to reload, to help: may show the player its back (SquadFaceGuard)
-	//marines after a live foe (players; monsters for allies): a teammate's stray shots never turn them on it (hits from other monsters keep HD's retarget rolls)
+	//marines never turn on a teammate: its stray shots (or frags) don't make it a target (hits from other monsters keep HD's retarget rolls)
+	bool SquadMateOf(actor o){return o&&o!=self&&o.bfriendly==bfriendly&&SquadLadder.IsMarine(self)&&SquadLadder.IsMarine(o);}
 	override bool OkayToSwitchTarget(actor other){
-		if(SquadFoe(target)&&target.health>0&&other&&other.bfriendly==bfriendly&&SquadLadder.IsMarine(self)&&SquadLadder.IsMarine(other))return false;
+		if(SquadMateOf(other))return false;
 		return super.OkayToSwitchTarget(other);
+	}
+	//a teammate as its target anyway (any other path): back to its last foe, else the nearest player (allies: HD's look picks the next monster)
+	void SquadDropMate(){
+		if(!SquadMateOf(target))return;
+		actor back=lastenemy&&lastenemy.health>0&&!SquadMateOf(lastenemy)?lastenemy:null;
+		if(!back&&!bfriendly)back=SquadNearestPlayer();
+		target=back;lastenemy=null;
+		if(back){lasttargetpos=back.pos;lasttargetradius=back.radius;lasttargetheight=back.height;}
 	}
 	int squadzerkgo; //berserk run starts then (level.time), before it stands injecting
 	bool squadmpunch; //punching after a shove till the target is 2 m+ away (SquadCover.SquadShoveRoll)

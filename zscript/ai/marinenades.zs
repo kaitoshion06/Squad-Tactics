@@ -356,7 +356,7 @@ mixin class SquadNades{
 		squadderpgo=g;squadderpgotil=level.time+left; //SquadDerpRunAt does the run
 		squadkickwant=SquadAI.Roll(sqai_nadekick);
 		if(squadholdtil>0)squadholdtil=-1;
-		if(!target||target.health<1){target=g.target;lasttargetpos=g.target.pos;}
+		if((!target||target.health<1)&&!SquadMateOf(g.target)){target=g.target;lasttargetpos=g.target.pos;} //a teammate's frag: never its thrower
 		setstatelabel("see");
 		return 2;
 	}
