@@ -838,6 +838,7 @@ class SquadRushHandler:EventHandler{
 	//a player bullet whose line passes within 3 m of a marine the player can see = that marine was shot at (tactical reload waits)
 	static void PlayerShot(actor pm){
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		SquadBustHandler.Noise(pm); //a marine at its door buster hears it (marinebust.zs)
 		if(!h||h.shotscan==level.time||!pm.player)return; //one scan a tic: a shotgun's pellets all fly the same way
 		h.shotscan=level.time;
 		vector3 eye=(pm.pos.xy,pm.player.viewz);

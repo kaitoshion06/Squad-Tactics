@@ -1981,7 +1981,8 @@ AI_MENU = [
         ("sqai_doornone", 1.0, 0, 10, 0.5, "Door roll weight: just opens it"),
         ("sqai_busthp", 60, 0, 200, 5, "When your health is at or below"),
         ("sqai_bustwindow", 15.0, 0, 30, 0.5, "Or after a hit, if you hide within (s)"),
-        ("sqai_bustsafe", 8.0, 2, 20, 0.5, "Backs off before setting it off (m)"),
+        ("sqai_bustsafe", 3.0, 2, 20, 0.5, "Backs off before setting it off (m)"),
+        ("sqai_bustheard", 4.0, 0, 10, 0.5, "Sets it off hearing you at the door within (m)"),
         ("sqai_bustnade", 5.0, 0, 10, 0.5, "Frag through the hole first (in 10)"),
         "Up close",
         ("sqai_shove", 6.0, 0, 10, 0.5, "Shove you, then shoot (in 10)"),
@@ -2915,7 +2916,7 @@ def ai_preset_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 3
+DEFAULTS_VERSION = 4
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3005,6 +3006,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_smokecarrysmg': (5.0,),
 }, 3: {
     'sqai_tripset': (2.5,),
+}, 4: {
+    'sqai_bustsafe': (8.0,),
 }}
 
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
@@ -3046,7 +3049,8 @@ _TIPS = {
     "sqai_bustdrop": "Chance a marine's unused door buster falls out when it dies. 0 = never.",
     "sqai_bustwindow": "After one of its bullets hits you, it busts doors to chase you if you broke its line of sight within this long.",
     "sqai_busthp": "You count as hurt (busting the door even without a hit) at or below this much health.",
-    "sqai_bustsafe": "How far it walks back the way it came before setting the buster off. It stops sooner if a corner hides it from the door past this distance.",
+    "sqai_bustsafe": "How far it walks back the way it came before setting the buster off. It stops sooner if a corner hides it from the door past this distance. Teammates near the buster hold it up, ones this close step away first, and other monsters that noticed it back off this far.",
+    "sqai_bustheard": "While backing off or waiting to set it off, a marine that hears you this close to the door on the far side (your gunfire, a pain grunt, pulling a grenade pin or throwing it) sets it off right away, once it is as far from the buster as above and no teammate is near it. 0 = off.",
     "sqai_bustnade": "Chance it lobs a frag through the hole before it rushes (needs a frag and a clear throw).",
     "sqai_rtchase": "Out of your sight with walls between, it walks a real route to where it last knew you were (through doors, lifts and teleporters) instead of bumping along walls. A straight walk there stays the normal chase. Off = the normal chase only.",
     "sqai_rushnocover": "After a rush it won't take cover for this long.",
@@ -3797,7 +3801,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadBustHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
