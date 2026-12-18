@@ -296,15 +296,15 @@ BONER = [
     ("\t\t\tif(\n\t\t\t\t!target\n", "\t\t\tif(!squadsetoff)if(\n\t\t\t\t!target\n"),
 ]
 
-# Ninja Pirate flees when hurt like vanilla, but only for 3-10 s per pain, then comes back at you
+# Ninja Pirate flees when hurt like vanilla, but only for 3-5 s per pain, then comes back at you
 PIRATE = [
     ("\tbool cloaked;\n", "\tbool cloaked;\n\tint squadcoward; //tics of running away left\n"),
     # vanilla: runs the whole time it's cloaked under 90 health
     ("\t\tbfrightened=health<90;\n",
      "\t\tif(squadcoward>0)squadcoward--;\n\t\tbfrightened=health<90&&(squadcoward>0||!sqai_pirate);\n"),
-    # pain (cloak state): start a 3-10 s run, not extended by more hits
+    # pain (cloak state): start a 3-5 s run, not extended by more hits
     ("\t\t\tbfrightened=true;\n",
-     "\t\t\tbfrightened=true;\n\t\t\tif(health<90&&squadcoward<1)squadcoward=random(3*TICRATE,10*TICRATE);\n"),
+     "\t\t\tbfrightened=true;\n\t\t\tif(health<90&&squadcoward<1)squadcoward=random(3*TICRATE,5*TICRATE);\n"),
 ]
 
 # Backpack: holding reload/unload on loose rounds speeds up, 1x to 3x over 2 s of continuous hold.
@@ -2748,7 +2748,7 @@ _TIPS = {
     "sqai_coverforget0 sqai_coverforget1": "How long it stays in cover after losing sight of you, before it comes looking." + _RANGE,
     "sqai_peek0 sqai_peek1": "How long it waits in cover before peeking out to look for you." + _RANGE,
     "sqai_peekrange": "How far it steps out of cover to peek.",
-    "sqai_gunside": "Its shots and line of fire start at the gun as drawn on it, about 25 cm to its right, instead of its middle. Peeking round a corner on its right it only has to lean the gun out. Off = shots from its middle as in HD.",
+    "sqai_gunside": "Its shots and line of fire start at its gun, about 25 cm to its right, instead of its middle. Peeking round a corner on its right it only has to lean the gun out. Off = shots from its middle as in HD.",
     "sqai_wallm": "It holds fire while a wall this close blocks its shot, so it doesn't waste ammo into corners. 0 = off.",
     "sqai_reloadcover": "If it starts a reload where you can see it, it first runs to a hidden spot within this distance. 0 = off.",
     "sqai_lone": "A marine in cover with no teammate nearby stops peeking out, rushing, flanking and giving covering fire. It still shoots you if you walk into its view. It comes out again at once when any other monster shoots at you or hits you, after you have fought other monsters near it for a while, or after its longest hiding time.",
@@ -3093,7 +3093,7 @@ _TIPS = {
     "sqai_thermglow": "On = dark map, fire and lamps light up nearby walls. Off = dim cold map, only warm things glow.",
     "sqai_thermpal": "Thermal colours. Iron = purple to yellow, Gray = black to white, Blue = navy to cyan.",
     "sqai_thermrange": "Far things look a step cooler every this many metres. 0 = no fade.",
-    "sqai_thermagc": "Like a real camera: grain shows most on walls all one temperature, least with something hot in view.",
+    "sqai_thermagc": "Grain shows most on walls all one temperature, least with something hot in view.",
     "sqai_thermsmear": "The sensor reacts a little slowly: moving monsters, fire and a fast turn of your view leave a short fading trail.",
     "sqai_thermnuc": "Every 1-2 minutes the goggles click and the picture goes flat for 0.4 s while they recalibrate. The sensor look's stripes are gone after it and slowly come back.",
     "sqai_thermcool": "How long a body takes to go cold.",
@@ -3120,7 +3120,7 @@ _TIPS = {
     "sqai_blastboner": "Explosions set off Revenant missiles near them.",
     "sqai_blastbonerm": "How close an explosion has to be to set off a Revenant missile.",
     "sqai_soundfade": "Enemies forget where they heard you after this much quiet. 0 = never.",
-    "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 10 s, then come back. Off = they keep running.",
+    "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 5 s, then come back. Off = they keep running.",
     "sqai_scavenge": "Raised zombies and marines without a gun look around for one.",
 }
 TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
