@@ -79,6 +79,10 @@ mixin class SquadQuickReact{
 		return (self is "VulcanetteMarine")?speedmult:speedmult*sqai_rushspeed;
 	}
 	override bool SquadBustZed(){return SquadZed();}
+	override void SquadGasDoorAmbush(){ //door gas: holds the door, fires 0.25 s after seeing you (as the hearing hold)
+		if(squadraised)return;
+		squadqr=1;squadspotted=0;squadforcehp=0;squadreact=SquadAI.Secs(sqai_holdsight0,sqai_holdsight1)+SquadExtraAim();
+	}
 	override bool SquadBustJoin(vector3 ltp,double lth){ //a teammate's door buster went off: rush through with it (not mid-rush or mid-flank)
 		if(squadselfish||squadrushtil||squadfl||squadwndstate||SquadZed())return false;
 		lasttargetpos=ltp;lasttargetheight=lth;
@@ -750,6 +754,7 @@ mixin class SquadQuickChase{
 		if(squadgapfly||!SquadHolding()&&!squadfpon&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadDropMate(); //never a teammate as its target (marinecover.zs)
 		SquadNextPlayer();
+		if(SquadGas.Chase(self,speedmult)>1)return; //tear gas: walking out of it / stumbling out blinded (misc/teargas.zs)
 		if((threat is "HDFragGrenade"||threat is "HDFragGrenadeRoller")&&!SquadNadeStay(threat)&&(squadtc||squadwndstate)&&squadfleefrag!=threat)SquadFragFlee(threat); //HD's fear of a frag: stays while its cover blocks the blast, else runs (HD's own flee barely moves it from cover)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
 		SquadMoodYell(); //shaken/broken morale tell (marinecover.zs)
@@ -770,7 +775,7 @@ mixin class SquadQuickChase{
 		if(SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view: waits out of it (marinecover.zs SquadSupTick)
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
-		if(SquadBustStep(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door buster: planting, backing off, setting it off (marinebust.zs)
+		if(SquadBustStep(speedmult)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door gas can in hand: no gun till it's thrown and the door shut //door buster: planting, backing off, setting it off (marinebust.zs)
 		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
 		if(missilestate&&!squadraised&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), not point-blank fire
 		if(missilestate&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first

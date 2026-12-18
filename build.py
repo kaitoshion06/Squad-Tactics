@@ -1078,6 +1078,10 @@ VULC_MARINE = [
      'HDBulletActor.FireBullet(self,"HDB_426",spread:2+((self is "VulcanetteMarine"&&target)?max(0,distance3d(target)-HDCONST_ONEMETRE*20)/(HDCONST_ONEMETRE*10):0),'
      ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
 ]
+GAS_CHASE = [("\t\tif(onground)CheckFootstepSound();\n",  # tear gas: humans walk out of it, never into it (misc/teargas.zs)
+              "\t\tif(onground)CheckFootstepSound();\n\t\tint sqgas=SquadGas.Chase(self,speedmult);if(sqgas>1)return;if(sqgas)flags|=CHF_DONTMOVE; //Squad Tactics: tear gas (teargas.zs)\n")]
+SMOKE_SIGHT = [("\t\t;\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n",
+                "\t\t;\n\t\tif(targetinsight&&SquadSmoke.Hides(self,target))targetinsight=false; //Squad Tactics: smoke grenade clouds block sight (smoke.zs)\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n")]
 NO_SPRINT = [("\t\t\t//hurry up!\n\t\t\tspeedmult*=1.7;\n",
               "\t\t\t//hurry up!\n\t\t\tif(!(self is \"VulcanetteMarine\"))speedmult*=1.7; //Squad Tactics: Vulcanette marine never sprints\n"),
              ("\t\tif(HDAIOverride.HDChase(self,meleestate,missilestate,flags,speedmult))return;\n",
@@ -1454,7 +1458,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + SMOKE_SIGHT + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
@@ -1966,7 +1970,9 @@ AI_MENU = [
         ("sqai_bust", True, "Blows doors open to chase you"),
         ("sqai_bustcarry", 10.0, 0, 10, 0.5, "Chance a marine carries one (in 10)"),
         ("sqai_bustdrop", 1.0, 0, 50, 1, "Unused one drops when it dies (in 50)"),
-        ("sqai_bustroll", 2.0, 0, 10, 0.5, "Uses it at a door it could bust (in 10)"),
+        ("sqai_doorbust", 1.0, 0, 10, 0.5, "Door roll weight: door buster"),
+        ("sqai_doorgas", 1.0, 0, 10, 0.5, "Door roll weight: tear gas through it"),
+        ("sqai_doornone", 1.0, 0, 10, 0.5, "Door roll weight: just opens it"),
         ("sqai_busthp", 60, 0, 200, 5, "When your health is at or below"),
         ("sqai_bustwindow", 15.0, 0, 30, 0.5, "Or after a hit, if you hide within (s)"),
         ("sqai_bustsafe", 8.0, 2, 20, 0.5, "Backs off before setting it off (m)"),
@@ -2229,8 +2235,14 @@ AI_MENU = [
         ("sqai_mrhose0", 2.0, 0, 10, 0.5, "Stand and fire nonstop, high (in 10)"),
         ("sqai_mrhose2", 0.0, 0, 10, 0.5, "Stand and fire nonstop, shaken (in 10)"),
         ("sqai_mrhose3", 0.0, 0, 10, 0.5, "Stand and fire nonstop, broken (in 10)"),
-        ("sqai_mrbust0", 4.0, 0, 10, 0.5, "Busts a door, high (in 10)"),
-        ("sqai_mrbustmax", 6.0, 0, 10, 0.5, "Busts a door, morale at 10 (in 10)"),
+        ("sqai_mrdbust0", 2.0, 0, 10, 0.5, "Door roll buster weight, high"),
+        ("sqai_mrdbustmax", 3.0, 0, 10, 0.5, "Door roll buster weight, morale at 10"),
+        ("sqai_mrdbust2", 0.5, 0, 10, 0.5, "Door roll buster weight, shaken"),
+        ("sqai_mrdbust3", 0.0, 0, 10, 0.5, "Door roll buster weight, broken"),
+        ("sqai_mrdgas0", 1.0, 0, 10, 0.5, "Door roll tear gas weight, high"),
+        ("sqai_mrdgasmax", 1.0, 0, 10, 0.5, "Door roll tear gas weight, morale at 10"),
+        ("sqai_mrdgas2", 2.0, 0, 10, 0.5, "Door roll tear gas weight, shaken"),
+        ("sqai_mrdgas3", 2.0, 0, 10, 0.5, "Door roll tear gas weight, broken"),
         ("sqai_mrexec", True, "Shaken/broken: no sprint at you when down"),
         ("sqai_mrfpcover0", 5.0, 0, 60, 1, "Leaves cover for a firing spot, high (s)"),
         "Defensive: shaken / broken",
@@ -2294,6 +2306,30 @@ AI_MENU = [
         ("sqai_campfragchance", 10.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
         ("sqai_campfrags0", 2, 0, 5, 1, "Frags carried, fewest"),
         ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),
+        ("sqai_smokecarry", 2.0, 0, 10, 0.5, "Carries 1 smoke grenade instead (in 10)"),
+        ("sqai_smokecarrysmg", 6.0, 0, 10, 0.5, "SMG marine carries smoke instead (in 10)"),
+        ("sqai_smokedrop", 3.5, 0, 10, 0.5, "Smoke carrier drops one on death (in 10)"),
+        ("sqai_smgsmokedrop1", 3.5, 0, 10, 0.5, "SMG carrier drops one on death (in 10)"),
+        ("sqai_smgsmokedrop2", 2.0, 0, 10, 0.5, "SMG carrier drops two on death (in 10)"),
+        ("sqai_smokegroup", 3, 0, 10, 1, "Group this big always has smoke (0 off)"),
+        ("sqai_smokegroupr", 15.0, 5, 40, 1, "Group: each within (m) of another"),
+        ("sqai_gasmarines", True, "Marines carry tear gas"),
+        ("sqai_gascarry", 2.0, 0, 10, 0.5, "Carries 1 tear gas grenade instead (in 10)"),
+        ("sqai_gascarrysg", 6.0, 0, 10, 0.5, "Shotgun marine carries tear gas (in 10)"),
+        ("sqai_gascarrysmg", 2.0, 0, 10, 0.5, "SMG marine carries tear gas (in 10)"),
+        ("sqai_gasdrop", 3.0, 0, 10, 0.5, "Tear gas carrier drops it on death (in 10)"),
+        "Using smoke",
+        ("sqai_smokeuse", True, "Marines throw their smoke grenades"),
+        ("sqai_smokeflee", 7.0, 0, 10, 0.5, "Smoke while fleeing (in 10)"),
+        ("sqai_smokecover", 6.0, 0, 10, 0.5, "Smoke for a fleeing teammate (in 10)"),
+        ("sqai_smokerush", 5.0, 0, 10, 0.5, "Smoke before a rush (in 10)"),
+        ("sqai_smokemin", 6.0, 0, 30, 1, "No smoke closer to you than (m)"),
+        "Smoke hiding you",
+        ("sqai_smokewalk0", 8.0, 0, 10, 0.5, "High morale walks through smoke (in 10)"),
+        ("sqai_smokewalk1", 4.0, 0, 10, 0.5, "Normal morale walks through smoke (in 10)"),
+        ("sqai_smokeboom", 6.0, 0, 10, 0.5, "Shaken/broken: explosives into smoke (in 10)"),
+        ("sqai_smokeshot", 1.5, 0, 10, 0.5, "Shots at your last spot in smoke (in 10/s)"),
+        ("sqai_smokehunt", True, "Wounded you: everyone walks through smoke"),
         "Flushing you out",
         ("sqai_camprad", 6.0, 0, 20, 0.5, "Camping means staying within (m)"),
         ("sqai_campouter", 12.0, 0, 40, 1, "Spot you left: outer circle (m)"),
@@ -2304,6 +2340,8 @@ AI_MENU = [
         ("sqai_campchance", 3.3, 0, 10, 0.1, "Chance to throw (in 10)"),
         ("sqai_campmin", 8.0, 0, 50, 1, "Throws from at least (m)"),
         ("sqai_campmax", 30.0, 0, 50, 1, "Throws from at most (m)"),
+        ("sqai_gasmin", 10.0, 0, 50, 1, "Tear gas: throws from at least (m)"),
+        ("sqai_gasmax", 30.0, 0, 50, 1, "Tear gas: throws from at most (m)"),
         "Blur sphere",
         ("sqai_blurnade", 2.5, 0, 10, 0.5, "Throw at its guess of blurred you (in 10)"),
         ("sqai_blurroll", 3.0, 0.5, 20, 0.5, "Rolls to throw every (s)"),
@@ -2616,6 +2654,9 @@ AI_MENU = [
         "You use the blur sphere",
         ("sqai_adblur", 2.0, 1, 5, 0.1, "Tells teammates from, times as far"),
         ("sqai_adblurnade", 2.0, 1, 4, 0.1, "Frags at blurred you, times as often"),
+        "You camp in one spot",
+        ("sqai_adcampgas", 2.0, 1, 4, 0.1, "Tear gas carriers, up to (x)"),
+        ("sqai_adcampnade", 1.5, 1, 4, 0.1, "Camping throws, up to (x)"),
         "You wear battle armour",
         ("sqai_adarmourmix1", 1.1, 1, 5, 0.05, "Shotgun marines, a little (x)"),
         ("sqai_adarmourmix2", 1.15, 1, 5, 0.05, "Shotgun marines, medium (x)"),
@@ -2726,7 +2767,7 @@ AI_MENU = [
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 1
+DEFAULTS_VERSION = 2
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -2739,8 +2780,6 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_adrobotmix': (1.3, 2.0),
     'sqai_adrobotmix2': (1.2,),
     'sqai_bfgfearless': (0.0,),
-    'sqai_bfghphi': (120.0,),
-    'sqai_bfghplo': (90.0,),
     'sqai_bfgpmags0': (5.0,),
     'sqai_bfgpmags1': (5.0,),
     'sqai_campfragchance': (4.0,),
@@ -2748,6 +2787,7 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_capbfg': (3.0, 5.0),
     'sqai_capper': (400.0,),
     'sqai_capsaw': (3.0, 5.0),
+    'sqai_capsniper': (6.0,),
     'sqai_holddark': (1.0,),
     'sqai_holdfar0': (50.0,),
     'sqai_holdfar1': (140.0,),
@@ -2767,35 +2807,24 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_rmrockets1': (9.0,),
     'sqai_rocketbattle': (1.5,),
     'sqai_rocketfearless': (0.0,),
-    'sqai_rockethphi': (120.0,),
-    'sqai_rockethplo': (90.0,),
     'sqai_rocketpmags0': (5.0,),
     'sqai_rocketpmags1': (5.0,),
     'sqai_rockets1': (5.0,),
     'sqai_sgbattle': (1.5,),
     'sqai_sgfearless': (0.0,),
-    'sqai_sghphi': (120.0,),
-    'sqai_sghplo': (90.0,),
     'sqai_shadebattle': (1.5,),
     'sqai_shadefearless': (0.0,),
-    'sqai_shadehphi': (120.0,),
-    'sqai_shadehplo': (90.0,),
     'sqai_smgbattle': (1.5,),
     'sqai_smgfearless': (0.0,),
-    'sqai_smghphi': (120.0,),
-    'sqai_smghplo': (90.0,),
     'sqai_smgpmags1': (7.0,),
     'sqai_tbkamirange': (7.0,),
     'sqai_teamgl': (8.0,),
     'sqai_thunderbattle': (1.5,),
     'sqai_thunderfearless': (0.0,),
-    'sqai_thunderhphi': (120.0,),
-    'sqai_thunderhplo': (90.0,),
     'sqai_thunderpmags0': (1.0,),
     'sqai_thunderpmags1': (1.0,),
     'sqai_vulcbattle': (1.5,),
     'sqai_vulcfearless': (0.0,),
-    'sqai_vulchphi': (150.0,),
     'sqai_wndaway0': (5.0,),
     'sqai_wndaway1': (15.0,),
     'sqai_wndfar': (15.0,),
@@ -2823,7 +2852,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_vulchphi': (150.0,),
     'sqai_zm66hphi': (120.0,),
     'sqai_zm66hplo': (90.0,),
-    'sqai_zm66pmags1': (7.0,),
+}, 2: {
+    'sqai_gasdrop': (3.5,),
+    'sqai_smokecarrysmg': (5.0,),
 }}
 
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
@@ -2860,10 +2891,10 @@ _TIPS = {
     "sqai_rushspeed": "How fast it runs during a rush, compared to its walk.",
     "sqai_rtcover": "A wounded or panicking marine, or one that starts a reload where you can see it, with no hiding spot in a straight line walks round corners and through doorways to the nearest one instead, within the same reach (measured in walking). Its way there never brings it closer to you. Off = straight lines only.",
     "sqai_bust": "Chasing you out of sight while you are hurt, or right after one of its bullets hit you (you broke its line of sight within the time below), a marine at a shut door on its way plants a door buster on it instead of opening it, backs off, sets it off once its teammates are clear and rushes through. Never key doors or lifts. Teammates keep away from the buster meanwhile. Needs real routes on.",
+    "sqai_doorbust sqai_doorgas sqai_doornone": "When a marine chasing you reaches a shut door you went through (you hurt, or right after it hit you), it picks one of three: plant a door buster, open it and throw tear gas in then shut it, or just open it. Each setting is that choice's share; a choice the marine can't make (no buster, no gas can, a teammate past the door) drops out and the rest share its part. Again 10 s later if it just opened it. High, shaken and broken morale use their own buster and gas settings on the Morale page.",
     "sqai_bustcarry": "Chance each marine carries one door buster.",
     "sqai_bustdrop": "Chance a marine's unused door buster falls out when it dies. 0 = never.",
     "sqai_bustwindow": "After one of its bullets hits you, it busts doors to chase you if you broke its line of sight within this long.",
-    "sqai_bustroll": "Each time a marine with a door buster reaches a shut door it could bust, the chance it uses the buster. Otherwise it opens the door as usual and tries again 10 s later. High morale uses its own setting on the Morale page.",
     "sqai_busthp": "You count as hurt (busting the door even without a hit) at or below this much health.",
     "sqai_bustsafe": "How far it walks back the way it came before setting the buster off. It stops sooner if a corner hides it from the door past this distance.",
     "sqai_bustnade": "Chance it lobs a frag through the hole before it rushes (needs a frag and a clear throw).",
@@ -2999,7 +3030,6 @@ _TIPS = {
     "sqai_mrfx": "Off = morale is only tracked and shown, marines fight the same at every level. On = high morale marines attack more, shaken and broken ones fight more defensively. They never get easier to kill.",
     "sqai_mrrush0 sqai_mrrush2 sqai_mrrush3": "Chance to chase you after hitting you, when you duck out of view. Normal morale uses the Rushing you setting.",
     "sqai_mrflank0 sqai_mrflank2 sqai_mrflank3": "Chance per try to walk round to your side. Normal morale uses the Teamwork setting.",
-    "sqai_mrbust0 sqai_mrbustmax": "Chance a marine uses its door buster at a door it could bust, at high morale and with morale full at 10. Normal, shaken and broken morale use the Door busters setting.",
     "sqai_mrhose0 sqai_mrhose2 sqai_mrhose3": "Chance a full-auto marine stands and fires nonstop. Shaken and broken ones fire bursts from cover instead. Normal morale uses the Guns setting.",
     "sqai_mrexec": "When you go down, shaken and broken marines shoot from where they are instead of running up to finish you. They still throw frags at a spot you stay in.",
     "sqai_mrcover2 sqai_mrcover3": "How far a shaken or broken marine looks for cover. Never less than the usual cover range.",
@@ -3007,6 +3037,7 @@ _TIPS = {
     "sqai_mrpeekswap": "Shaken and broken marines peek from a different side of their cover when they can, so you can't just aim at the last spot.",
     "sqai_mrcf2 sqai_mrcf3": "How far a shaken or broken marine goes to give covering fire. Never less than the usual range.",
     "sqai_mrcfn2 sqai_mrcfn3": "How many marines may give covering fire to the same teammate at once.",
+    "sqai_mrdbust0 sqai_mrdbustmax sqai_mrdbust2 sqai_mrdbust3 sqai_mrdgas0 sqai_mrdgasmax sqai_mrdgas2 sqai_mrdgas3": "Door roll shares for a door buster and for tear gas through the door at high morale, with morale full at 10, shaken and broken. Normal morale uses the Door busters settings, and the share for just opening the door is the same at every morale.",
     "sqai_mrhold2 sqai_mrhold3": "Multiplies the chance to stay still and wait for you on hearing you.",
     "sqai_mrcamp2 sqai_mrcamp3": "Chance to throw a frag at a spot you keep staying in. Normal morale uses the Grenades setting.",
     "sqai_mrcampt2 sqai_mrcamptx2 sqai_mrcampt3 sqai_mrcamptx3": "How long you stay in one spot before shaken or broken marines throw frags at it." + _RANGE,
@@ -3293,6 +3324,8 @@ _TIPS = {
     "sqai_adherpsee": "How much farther away marines spot your HERP.",
     "sqai_adherpretry": "Wait between explosives at your HERP, multiplied. Under 1 = sooner.",
     "sqai_adblur": "How much farther marines tell teammates where you are.",
+    "sqai_adcampgas": "How much more often a grenade-carrying marine has tear gas instead of frags at full strength. The extra comes out of the frag share only.",
+    "sqai_adcampnade": "Multiplies the chance to throw a frag or tear gas at your camping spot at full strength.",
     "sqai_adblurnade": "Multiplies the chance to throw a frag at where a marine guesses blurred you are.",
     "sqai_adbattle": "Chance armoured marines wear battle armour rises to this.",
     "sqai_adtopup": "Up to this many extra marines per 100 enemies at map start.",
@@ -3560,8 +3593,9 @@ def main():
         for _i, _p in enumerate(THERMAL_PALS):  # one shader per look x colours (sqai_thermpal)
             out.writestr(f"shaders/squadthermcamc{_p.lower()}.fp", f"#define SQPAL {_i}\n" + _cam)
             out.writestr(f"shaders/squadthermcamr{_p.lower()}.fp", f"#define SQREAL 1\n#define SQPAL {_i}\n" + _cam)
-        out.writestr("ANIMDEFS", THERMAL_ANIMDEFS)
-        out.writestr("GLDEFS", NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n\tUniform float u_agc\n\tUniform float u_tx\n\tUniform float u_ty\n\tUniform float u_shut\n\tUniform float u_fpn\n}\n' + THERMAL_CAMGLDEFS)
+        out.writestr("ANIMDEFS", THERMAL_ANIMDEFS + LASER_ANIMDEFS)
+        out.write(os.path.join(here, "shaders", "squadteargas.fp"), "shaders/squadteargas.fp")  # tear gas on your eyes (misc/teargas.zs)
+        out.writestr("GLDEFS", 'HardwareShader PostProcess scene{\n\tName "SquadTearGas"\n\tShader "shaders/squadteargas.fp" 330\n\tUniform float u_dose\n\tUniform float u_time\n}\n' + NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n\tUniform float u_agc\n\tUniform float u_tx\n\tUniform float u_ty\n\tUniform float u_shut\n\tUniform float u_fpn\n}\n' + THERMAL_CAMGLDEFS)
         out.writestr("textures/sqthsky.png", black_png(64, 64))  # thermal sky
         out.writestr("models/sqbeam/sqbeam.obj", SNBEAM_OBJ)  # sniper laser beam piece (marines/sniper.zs SquadSnBeam)
         for _i, (_c, _rgb) in enumerate(LASER_COLS):  # beam skin per laser colour (frame SQLB A + n)

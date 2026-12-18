@@ -37,8 +37,22 @@ mixin class SquadNades{
 		frame=4;
 		return true;
 	}
-	//camping grenades: 2 in 5 ZM66/SMG/shotgun/Vulcanette marines spawn with 1-2 frags (unthrown ones drop on death)
-	void SquadStockFrags(){if(SquadAI.Roll(sqai_campfragchance))SquadPocket("HDFragGrenadeAmmo",SquadAI.Rnd(sqai_campfrags0,sqai_campfrags1)+(bfriendly?0:SquadAdapt.BoomFrags()),true);} //Adaptive Tactics: explosives = extra frags
+	//camping grenades: sqai_campfragchance in 10 marines (never Chainsaw/BFG) carry grenades. One roll picks what: a smoke
+	//grenade (sqai_smokecarry, SMG sqai_smokecarrysmg), else a tear gas grenade (sqai_gascarry, Shotgun sqai_gascarrysg,
+	//SMG sqai_gascarrysmg; Adaptive Tactics camping: up to x sqai_adcampgas, taken from the frag share), else frags.
+	//Smoke + gas past 10 = gas gets what is left
+	void SquadStockFrags(){
+		if(!SquadAI.Roll(sqai_campfragchance))return;
+		squadnadecarrier=true; //smoke group rule picks from these (smoke.zs SmokeGroups)
+		bool smg=self is "SMGMarine";
+		double sm=sqai_smoke?(smg?sqai_smokecarrysmg:sqai_smokecarry):0;
+		double gs=sqai_gas&&sqai_gasmarines?(self is "ShotgunMarine"?sqai_gascarrysg:smg?sqai_gascarrysmg:sqai_gascarry)*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampgas)):0;
+		sm=clamp(sm,0,10);gs=clamp(gs,0,10-sm);
+		double r=frandom(0,10);
+		if(r<sm){SquadPocket("SquadSmokeGrenadeAmmo",1,true);squadsmokecarrier=true;return;}
+		if(r<sm+gs){SquadPocket("SquadGasGrenadeAmmo",1,true);squadgascarrier=true;return;}
+		SquadPocket("HDFragGrenadeAmmo",SquadAI.Rnd(sqai_campfrags0,sqai_campfrags1)+(bfriendly?0:SquadAdapt.BoomFrags()),true); //Adaptive Tactics: explosives = extra frags
+	}
 	vector3 squadcampspot; //where the player settled
 	int squadcampsince; //level.time they settled there, 0 = not tracked yet
 	int squadnadeat; //throw due (level.time), 0 = not winding up
@@ -78,7 +92,8 @@ mixin class SquadNades{
 		if(!squadnadeknew&&(checksight(target)||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
 	}
 	bool SquadCampNade(){
-		if(SquadZed()||!SquadFoe(target)||target.health<1||SquadHas("HDFragGrenadeAmmo")<1){squadnadeat=0;SquadShowFrag(false);return false;}
+		bool fr=SquadHas("HDFragGrenadeAmmo")>0,gs=SquadGasOK();
+		if(SquadZed()||!SquadFoe(target)||target.health<1||!(squadnadeat?(squadnadegas?gs:fr):fr||gs)){squadnadeat=0;SquadShowFrag(false);return false;}
 		double m=HDCONST_ONEMETRE;
 		SquadCampTrack();
 		bool seen=checksight(target);
@@ -92,17 +107,103 @@ mixin class SquadNades{
 			}
 			squadnadeat=0;
 			SquadShowFrag(false);
-			if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot,false,squadnadeang,1,squadnadebank); //teammate walked near the spot: keep the frag, rolls again in 3 s
+			if(squadnadegas){ //things changed during the wind-up (a teammate walked in, someone else's gas landed): keeps the can, rolls again in 3 s
+				string why=SquadGasSkip(squadnadespot);
+				if(why=="")SquadThrowGas(squadnadespot,squadnadeang,squadnadebank);else SquadAILog.Mob(self,"keeps its tear gas: "..why);
+			}else if(SquadGasOn(squadnadespot))SquadAILog.Mob(self,"keeps its frag: tear gas on your spot"); //gas landed during the wind-up: let it work
+			else if(!SquadBlastTeam(squadnadespot,sqai_teamfrag*m))SquadThrowFrag(squadnadespot,false,squadnadeang,1,squadnadebank); //teammate walked near the spot: keep the frag, rolls again in 3 s
 			return false;
 		}
-		if(SquadBlurNade())return true;
+		if(fr&&SquadBlurNade())return true;
 		if(!squadnadeknew||level.time-squadnadeknew<SquadCampWait()||level.time<squadnaderoll)return false;
 		squadnaderoll=level.time+int(sqai_camproll*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(SquadMoodV(sqai_campchance,"sqai_mrcamp")*(bfriendly?1:SquadAdapt.BoomUse()))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot,true))return false; //frag kills within 6-8 m
+		double ch=SquadMoodV(sqai_campchance,"sqai_mrcamp")*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampnade)); //Adaptive Tactics camping: throws more often
+		if(!fr){ //tear gas carrier: its can on the same roll
+			if(d<sqai_gasmin*m||d>sqai_gasmax*m||!SquadAI.Roll(ch))return false;
+			string why=SquadGasSkip(spot);
+			if(why==""&&!SquadArcClear(spot,true))why="no clear arc";
+			if(why!=""){SquadAILog.Mob(self,"no tear gas at your camping spot: "..why);return false;}
+			SquadAILog.Mob(self,String.Format("tear gas at your camping spot %d,%d,%d (%.1f m)%s",int(spot.x),int(spot.y),int(spot.z),d/m,squadbankfor==spot?", bank throw":""));
+			return SquadNadeWind(spot,true);
+		}
+		if(SquadGasOn(spot))return false; //tear gas on your spot already: frags wait for it to work
+		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(ch*(bfriendly?1:SquadAdapt.BoomUse()))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot,true))return false; //frag kills within 6-8 m
 		return SquadNadeWind(spot);
 	}
+	//tear gas (marines with a gas can, SquadStockFrags): thrown at you camping (same rolls as the camping frag, sqai_gasmin-gasmax m)
+	//and in through a door it opens on you (door gas, marinebust.zs). Never with a teammate within 15 m of the spot or in the strip the
+	//wind carries the gas along, gas already on your spot (or a can on its way), or itself in gas
+	bool squadnadegas; //the wind-up under way throws its tear gas can, not a frag
+	int squadgasthrew; //level.time a gas can left its hand (AI log)
+	bool SquadGasOK(){return sqai_gas&&sqai_gasmarines&&SquadHas("SquadGasGrenadeAmmo")>0;}
+	bool SquadGasOn(vector3 spot){
+		if(!sqai_gas)return false;
+		if(SquadGas.CloudAt((spot.xy,spot.z+HDCONST_ONEMETRE)))return true;
+		let h=SquadGasHandler.Get();
+		return h&&h.Pending(spot.xy,6*HDCONST_ONEMETRE);
+	}
+	//door: the door it gasses through shuts right after the throw, so nobody on its own side of that door counts
+	string SquadGasSkip(vector3 spot,Line door=null){
+		if(SquadGasOn(spot))return "tear gas already on your spot";
+		if(SquadGas.CloudAt(SquadGas.Eye(self)))return "it is in gas itself";
+		double m=HDCONST_ONEMETRE,len=max(4.,sqai_gassize)*m*1.3;
+		let sh=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		vector2 wd=AngleToVector(sh?sh.windang:0),wp=(wd.y,-wd.x);
+		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,max(15*m,len+5*m),false);
+		while(it.Next()){
+			let a=it.thing;
+			if(a==target||a.health<1||!(a==self||a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)||!SquadGas.Breathes(a))continue;
+			if(door&&level.PointOnLineSide(a.pos.xy,door)!=level.PointOnLineSide(spot.xy,door))continue;
+			vector2 o=level.Vec2Diff(spot.xy,a.pos.xy);
+			if(a!=self&&o.length()<15*m)return "a teammate is within 15 m of the spot";
+			double u=o dot wd,s=abs(o dot wp);
+			if(u>-3*m&&u<len&&s<4*m+u*0.15)return a==self?"the wind would carry it onto itself":"the wind would carry it onto a teammate";
+		}
+		return "";
+	}
+	Actor SquadThrowGas(vector3 spot,double th,vector3 bank){
+		vector3 aimed=spot;
+		if(bank!=(0,0,0))spot=bank;
+		vector3 at=spot;
+		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(bank!=(0,0,0)?0.25:0.5); //not a perfect throw
+		vector3 lv=SquadLobAt(spot,th);
+		if(lv==(0,0,0)){spot=at;lv=SquadLobAt(spot,th);}
+		if(lv==(0,0,0))lv=SquadLob(spot);
+		if(lv==(0,0,0)||SquadTakeRounds("SquadGasGrenadeAmmo",1)<1)return null;
+		angle=VectorAngle(lv.x,lv.y);
+		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
+		A_StartSound("weapons/fragpinout",CHAN_WEAPON,CHANF_OVERLAP,attenuation:0.5);
+		let gg=spawn("SquadGasGrenade",pos+(0,0,height-6),ALLOW_REPLACE);
+		if(!gg)return null;
+		gg.target=self;gg.angle=angle;gg.vel=lv; //pops 2 s after the throw (SquadSmokeGrenade)
+		squadgasthrew=level.time;
+		let h=SquadGasHandler.Get();if(h)h.Mark(aimed.xy);
+		SquadAILog.Mob(self,String.Format("throws tear gas%s, lands %d,%d,%d",bank!=(0,0,0)?" (bank throw)":"",int(aimed.x),int(aimed.y),int(aimed.z)));
+		return gg;
+	}
+	//door gas (marinebust.zs): the can through a door it just opened
+	override bool SquadGasDoorHas(){return !SquadZed()&&SquadGasOK();}
+	override string SquadGasDoorSkip(vector3 spot,Line door){return SquadGasSkip(spot,door);}
+	override bool SquadGasDoorArc(vector3 spot){ //tight-gap arc through the doorway, else the usual arc (the door is open), or a bank throw; kept for the release
+		if(!SquadDoorArc(spot)&&!SquadArcClear(spot,true))return false;
+		squadbwspot=spot;squadbwpos=pos.xy;squadbwang=squadlobang;squadbwbank=squadbankfor==spot?squadbankaim:(0,0,0);
+		return true;
+	}
+	override void SquadGasDoorShow(bool on){
+		SquadShowFrag(on,on?TICRATE*6:0,true);
+		if(on){A_Vocalize(seesound);A_StartSound("weapons/pocket",CHAN_WEAPON);}
+	}
+	override Actor SquadGasDoorThrow(vector3 spot){ //rechecked: it may have moved; still where it picked the arc = that arc
+		SquadShowFrag(false);
+		if(!SquadDoorArc(spot)&&!SquadArcClear(spot,true)){
+			if(spot!=squadbwspot||level.Vec2Diff(pos.xy,squadbwpos).length()>8)return null;
+			squadlobang=squadbwang;squadbankfor=squadbwbank!=(0,0,0)?spot:(0,0,0);squadbankaim=squadbwbank;
+		}
+		return SquadThrowGas(spot,squadlobang,squadbankfor==spot?squadbankaim:(0,0,0));
+	}
+	override void SquadGasDoorDrop(){SquadGasDropFeet();}
 	//blurred target: it lobs a frag at its own guess of where they are (its last known spot, never their real one), only while
 	//that guess is fresh (a glimpse of them, or a teammate's call, in the last sqai_blurfresh s; HD's own drift of the spot doesn't count). Every sqai_blurroll s a
 	//sqai_blurnade in 10 roll (Adaptive Tactics blur score: up to sqai_adblurnade times); same reach, teammate and arc checks as camping
@@ -147,10 +248,10 @@ mixin class SquadNades{
 		SquadThrowFrag(squadlobspot,false,squadlobang,0.25,squadbankfor==spot?squadbankaim:(0,0,0));return true;
 	}
 	int squadblurthrew; //level.time of its last blur frag wind-up (AI log)
-	bool SquadNadeWind(vector3 spot){ //camping/blur wind-up at spot, on the arc SquadArcClear just found (30 tics; finished in SquadCampNade)
+	bool SquadNadeWind(vector3 spot,bool gas=false){ //camping/blur/tear gas wind-up at spot, on the arc SquadArcClear just found (30 tics; finished in SquadCampNade)
 		squadnadespot=spot;squadnadeang=squadlobang;squadnadebank=squadbankfor==spot?squadbankaim:(0,0,0);
-		squadnadeat=level.time+30;
-		SquadShowFrag(true,40);
+		squadnadeat=level.time+30;squadnadegas=gas;
+		SquadShowFrag(true,40,gas);
 		A_Vocalize(seesound);
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
 		return true;
@@ -400,10 +501,10 @@ mixin class SquadNades{
 		gr.target=squadheldby;gr.fuze=min(squadheldfuze,140);gr.vel=vel;
 	}
 	actor squadshown; //the frag in its hand while winding up a throw or throwing one back (SquadHeldFrag)
-	void SquadShowFrag(bool on,int tics=0){
+	void SquadShowFrag(bool on,int tics=0,bool gas=false){
 		if(squadshown)squadshown.Destroy();
 		if(!on)return;
-		let f=SquadHeldFrag(spawn("SquadHeldFrag",SquadHeldFrag.Hand(self)));
+		let f=SquadHeldFrag(spawn(gas?"SquadHeldGas":"SquadHeldFrag",SquadHeldFrag.Hand(self)));
 		if(f){f.master=self;f.follow=true;f.endtic=level.time+tics;}
 		squadshown=f;
 	}
@@ -411,12 +512,24 @@ mixin class SquadNades{
 	override void SquadNadeHurt(){
 		SquadSmokeHurt(); //smoke can wind-up (marinesmoke.zs)
 		if(squadheld){SquadNadeDrop();return;} //thrown-back frag: its fuze keeps counting
+		if(SquadGasDoorHurt())return; //door gas wind-up (marinebust.zs)
 		if(!squadnadeat)return;
 		squadnadeat=0;
+		if(squadnadegas){squadnadegas=false;SquadGasDropFeet();return;} //tear gas can: drops at its feet, spoon off, still pops
 		if(SquadTakeRounds("HDFragGrenadeAmmo",1)<1){SquadShowFrag(false);return;}
 		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
 		squadheld=true;squadheldfuze=0;squadheldby=self; //full 4 s fuze from the drop
 		SquadNadeDrop();
+	}
+	void SquadGasDropFeet(){
+		vector3 at=squadshown?squadshown.pos:pos+(0,0,height*0.6);
+		SquadShowFrag(false);
+		if(SquadTakeRounds("SquadGasGrenadeAmmo",1)<1)return;
+		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
+		let r=SquadSmokeRoller(spawn("SquadGasRoller",at,ALLOW_REPLACE));
+		if(r){r.target=self;r.fuze=SquadSmokeGrenades.FUZE_START;r.tinted=true;r.colmode=1;r.vel=vel;}
+		squadgasthrew=level.time;
+		SquadAILog.Mob(self,"hurt mid tear gas throw: drops the can at its feet");
 	}
 	vector3 SquadBackSpot(){ //the thrower if it sees them, else where it last knew its target was
 		let p=squadheldby;
@@ -592,6 +705,7 @@ class SquadHeldFrag:Actor{ //display only: moved by SquadKamiFrag, or follows it
 	default{+nointeraction +forcexybillboard scale 0.3;}
 	states{spawn:FRAG A -1;stop;}
 }
+class SquadHeldGas:SquadHeldFrag{states{spawn:SQTG A -1;stop;}} //the tear gas can in a marine's hand
 class SquadArcTracer:LineTracer{
 	override ETraceStatus TraceCallback(){
 		if(results.HitType==TRACE_HitActor)return SquadAI.Prop(results.HitActor)?TRACE_Stop:TRACE_Skip;

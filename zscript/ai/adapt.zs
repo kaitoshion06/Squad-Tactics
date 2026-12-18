@@ -4,13 +4,14 @@
 extend class HDMobBase{virtual bool SquadDerpShoot(actor d){return false;}}
 
 class SquadAdapt:Thinker{
-	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_N}
+	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_CAMP,SA_N}
 	array<double> meter; //0-1 per kind: how hard the marines answer it
 	//this level: enemy damage by shotgun, SMG or pistol rounds (00, wad, 9 mm, .355), past 40 m by anything else, by fragments or the Thunder Buster's detonator mode, by your DERPs/HERPs;
 	//seconds with the blur sphere up and an enemy within 20 m after you (BLURNEAR), in battle armour; 7.76 rounds fired
 	array<double> lv;
 	const BLURNEAR=20; //m: an enemy this close with you as its target
 	double lvdmg,lvshots,lvkills,lvhurt,lvsecs,lvtotal,lvmaxhp;
+	double lvfight; //fight seconds (SquadAdaptHandler.Fighting), shared out over living players; lv[SA_CAMP] = the camping part of them
 	array<double> lvhurtp; //damage taken per player number (co-op: clean goes by whoever took the most); lvhurt = that most
 	int lvbuckat; //one count per shotgun blast, not per pellet
 	name lvmap; //map the counts belong to
@@ -19,6 +20,12 @@ class SquadAdapt:Thinker{
 	static SquadAdapt Get(){
 		let a=SquadAdapt(ThinkerIterator.Create("SquadAdapt",STAT_STATIC).Next());
 		if(!a){a=new("SquadAdapt");a.ChangeStatNum(STAT_STATIC);a.meter.resize(SA_N);a.lv.resize(SA_N);}
+		else if(a.meter.size()<SA_N||a.lv.size()<SA_N){ //save from before newer kinds: keep the old meters, new ones start at 0
+			int n=a.meter.size(),k=a.lv.size();
+			a.meter.resize(SA_N);a.lv.resize(SA_N);
+			for(int i=n;i<SA_N;i++)a.meter[i]=0;
+			for(int i=k;i<SA_N;i++)a.lv[i]=0;
+		}
 		else if(a.meter.size()!=SA_N){a.meter.clear();a.meter.resize(SA_N);a.lv.clear();a.lv.resize(SA_N);} //save from a version with other kinds: start over
 		return a;
 	}
@@ -48,7 +55,7 @@ class SquadAdapt:Thinker{
 	}
 	void Reset(){
 		for(int i=0;i<SA_N;i++)lv[i]=0;
-		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;lvtotal=0;lvmaxhp=0;
+		lvdmg=0;lvshots=0;lvkills=0;lvhurt=0;lvsecs=0;lvtotal=0;lvmaxhp=0;lvfight=0;
 		lvhurtp.clear();
 	}
 	//one map moves it up 1/8 at most, down sqai_adaptdecay times that
@@ -61,7 +68,8 @@ class SquadAdapt:Thinker{
 		"They pass your position to each other from farther away",
 		"More rocket, Thunder and shotgun marines",
 		"More of them wear battle armour",
-		"More marines, quicker to open fire, more covering fire"
+		"More marines, quicker to open fire, more covering fire",
+		"More of them carry tear gas and they throw grenades at your camping spot more often"
 	};
 	//what the marines say, per kind: light, medium, strong; | = pick one at random
 	static const string FLAVOR[]={
@@ -72,7 +80,8 @@ class SquadAdapt:Thinker{
 		"Did anyone see that shimmer?","Call out everything you see!","There's something out there, and it ain't no man.|He's a ghost! Shout if you see him!",
 		"He's wearing a tin can.","Bring out the big guns.|He's a walking tank!","We're gonna need a bigger gun.|Juggernaut!",
 		"Those rounds go right through!","Suit up!|Plate up, boys.","Full metal jacket? Full metal vest!",
-		"Who is this guy?","We need more men!|He's untouchable!","He's a demon..."
+		"Who is this guy?","We need more men!|He's untouchable!","He's a demon...",
+		"He's dug in.|He isn't moving.","Flush him out!|Smoke him out of that hole!","Gas, gas, gas!|Make him cry."
 	};
 	//full answer at: 6 in 10 of your damage by shotgun/SMG/pistol rounds, 5 in 10 from afar, 4 in 10 by explosives or robots; 6 in 10 of your
 	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it. Clean: see CleanNeed
@@ -85,6 +94,7 @@ class SquadAdapt:Thinker{
 			Move(SA_ROBOT,lv[SA_ROBOT]/lvdmg/0.4,rate);
 		}
 		if(lvshots>=20)Move(SA_776,lv[SA_776]/lvshots/0.6,rate);
+		if(lvfight>=60)Move(SA_CAMP,lv[SA_CAMP]/lvfight/0.5,rate); //camping: full at half your fight time spent camping
 		if(lvsecs>=60){Move(SA_BLUR,lv[SA_BLUR]/BlurFull(lvtotal),rate);Move(SA_BATTLE,lv[SA_BATTLE]/lvsecs/0.7,rate);}
 		//clean: on a map with 50+ monsters, kill CleanNeed of them: under a third of your max health in damage taken (any source,
 		//healing doesn't undo it) = meter up 1/10, more = down 1/10; fewer kills or monsters = no change
@@ -155,6 +165,8 @@ class SquadAdaptHandler:EventHandler{
 		//every player counts the same on every machine (co-op runs one shared game): a second counts while anyone lives,
 		//blurred if any living player is blurred and hunted, battle armour as the share of living players wearing it
 		int alive=0,armoured=0;bool blur=false;
+		double fight=0,camp=0;
+		CampArrays();
 		for(int i=0;i<MAXPLAYERS;i++){
 			let pm=playeringame[i]?players[i].mo:null;
 			if(!pm||pm.health<1)continue;
@@ -163,12 +175,46 @@ class SquadAdaptHandler:EventHandler{
 			let bs=HDBlurSphere(pm.FindInventory("HDBlurSphere"));
 			if(!blur&&bs&&bs.intensity>0&&Hunted(pm))blur=true;
 			if(pm.FindInventory("BattleArmourWorn"))armoured++;
+			bool cp=Camping(pm,i); //keeps its spot memory current every second
+			if(Fighting(pm,i)){fight++;if(cp)camp++;}
 		}
 		if(!alive)return;
 		a.lvsecs++;
 		a.lvtotal=max(a.lvtotal,level.total_monsters);
 		if(blur)a.lv[SquadAdapt.SA_BLUR]++;
 		a.lv[SquadAdapt.SA_BATTLE]+=armoured/double(alive);
+		a.lvfight+=fight/double(alive);
+		a.lv[SquadAdapt.SA_CAMP]+=camp/double(alive);
+	}
+	//camping, per player once a second: a fight second = an enemy after it (within 80 m) saw it or it fired in the last 5 s;
+	//a camp second = one of those spent within sqai_camprad of one spot after its first sqai_campknow0 s there (the camping frags'
+	//test, with their spot memory: a spot left stays while it is within sqai_campouter of it, then sqai_camplinger s)
+	array<int> seenat,ancsince,oldsince,oldleft;array<double> ax,ay,az,ox,oy,oz;
+	void CampArrays(){
+		if(seenat.size()==MAXPLAYERS)return;
+		seenat.clear();ancsince.clear();oldsince.clear();oldleft.clear();ax.clear();ay.clear();az.clear();ox.clear();oy.clear();oz.clear();
+		for(int i=0;i<MAXPLAYERS;i++){seenat.push(0);ancsince.push(0);oldsince.push(0);oldleft.push(0);ax.push(0);ay.push(0);az.push(0);ox.push(0);oy.push(0);oz.push(0);}
+	}
+	bool Fighting(actor pm,int pn){
+		let it=BlockThingsIterator.Create(pm,80*HDCONST_ONEMETRE);
+		while(it.Next()){
+			let m=it.thing;
+			if(m&&m.bIsMonster&&!m.bFriendly&&m.health>0&&m.target==pm&&m.CheckSight(pm)){seenat[pn]=level.time;break;}
+		}
+		return seenat[pn]&&level.time-seenat[pn]<=TICRATE*5||SquadMoraleHandler.FiredAgo(pn)<=TICRATE*5;
+	}
+	bool Camping(actor pm,int pn){
+		double m=HDCONST_ONEMETRE,r=sqai_camprad*m;
+		vector3 p=pm.pos,a=(ax[pn],ay[pn],az[pn]),o=(ox[pn],oy[pn],oz[pn]);
+		if(oldleft[pn]&&level.Vec3Diff(o,p).length()<=max(r,sqai_campouter*m))oldleft[pn]=level.time;
+		if(!ancsince[pn]||level.Vec3Diff(a,p).length()>r){
+			bool back=oldleft[pn]&&level.time-oldleft[pn]<=sqai_camplinger*TICRATE&&level.Vec3Diff(o,p).length()<=r;
+			int asn=ancsince[pn];
+			if(back){ax[pn]=o.x;ay[pn]=o.y;az[pn]=o.z;ancsince[pn]=oldsince[pn];}
+			else{ax[pn]=p.x;ay[pn]=p.y;az[pn]=p.z;ancsince[pn]=level.time;}
+			if(asn){ox[pn]=a.x;oy[pn]=a.y;oz[pn]=a.z;oldsince[pn]=asn;oldleft[pn]=level.time;}else oldleft[pn]=0;
+		}
+		return level.time-ancsince[pn]>=sqai_campknow0*TICRATE;
 	}
 	//a living enemy within BLURNEAR m has you as its target (walls in between don't matter)
 	static bool Hunted(actor pm){

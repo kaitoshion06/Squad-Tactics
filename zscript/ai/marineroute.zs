@@ -1267,6 +1267,23 @@ class SquadRoute{
 //(the next once the last one has walked clear of where it came out), lifts carry one group at a time (see Ride).
 //status: 0 waiting for the search, 1 walking, 2 there, -1 gave up (why: the route's why, 10 stuck, 11 door never opened, 12 teleporter failed, 13 switch out of reach, 14 waited 90 s for its turn, 15 jumps/ladders/climbs on it kept failing)
 class SquadRouteWalker:Thinker{
+	//the next shut door on the route within 15 m (along the route): the walker's marine rolls for it now (SquadBustAt claim)
+	void ClaimAhead(SquadRouteHandler h){
+		if(!mo||mo.squadbustph||level.time<mo.squadbustno||!sqai_bust)return;
+		double m=HDCONST_ONEMETRE,d=0;vector2 at=mo.pos.xy;int n=rt.wx.size();
+		for(int k=wi;k<n&&d<=15*m;k++){
+			int li=rt.wcross[k];
+			if(li>=0&&!(rt.wflag[k]&SquadRouteHandler.LK_TELE)){
+				let ln=level.lines[li];
+				vector2 mid=(ln.v1.p+ln.v2.p)*0.5;
+				if(d+(mid-at).length()>15*m)return;
+				vector2 lp=k>0?(rt.wx[k-1],rt.wy[k-1]):rt.from;
+				Sector ds=h.Moves(ln.frontsector)||!ln.backsector?ln.frontsector:ln.backsector;
+				if(!h.IsLift(ds)&&!h.LineOpen(li,lp)&&!h.LineBusy(li)){mo.SquadBustAt(self,li,ds.Index(),true);return;} //only the first shut door counts
+			}
+			vector2 q=(rt.wx[k],rt.wy[k]);d+=(q-at).length();at=q;
+		}
+	}
 	HDMobBase mo;vector2 goal;double mult;bool face,climb;
 	transient SquadRoute rt; //not saved: asks again after a load
 	int status,why,wi,replans,stuckn,chkat,doorat,doorwait,began,doneat,opened;vector2 chkfrom;
@@ -1534,6 +1551,7 @@ class SquadRouteWalker:Thinker{
 		if(rt.state<2){status=0;chkat=level.time+TICRATE;chkfrom=mo.pos.xy;return;}
 		if(rt.state==3){if(trip)EndTrip(h);else Fail(rt.why);return;}
 		status=1;
+		if(SquadGas.Ahead(mo)&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //next step into tear gas: waits till it drifts off (misc/teargas.zs)
 		if(mo.SquadLofHeld()&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //waits out of your view while you fire (marinecover.zs SquadSupTick)
 		if(idle>0&&level.time-ping>idle&&!jgo){if(status==1&&h.CrossesBlock(mo.pos.xy,mo.pos.xy+mo.vel.xy*11,-1,mo.radius))mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;}
 		Pass(true);
@@ -1563,6 +1581,7 @@ class SquadRouteWalker:Thinker{
 		if(EarlyCall(h))return;
 		if(Ride(h))return;
 		if(!rt||status<0)return;
+		if(!(level.time%8))ClaimAhead(h); //door buster/gas: claims the next shut door within 15 m (marinebust.zs)
 		int li=rt.wcross[wi];bool tele=(rt.wflag[wi]&SquadRouteHandler.LK_TELE)!=0,teleok=tele;
 		if(tele){
 			if(!h.TeleLive(li)){Replan();if(++replans>3)Fail(12);return;} //a one-shot teleporter someone used up
@@ -1593,8 +1612,9 @@ class SquadRouteWalker:Thinker{
 				bool mv=h.LineBusy(li);
 				int dk=(h.Moves(ln.frontsector)||!ln.backsector?ln.frontsector:ln.backsector).Index(); //one marine opens it, first come
 				if(!nopress){let bb=h.BustOn(dk);if(bb&&bb!=mo)nopress=true;} //a teammate's door buster on it: never opened under it (marinebust.zs)
-				if(!nopress){let dq=h.Q(dk);dq.Join(self);if(!dq.Head(self))nopress=true;}
-				if(mo.squadbustph>=2&&dk==mo.squadbustsec){mo.squadbustblock=level.time;Hold();return;} //its own walk back after planting: never through that door
+				bool myclaim=mo.squadbustph==10&&dk==mo.squadbustsec; //it claimed this door on the way (marinebust.zs): no queue
+				if(!nopress&&!myclaim){let dq=h.Q(dk);dq.Join(self);if(!dq.Head(self))nopress=true;}
+				if(mo.squadbustph>=2&&mo.squadbustph!=10&&dk==mo.squadbustsec){mo.squadbustblock=level.time;Hold();return;} //its own walk back after planting: never through that door
 				if(mo.squadbustph==1||!mv&&!nopress&&mo.SquadBustAt(self,li,dk)){h.Q(dk).Leave(self);Hold();return;} //busts it instead (marinebust.zs): never opened till its own think ends this walk
 				if(!mv&&level.time>=doorat&&!nopress){
 					doorat=level.time+TICRATE*2;
