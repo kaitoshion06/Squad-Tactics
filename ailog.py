@@ -70,7 +70,7 @@ FIELDS = [
     ("=(ChainsawMarine(m)?ChainsawMarine(m).sawup:0)", "state", "jump up", {0: "done", 1: "walking to its take-off spot"}),
     ("squadladph", "state", "ladder", {0: "done", 1: "to the ladder foot", 2: "setting it up", 3: "climbing", 4: "waiting up top", 5: "walking back for it", 6: "to an edge to jump down"}),
     # "=expr|Mixin": a ZScript expression on the marine m (only classes with that mixin; none = all), logged like a field
-    ("=(level.time<m.squadleashfree?(m.threat?1:m.reactiontime>0?2:m.firefatigue>=HDCONST_MAXFIREFATIGUE?4:!HDMobAI.TryShoot(m,angle:HDMath.AngleTo(m.pos.xy,m.lasttargetpos.xy),pitch:HDMath.PitchTo(m.pos,m.lasttargetpos))?3:5):0)|SquadQuickReact", "state", "sees you, no shot from its spot, leash off", {0: "leash back on", 1: "why: spooked", 2: "why: reaction time", 3: "why: shot line blocked", 4: "why: fire fatigue", 5: "why: other (gun/chance)"}),
+    ("=(level.time<m.squadleashfree?(m.threat?1:m.reactiontime>0?2:m.firefatigue>=HDCONST_MAXFIREFATIGUE?4:!SquadAILog.ShotClear(m)?3:5):0)|SquadQuickReact", "state", "sees you, no shot from its spot, leash off", {0: "leash back on", 1: "why: spooked", 2: "why: reaction time", 3: "why: shot line blocked", 4: "why: fire fatigue", 5: "why: other (gun/chance)"}),
     ("=(!m.squadladph&&m.target&&m.CheckSight(m.target)&&m.squadanchorsaw>=level.time-1&&level.time-max(m.squadsawsince,m.squadtacfired)>10*TICRATE)|SquadQuickReact", "flag", "STARING: sees you 10 s+ without firing"),
     ("=m.threat", "actor", "spooked by"),
     ("=m.bfrightened", "flag", "frightened (HD)"),
@@ -198,6 +198,18 @@ class SquadAILog:StaticEventHandler{{
 			int(a.pos.x),int(a.pos.y),int(a.pos.z),p?String.Format(" you %d,%d,%d",int(p.pos.x),int(p.pos.y),int(p.pos.z)):""));
 	}}
 	//a marine's own line (number, hp, distance, map spots) from anywhere; a non-marine just gets its class name
+	//clear line from its gun to where it last saw its target (HD's TryShoot calls frandom: a logger on one co-op PC only
+	//must never touch the game's random numbers, so this is a plain trace)
+	static bool ShotClear(HDMobBase m){{
+		if(!m.target)return false;
+		vector3 d=level.Vec3Diff(m.pos,m.lasttargetpos);
+		FLineTraceData t;
+		m.LineTrace(HDMath.AngleTo(m.pos.xy,m.lasttargetpos.xy),max(1,d.length()-m.target.radius),HDMath.PitchTo(m.pos,m.lasttargetpos),
+			TRF_NOSKY|TRF_THRUBLOCK,offsetz:m.gunheight,data:t);
+		return t.HitType==TRACE_HitNone||t.HitActor==m.target;
+	}}
+	//sqai_log is per-player: this PC's own setting (logging only, nothing in the game reads it)
+	static bool LogOn(){{let c=CVar.GetCVar('sqai_log',players[consoleplayer]);return c&&c.GetBool();}}
 	static void Mob(Actor a,string s){{let h=SquadAILog(StaticEventHandler.Find("SquadAILog"));if(h&&a)h.Say(a,s);else Log((a?a.GetClassName().." ":"")..s);}}
 	static string Name(Actor a){{let h=SquadAILog(StaticEventHandler.Find("SquadAILog"));return h?h.Who(a):a?a.GetClassName().."":"nobody";}}
 	static bool Read(Actor a,out array<int> v,out array<Actor> w){{
@@ -232,7 +244,7 @@ class SquadAILog:StaticEventHandler{{
 		if(on&&e.thing&&e.thing.player&&e.DamageSource&&mar.find(e.DamageSource)<mar.size())Say(e.DamageSource,String.Format("hit you for %d (%s)",e.Damage,e.DamageType));
 	}}
 	override void WorldTick(){{
-		if(!sqai_log){{if(on)Off();return;}}
+		if(!LogOn()){{if(on)Off();return;}}
 		if(!on)Start();
 		array<int> v;array<Actor> w;
 		for(int m=0;m<mar.size();m++){{

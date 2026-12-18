@@ -75,7 +75,7 @@ class SquadMoraleHandler:EventHandler{
 	//level morale settles back to: the start, minus the kill-count steps for hostile marines
 	double Base(int s){return s?sqai_mrstart:max(0,sqai_mrstart-killsteps*sqai_mrkillpen);}
 	void Say(int s,double o,double n,string why){
-		if(!sqai_log)return;
+		if(!SquadAILog.LogOn())return;
 		string b=Band(o)!=Band(n)?" now "..Band(n):"";
 		SquadAILog.Log(String.Format("morale %s %.2f -> %.2f (%s)%s",Side(s),o,n,why,b));
 	}
@@ -91,7 +91,7 @@ class SquadMoraleHandler:EventHandler{
 		if(k<0){Flush();Say(s,o,mr[s],String.Format("%+.2f %s",d,why));return;}
 		int i=s*3+k;if(!pendn[i])pendfrom[i]=o;
 		pend[i]+=mr[s]-o;pendn[i]++;
-		if(sqai_log&&Band(o)!=Band(mr[s]))Flush();
+		if(SquadAILog.LogOn()&&Band(o)!=Band(mr[s]))Flush();
 	}
 	void Flush(){
 		for(int i=0;i<6;i++)if(pendn[i]){

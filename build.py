@@ -3136,6 +3136,7 @@ def ai_menu_lumps():
         n, d = r[0], r[1]
         assert n not in names, n
         names.append(n)
+        scope = "user" if n in AI_MENU_USER else "server"
         assert not tips or n in TIPS and '"' not in TIPS[n], f"{n}: add a tooltip to _TIPS"
         tip = [f'\tTooltip "{TIPS[n]}"'] if tips else []  # must follow its item directly
         if isinstance(d, bool):
@@ -3173,6 +3174,7 @@ def ai_menu_lumps():
         for r in rows:
             m += row(r)
         menus.append("\n".join(m) + "\n}\n")
+    assert AI_MENU_USER <= set(names), f"AI_MENU_USER: no such row {sorted(AI_MENU_USER - set(names))}"
     assert not set(TIPS) - set(names), f"tooltips for missing settings: {sorted(set(TIPS) - set(names))}"
     top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
@@ -3205,7 +3207,7 @@ def ai_defaults_lump():
         out.append(f"\tvoid Move{ver}(){{")
         for n, olds in sorted(DEFAULT_MIGRATIONS[ver].items()):
             assert n in rows, n
-            assert n not in globals().get("AI_MENU_USER", ()), n
+            assert n not in AI_MENU_USER, n
             kind, now = rows[n]
             assert kind != "str", n
             for old in olds:

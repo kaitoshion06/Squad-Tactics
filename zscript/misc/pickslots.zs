@@ -74,7 +74,7 @@ extend class HDPlayerPawn{
 	}
 
 	override Weapon PickWeapon(int slot,bool checkammo){
-		if(!sqai_pickslots||!player)return super.PickWeapon(slot,checkammo);
+		if(!player||!CVar.GetCVar('sqai_pickslots',player).GetBool())return super.PickWeapon(slot,checkammo);
 		SquadPickTrack();
 		array<Weapon> ws;
 		SquadPickKey(slot,ws);
@@ -83,7 +83,7 @@ extend class HDPlayerPawn{
 	}
 
 	override Weapon PickNextWeapon(){
-		if(!sqai_pickslots||!player)return super.PickNextWeapon();
+		if(!player||!CVar.GetCVar('sqai_pickslots',player).GetBool())return super.PickNextWeapon();
 		SquadPickTrack();
 		array<Weapon> ws;
 		SquadPickAll(ws);
@@ -92,7 +92,7 @@ extend class HDPlayerPawn{
 	}
 
 	override Weapon PickPrevWeapon(){
-		if(!sqai_pickslots||!player)return super.PickPrevWeapon();
+		if(!player||!CVar.GetCVar('sqai_pickslots',player).GetBool())return super.PickPrevWeapon();
 		SquadPickTrack();
 		array<Weapon> ws;
 		SquadPickAll(ws);
@@ -105,9 +105,9 @@ extend class HDPlayerPawn{
 // still lines up right.
 class SquadPickSlotHandler:EventHandler{
 	override void WorldTick(){
-		if(!sqai_pickslots)return;
 		for(int i=0;i<MAXPLAYERS;i++){
 			if(!playeringame[i])continue;
+			if(!CVar.GetCVar('sqai_pickslots',players[i]).GetBool())continue;  // each player's own setting (same on every PC)
 			let p=HDPlayerPawn(players[i].mo);
 			if(p)p.SquadPickTrack();
 		}

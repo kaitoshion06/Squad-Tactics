@@ -40,12 +40,19 @@ extend class PortableLiteAmp{
 		return true;
 	}
 
+	// The wearer's own look setting (per-player cvar). Every PC runs this for every wearer, so it must be the wearer's
+	// value, never this PC's: the trail copies and the click's random timer then match on all co-op PCs.
+	int SquadOpt(name n){
+		let c=owner&&owner.player?CVar.GetCVar(n,owner.player):null;
+		return c?c.GetInt():0;
+	}
+
 	// Called from the worn branch of Tick in place of HD's night vision. True = thermal drew this tic.
 	bool SquadThermalTick(double nv,out int spent){
 		if(!sqai_thermal||!squadthermal||!owner||!owner.player)return false;
 		let p=owner.player;
 		SetShader("NiteVis",false);
-		if(sqai_thermglow){
+		if(SquadOpt('sqai_thermglow')){
 			// glow look: everything with normal lighting goes black (negative extra light, times gl_weaponlight in the
 			// renderer), so only things drawn bright and the dynamic light around fire and lamps show
 			if(p.fixedcolormap==SQTH_FULL)p.fixedcolormap=playerinfo.NOFIXEDCOLORMAP;
@@ -73,13 +80,13 @@ extend class PortableLiteAmp{
 		SetShader("SquadThermal",true);
 		SetShaderU1f("SquadThermal","u_gain",1.+abs(nv)/25.);
 		SetShaderU1f("SquadThermal","u_time",level.maptime);
-		SetShaderU1f("SquadThermal","u_real",sqai_thermreal?1.:0.);
-		SetShaderU1f("SquadThermal","u_glow",sqai_thermglow?1.:0.);
-		SetShaderU1f("SquadThermal","u_pal",sqai_thermpal);
-		SetShaderU1f("SquadThermal","u_agc",sqai_thermagc?1.:0.);
+		SetShaderU1f("SquadThermal","u_real",SquadOpt('sqai_thermreal')?1.:0.);
+		SetShaderU1f("SquadThermal","u_glow",SquadOpt('sqai_thermglow')?1.:0.);
+		SetShaderU1f("SquadThermal","u_pal",SquadOpt('sqai_thermpal'));
+		SetShaderU1f("SquadThermal","u_agc",SquadOpt('sqai_thermagc')?1.:0.);
 		SquadThermalTurn();
 		SquadThermalNuc();
-		if(sqai_thermsmear)SquadTrails();
+		if(SquadOpt('sqai_thermsmear'))SquadTrails();
 		spent+=int(SQTH_DRAIN*sqai_thermdrain);
 		return true;
 	}
@@ -89,7 +96,7 @@ extend class PortableLiteAmp{
 	void SquadThermalTurn(){
 		let p=owner.player;
 		double tx=0,ty=0;
-		if(sqai_thermsmear&&squadhaveang){
+		if(SquadOpt('sqai_thermsmear')&&squadhaveang){
 			double fv=max(p.fov,5.);
 			tx=-deltaangle(squadlastang,owner.angle)/(fv*1.18);
 			ty=-(owner.pitch-squadlastpit)/(fv*0.82);
@@ -105,15 +112,15 @@ extend class PortableLiteAmp{
 	void SquadThermalNuc(){
 		int t=level.maptime;
 		if(squadnucnext-t>130*TICRATE||squadnucdone>t){squadnucnext=t;squadnucdone=squadnucend=0;}  // new map: maptime starts again
-		if(sqai_thermnuc&&t>=squadnucnext){
+		if(SquadOpt('sqai_thermnuc')&&t>=squadnucnext){
 			squadnucnext=t+random(60*TICRATE,120*TICRATE);
 			squadnucend=t+14;
 			squadnucdone=t;
 			owner.A_StartSound("weapons/fmswitch",CHAN_AUTO,CHANF_OVERLAP,0.5);
 		}
-		bool shut=sqai_thermnuc&&t<squadnucend;
+		bool shut=SquadOpt('sqai_thermnuc')&&t<squadnucend;
 		SetShaderU1f("SquadThermal","u_shut",shut?1.:0.);
-		SetShaderU1f("SquadThermal","u_fpn",sqai_thermnuc?clamp((t-squadnucdone)/(60.*TICRATE),0.,1.):1.);
+		SetShaderU1f("SquadThermal","u_fpn",SquadOpt('sqai_thermnuc')?clamp((t-squadnucdone)/(60.*TICRATE),0.,1.):1.);
 	}
 	// Moving heat smear: every tic a moving living monster or hot thing within 50 m leaves a cooling copy at its last
 	// spot (SquadThermalTrail), at most 96 a tic.
@@ -256,7 +263,7 @@ extend class PortableLiteAmp{
 	void SquadHeatBright(int i){
 		let a=squadwarm[i];
 		if(!a)return;
-		if(sqai_thermglow&&IsConsolePlayer()){if(!a.bbright){a.bbright=true;squadbright[i]=true;}}
+		if(IsConsolePlayer()&&SquadOpt('sqai_thermglow')){if(!a.bbright){a.bbright=true;squadbright[i]=true;}}
 		else if(squadbright[i]){a.bbright=false;squadbright[i]=false;}
 	}
 	void SquadHeatDrop(int i){
@@ -397,6 +404,7 @@ class SquadThermCam{
 		let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
 		if(!amp||!amp.squadthermon)return n;
 		static const string PAL[]={"I","G","B"};
-		return (sqai_thermreal?"SQTR":"SQTC")..PAL[clamp(sqai_thermpal,0,2)]..n.Mid(6);
+		let rl=CVar.GetCVar('sqai_thermreal',players[consoleplayer]),pl=CVar.GetCVar('sqai_thermpal',players[consoleplayer]);  // the viewer's own look
+		return ((rl&&rl.GetBool())?"SQTR":"SQTC")..PAL[clamp(pl?pl.GetInt():0,0,2)]..n.Mid(6);
 	}
 }
