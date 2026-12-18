@@ -842,7 +842,7 @@ class SquadRushHandler:EventHandler{
 	void SquadStats(HDHumanoid m){
 		if(m.health<1)return; //spawned dead
 		string k=m is "ShellShadeMarine"?"shade":m is "ZM66Marine"?"zm66":m is "SMGMarine"?"smg":m is "ShotgunMarine"?"sg":m is "RocketMarine"?"rocket":m is "ThunderMarine"?"thunder"
-			:m is "VulcanetteMarine"?"vulc":m is "BFGMarine"?"bfg":m is "ChainsawMarine"?"saw":"";
+			:m is "VulcanetteMarine"?"vulc":m is "BFGMarine"?"bfg":m is "ChainsawMarine"?"saw":m is "SniperMarine"?"sn":"";
 		if(k=="")return;
 		k="sqai_"..k;
 		m.StartHealth=SquadAI.Rnd(CVar.FindCVar(k.."hplo").GetInt(),CVar.FindCVar(k.."hphi").GetInt()); //rolled between the menu's lowest and highest
@@ -1148,6 +1148,36 @@ class OptionMenuItemSquadOption:OptionMenuItemOption{
 		drawValue(indent,y,changed?Font.CR_GOLD:OptionMenuSettings.mFontColorValue,text,isGrayed());
 		return indent;
 	}
+}
+//laser colour rows (build.py SquadColour): a small square in the picked colour after the value; on the other players'
+//row, value 0 = "Their own colour" = upright red/green/blue/yellow stripes
+class OptionMenuItemSquadColour:OptionMenuItemSquadOption{
+	override int Draw(OptionMenuDescriptor desc,int y,int indent,bool selected){
+		int r=super.Draw(desc,y,indent,selected);
+		if(!mCVar)return r;
+		if(mCenter)indent=screen.GetWidth()/2;
+		String text=StringTable.Localize(OptionValues.GetText(mValues,GetSelection()));
+		if(text.Length()==0)text=StringTable.Localize("$TXT_UNKNOWN");
+		int x=indent+CursorSpace()+(Menu.OptionWidth(text)+6)*CleanXfac_1;
+		int fh=Menu.OptionHeight()*CleanYfac_1,sz=max(4,fh-2*CleanYfac_1),top=y+(fh-sz)/2;
+		bool oth=mValues=='sqai_laserothercol'; //its value list is named after it (build.py)
+		int v=mCVar.GetInt()-(oth?1:0);
+		double fade=isGrayed()?0.4:1.;
+		int fr=max(1,CleanXfac_1/2);
+		screen.Dim(Color(255,224,224,224),fade,x,top,sz,sz); //frame
+		int ix=x+fr,iw=sz-2*fr,iy=top+fr;
+		if(v<0){
+			for(int i=0;i<4;i++){int x0=ix+iw*i/4,x1=ix+iw*(i+1)/4;screen.Dim(ColOf(i),fade,x0,iy,x1-x0,iw);}
+		}else if(v==SquadLaserDot.RAINBOW){ //Rainbow: cycling square
+			int c=SquadLaserDot.Hue(MSTimeF()*0.035);
+			screen.Dim(Color(255,(c>>16)&255,(c>>8)&255,c&255),fade,ix,iy,iw,iw);
+		}else if(v>=SquadLaserDot.CUSTOM){ //Custom: the picker's colour
+			int c=CVar.GetCVar(oth?'sqai_laserothercustom':mValues=='sqai_sncolor'?'sqai_sncustom':'sqai_lasercustom',players[consoleplayer]).GetInt()&0xffffff;
+			screen.Dim(Color(255,(c>>16)&255,(c>>8)&255,c&255),fade,ix,iy,iw,iw);
+		}else screen.Dim(ColOf(clamp(v,0,SquadLaserDot.COLBEAM.size()-1)),fade,ix,iy,iw,iw);
+		return r;
+	}
+	static Color ColOf(int i){int c=SquadLaserDot.COLBEAM[i];return Color(255,(c>>16)&255,(c>>8)&255,c&255);}
 }
 extend class HDMobBase{
 	virtual bool SquadWildPain(){return false;} //pain hook (build.py WILD_*): shot while firing = sprays (SquadCover)

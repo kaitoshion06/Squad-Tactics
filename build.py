@@ -909,6 +909,7 @@ SCAV_STATES = """	squadsee:
 		ALY5 A 0;
 		ALY8 A 0;
 		AL10 A 0;
+		AL17 A 0;
 		SQTB A 0;
 		ALY9 A 0;
 		AL11 A 0;
@@ -985,15 +986,15 @@ OPERATOR = [
 ]
 # Thunderbuster marine (thunder.zs, packed as zscript/squad_thunder.zs): HDMW_THUNDER = 5, gunloaded = battery charge
 OPERATOR += [
-    ("\t\tHDMW_ROCKET=4,\n", "\t\tHDMW_ROCKET=4,\n\t\tHDMW_THUNDER=5, //Squad Tactics: Thunderbuster marine\n\t\tHDMW_BFG=6, //Squad Tactics: BFG marine\n"),
-    ("\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);", "\t\telse if(wep==HDMW_THUNDER)gunmax=20;\n\t\telse if(wep==HDMW_BFG)gunmax=random(3,4); //Squad Tactics: BFG marine: 3-4 shots, never reloaded\n\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);"),
-    ("\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n", "\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n\t\t\telse if(wep==HDMW_THUNDER)trnsl=\"Thunderer\";\n\t\t\telse if(wep==HDMW_BFG)trnsl=random(1,5)==1?\"Pinker\":\"Silverer\"; //Squad Tactics: 1 in 5 BFG marines pink\n"),
+    ("\t\tHDMW_ROCKET=4,\n", "\t\tHDMW_ROCKET=4,\n\t\tHDMW_THUNDER=5, //Squad Tactics: Thunderbuster marine\n\t\tHDMW_BFG=6, //Squad Tactics: BFG marine\n\t\tHDMW_BOSS=7, //Squad Tactics: sniper marine (boss rifle)\n"),
+    ("\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);", "\t\telse if(wep==HDMW_THUNDER)gunmax=20;\n\t\telse if(wep==HDMW_BOSS)gunmax=10; //Squad Tactics: sniper marine\n\t\telse if(wep==HDMW_BFG)gunmax=random(3,4); //Squad Tactics: BFG marine: 3-4 shots, never reloaded\n\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);"),
+    ("\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n", "\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n\t\t\telse if(wep==HDMW_THUNDER)trnsl=\"Thunderer\";\n\t\t\telse if(wep==HDMW_BOSS)trnsl=\"Sniperer\";\n\t\t\telse if(wep==HDMW_BFG)trnsl=random(1,5)==1?\"Pinker\":\"Silverer\"; //Squad Tactics: 1 in 5 BFG marines pink\n"),
     ("\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n",
-     "\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_THUNDER //Squad Tactics\n\t\t\t\t\t&&gunloaded<1\n"),
-    ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BFG&&gunloaded>0)\n"),
+     "\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_THUNDER //Squad Tactics\n\t\t\t\t\t&&gunloaded<1\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_BOSS //Squad Tactics: sniper marine\n\t\t\t\t\t&&gunloaded<random(1,gunmax>>1)\n"),
+    ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
-     "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\nclass Rifleman:HDOperator{\n'),
+     "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1271,7 +1272,8 @@ TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite its
 THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
 SILVER = '"112:127=%[0.15,0.15,0.17]:[1.15,1.17,1.25]"'  # BFG marine: silver suit (top was 1.75 = too white)
 PINK = '"112:127=%[0.15,0.03,0.08]:[1.5,0.65,1.05]"'  # BFG marine, 1 in 5: pink suit
-for name, suit in (("Thunderer", THUNDER), ("Silverer", SILVER), ("Pinker", PINK)):
+OLIVE = '"112:127=%[0,0,0]:[0.24,0.24,0.26]"'  # sniper marine: black suit (HD's dark grey Infiltrator top is 0.5)
+for name, suit in (("Thunderer", THUNDER), ("Silverer", SILVER), ("Pinker", PINK), ("Sniperer", OLIVE)):
     TRNSLATE += (f'White{name}={suit}\n'
                  f'Brown{name}={suit},"48:79=61:79","18:21=63:63","213:213=63:63"\n'
                  f'Black{name}={suit},"48:79=66:79","18:21=68:68","213:213=66:66"\n')
@@ -1544,6 +1546,22 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 		int r=random(0,29); //2 in 30 = 1 in 15, 3 in 30 = 1 in 10
 		nf=min(nf,r<2?2:r<5?1:0);
 		if(nf>0){let s=Inventory(DropNewItem(fr));if(s)s.amount=nf;}
+		class<HDAmmo> sm="SquadSmokeGrenadeAmmo"; //smoke carrier: drops one sqai_smokedrop in 10, thrown already or not
+		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==sm)SquadUnpocket(i);
+		if(squadsmokecarrier){
+			int ns=0;
+			bool sn=SniperMarine(self);
+			if(sn||self is "SMGMarine"){ //own single roll: two (drop2) in 10, else one (drop1) in 10, never both
+				double d1=sn?sqai_snsmokedrop1:sqai_smgsmokedrop1,d2=sn?sqai_snsmokedrop2:sqai_smgsmokedrop2;
+				double r=frandom(0,10);
+				ns=r<d2?2:r<d2+d1?1:0;
+			}else if(SquadAI.Roll(sqai_smokedrop))ns=1;
+			if(ns>0){let s=Inventory(DropNewItem(sm));if(s)s.amount=ns;}
+		}
+		class<HDAmmo> gs="SquadGasGrenadeAmmo"; //tear gas carrier: an unthrown can drops sqai_gasdrop in 10
+		int ng=0;
+		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==gs){ng+=squadpn[i];SquadUnpocket(i);}
+		if(ng>0&&squadgascarrier&&SquadAI.Roll(sqai_gasdrop)){let s=Inventory(DropNewItem(gs));if(s)s.amount=ng;}
 		for(int i=squadpc.size()-1;i>=0;i--){
 			if(!squadpp[i])continue;
 			if(SquadIsMag(squadpc[i]))HDMagAmmo.SpawnMag(self,squadpc[i],squadpn[i]);
@@ -1813,7 +1831,8 @@ AMMO_OPERATOR = [
     ("\t\t\t\tif(gunloaded<gunmax)setstatelabel(\"reloadsg\");\n\t\t\t\telse if(!glloaded)setstatelabel(\"reloadgl\");\n",
      "\t\t\t\tif(SquadCanMain())setstatelabel(\"reloadsg\");\n\t\t\t\telse if(SquadCanGL())setstatelabel(\"reloadgl\");\n"),
     ("\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"reloadrl\");\n", "\t\t\telse if(wep==HDMW_ROCKET&&SquadCanMain())setstatelabel(\"reloadrl\");\n"
-     "\t\t\telse if(wep==HDMW_THUNDER&&SquadCanMain())setstatelabel(\"reloadthunder\"); //Squad Tactics\n"),
+     "\t\t\telse if(wep==HDMW_THUNDER&&SquadCanMain())setstatelabel(\"reloadthunder\"); //Squad Tactics\n"
+     "\t\t\telse if(wep==HDMW_BOSS&&SquadCanMain())setstatelabel(\"reloadboss\");\n"),
     # reloadsgloop also serves the rocket launcher (HD's reloadrl jumps into it): main gun's ammo
     ("\t\t\tif(gunloaded<gunmax){\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/sshotl\",8);\n",
      "\t\t\tif(gunloaded<gunmax&&SquadTakeRounds(SquadMainAmmo(),1)>0){ //Squad Tactics\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/sshotl\",8);\n"),
@@ -1884,6 +1903,15 @@ def patched(hd, root, path, reps):
 # In-game marine AI menu (HD options > Squad Tactics AI, below HD's add-on menu). One row = one server cvar the .zs code reads
 # by name (SquadAI in quickreact.zs: chances "x in 10", times in seconds). Row: (cvar, default, min, max, step, label)
 # or (cvar, True/False, label); a plain string = a heading (on a page, or between pages in the top menu); a row between pages = a setting on the top menu. Optional last item on a slider row = a subtitle line under it. Python int default = int cvar, float = float cvar.
+# Laser colours (sqai_lasercolor/sqai_laserothercol): name + beam skin colour, same order as misc/lasersight.zs COLBEAM.
+# Frame SQLB A + n draws skin n; A = red = the sniper marine's beam (it never changes frame).
+LASER_COLS = [("Red", b"\xff\x20\x20"), ("Green", b"\x30\xff\x30"), ("Blue", b"\x40\x60\xff"), ("Yellow", b"\xff\xff\x30"),
+              ("Orange", b"\xff\x90\x20"), ("Purple", b"\xc0\x50\xff"), ("Cyan", b"\x30\xff\xff"), ("White", b"\xff\xff\xff")]
+# Rows in AI_MENU_USER become per-player cvars, each player sets their own: personal taste only, never game rules.
+# Code still running for other players (thermal goggles on every PC, weapon pick tracking) must read the owner's value
+# (CVar.GetCVar(name, owner.player)); screen-only code reads the viewer's (players[consoleplayer]). All others are server cvars.
+AI_MENU_USER = {"sqai_laserothers", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermagc", "sqai_thermsmear",
+                "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
     ("First sight", [
@@ -2371,7 +2399,7 @@ AI_MENU = [
         ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
         ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.7),
         ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
-        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7))
+        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7), ("sn", "Sniper marine", (100, 130), 120, 1.2, 0.7))
         for r in (name,
                   (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
                   (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
@@ -2433,6 +2461,8 @@ AI_MENU = [
         ("sqai_rmrockets1", 10, 0, 20, 1, "Rocket marine rockets, most"),
         ("sqai_tbbat0", 2, 0, 10, 1, "Thunderbuster batteries, fewest"),
         ("sqai_tbbat1", 3, 0, 10, 1, "Thunderbuster batteries, most"),
+        ("sqai_snclips0", 2, 0, 10, 1, "Sniper boss rifle clips, fewest"),
+        ("sqai_snclips1", 3, 0, 10, 1, "Sniper boss rifle clips, most"),
         "Pistol mags",
         ("sqai_zm66pmags0", 4, 0, 15, 1, "Rifle (ZM66) marine, fewest"),
         ("sqai_zm66pmags1", 4, 0, 15, 1, "Rifle (ZM66) marine, most"),
@@ -2444,6 +2474,8 @@ AI_MENU = [
         ("sqai_thunderpmags1", 4, 0, 15, 1, "Thunder Buster marine, most"),
         ("sqai_bfgpmags0", 4, 0, 15, 1, "BFG marine, fewest"),
         ("sqai_bfgpmags1", 4, 0, 15, 1, "BFG marine, most"),
+        ("sqai_snpmags0", 3, 0, 15, 1, "Sniper marine, fewest"),
+        ("sqai_snpmags1", 4, 0, 15, 1, "Sniper marine, most"),
         "On death",
         ("sqai_sparedrop", 1.0, 0, 10, 0.5, "Chance a spare mag falls out (in 10)"),
     ]),
@@ -2464,6 +2496,22 @@ AI_MENU = [
         ("sqai_sawjump", 3.5, 0, 6, 0.5, "Chainsaw jumps up ledges up to (m)"),
         "ShellShade marine",
         ("sqai_shadesphere", 7.5, 0, 10, 0.5, "ShellShade drops its Blur Sphere (in 10)"),
+        "Sniper marine",
+        ("sqai_snlock", 1.5, 0.5, 5, 0.1, "Laser held on you before each shot (s)"),
+        ("sqai_snlight", True, "Sniper laser dot lights up walls"),
+        ("sqai_sncolor", 0, [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Sniper laser colour"),
+        ("sqai_sncustom", "#ff2020", "Custom sniper laser colour"),
+        ("sqai_snclose", 10, 0, 30, 1, "Quick hip shots within (m)"),
+        ("sqai_sndist", 40, 0, 200, 5, "Spawns only this far from you (m)"),
+        ("sqai_snview", 20, 5, 100, 5, "Spawn spot needs open view this far (m)"),
+        ("sqai_snarc", 25, 0, 180, 5, "Open view wedge at least this wide (degrees)"),
+        ("sqai_snmove", 15, 0, 40, 1, "Bad spot: looks for a better one within (m)"),
+        ("sqai_snhand", True, "Bad spot: another spawn on the map takes it"),
+        ("sqai_snsmoke", True, "Carries 2 smoke grenades instead of frags"),
+        ("sqai_snsmokerange", 18, 0, 50, 1, "Smoke when you close in within (m)"),
+        ("sqai_snsmokecd", 60, 0, 300, 5, "Waits before its second smoke (s)"),
+        ("sqai_snsmokedrop1", 5.0, 0, 10, 0.5, "Drops one smoke grenade on death (in 10)"),
+        ("sqai_snsmokedrop2", 2.5, 0, 10, 0.5, "Drops two smoke grenades on death (in 10)"),
     ]),
     "Marine spawns",
     ("Spawning", [
@@ -2483,15 +2531,27 @@ AI_MENU = [
         ("sqai_mixvulc", 3, 0, 30, 1, "Vulcanette marine, weight"),
         ("sqai_mixrocket", 1, 0, 30, 1, "Rocket marine, weight"),
         ("sqai_mixthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
+        ("sqai_mixsniper", 1, 0, 30, 1, "Sniper marine, weight"),
         "Marine mix: Chaingunner spawns",
         ("sqai_cgall", False, "Any marine type can replace Chaingunners"),
         ("sqai_cgvulc", 8, 0, 30, 1, "Vulcanette marine, weight"),
         ("sqai_cgrocket", 1, 0, 30, 1, "Rocket marine, weight"),
         ("sqai_cgthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
+        ("sqai_cgsniper", 1, 0, 30, 1, "Sniper marine, weight"),
+        ("sqai_cgazm66", 10, 0, 10, 1, "Rifle (ZM66) marine, weight"),
+        ("sqai_cgasmg", 10, 0, 10, 1, "SMG marine, weight"),
+        ("sqai_cgasg", 10, 0, 10, 1, "Shotgun marine, weight"),
+        ("sqai_cgavulc", 10, 0, 10, 1, "Vulcanette marine, weight"),
+        ("sqai_cgarocket", 10, 0, 10, 1, "Rocket marine, weight"),
+        ("sqai_cgathunder", 10, 0, 10, 1, "Thunder Buster marine, weight"),
+        ("sqai_cgasniper", 10, 0, 10, 1, "Sniper marine, weight"),
+        ("sqai_cgasaw", 10, 0, 10, 1, "Chainsaw marine, weight"),
+        ("sqai_cgabfg", 10, 0, 10, 1, "BFG marine, weight"),
         "Most per map",
         ("sqai_capbfg", 15, 0, 1000, 1, "Most BFG marines per enemy count below"),
         ("sqai_capsaw", 15, 0, 1000, 1, "Most chainsaw marines per enemy count below"),
-        ("sqai_capper", 100, 50, 2000, 50, "Enemy count for those two limits"),
+        ("sqai_capper", 100, 50, 2000, 50, "Enemy count for all three marine limits"),
+        ("sqai_capsniper", 15, 0, 100, 1, "Most sniper marines per enemy count below"),
         "Map start",
         ("sqai_topup", 20, 0, 100, 1, "At least this many marines per 100 enemies"),
         ("sqai_nearbfg", 0.5, 0, 10, 0.1, "Near a map BFG: turns marine (in 10)"),
@@ -2519,6 +2579,15 @@ AI_MENU = [
         ("sqai_adclosemix", 1.2, 1, 5, 0.05, "Rifle + Vulcanette marines, a lot (x)"),
         ("sqai_adclosecover", 1.5, 1, 3, 0.1, "Cover search range, times as far"),
         "You shoot from far away or use the Boss rifle",
+        ("sqai_adlongsniper1", 1.3, 1, 5, 0.05, "Sniper marines, a little (x)"),
+        ("sqai_adlongsniper2", 1.55, 1, 5, 0.05, "Sniper marines, medium (x)"),
+        ("sqai_adlongsniper", 1.8, 1, 5, 0.05, "Sniper marines, a lot (x)"),
+        ("sqai_adlongsnipercap1", 5, 0, 50, 1, "Sniper limit per enemy count, a little (+)"),
+        ("sqai_adlongsnipercap2", 10, 0, 50, 1, "Sniper limit per enemy count, medium (+)"),
+        ("sqai_adlongsnipercap", 15, 0, 50, 1, "Sniper limit per enemy count, a lot (+)"),
+        ("sqai_adlongsnguar1", 2.5, 0, 10, 0.5, "Sure sniper spots, a little (in 10)"),
+        ("sqai_adlongsnguar2", 5.0, 0, 10, 0.5, "Sure sniper spots, medium (in 10)"),
+        ("sqai_adlongsnguar", 7.5, 0, 10, 0.5, "Sure sniper spots, a lot (in 10)"),
         ("sqai_adlongdodge", 2.0, 1, 5, 0.1, "Chance to dodge your aim, times"),
         ("sqai_adlonghold", 1.5, 1, 3, 0.1, "Stays in cover after losing you (x)"),
         ("sqai_adlongflank", 4.0, 0, 10, 0.5, "Flank chance, plus (in 10)"),
@@ -2571,6 +2640,32 @@ AI_MENU = [
         ("sqai_bfgnomove", False, "BFG ball ignores your movement"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
+        "Laser sight",
+        ("sqai_laser", True, "Laser sights (item, beam, drops)"),
+        ("sqai_laserseen", True, "Marines notice your laser"),
+        ("sqai_lasersniper", 5.0, 0, 10, 0.5, "Sniper rifle drop has a laser sight (in 10)"),
+        ("sqai_laserweapon", 1.5, 0, 10, 0.5, "Laser sight next to map weapons (in 10)"),
+        ("sqai_lasercolor", 0, [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Laser sight colour"),
+        ("sqai_lasercustom", "#ff2020", "Custom laser colour"),
+        ("sqai_laserlight", True, "Your laser dot lights up walls"),
+        "Smoke grenades",
+        ("sqai_smoke", True, "Smoke grenades (item, clouds block sight)"),
+        ("sqai_smokecustom", "#ffffff", "Custom smoke colour"),
+        ("sqai_smokefind", 2.0, 0, 10, 0.5, "Frags found as smoke grenades (in 10)"),
+        ("sqai_smokesecs", 60.0, 10, 150, 5, "Smoke grenade burns for (s)"),
+        ("sqai_smokesize", 25.0, 8, 40, 1, "Smoke wall length downwind (m)"),
+        "Tear gas grenades",
+        ("sqai_gas", True, "Tear gas grenades (item, gas cloud)"),
+        ("sqai_gasfind", 1.0, 0, 10, 0.5, "Frags found as tear gas (in 10)"),
+        ("sqai_gassecs", 30.0, 10, 90, 5, "Tear gas can hisses for (s)"),
+        ("sqai_gassize", 15.0, 6, 30, 1, "Tear gas cloud length downwind (m)"),
+        ("sqai_gasrate", 25.0, 5, 100, 5, "Gas dose breathed per second at the can"),
+        ("sqai_gaslight", 30.0, 5, 120, 5, "Light dose clears after (s)"),
+        ("sqai_gasheavy", 60.0, 5, 180, 5, "Heavy dose clears after (s)"),
+        ("sqai_gasstim", 35.0, 0, 90, 5, "Stim clears gas sooner by (%)"),
+        ("sqai_gasshake", 1.0, 0, 3, 0.25, "Gassed aim wobble (x)"),
+        ("sqai_gascough", True, "Gassed people and monsters cough"),
+        ("sqai_gasaim", 4.0, 0, 10, 1, "Gassed monsters shoot wide by (degrees)"),
         "Carrying and reloading",
         ("sqai_magfast", True, "Mag manager twice as fast"),
         ("sqai_packfast", True, "Backpack: holding reload or unload speeds up"),
@@ -2710,6 +2805,22 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_zerkrange': (50.0,),
     'sqai_zm66battle': (1.5,),
     'sqai_zm66fearless': (0.0,),
+    'sqai_zm66pmags1': (7.0,),
+    'sqai_bfghphi': (120.0,),
+    'sqai_bfghplo': (90.0,),
+    'sqai_rockethphi': (120.0,),
+    'sqai_rockethplo': (90.0,),
+    'sqai_sghphi': (120.0,),
+    'sqai_sghplo': (90.0,),
+    'sqai_shadehphi': (120.0,),
+    'sqai_shadehplo': (90.0,),
+    'sqai_smghphi': (120.0,),
+    'sqai_smghplo': (90.0,),
+    'sqai_sndist': (30.0,),
+    'sqai_snview': (12.0,),
+    'sqai_thunderhphi': (120.0,),
+    'sqai_thunderhplo': (90.0,),
+    'sqai_vulchphi': (150.0,),
     'sqai_zm66hphi': (120.0,),
     'sqai_zm66hplo': (90.0,),
     'sqai_zm66pmags1': (7.0,),
@@ -2974,6 +3085,27 @@ _TIPS = {
     "sqai_fphold": "It stays at its firing spot while it keeps seeing you, and leaves after this long without a sight of you.",
     "sqai_fpgap0 sqai_fpgap1": "While it can't see you from its firing spot it fires a burst at where you showed, this often." + _RANGE,
     "sqai_campfragchance": "Chance a marine spawns carrying frag grenades (Chainsaw and BFG marines never do).",
+    "sqai_gasmarines": "Marines can spawn with a tear gas grenade instead of frags and throw it at you when you camp or hide behind a door. Needs tear gas grenades on.",
+    "sqai_gascarry": "Chance a marine that carries grenades has one tear gas grenade instead of its frags. Rolled with the smoke chance: smoke and tear gas shares come first, the rest carry frags.",
+    "sqai_gascarrysg": "The same chance for Shotgun marines (they use this one instead).",
+    "sqai_gascarrysmg": "The same chance for SMG marines (they use this one instead).",
+    "sqai_gasdrop": "Chance a killed marine that still has its tear gas grenade drops it.",
+    "sqai_gasmin sqai_gasmax": "How far from your spot a marine throws tear gas from. Closer than the shortest it would gas itself.",
+    "sqai_smokecarry": "Chance a marine that carries grenades has one smoke grenade instead of its frags. Needs smoke grenades on.",
+    "sqai_smokecarrysmg": "The same chance for SMG marines (they use this one instead).",
+    "sqai_smokedrop": "Chance a marine that carried a smoke grenade drops one when killed, even if it already threw its own. SMG marines use the two rows below, sniper marines their own rows on the Special marines page.",
+    "sqai_smgsmokedrop1": "Chance a killed SMG marine that carried a smoke grenade drops one, even if it already threw its own. One roll covers this row and the next, so it drops one or two, never both.",
+    "sqai_smgsmokedrop2": "Chance a killed SMG marine that carried a smoke grenade drops two instead. Taken from the same roll as the row above.",
+    "sqai_smokeuse": "Marines that carry a smoke grenade throw it: while running away from you, to hide a teammate running away in your view, and before rushing you. Off = they still carry and drop them, never throw them.",
+    "sqai_smokeflee": "Chance a marine with a smoke grenade throws it when it starts running away (wounded, panic, or a shaken/broken fall back) while you see it. A quick toss a few metres toward you, then it runs on behind the smoke.",
+    "sqai_smokecover": "Chance a marine throws its smoke grenade between you and a teammate running away in your view, within its covering fire range. Only one marine throws for each run.",
+    "sqai_smokerush": "Chance a marine about to rush you (after hitting you, or hearing you use Second Flesh) first throws smoke 5 metres in front of where it last knew you were, waits the 2 seconds till it pops, then rushes. Only when that spot is 10 metres or more away, and one smoke per rush even if teammates rush too.",
+    "sqai_smokemin": "A marine closer to you than this never stops to throw smoke (it just runs or rushes).",
+    "sqai_smokewalk0 sqai_smokewalk1": "Smoke hides you from a marine that saw you in the last 5 seconds: chance it walks through the smoke to where it last knew you were, by morale. Rolled again every 5 seconds. Shaken and broken marines never step into smoke.",
+    "sqai_smokeboom": "Shaken and broken marines that lost you behind smoke fire a grenade launcher or rocket, or throw a frag, at your last known spot instead. Rolled every 3 seconds, never with a teammate near that spot.",
+    "sqai_smokeshot": "Chance each second that a marine fires a blind burst into the smoke at where it last knew you were.",
+    "sqai_smokehunt": "While you are bleeding or under half health, every marine that saw you hurt in the last 10 seconds, or after one of them wounded you, walks through the smoke after you, whatever its morale. Ones running away or healing keep doing that.",
+    "sqai_smokegroup sqai_smokegroupr": "At map start, a group of at least this many marines, each within that distance of another one, always has a smoke grenade among them. If none rolled one, a marine with grenades swaps its frags for one (SMG marines first). 0 = off.",
     "sqai_campfrags0 sqai_campfrags1": "How many frags a marine with frags carries. Each marine rolls between fewest and most.",
     "sqai_camprad": "You count as camping while you stay within this distance of one spot.",
     "sqai_campouter": "A camping spot you step out of stays remembered while you are within this distance of it.",
@@ -3047,7 +3179,7 @@ _TIPS = {
     "sqai_fumbletime": "It picks the gun back up after this long.",
     # Health, armour, fear (one set per marine type)
     "sqai_saves": "In HD a killing hit can leave a marine on 5 health instead. This limits how many times per marine. Refilled once it heals over half health.",
-    **{k: t for kind in "zm66 smg sg rocket thunder vulc bfg saw shade".split() for k, t in (
+    **{k: t for kind in "zm66 smg sg rocket thunder vulc bfg saw shade sn".split() for k, t in (
         (f"sqai_{kind}hplo", "Each marine of this type rolls its health between lowest and highest when it spawns."),
         (f"sqai_{kind}hphi", "Each marine of this type rolls its health between lowest and highest when it spawns."),
         (f"sqai_{kind}flinch", "Chance a hit makes it flinch and stop what it is doing."),
@@ -3079,7 +3211,8 @@ _TIPS = {
     "sqai_rockets0 sqai_rockets1": "Rocket grenades a marine with a grenade launcher spawns with, rolled between fewest and most.",
     "sqai_rmrockets0 sqai_rmrockets1": "Rockets each Rocket marine spawns with, rolled between fewest and most.",
     "sqai_tbbat0 sqai_tbbat1": "Spare batteries each Thunder Buster marine spawns with, rolled between fewest and most.",
-    " ".join(f"sqai_{k}pmags{i}" for k in ("zm66", "smg", "rocket", "thunder", "bfg") for i in (0, 1)):
+    "sqai_snclips0 sqai_snclips1": "Spare 10-round boss rifle clips each sniper marine spawns with, rolled between fewest and most.",
+    " ".join(f"sqai_{k}pmags{i}" for k in ("zm66", "smg", "rocket", "thunder", "bfg", "sn") for i in (0, 1)):
         "Spare pistol mags this marine type spawns with, rolled between fewest and most.",
     "sqai_sparedrop": "Chance one of its spare mags falls out when it dies or goes down. Always happens if it dies mid-reload.",
     # Special marines
@@ -3092,6 +3225,19 @@ _TIPS = {
     "sqai_sawleaprange": "Only while you are within this distance.",
     "sqai_sawjump": "Highest ledge a chainsaw marine jumps up onto while chasing you. 0 = off.",
     "sqai_shadesphere": "Chance a ShellShade marine drops its Blur Sphere when it dies.",
+    "sqai_snlock": "A sniper marine's laser sight settles on you, stays on you this long, then it fires. Break its line of sight for half a second to make it start over.",
+    "sqai_snclose": "Closer than this a sniper marine fires its rifle from the hip: its laser swings onto you and it shoots in about a third of a second instead of holding the aim. 0 = always takes the full aim.",
+    "sqai_sndist": "A sniper marine placed at map start closer than this to you becomes another marine of the mix instead.",
+    "sqai_snview": "A sniper marine placed at map start needs open ground this far across one unbroken wedge (width below), else it becomes another marine of the mix.",
+    "sqai_snmove": "A sniper marine placed at map start in a spot that fails the checks above looks for a spot that passes within this distance, one it could walk to, and stands there instead. 0 = off.",
+    "sqai_snsmoke": "A sniper marine always carries 2 smoke grenades and no frags. It only throws one when it sees you coming toward it inside the range below, never to flee, cover a teammate or rush. Needs smoke grenades on (Your weapons page).",
+    "sqai_snsmokerange": "A sniper marine that sees you getting closer inside this distance throws a smoke grenade between you and it.",
+    "sqai_snsmokedrop1": "Chance a killed sniper marine drops one smoke grenade, even if it already threw its own. One roll covers this row and the next, so it drops one or two, never both.",
+    "sqai_snsmokedrop2": "Chance a killed sniper marine drops two smoke grenades instead. Taken from the same roll as the row above. With 5 and 2.5 it drops nothing 2.5 in 10.",
+    "sqai_snsmokecd": "After a sniper marine throws a smoke grenade it waits this long before it can throw its second one, for any reason.",
+    "sqai_snhand": "If no better spot is near, another Zombieman, Shotgun Guy or Chaingunner on the map with a good spot becomes the sniper, and this one becomes a normal marine.",
+    "sqai_capsniper": "Most sniper marines on a map for every enemy count below (rounded), same count as the BFG and chainsaw limits. 15 per 100 = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
+    "sqai_snarc": "How wide that open wedge must be. Every line inside it has to reach the open view distance. 0 = a single open line is enough.",
     # Spawning
     "sqai_spzombie": "Chance each Zombieman and Shotgun Guy on a map spawns as a marine instead.",
     "sqai_spimp": "Chance each Imp on a map spawns as a marine instead.",
@@ -3100,11 +3246,14 @@ _TIPS = {
     "sqai_spknight": "Chance each Hell Knight on a map spawns as a chainsaw marine instead.",
     "sqai_spbig": "Chance each Arachnotron, Mancubus and Baron on a map spawns as a BFG marine instead.",
     "sqai_spvile": "Chance each Arch-Vile on a map spawns as a BFG marine instead.",
-    "sqai_mixzm66 sqai_mixsmg sqai_mixsg sqai_mixvulc sqai_mixrocket sqai_mixthunder sqai_cgvulc sqai_cgrocket sqai_cgthunder":
+    "sqai_mixzm66 sqai_mixsmg sqai_mixsg sqai_mixvulc sqai_mixrocket sqai_mixthunder sqai_mixsniper sqai_cgvulc sqai_cgrocket sqai_cgthunder sqai_cgsniper":
         "How often this marine type is picked. Its share is its weight divided by all the weights in this section. 0 = never.",
+    "sqai_cgall": "On: Chaingunner spawns pick from every marine type, using the sliders shown below instead of the usual Vulcanette, Rocket, Thunder Buster and Sniper mix. Chainsaw and BFG marines still keep their per-map limits (over the limit the Chaingunner stays).",
+    "sqai_cgazm66 sqai_cgasmg sqai_cgasg sqai_cgavulc sqai_cgarocket sqai_cgathunder sqai_cgasniper sqai_cgasaw sqai_cgabfg":
+        "How often this marine type replaces a Chaingunner while Any marine type is on. Its share is its weight divided by all the weights in this list, so all at 10 = an equal share each. 0 = never.",
     "sqai_capbfg": "Most BFG marines on a map for every Enemy count below. 15 per 100 = 15 on a 100-enemy map, 60 on a 400-enemy map.",
     "sqai_capsaw": "Most chainsaw marines on a map for every Enemy count below. 15 per 100 = 15 on a 100-enemy map, 60 on a 400-enemy map.",
-    "sqai_capper": "Enemy count the two limits above are counted per.",
+    "sqai_capper": "Enemy count the three limits above are counted per.",
     "sqai_topup": "At map start, if there are fewer marines than this per 100 enemies, random zombies and imps turn into marines to make up the number. Never on MAP07. 0 = off.",
     "sqai_nearbfg": "Chance a monster near a BFG placed on the map turns into a BFG marine.",
     "sqai_nearbfgrange": "Monsters within this distance of the BFG count as near.",
@@ -3122,9 +3271,13 @@ _TIPS = {
     "sqai_adaptmaps": "Maps of heavy use before they answer it at full strength.",
     "sqai_adaptdecay": "How fast they forget a tactic you stop using, compared to how fast they learn it. 2 = twice as fast.",
     "sqai_adaptreport": "Shows which of your tactics they are answering at the start of each level.",
-    "sqai_adclosemix1 sqai_adclosemix2 sqai_adclosemix sqai_adrobotmix1 sqai_adrobotmix2 sqai_adrobotmix sqai_adarmourmix1 sqai_adarmourmix2 "
+    "sqai_adclosemix1 sqai_adclosemix2 sqai_adclosemix sqai_adrobotmix1 sqai_adrobotmix2 sqai_adrobotmix sqai_adlongsniper1 sqai_adlongsniper2 sqai_adlongsniper sqai_adarmourmix1 sqai_adarmourmix2 "
     "sqai_adarmourmix sqai_adarmourheavy1 sqai_adarmourheavy2 sqai_adarmourheavy":
         "How many more of these marines spawn when they answer this tactic a little, medium or a lot. Only the current level's slider counts.",
+    "sqai_adlongsnguar1 sqai_adlongsnguar2 sqai_adlongsnguar":
+        "Out of every 10 map-start spots where a sniper could stand (far from you with a long open view), this many always get one at map start when they answer this tactic a little, medium or a lot. The sniper limit still applies.",
+    "sqai_adlongsnipercap1 sqai_adlongsnipercap2 sqai_adlongsnipercap":
+        "Added to the most sniper marines per the Spawning page's enemy count when they answer this tactic a little, medium or a lot. A limit of 0 (off) stays off.",
     "sqai_adclosecover sqai_adlongcover": "How much farther marines look for cover.",
     "sqai_adlongdodge": "How much more often marines dodge your aim.",
     "sqai_adlonghold": "How much longer marines stay in cover after losing you.",
@@ -3214,6 +3367,10 @@ _TIPS = {
 }
 TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
 
+# rows shown only while a switch is on/off: name -> (switch cvar, value that hides the row)
+MENU_HIDE = {**{f"sqai_cg{k}": ("sqai_cgall", 1) for k in ("vulc", "rocket", "thunder", "sniper")},
+             **{f"sqai_cga{k}": ("sqai_cgall", 0) for k in ("zm66", "smg", "sg", "vulc", "rocket", "thunder", "sniper", "saw", "bfg")}}
+
 
 def ai_menu_lumps():
     """CVARINFO, MENUDEF, KEYCONF (reset alias) from AI_MENU."""
@@ -3237,7 +3394,8 @@ def ai_menu_lumps():
         if isinstance(r[2], list):  # choice: (name, default index, [value names], label)
             cv.append(f"{scope} int {n}={d};")
             vals.append(f'OptionValue "{n}"{{' + "".join(f'\n\t{i}, "{v}"' for i, v in enumerate(r[2])) + "\n}\n")
-            return [f'\tSquadOption "{r[3]}", "{n}", "{n}"'] + tip
+            item = "SquadColour" if n in ("sqai_lasercolor", "sqai_laserothercol", "sqai_sncolor") else "SquadOption"  # colour square (quickreact.zs)
+            return [f'\t{item} "{r[3]}", "{n}", "{n}"'] + tip
         lo, hi, st, label, *sub = r[2:]
         assert lo <= d <= hi, n
         cv.append(f"{scope} {'int' if isinstance(d, int) else 'float'} {n}={d};")
@@ -3334,12 +3492,23 @@ def ai_defaults_lump():
     return "\n".join(out)
 
 
-def black_png(w, h):
-    """All-black RGB PNG (thermal goggles' sky)."""
+# Sniper laser beam piece: a 1x1x1 box round its middle, stretched by MODELDEF to 100 long, 1 thick (actor scale sets the real size)
+SNBEAM_OBJ = "".join(f"v {x} {y} {z}\n" for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)) + "vt 0.5 0.5\n" + "".join(
+    "f " + " ".join(f"{i}/1" for i in q) + "\n" for q in ((1, 2, 4, 3), (5, 7, 8, 6), (1, 5, 6, 2), (3, 4, 8, 7), (1, 3, 7, 5), (2, 6, 8, 4)))
+SNBEAM_MODELDEF = ('Model SquadSnBeam{\n\tPath "models/sqbeam"\n' + "".join(f'\tModel {i} "sqbeam.obj"\n\tSkin {i} "sqbeam{i}.png"\n' for i in range(len(LASER_COLS)))
+                   + '\tScale 100 1 1\n\tUSEACTORPITCH\n' + "".join(f'\tFrameIndex SQLB {chr(65 + i)} {i} 0\n' for i in range(len(LASER_COLS))) + '}\n'
+                   # Custom colour: one canvas texture per player (SQLCAN<n>, painted by SquadLaserHandler.RenderOverlay), frame SQLB I + n
+                   + 'Model SquadSnBeam{\n\tPath ""\n' + "".join(f'\tModel {i} "models/sqbeam/sqbeam.obj"\n\tSkin {i} "SQLCAN{i}"\n' for i in range(17))
+                   + '\tScale 100 1 1\n\tUSEACTORPITCH\n' + "".join(f'\tFrameIndex SQLB {chr(73 + i)} {i} 0\n' for i in range(17)) + '}\n')
+LASER_ANIMDEFS = "".join(f"canvastexture SQLCAN{i} 4 4\n" for i in range(17))  # custom laser colour beam skins (16 = sniper marines)
+
+
+def black_png(w, h, rgb=b"\0\0\0"):
+    """Solid RGB PNG, black by default (thermal goggles' sky; sniper laser beam skin)."""
     import struct, zlib
     def chunk(k, d):
         return struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d) & 0xffffffff)
-    raw = b"\0" * ((3 * w + 1) * h)
+    raw = (b"\0" + rgb * w) * h
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
@@ -3394,9 +3563,18 @@ def main():
         out.writestr("ANIMDEFS", THERMAL_ANIMDEFS)
         out.writestr("GLDEFS", NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n\tUniform float u_agc\n\tUniform float u_tx\n\tUniform float u_ty\n\tUniform float u_shut\n\tUniform float u_fpn\n}\n' + THERMAL_CAMGLDEFS)
         out.writestr("textures/sqthsky.png", black_png(64, 64))  # thermal sky
-        out.writestr("TEXTURES", TEXTURES)
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadAILog","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadDefaultsHandler"\n}\n')
-        out.writestr("SNDINFO", "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
+        out.writestr("models/sqbeam/sqbeam.obj", SNBEAM_OBJ)  # sniper laser beam piece (marines/sniper.zs SquadSnBeam)
+        for _i, (_c, _rgb) in enumerate(LASER_COLS):  # beam skin per laser colour (frame SQLB A + n)
+            out.writestr(f"models/sqbeam/sqbeam{_i}.png", black_png(4, 4, _rgb))
+        out.writestr("MODELDEF", SNBEAM_MODELDEF)
+        lt = os.path.join(here, "laser_textures.txt")  # laserart.py: floor guns with the laser built in (HD sprite + laser patch)
+        out.writestr("TEXTURES", TEXTURES + (open(lt).read() if os.path.exists(lt) else ""))
+        lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
+        if os.path.exists(lt):
+            out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
+                     + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
     if BROKEN:
         sys.exit(f"{len(BROKEN)} patch(es) no longer fit HD, NOT installed:\n\n" + "\n\n".join(BROKEN))

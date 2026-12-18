@@ -55,7 +55,7 @@ class SquadAdapt:Thinker{
 	void Move(int k,double score,double rate){meter[k]+=clamp(clamp(score,0,1)-meter[k],-rate*sqai_adaptdecay,rate);}
 	static const string SAY[]={
 		"More rifle and Vulcanette marines, and they look for cover farther away",
-		"They dodge your aim more, stay in cover longer and flank more",
+		"More sniper marines, and they dodge your aim more, stay in cover longer and flank more",
 		"They throw your grenades back from farther away, carry and throw more frags, more are fearless and rocket marines lob grenades",
 		"More rocket and Thunder marines, explosives and bullets for your robots instead of kicks, and they spot HERPs sooner",
 		"They pass your position to each other from farther away",
@@ -110,23 +110,30 @@ class SquadAdapt:Thinker{
 	//value by report tier: the menu's "a little", medium or "a lot" value, 'none' while it isn't answered
 	static double Tier(int k,double little,double mid,double lot,double none){double e=S(k);return e<=0?none:e<0.4?little:e<0.7?mid:lot;}
 	//spawn mix multiplier by report tier
+	//share of the map's sniper slots (in 10) that always hold a sniper when answering long range shots
+	static double SnGuarShare(){return Tier(SA_LONG,sqai_adlongsnguar1,sqai_adlongsnguar2,sqai_adlongsnguar,0);}
+	//extra snipers allowed per sqai_capper enemies when answering long range shots
+	static int SnCapAdd(){return int(Tier(SA_LONG,sqai_adlongsnipercap1,sqai_adlongsnipercap2,sqai_adlongsnipercap,0));}
 	static double Mix(int k,double little,double mid,double lot){return Tier(k,little,mid,lot,1);}
 	//explosives: rocket marine launcher shots in grenade mode (in 10), extra frags carried, frag throw chances (x)
 	static double BoomRL(){return Tier(SA_BOOM,sqai_adboomrl1,sqai_adboomrl2,sqai_adboomrl,0);}
 	static int BoomFrags(){return int(Tier(SA_BOOM,sqai_adboomfrags1,sqai_adboomfrags2,sqai_adboomfrags,0));}
 	static double BoomUse(){return Tier(SA_BOOM,sqai_adboomuse1,sqai_adboomuse2,sqai_adboomuse,1);}
-	//marine kind by weight: close range = more ZM66/Vulcanette, your robots or battle armour = more rocket/Thunder (+shotgun for armour)
-	static name Pick(double zm,double smg,double sg,double vu,double rk,double th){
+	//marine kind by weight: close range = more ZM66/Vulcanette, your robots or battle armour = more rocket/Thunder (+shotgun for armour), long range = more snipers
+	static name Pick(double zm,double smg,double sg,double vu,double rk,double th,double sn=0,double saw=0,double bfg=0){ //saw/bfg: Chaingunner "any marine type" list only, not nudged
 		double c=Mix(SA_CLOSE,sqai_adclosemix1,sqai_adclosemix2,sqai_adclosemix),h=max(Mix(SA_ROBOT,sqai_adrobotmix1,sqai_adrobotmix2,sqai_adrobotmix),Mix(SA_BATTLE,sqai_adarmourheavy1,sqai_adarmourheavy2,sqai_adarmourheavy));
-		zm*=c;vu*=c;sg*=Mix(SA_BATTLE,sqai_adarmourmix1,sqai_adarmourmix2,sqai_adarmourmix);rk*=h;th*=h; //robots + armour don't stack
-		if(zm+smg+sg+vu+rk+th<=0)return '';
-		double x=frandom(0,zm+smg+sg+vu+rk+th);
+		zm*=c;vu*=c;sg*=Mix(SA_BATTLE,sqai_adarmourmix1,sqai_adarmourmix2,sqai_adarmourmix);rk*=h;th*=h;sn*=Mix(SA_LONG,sqai_adlongsniper1,sqai_adlongsniper2,sqai_adlongsniper); //robots + armour don't stack
+		if(zm+smg+sg+vu+rk+th+sn+saw+bfg<=0)return '';
+		double x=frandom(0,zm+smg+sg+vu+rk+th+sn+saw+bfg);
 		if(x<zm)return 'ZM66Marine';x-=zm;
 		if(x<smg)return 'SMGMarine';x-=smg;
 		if(x<sg)return 'ShotgunMarine';x-=sg;
 		if(x<vu)return 'VulcanetteMarine';x-=vu;
-		if(x<rk)return 'RocketMarine';
-		return 'ThunderMarine';
+		if(x<rk)return 'RocketMarine';x-=rk;
+		if(x<th||sn+saw+bfg<=0)return 'ThunderMarine';x-=th;
+		if(x<sn||saw+bfg<=0)return 'SniperMarine';x-=sn;
+		if(x<saw||bfg<=0)return 'ChainsawMarine';
+		return 'BFGMarine';
 	}
 }
 

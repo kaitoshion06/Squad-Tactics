@@ -277,9 +277,13 @@ class BFGMarine:HDOperator{
 	}
 }
 
-//Cap: at most sqai_capbfg BFG marines and sqai_capsaw chainsaw marines per sqai_capper monsters on a map (rounded; menu, default 15 / 15 / 100). Map-start extras
+//Cap: at most sqai_capbfg BFG marines, sqai_capsaw chainsaw marines and sqai_capsniper sniper marines each per sqai_capper monsters on a map (rounded; menu, default 15 / 15 / 15 / 100). Map-start extras
 //are swapped back to a fresh roll of the monster they replaced; later spawns over the cap stay the monster.
 class SquadMarineCapHandler:EventHandler{
+	int snkept; //snipers that passed the map-start spot check (sniper.zs), counts toward SnCap
+	array<actor> snbad; //map-start monsters already found to have no sniper spot (hand-offs skip them)
+	static int SnCap(){int per=max(1,sqai_capper);return sqai_capsniper>0?(level.total_monsters*(sqai_capsniper+SquadAdapt.SnCapAdd())+per/2)/per:0;} //Adaptive Tactics long range raises it, 0 (off) stays off
+	bool sncg; //last sniper picked came from a Chaingunner spawn (its failed spot check falls back to that mix)
 	bool loaded;
 	array<actor> marines;
 	array<class<actor> > originclass;
@@ -314,6 +318,12 @@ class SquadMarineCapHandler:EventHandler{
 		if(m&&(!loaded||!capped(m)||alive(m)<cap(m))){e.replacement=m;e.isfinal=true;} //over the cap: keep the other pick
 		if(e.replacement&&capped(e.replacement)){pending.push(e.replacee);pendcls.push(e.replacement);pendtic.push(level.time);}
 	}
+	//Chaingunner mix: the usual four weights, or with sqai_cgall every marine type from its own list (Spawning menu)
+	//sn=false: without the sniper (sniper limit reached, failed sniper spot); big=false: without chainsaw/BFG (spawns that skip their limits)
+	static name CgPick(bool sn=true,bool big=true){
+		if(sqai_cgall)return SquadAdapt.Pick(sqai_cgazm66,sqai_cgasmg,sqai_cgasg,sqai_cgavulc,sqai_cgarocket,sqai_cgathunder,sn?sqai_cgasniper:0,big?sqai_cgasaw:0,big?sqai_cgabfg:0);
+		return SquadAdapt.Pick(0,0,0,sqai_cgvulc,sqai_cgrocket,sqai_cgthunder,sn?sqai_cgsniper:0);
+	}
 	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (Zombieman mix and Chaingunner mix: weights on the same page)
 	static class<actor> Marine(name r,bool force=false){
 		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG
@@ -331,9 +341,14 @@ class SquadMarineCapHandler:EventHandler{
 		name n;
 		if(mix==2)n='ChainsawMarine';
 		else if(mix==3)n='BFGMarine';
-		else if(mix==1)n=SquadAdapt.Pick(0,0,0,sqai_cgvulc,sqai_cgrocket,sqai_cgthunder); //Spawning menu weights (adapt.zs nudges these)
-		else n=SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder);
+		else if(mix==1)n=CgPick(); //Spawning menu weights (adapt.zs nudges these)
+		else n=SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder,sqai_mixsniper); //sniper: map-start spot check in sniper.zs
 		if(n=='')return null; //every weight 0: no marine
+		if(n=='SniperMarine'&&level.maptime>3){ //later spawns: living snipers already at the limit = pick again without one
+			int ns=0;let it=ThinkerIterator.Create("SniperMarine");actor s;while(s=actor(it.Next()))if(s.health>0)ns++;
+			if(ns>=SnCap()){n=mix==1?CgPick(false):SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder);if(n=='')return null;}
+		}
+		if(n=='SniperMarine'){let h=SquadMarineCapHandler(EventHandler.Find("SquadMarineCapHandler"));if(h)h.sncg=mix==1;} //spawned right after this pick
 		class<actor> cls=n;
 		return cls;
 	}
@@ -365,7 +380,46 @@ class SquadMarineCapHandler:EventHandler{
 	bool nearwep;
 	override void WorldTick(){
 		while(pendtic.size()&&level.time-pendtic[0]>2){pending.delete(0);pendcls.delete(0);pendtic.delete(0);} //a replacement that never spawned stops counting
-		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();CellThunder();TopUp();} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
+		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();CellThunder();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
+		if(snguarwait&&level.maptime>=5){snguarwait=false;SnGuarantee();} //after every map-start sniper's own spot check (top-up ones check at tic 3)
+	}
+	bool snguarwait;
+	int snslots,snguar; //this map's sniper slots and guaranteed snipers (tests read these)
+	//Adaptive Tactics long range: a share of the map's sniper slots (map-start Zombieman / Shotgun Guy / Chaingunner spawns whose
+	//own spot passes the sniper spot check, snipers already there included) always holds a sniper, up to the sniper limit;
+	//random passing slots become snipers in place, marines first so the marine count stays put
+	void SnGuarantee(){
+		double share=SquadAdapt.SnGuarShare();
+		snslots=0;snguar=0;
+		if(share<=0)return;
+		array<actor> mar,zom;int have=0;
+		let it=ThinkerIterator.Create("Actor");actor a;
+		while(a=actor(it.Next())){
+			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1)continue;
+			if(a is "SniperMarine"){have++;continue;}
+			bool m=a is "ZM66Marine"||a is "SMGMarine"||a is "ShotgunMarine"||a is "VulcanetteMarine"||a is "RocketMarine"||a is "ThunderMarine";
+			if(!m&&!(a is "ZombieStormtrooper"||a is "UndeadHomeboy"||a is "ZombieShotgunner"||a is "VulcanetteZombie"||a is "UndeadRifleman"))continue;
+			let hm=HDMobBase(a);
+			double d,l,f;int o;
+			if(!SniperMarine.SpotTest(a,hm?hm.gunheight:a.height*0.8,d,o,l,f))continue;
+			if(m)mar.push(a);else zom.push(a);
+		}
+		snslots=have+mar.size()+zom.size();
+		snguar=min(int(ceil(snslots*share/10.-0.001)),SnCap());
+		while(have<snguar&&mar.size()+zom.size()){
+			bool m=mar.size()>0;
+			int i=random(0,(m?mar.size():zom.size())-1);
+			a=m?mar[i]:zom[i];
+			if(m)mar.delete(i);else zom.delete(i);
+			sncg=a is "VulcanetteZombie"||a is "UndeadRifleman"||a is "VulcanetteMarine"||a is "RocketMarine"||a is "ThunderMarine";
+			string an=a.GetClassName();
+			let s=SniperMarine(Swap(a,"SniperMarine",NO_REPLACE));
+			if(!s)continue;
+			have++;snkept++;
+			double d,l,f;int o;SniperMarine.SpotTest(s,s.gunheight,d,o,l,f);
+			SquadAILog.Mob(s,String.Format("sniper guaranteed (you shoot from far away): %d of %d sniper spots, took the place of the %s, %.1f m from you, widest open wedge %d degrees",snguar,snslots,an,d/HDCONST_ONEMETRE,o));
+		}
+		snguar=min(snguar,have);
 	}
 	//map-start monster -> c in its place (same facing, ambush, tag, special)
 	static actor Swap(actor m,class<actor> c,int flags){

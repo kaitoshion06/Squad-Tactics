@@ -5,7 +5,7 @@ extend class HDOperator{
 	override int SquadWildShot(bool check){
 		if(squadraised)return 0;
 		int w=abs(wep);
-		bool gun=wep>0&&gunloaded>0&&(w==HDMW_ZM66||w==HDMW_SMG||w==HDMW_HUNTER);
+		bool gun=wep>0&&gunloaded>0&&(w==HDMW_ZM66||w==HDMW_SMG||w==HDMW_HUNTER||w==HDMW_BOSS);
 		bool pis=!gun&&pistolloaded>0&&(wep<0||gunloaded<1);
 		if(!gun&&!pis||jammed&&gun&&w==HDMW_ZM66)return 0;
 		if(check)return 1;
@@ -28,13 +28,18 @@ extend class HDOperator{
 			A_EjectSMGCasing();
 			return 3;
 		}
+		if(w==HDMW_BOSS){ //one 7.76 round, then the bolt
+			A_StartSound("weapons/bigrifle2",CHAN_WEAPON,CHANF_OVERLAP,pitch:1.1);
+			HDBulletActor.FireBullet(self,"HDB_776",speedfactor:1.07);
+			return 30;
+		}
 		Hunter.Fire(self);
 		SquadWildShell();
 		return random(4,6);
 	}
 	virtual bool SquadRocketPick(double d){return false;} //rocket launcher pick in CanDoMissile (build.py), SquadRocketRules classes
 	bool SquadRL(){return !squadraised&&abs(wep)==HDMW_ROCKET&&(self is "RocketMarine"||squadally);} //rocket marine range rules: our rocket marine + allied rocket launcher operators
-	SpriteID squadspr[9]; //0 PLAY, Allied Marines 1 fists, 2 pistol, 3 ZM66/SMG, 4 Hunter, 5 rocket, 6 Slayer, 7 Thunder Buster, 8 BFG
+	SpriteID squadspr[10]; //0 PLAY, Allied Marines 1 fists, 2 pistol, 3 ZM66/SMG, 4 Hunter, 5 rocket, 6 Slayer, 7 Thunder Buster, 8 BFG, 9 boss rifle
 	bool squadnogl; //ZM66/SMG marine without a grenade launcher
 	bool squadsmggl; //SMG marine with the launcher: carries the GL SMG instead of a Blooper
 	int squadzmfire; //ZM66/SMG marine fire mode, 0 HD's, 1 ZM66 auto bursts, 2 3-round burst
@@ -54,21 +59,21 @@ extend class HDOperator{
 		super.SquadRaise();
 	}
 	void SquadSprInit(){ //end of beginplay
-		string s="PLAYALY1ALY2ALY3ALY5ALY9AL11ALY8AL10";
-		for(int i=0;i<9;i++)squadspr[i]=GetSpriteIndex(name(s.mid(i*4,4)));
+		string s="PLAYALY1ALY2ALY3ALY5ALY9AL11ALY8AL10AL17";
+		for(int i=0;i<10;i++)squadspr[i]=GetSpriteIndex(name(s.mid(i*4,4)));
 	}
 	//states re-set PLAY (spawn, raise): show the held gun; POSS (turning zombie) and PLYC corpses stay untouched
 	void SquadSprTick(){
 		if(squadsaves&&health>SpawnHealth()>>1)squadsaves=0; //healed over half: death saves refill
 		if(!bplayingid)return;
 		int k=-1;
-		for(int i=0;i<9;i++)if(sprite==squadspr[i])k=i;
+		for(int i=0;i<10;i++)if(sprite==squadspr[i])k=i;
 		if(k<0)return;
-		static const int WEPSET[]={2,3,4,3,5,7,8}; //HDMW_* (0 = pistol out)
+		static const int WEPSET[]={2,3,4,3,5,7,8,9}; //HDMW_* (0 = pistol out)
 		static const int SCAVSET[]={1,2,3,3,3,4,6}; //SHG_*: raised scavenger's held gun
 		int w=wep;
 		if(w>0&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))w=0; //HD fires the pistol with the main gun still picked when it is empty
-		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(w,0,6)]];
+		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(w,0,7)]];
 	}
 	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 	//GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -108,6 +113,12 @@ extend class HDOperator{
 			glloaded=false;
 			return;
 		}
+		if(w==HDMW_BOSS){ //sniper marine: spare boss rifle clips (HD's clip count: 1010 = 10 fresh rounds), pistol mags
+			SquadStockMags("HD7mClip",SquadAI.Rnd(sqai_snclips0,sqai_snclips1),1010);
+			SquadStockMags("HD9mMag15",SquadAI.Rnd(sqai_snpmags0,sqai_snpmags1),15);
+			glloaded=false;
+			return;
+		}
 		if(w==HDMW_BFG){ //BFG marine: 4 pistol mags, no grenade launcher, nothing for the BFG
 			SquadStockMags("HD9mMag15",SquadAI.Rnd(sqai_bfgpmags0,sqai_bfgpmags1),15);
 			glloaded=false;
@@ -126,13 +137,14 @@ extend class HDOperator{
 		if(w==HDMW_SMG)return "HD9mMag30";
 		if(w==HDMW_HUNTER)return "HDShellAmmo";
 		if(w==HDMW_THUNDER)return "HDBattery";
+		if(w==HDMW_BOSS)return "HD7mClip";
 		return "HDRocketAmmo";
 	}
 	//what the pockets can still reload (the reload state's own choices)
 	bool SquadCanMain(){
 		int w=abs(wep);
 		if(w==HDMW_BFG||SquadNoMain())return false; //BFG marine: its 3-4 shots are all it gets; main gun knocked away by a fall
-		return gunloaded<((w==HDMW_ZM66||w==HDMW_SMG||w==HDMW_THUNDER)?1:gunmax)&&SquadHas(SquadMainAmmo())>0;
+		return gunloaded<((w==HDMW_ZM66||w==HDMW_SMG||w==HDMW_THUNDER)?1:gunmax)&&SquadHas(SquadMainAmmo())>0; //boss rifle: tops up from a clip
 	}
 	bool SquadCanGL(){return abs(wep)<HDMW_ROCKET&&!SquadNoMain()&&!glloaded&&!squadnogl&&SquadHas("HDRocketAmmo")>0;}
 	bool SquadCanReload(){

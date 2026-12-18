@@ -495,8 +495,8 @@ mixin class SquadCover{
 	void SquadGunLook(){
 		if(sprite==squadgunspr)return;
 		squadgunspr=sprite;squadgunpxv=0;
-		static const string GSPR[]={"PLAY","ALY3","ALY5","ALY9","AL11","ALY8","ALY6"}; //Doomguy, ZM66/SMG, Hunter, rocket, Slayer, Thunder Buster, Vulcanette (pistol, BFG: centred)
-		static const double GPX[]={4,8,8,7,7,10,9};
+		static const string GSPR[]={"PLAY","ALY3","ALY5","ALY9","AL11","ALY8","ALY6","AL17"}; //Doomguy, ZM66/SMG, Hunter, rocket, Slayer, Thunder Buster, Vulcanette, boss rifle (pistol, BFG: centred)
+		static const double GPX[]={4,8,8,7,7,10,9,7};
 		for(int i=0;i<GSPR.size();i++)if(sprite==GetSpriteIndex(name(GSPR[i])))squadgunpxv=GPX[i];
 	}
 	clearscope double SquadGunPx(){return sqai_gunside?squadgunpxv*scale.x:0;}
