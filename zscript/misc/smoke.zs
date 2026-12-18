@@ -1,0 +1,695 @@
+// Smoke grenade: thrown like HD's frag (same pin, cook, throw and roll; slot 0 next to frags). When the fuze runs
+// out (2 s after the spoon flies) the can pops and puffs smoke for sqai_smokesecs (60 s) in the colour picked with the
+// firemode key (default the player's own colour, or white/red/green/yellow/violet); the map's wind stretches it into a wall up to
+// sqai_smokesize long (25 m) downwind (see SquadSmokeCloud).
+// Monsters can't see through it (one hook in HD's CheckTargetInSight -> SquadSmoke.Hides): 1.5 m or more of the
+// line from their eyes to the target inside smoke = not seen. They still hear you and shoot at your last known spot.
+// Found like frags: a share of map-start frags (sqai_smokefind) become smoke grenades (dropped frags never do),
+// and HD's random backpack contents pick the item up by itself (refid "smk").
+// Thermal goggles see through it: the puffs draw almost clear on the wearer's own PC (drawing only).
+
+class SquadSmokeGrenades:HDGrenadeThrower{
+	default{
+		weapon.selectionorder 1021;
+		weapon.slotnumber 0;
+		tag "Smoke grenade";
+		hdgrenadethrower.ammotype "SquadSmokeGrenadeAmmo";
+		hdgrenadethrower.throwtype "SquadSmokeGrenade";
+		hdgrenadethrower.spoontype "HDFragSpoon";
+		hdgrenadethrower.wiretype "Tripwire";
+		inventory.icon "SQSGA0";
+	}
+	const SMOKES_COLOUR=5; //weaponstatus slot: smoke colour picked with the firemode key (0 = the player's own colour)
+	const SMOKE_COLOURS=7; //last = Custom: the thrower's sqai_smokecustom picker colour
+	const FUZE_START=70; //HD's frag fuze runs to 140: starting it at 70 pops the can 2 s after the spoon flies
+	clearscope static string ColourName(int i){
+		static const string names[]={"Your colour","White","Red","Green","Yellow","Violet","Custom"};
+		return names[clamp(i,0,SMOKE_COLOURS-1)];
+	}
+	//fill colour for the puffs; alpha byte 0 = plain white smoke (drawn as is)
+	clearscope static color ColourOf(int i,Actor who){
+		static const int rgb[]={0,0,0xC83228,0x3CA046,0xE6C83C,0x9646BE,0};
+		i=clamp(i,0,SMOKE_COLOURS-1);
+		if(i==1)return 0;
+		int c=rgb[i];
+		if(!i)c=who&&who.player?int(who.player.GetColor())&0xFFFFFF:0xFFFFFF;
+		if(i==SMOKE_COLOURS-1){
+			if(!who||!who.player)return 0; //no player: plain white
+			c=CVar.GetCVar('sqai_smokecustom',who.player).GetInt()&0xFFFFFF;
+		}
+		int r=(c>>16)&255,g=(c>>8)&255,b=c&255; //a little white mixed in: smoke, not paint
+		r=r+(255-r)*15/100;g=g+(255-g)*15/100;b=b+(255-b)*15/100;
+		return color(255,r,g,b);
+	}
+	clearscope virtual bool HasColour(){return true;} //tear gas (teargas.zs): no colour pick
+	override void DoEffect(){
+		if(owner&&owner.player){
+			if((weaponstatus[0]&FRAGF_SPOONOFF)&&weaponstatus[FRAGS_TIMER]<FUZE_START)weaponstatus[FRAGS_TIMER]=FUZE_START;
+			if(HasColour()&&owner.player.readyweapon==self&&(owner.player.cmd.buttons&BT_FIREMODE)&&!(owner.player.oldbuttons&BT_FIREMODE)){
+				weaponstatus[SMOKES_COLOUR]=(weaponstatus[SMOKES_COLOUR]+1)%SMOKE_COLOURS;
+				owner.A_StartSound("weapons/fmswitch",CHAN_WEAPON,CHANF_OVERLAP,0.4);
+			}
+		}
+		super.DoEffect();
+	}
+	override string gethelptext(){
+		string s=super.gethelptext();
+		if(weaponstatus[0]&FRAGF_SPOONOFF||!HasColour())return s;
+		return s..LWPHELP_FIREMODE.."  Smoke colour ("..ColourName(weaponstatus[SMOKES_COLOUR])..")\n";
+	}
+	override string,double getpickupsprite(){return "SQSGA0",0.6;}
+	override string GetStatusIcon(){
+		return (weaponstatus[0]&FRAGF_SPOONOFF)?"SQSGB0D0":(weaponstatus[0]&FRAGF_PINOUT)?"SQSGF0":"SQSGA0";
+	}
+	//HD's frag HUD, counting this grenade's own ammo
+	override void DrawHUDStuff(HDStatusBar sb,HDWeapon hdw,HDPlayerPawn hpl){
+		let statusicon=GetStatusIcon();
+		int have=hpl.countinv(grenadeammotype);
+		if(sb.hudlevel==1){
+			sb.drawimage(statusicon,(-52,-4),sb.DI_SCREEN_CENTER_BOTTOM,scale:(0.6,0.6));
+			sb.drawnum(have,-45,-8,sb.DI_SCREEN_CENTER_BOTTOM);
+		}
+		sb.drawwepnum(have,(HDCONST_MAXPOCKETSPACE/ENC_FRAG));
+		sb.drawwepnum(hdw.weaponstatus[FRAGS_FORCE],50,posy:-10,alwaysprecise:true);
+		if(!(hdw.weaponstatus[0]&FRAGF_SPOONOFF)){
+			sb.drawrect(-21,-19,5,4);
+			if(!(hdw.weaponstatus[0]&FRAGF_PINOUT))sb.drawrect(-25,-18,3,2);
+		}else{
+			int timer=hdw.weaponstatus[FRAGS_TIMER];
+			if(timer%3)sb.drawwepnum(140-timer,140-FUZE_START,posy:-15,alwaysprecise:true);
+		}
+		//smoke colour: swatch + name above the pin/spoon marks
+		int ci=hdw.weaponstatus[SMOKES_COLOUR];
+		color sw=ColourOf(ci,hpl);
+		if(HasColour())sb.fill(sw?color(255,sw.r,sw.g,sw.b):color(255,235,235,235),-22,-28,6,4,sb.DI_SCREEN_CENTER_BOTTOM);
+		if(HasColour())sb.drawstring(sb.pSmallFont,ColourName(ci),(-24,-30),sb.DI_SCREEN_CENTER_BOTTOM|sb.DI_TEXT_ALIGN_RIGHT,font.CR_GRAY);
+		if(!(hdw.weaponstatus[0]&FRAGF_SPOONOFF)||level.time&1)sb.drawimage(statusicon,(0,30+(hdw.weaponstatus[FRAGS_HOLDINGFIRE]<<2))+hpl.wepbob,
+			sb.DI_SCREEN_CENTER|sb.DI_ITEM_CENTER,
+			alpha:(hdw.weaponstatus[0]&FRAGF_INHAND)||have?1.:0.3,
+			scale:(1.2,1.2)
+		);
+		if(hdw.weaponstatus[FRAGS_FORCE]>0)for(int i=hdw.weaponstatus[FRAGS_FORCE];i>0;i--){
+			if(i&(1|2|4))continue;
+			sb.drawrect(25,-30-(i<<1),8,0.5);
+			sb.drawrect(-25,-30-(i<<1),-8,0.5);
+		}
+	}
+	states{
+	zoom: //HD's zoom makes a frag tripwire: not with a smoke can
+		TNT1 A 0;
+		goto nope;
+	}
+}
+
+class SquadSmokeGrenadeAmmo:HDAmmo{
+	default{
+		//$Category "Ammo/Hideous Destructor/"
+		//$Title "Smoke Grenade"
+		//$Sprite "SQSGA0"
+		+forcexybillboard
+		inventory.icon "SQSGA0";
+		inventory.amount 1;
+		scale 0.3;
+		inventory.maxamount 50;
+		inventory.pickupmessage "Picked up a smoke grenade.";
+		inventory.pickupsound "weapons/pocket";
+		tag "Smoke grenade";
+		hdpickup.refid "smk";
+		hdpickup.bulk ENC_FRAG;
+	}
+	override void GetItemsThatUseThis(){itemsthatusethis.push("SquadSmokeGrenades");}
+	override bool IsUsed(){return true;}
+	//players never lose HD's frag thrower; the smoke one comes with the first can
+	override void AttachToOwner(actor other){
+		super.AttachToOwner(other);
+		if(other&&other.player&&!other.FindInventory("SquadSmokeGrenades"))other.A_GiveInventory("SquadSmokeGrenades");
+	}
+	states{
+	spawn:
+		SQSG A -1;stop;
+	}
+}
+
+//thrown can in the air: HD's frag flight; a fuze running out here hands over to the roller, which pops
+class SquadSmokeGrenade:HDFragGrenade{
+	default{
+		hdfraggrenade.rollertype "SquadSmokeRoller";
+		obituary "%o was hit by %k's smoke can.";
+	}
+	color tint;bool tintset;int colmode;
+	override void tick(){
+		if(!isfrozen()&&!tintset){
+			tintset=true;
+			if(fuze<SquadSmokeGrenades.FUZE_START)fuze=SquadSmokeGrenades.FUZE_START; //2 s from the spoon
+			let th=target?SquadSmokeGrenades(target.FindInventory("SquadSmokeGrenades")):null;
+			colmode=th?th.weaponstatus[SquadSmokeGrenades.SMOKES_COLOUR]:target&&target.player?0:1; //marines throw white smoke
+			tint=SquadSmokeGrenades.ColourOf(colmode,target);
+		}
+		if(!isfrozen()&&bmissile&&fuze>=140&&inthesky){destroy();return;} //lost in the sky: no blast
+		color t=tint;int cm=colmode;vector3 p=pos;
+		super.tick();
+		//HD's tick/death state spawns the roller right here: hand it the colour (only once it landed or its fuze ran out)
+		if(bmissile&&fuze<140)return;
+		let it=ThinkerIterator.Create("SquadSmokeRoller");
+		SquadSmokeRoller r;
+		while(r=SquadSmokeRoller(it.Next())){
+			if(!r.tinted&&level.Vec3Diff(p,r.pos).length()<64){r.tint=t;r.colmode=cm;r.tinted=true;SquadSmoke.Unscare(r);} //HD's landing Frighten
+		}
+	}
+	states{
+	spawn:
+		SQSG BCD 2;
+		loop;
+	}
+}
+
+//the can on the ground: rolls and can be kicked like HD's frag roller; pops at fuze 140 (2 s: the fuze starts at 70) instead of blowing up
+class SquadSmokeRoller:HDFragGrenadeRoller{
+	bool popped;
+	SquadSmokeCloud cloud;
+	color tint;bool tinted;int colmode; //the thrown can's smoke colour (handed over by SquadSmokeGrenade.tick)
+	default{
+		obituary "%o was hit by %k's smoke can.";
+	}
+	override void tick(){
+		if(isfrozen())return;
+		if(bnointeraction){NextTic();return;} //settled and spent: lies still
+		if(!popped&&++fuze>=140){
+			popped=true;
+			bool g=self is "SquadGasRoller"; //tear gas: a higher, louder hiss
+			A_StartSound("misc/fwoosh",CHAN_6,CHANF_OVERLAP,0.6,ATTN_NORM,1.5);
+			A_StartSound("misc/fwoosh",CHAN_7,CHANF_LOOPING,g?0.35:0.25,ATTN_NORM,g?0.9:0.45);
+			cloud=SquadSmokeCloud.Make(self);
+		}
+		//popped and stopped: lie still, no longer a grenade to marines (HD and our AI skip bnointeraction ones)
+		if(popped&&pos.z<=floorz+1&&vel.xy.length()<0.4){
+			vel=(0,0,0);SetZ(floorz);
+			bnointeraction=true;bshootable=false;bmissile=false;
+			NextTic();return;
+		}
+		HDActor.tick();
+	}
+	states{
+	spawn:
+		SQSG A 0 nodelay{HDMobAI.Frighten(self,512);SquadSmoke.Unscare(self);} //thrown: looks like a frag to other monsters; marines know a smoke can
+		goto spawn2;
+	}
+}
+
+//The cloud is a plume: a column at the can that the map's wind (SquadSmokeHandler.windang) stretches downwind into
+//a wall sqai_smokesize long (reached in DRIFT). Thickest and narrowest at the can, wider and thinner downwind.
+//A wall downwind cuts it short and the smoke piles up wider there. Under a roof (no sky) the air barely moves:
+//shorter and fatter. Every puff sits on the plume's shape (Spot), so what you see is what blocks sight.
+//When the can stops (sqai_smokesecs) no new smoke comes out: the tail drifts downwind and the wall goes with it.
+class SquadSmokeCloud:Thinker{
+	const GROW=TICRATE*4; //the column at the can is full after 4 s
+	const DRIFT=TICRATE*15; //smoke takes 15 s from the can to the far end
+	Actor can;
+	vector3 at; //can floor spot
+	vector2 wdir; //downwind
+	double len,r0,r1,hmax,speed; //wall length, radius at the can and at the far end, top half height, drift per tic (map units)
+	int age,emit,cap;
+	double spawnacc;
+	bool outside;
+	bool therm; //this PC's player looks through thermal goggles (drawing only)
+	color tint; //smoke colour fill for the puffs, alpha 0 = plain white
+	int colmode; //the firemode colour pick (AI log only)
+	int live; //puffs alive
+	array<Actor> walled; //AI log only: who already got the "a wall holds the gas back" line
+	bool gas; //tear gas cloud (teargas.zs): thinner, grey-yellow, doses whoever breathes it
+	double clear; //the middle line is clear of walls up to here (Reaches)
+	//gates = two-sided lines across the middle line (doors, lifts): a spot on each, and the times each was shut
+	array<Line> gline;array<double> gx,gy;array<int> gopen;
+	array<int> sgate,sfrom,still; //shut periods: gate, from age, till age (-1 = still shut)
+
+	static SquadSmokeCloud Make(Actor can){
+		let c=new("SquadSmokeCloud");
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		double m=HDCONST_ONEMETRE;
+		c.can=can;c.at=(can.pos.xy,can.floorz);
+		if(SquadSmokeRoller(can)){c.tint=SquadSmokeRoller(can).tint;c.colmode=SquadSmokeRoller(can).colmode;}
+		c.gas=can is "SquadGasRoller";
+		if(c.gas)c.tint=color(255,0xE8,0xE8,0xD0);
+		double wang=h?h.windang:0;
+		c.wdir=Actor.AngleToVector(wang);
+		c.outside=can.ceilingpic==skyflatnum;
+		double l=max(4.,c.gas?sqai_gassize:sqai_smokesize)*m,wide=1;
+		if(!c.outside){l*=0.4;wide=1.6;}
+		//downwind: a wall (or a step over 1 m) cuts it short and it piles up wider; doors and lifts across it are gates
+		//(gas stops at them while shut, flows on when open); one shut at the pop also piles it up wider
+		double wall=l,piled=l;
+		vector2 a=c.at.xy,b=a+c.wdir*l;
+		let it=BlockLinesIterator.CreateFromPos(((a+b)*0.5,c.at.z),1024,l*0.5+8);
+		while(it.Next()){
+			let ln=it.curline;
+			double t=LineHit(a,b,ln);
+			if(t<0)continue;
+			vector2 x=a+(b-a)*t;
+			if(!ln.backsector||IsGlass(ln)||max(ln.frontsector.floorplane.ZAtPoint(x),ln.backsector.floorplane.ZAtPoint(x))>c.at.z+m){wall=min(wall,t*l);continue;}
+			c.gline.push(ln);c.gx.push(x.x);c.gy.push(x.y);
+			bool open=Gap(ln,x)>0;
+			c.gopen.push(open);
+			if(!open){piled=min(piled,t*l);c.sgate.push(c.gline.size()-1);c.sfrom.push(0);c.still.push(-1);}
+		}
+		for(int i=c.gline.size()-1;i>=0;i--){ //gates past the wall don't matter
+			if((((c.gx[i],c.gy[i])-a) dot c.wdir)<wall)continue;
+			for(int j=c.sgate.size()-1;j>=0;j--){
+				if(c.sgate[j]==i){c.sgate.delete(j);c.sfrom.delete(j);c.still.delete(j);}
+				else if(c.sgate[j]>i)c.sgate[j]--;
+			}
+			c.gline.delete(i);c.gx.delete(i);c.gy.delete(i);c.gopen.delete(i);
+		}
+		c.clear=max(0.,wall-8);
+		double hit=min(wall,piled);
+		if(hit<l){
+			double cut=max(3*m,hit-0.5*m);
+			if(cut<l){wide*=clamp(sqrt(l/cut),1.,2.);if(wall<l)l=max(cut,min(l,wall-0.5*m));}
+		}
+		c.len=l;
+		c.r0=2*m*wide;
+		c.r1=(2*m+l*0.08)*wide;
+		c.hmax=2.5*m;
+		c.speed=l/DRIFT;
+		c.emit=int(max(1.,c.gas?sqai_gassecs:sqai_smokesecs)*TICRATE);
+		c.cap=clamp(int(20+l/m*2.5),20,100); //25 m = 82 puffs
+		if(h)h.clouds.push(c);
+		if(SquadAILog.LogOn())c.Say(c.gas?String.Format("tear gas can pops: %s, wind toward %s, up to %.1f m long, hisses %.0f s",c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.):String.Format("can pops: %s%s, %s, wind toward %s, wall up to %.1f m long, puffs %.0f s",
+			SquadSmokeGrenades.ColourName(c.colmode),c.tint.a?String.Format(" (%02x%02x%02x)",c.tint.r,c.tint.g,c.tint.b):"",
+			c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.));
+		return c;
+	}
+	//AI log only: compass word for a map angle, and a spot on the plume's middle line as "x,y (N m toward D)"
+	static string Compass(double a){
+		static const string dirs[]={"east","northeast","north","northwest","west","southwest","south","southeast"};
+		return dirs[((int(round(a/45.))%8)+8)%8];
+	}
+	void Say(string s){ //AI log line: the can's spot (where it popped) + yours, like the marine lines
+		let p=players[consoleplayer].mo;
+		SquadAILog.Log(String.Format("%s | %s | at %d,%d,%d%s",gas?"gas":"smoke",s,int(at.x),int(at.y),int(at.z),p?String.Format(" you %d,%d,%d",int(p.pos.x),int(p.pos.y),int(p.pos.z)):""));
+	}
+	string Where(double u){
+		vector3 p=Spot(u,0,0);
+		return String.Format("%d,%d (%.1f m %s of the can)",int(p.x),int(p.y),u/HDCONST_ONEMETRE,Compass(atan2(wdir.y,wdir.x)));
+	}
+	double Rad(double u){
+		double r=r0+(r1-r0)*clamp(u/len,0.,1.);
+		return u<r0?r*min(1.,0.3+0.7*age/double(GROW)):r; //the column at the can swells for GROW
+	}
+	double Half(double u){return min(hmax,Rad(u)*0.8);}
+	double Thick(double u){return 1.-0.5*clamp(u/len,0.,1.);} //thinner downwind
+	double Front(){return min(len,speed*age);}
+	double Back(){return age>emit?speed*(age-emit)*Slow():-r0*0.5;}
+	double Slow(){return gas&&!outside&&age>emit?0.5:1;} //tear gas indoors: the tail hangs around twice as long
+	//a spot on the plume: u along the wind, f across (-1..1 of its radius), g up (0..1 of its height)
+	vector3 Spot(double u,double f,double g){
+		return at+(wdir*u+(wdir.y,-wdir.x)*f*Rad(u),g*2*Half(u));
+	}
+	override void Tick(){
+		if(level.isFrozen())return;
+		age++;
+		if(can&&!can.bnointeraction)at+=(level.Vec3Diff(at,(can.pos.xy,can.floorz)))*0.05; //a kicked can drags it along
+		if(age==emit&&can)can.A_StopSound(CHAN_7);
+		if(age>emit&&Back()>=Front()&&live<1){
+			if(SquadAILog.LogOn())Say(String.Format("gone after %.0f s, it last reached %s",age/35.,Where(Front())));
+			Destroy();return;
+		}
+		if(SquadAILog.LogOn()){
+			if(age==emit)Say(String.Format("can burnt out, the cloud drifts off toward %s",Compass(atan2(wdir.y,wdir.x))));
+			else if(!(age%(TICRATE*5)))Say(String.Format("drifted: front %s, tail %s, %d puffs",Where(Front()),Where(max(0.,Back())),live));
+		}
+		if(age==1||!(age&3)){ //drawing only: puffs go almost clear for this PC's thermal view (checked every 4 tics)
+			let mo=players[consoleplayer].mo;
+			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
+			therm=amp&&amp.squadthermon;
+		}
+		if(!(age%5))GateTick();
+		if(gas&&!(age%5))GasTick();
+		if(age>emit)return;
+		spawnacc+=cap/double(DRIFT)*(age<GROW?2.:1.); //a thick first burst
+		while(spawnacc>=1){spawnacc--;AddPuff();}
+	}
+	//every 5 tics: a gate (door, lift) across the plume that shut or opened since the last look
+	void GateTick(){
+		for(int i=0;i<gline.size();i++){
+			bool open=Gap(gline[i],(gx[i],gy[i]))>0;
+			if(open==!!gopen[i])continue;
+			gopen[i]=open;
+			if(!open){sgate.push(i);sfrom.push(age);still.push(-1);}
+			else for(int j=0;j<sgate.size();j++)if(sgate[j]==i&&still[j]<0)still[j]=age;
+			if(SquadAILog.LogOn())Say(String.Format("door %s across the cloud at %d,%d (%.1f m from the can)",open?"opened":"shut",int(gx[i]),int(gy[i]),GateU(i)/HDCONST_ONEMETRE));
+		}
+	}
+	double GateU(int i){return ((gx[i],gy[i])-at.xy) dot wdir;}
+	//the gas at u went past every gate nearer the can while that gate was open (gas already past a door when it shut stays)
+	bool GatesLet(double u){
+		for(int j=0;j<sgate.size();j++){
+			double gu=GateU(sgate[j]);
+			if(gu>=u)continue;
+			double tc=age-(u-gu)/speed; //when the gas now at u went past the gate
+			if(tc>=sfrom[j]&&(still[j]<0||tc<still[j]))return false;
+		}
+		return true;
+	}
+	//a puff moving from u to nu: the first gate it would pass that is shut now (it waits there), else nu
+	double GateStop(double u,double nu){
+		for(int i=0;i<gline.size();i++){
+			if(gopen[i])continue;
+			double gu=GateU(i)-HDCONST_ONEMETRE*0.25;
+			if(u<=gu&&nu>gu)nu=max(u,gu);
+		}
+		return nu;
+	}
+	//gas from the plume's middle line can get to p round the side (no wall or shut door between)
+	bool Reaches(vector3 p){
+		vector2 o=p.xy-at.xy;
+		return Passes(at.xy+wdir*clamp(o dot wdir,0.,clear),p.xy);
+	}
+	static bool IsGlass(Line ln){ //HD's window glass: a wall to gas
+		TextureID w=TexMan.CheckForTexture("HDWINDOW",TexMan.Type_Any);
+		return ln.sidedef[0].GetTexture(Side.mid)==w||(ln.sidedef[1]&&ln.sidedef[1].GetTexture(Side.mid)==w);
+	}
+	//open space at x on a two-sided line (lowest ceiling minus highest floor), 0 for a wall: any gap lets gas through
+	static double Gap(Line ln,vector2 x){
+		if(!ln.backsector)return 0;
+		return min(ln.frontsector.ceilingplane.ZAtPoint(x),ln.backsector.ceilingplane.ZAtPoint(x))
+			-max(ln.frontsector.floorplane.ZAtPoint(x),ln.backsector.floorplane.ZAtPoint(x));
+	}
+	//where a->b crosses the line (0..1 along a->b), -1 = it doesn't
+	static double LineHit(vector2 a,vector2 b,Line ln){
+		vector2 d=b-a,e=ln.delta,w=ln.v1.p-a;
+		double den=d.x*e.y-d.y*e.x;
+		if(abs(den)<0.000001)return -1;
+		double t=(w.x*e.y-w.y*e.x)/den,s=(w.x*d.y-w.y*d.x)/den;
+		return t<0||t>1||s<0||s>1?-1.:t;
+	}
+	//gas/smoke gets from a to b on the map: no wall, shut door (no gap at all) or window glass in between
+	static bool Passes(vector2 a,vector2 b){
+		double l=(b-a).length();
+		if(l<1)return true;
+		let it=BlockLinesIterator.CreateFromPos(((a+b)*0.5,0),32768,l*0.5+8);
+		while(it.Next()){
+			let ln=it.curline;
+			double t=LineHit(a,b,ln);
+			if(t<0)continue;
+			if(!ln.backsector||IsGlass(ln)||Gap(ln,a+(b-a)*t)<=0)return false;
+		}
+		return true;
+	}
+	//tear gas, every 5 tics: everyone whose eyes are in the plume breathes it (sqai_gasrate a second at the can, thinner downwind)
+	void GasTick(){
+		if(!sqai_gas||Back()>=Front())return;
+		double b=max(0.,Back()),f=Front(),u=(b+f)*0.5;
+		vector3 mid=Spot(u,0,0.5);
+		let it=BlockThingsIterator.CreateFromPos(mid.x,mid.y,at.z,2*hmax,(f-b)*0.5+r1+64,false);
+		while(it.Next()){
+			let a=it.thing;
+			if(!SquadGas.Breathes(a))continue;
+			vector3 e=SquadGas.Eye(a);
+			vector3 o=level.Vec3Diff(at,e);
+			double ou=o.xy dot wdir;
+			if(!Inside(ou,o.xy dot (wdir.y,-wdir.x),o.z))continue;
+			if(!Reaches(e)){
+				if(SquadAILog.LogOn()&&walled.find(a)==walled.size()){walled.push(a);Say(String.Format("a wall holds the gas back from %s at %d,%d,%d",a.player?"you":""..a.GetClassName(),int(e.x),int(e.y),int(e.z)));}
+				continue;
+			}
+			let d=SquadGasDose(a.FindInventory("SquadGasDose"));
+			if(!d){a.GiveInventory("SquadGasDose",1);d=SquadGasDose(a.FindInventory("SquadGasDose"));}
+			if(!d)continue;
+			d.dose=min(100,d.dose+sqai_gasrate*Thick(ou)*5/TICRATE);
+			d.lastin=level.time;d.cloud=self;
+		}
+	}
+	void AddPuff(){
+		let pf=SquadSmokePuff(Actor.Spawn("SquadSmokePuff",at));
+		if(!pf)return;
+		pf.cloud=self;live++;
+		if(tint.a){pf.A_SetRenderStyle(0,STYLE_TranslucentStencil);pf.SetShade(tint);} //coloured smoke: the puff's shape filled with it
+		pf.u=frandom(-0.4,0.6)*r0;pf.f=frandom(-0.75,0.75);pf.g=frandom(0.15,0.8);
+		pf.k=frandom(0.8,1.2);pf.sk=frandom(1.,1.4);
+		pf.SetOrigin(Spot(pf.u,pf.f,pf.g),false);
+		double s=Rad(pf.u)*pf.sk/128.;
+		pf.scale=(s*randompick(-1,1),s);
+	}
+	bool Contains(vector3 p){ //p inside the plume (anywhere, thin parts too)
+		vector3 o=level.Vec3Diff(at,p);
+		return Inside(o.xy dot wdir,o.xy dot (wdir.y,-wdir.x),o.z);
+	}
+	bool Holds(vector3 p){return Contains(p)&&Reaches(p);} //p in the plume and no wall between it and the middle line
+	bool Inside(double u,double sd,double z){
+		if(u<Back()||u>Front())return false;
+		double r=Rad(u),hh=Half(u);
+		if(r<1||hh<1)return false;
+		return sd*sd/(r*r)+(z-hh)*(z-hh)/(hh*hh)<=1&&GatesLet(u);
+	}
+	//map units of the line a..a+d inside the plume, weighted by how thick it is there; need>0 = stop counting once it reaches that
+	double Through(vector3 a,vector3 d,double need=0){
+		double total=d.length();
+		if(total<1||Back()>=Front())return 0; //drifted past: only fading puffs left
+		vector3 o=level.Vec3Diff(at,a);
+		vector2 pp=(wdir.y,-wdir.x);
+		double u0=o.xy dot wdir,s0=o.xy dot pp,z0=o.z;
+		double du=d.xy dot wdir,ds=d.xy dot pp,dz=d.z;
+		double rm=max(r0,r1)+1;
+		double t0=0,t1=1;
+		[t0,t1]=Slab(u0,du,Back()-rm,Front()+rm,t0,t1);
+		[t0,t1]=Slab(s0,ds,-rm,rm,t0,t1);
+		[t0,t1]=Slab(z0,dz,-1,2*hmax+1,t0,t1);
+		if(t1<=t0)return 0;
+		double seg=(t1-t0)*total,step=HDCONST_ONEMETRE*0.5;
+		int n=max(1,int(ceil(seg/step)));
+		double sum=0;
+		for(int i=0;i<n;i++){
+			double t=t0+(t1-t0)*(i+0.5)/n,u=u0+du*t;
+			if(Inside(u,s0+ds*t,z0+dz*t)){
+				sum+=Thick(u)*(gas?0.25:1); //tear gas: 6 m of it hides what 1.5 m of smoke does
+				if(need>0&&sum*seg/n>=need)break;
+			}
+		}
+		return sum*seg/n;
+	}
+	static double,double Slab(double p,double dp,double lo,double hi,double t0,double t1){
+		if(abs(dp)<0.0001){if(p<lo||p>hi)return 1.,0.;return t0,t1;}
+		double a=(lo-p)/dp,b=(hi-p)/dp;
+		if(a>b){double x=a;a=b;b=x;}
+		return max(t0,a),min(t1,b);
+	}
+}
+
+class SquadSmokePuff:Actor{
+	SquadSmokeCloud cloud;
+	double u,f,g,k,sk; //place on the plume (SquadSmokeCloud.Spot), own drift speed and size
+	int age,fade;
+	double roof; //lowest ceiling under the sprite, checked every 8 tics
+	bool walled;double vis; //behind a wall from the plume's middle line (checked every 8 tics): fades out there
+	double RoofAt(vector2 c,double hw){
+		double r=level.PointInSector(c).ceilingplane.ZAtPoint(c);
+		double low=cloud.at.z+HDCONST_ONEMETRE; //lower ceilings round it = shut doors/solid blocks: their walls hide the puff anyway
+		for(int i=0;i<8;i++){
+			vector2 q=c+Actor.AngleToVector(i*45,hw);
+			double z=level.PointInSector(q).ceilingplane.ZAtPoint(q);
+			if(z>low)r=min(r,z);
+		}
+		return r;
+	}
+	default{
+		+nointeraction +noblockmap +forcexybillboard +notonautomap
+		renderstyle "translucent";alpha 0;radius 1;height 1;
+	}
+	const STATNUM=Thinker.STAT_USER+7; //own thinker list (the laser's smoke glow walks it)
+	override void BeginPlay(){
+		ChangeStatNum(STATNUM);
+		super.BeginPlay();
+	}
+	override void PostBeginPlay(){
+		super.PostBeginPlay();
+		frame=random(0,3);
+	}
+	override void Tick(){
+		if(isfrozen())return;
+		age++;
+		if(!cloud){ //cloud gone: fade where it is
+			alpha-=0.02;
+			if(alpha<=0)Destroy();
+			return;
+		}
+		u=cloud.GateStop(u,u+cloud.speed*k*cloud.Slow()); //waits at a shut door
+		if(u>=cloud.len)fade++;
+		if(fade>=70){Destroy();return;}
+		vector3 p=cloud.Spot(u,f,g);
+		double s=cloud.Rad(u)*sk/128.;
+		//keep the whole sprite under the lowest ceiling round it: above a sky ceiling the engine's invisible sky walls
+		//slice the puff into upright strips that look like light shafts
+		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);}
+		vis=walled?max(0.,vis-0.05):min(1.,vis+0.05);
+		double room=roof-cloud.at.z;
+		if(s*128.>room)s=max(0.1,room/128.);
+		p.z=min(p.z,roof-s*64.);
+		SetOrigin(p,true);
+		scale=(scale.x<0?-s:s,s);
+		double a=0.75*min(1.,age/35.)*(1.-fade/70.)*(0.5+0.5*cloud.Thick(u))*vis;
+		if(cloud.gas)a*=0.6; //tear gas: thinner
+		if(cloud.therm)a*=0.08;
+		alpha=a;
+	}
+	override void OnDestroy(){
+		if(cloud)cloud.live--;
+		super.OnDestroy();
+	}
+	states{
+	spawn:
+		SQSM A -1;
+		stop;
+	}
+}
+
+class SquadSmoke play{
+	//marines don't fear a smoke can: drop HD's Frighten threat on it (the thrower stays their target)
+	static void Unscare(Actor can){
+		if(!can)return;
+		let it=BlockThingsIterator.Create(can,520);
+		while(it.Next()){let m=HDMobBase(it.thing);if(m&&m.threat==can&&m.SquadTeammate())m.threat=null;}
+	}
+	static bool IsCan(Actor a){return a is "SquadSmokeGrenade"||a is "SquadSmokeRoller";}
+	//true = target hidden from looker by smoke: 1.5 m or more of the line from its eyes inside clouds (thinner smoke counts less)
+	static bool Hides(Actor looker,Actor target,bool log=true){
+		if(!looker||!target)return false;
+		if(SquadGas.SightCut(looker,target,log))return true; //gassed eyes see less far (teargas.zs)
+		if(!sqai_smoke&&!sqai_gas)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		if(!h||!h.clouds.size())return false;
+		vector3 a=looker.player?(looker.pos.xy,looker.player.viewz):looker.pos+(0,0,looker.height*0.8);
+		bool full=log&&SquadAILog.LogOn(); //the log line prints the full amount
+		double inside=Through(h,a,target.pos+(0,0,target.height*0.5),full?0:1.5*HDCONST_ONEMETRE);
+		bool hid=inside>=1.5*HDCONST_ONEMETRE;
+		if(log&&hid&&SquadAILog.LogOn())h.LogHidden(looker,target,inside);
+		return hid;
+	}
+	//our own "does it see me" checks (quickreact.zs/marinecover.zs/marinesmoke.zs): same rule, no log line
+	static bool Blocks(Actor looker,Actor target){return Hides(looker,target,false);}
+	static bool BlocksPt(vector3 a,vector3 b){
+		if(!sqai_smoke&&!sqai_gas)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		if(!h||!h.clouds.size())return false;
+		return Through(h,a,b,1.5*HDCONST_ONEMETRE)>=1.5*HDCONST_ONEMETRE;
+	}
+	static double Through(SquadSmokeHandler h,vector3 a,vector3 b,double need=0){ //need>0 = stop once that much is found
+		vector3 d=level.Vec3Diff(a,b);
+		double inside=0;
+		for(int i=0;i<h.clouds.size();i++){
+			let c=h.clouds[i];
+			if(c&&(c.gas?!sqai_gas:!sqai_smoke))continue;
+			if(c)inside+=c.Through(a,d,need>0?need-inside:0);
+			if(need>0&&inside>=need)break;
+		}
+		return inside;
+	}
+	static bool Any(){ //any smoke cloud on the map (tear gas isn't cover): every smoke check skips at once without one
+		if(!sqai_smoke)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		if(h)for(int i=0;i<h.clouds.size();i++)if(h.clouds[i]&&!h.clouds[i].gas)return true;
+		return false;
+	}
+	static bool InCloud(vector3 p){
+		if(!sqai_smoke)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		if(!h)return false;
+		for(int i=0;i<h.clouds.size();i++)if(h.clouds[i]&&!h.clouds[i].gas&&h.clouds[i].Holds(p))return true;
+		return false;
+	}
+	//you wounded (marines walk through smoke after you, sqai_smokehunt): an open bleeding wound or under half health
+	static bool Wounded(Actor p){return p&&p.health>0&&(HDBleedingWound.findbiggest(p)||p.health<p.SpawnHealth()/2);}
+}
+
+class SquadSmokeHandler:EventHandler{
+	array<SquadSmokeCloud> clouds;
+	double windang; //this map's wind blows toward this angle (every cloud on the map drifts the same way)
+	override void WorldLoaded(WorldEvent e){
+		if(!e.IsSaveGame)windang=frandom(0,360);
+	}
+	array<double> rushx,rushy;array<int> rusht; //smoke thrown before a rush: spot rushed + when (one smoke per rushed spot for 10 s, marinesmoke.zs)
+	bool RushSmoked(vector3 p){
+		for(int i=rusht.size()-1;i>=0;i--){
+			if(level.time-rusht[i]>TICRATE*10){rushx.delete(i);rushy.delete(i);rusht.delete(i);continue;}
+			if(level.Vec2Diff((rushx[i],rushy[i]),p.xy).length()<8*HDCONST_ONEMETRE)return true;
+		}
+		return false;
+	}
+	void RushMark(vector3 p){rushx.push(p.x);rushy.push(p.y);rusht.push(level.time);}
+	array<Actor> hidlook; //AI log: who smoke last hid its target from, and when (one line per looker per 3 s)
+	array<int> hidat;
+	void LogHidden(Actor l,Actor t,double inside){
+		int i=hidlook.find(l);
+		if(i<hidlook.size()){
+			if(level.maptime-hidat[i]<TICRATE*3)return;
+			hidat[i]=level.maptime;
+		}else{hidlook.push(l);hidat.push(level.maptime);}
+		SquadAILog.Mob(l,String.Format("smoke hides %s from it (%.1f m of smoke on its line)",t.player?"you":SquadAILog.Name(t),inside/HDCONST_ONEMETRE));
+	}
+	array<Actor> frags; //frags spawned this tic, looked at next tic (drop velocity and flags set by then)
+	array<int> fragtic;
+	override void WorldThingSpawned(WorldEvent e){
+		let t=e.thing;
+		if(!t||!sqai_smoke&&!sqai_gas)return;
+		name cls=t.GetClassName();
+		if(cls!='HDFragGrenadeAmmo'&&cls!='FragP')return;
+		frags.push(t);fragtic.push(level.maptime);
+	}
+	override void WorldTick(){
+		for(int i=0;i<frags.size();i++)Swap(frags[i],fragtic[i]);
+		frags.clear();fragtic.clear();
+		if(level.maptime==6&&sqai_smoke&&sqai_smokegroup>0)SmokeGroups(); //after top-up (tic 2) and the sniper guarantee (tic 5)
+		if(!(level.maptime%35)){
+			for(int i=clouds.size()-1;i>=0;i--)if(!clouds[i])clouds.delete(i);
+			for(int i=hidlook.size()-1;i>=0;i--)if(!hidlook[i]||level.maptime-hidat[i]>TICRATE*10){hidlook.delete(i);hidat.delete(i);}
+		}
+	}
+	//map start: marines in a group (each within sqai_smokegroupr of another one, same side) of sqai_smokegroup or more
+	//always have a smoke grenade among them: none rolled one = a grenade carrier swaps its frags for one, SMG marines first
+	void SmokeGroups(){
+		array<HDHumanoid> ms;array<int> grp;
+		let it=ThinkerIterator.Create("HDHumanoid");HDHumanoid m;
+		while(m=HDHumanoid(it.Next()))if(m.SquadTeammate()){ms.push(m);grp.push(-1);}
+		double r=sqai_smokegroupr*HDCONST_ONEMETRE;
+		for(int i=0;i<ms.size();i++){
+			if(grp[i]>=0)continue;
+			array<int> q;q.push(i);grp[i]=i;
+			for(int k=0;k<q.size();k++){let a=ms[q[k]];for(int j=0;j<ms.size();j++)if(grp[j]<0&&ms[j].bfriendly==a.bfriendly&&a.Distance3D(ms[j])<=r){grp[j]=i;q.push(j);}}
+			if(q.size()<sqai_smokegroup)continue;
+			array<HDHumanoid> smg,any;bool has=false;
+			for(int k=0;k<q.size();k++){
+				let a=ms[q[k]];
+				if(a.SquadHas("SquadSmokeGrenadeAmmo")>0){has=true;break;}
+				if(!a.squadnadecarrier)continue;
+				any.push(a);if(a is "SMGMarine")smg.push(a);
+			}
+			if(has||!any.size())continue;
+			let c=smg.size()?smg[random(0,smg.size()-1)]:any[random(0,any.size()-1)];
+			c.SquadCarrySmoke();
+			SquadAILog.Mob(c,String.Format("carries its group's smoke grenade (%d marines)",q.size()));
+		}
+	}
+	//map-start frags only: anything dropped later (monsters, players) stays what it was
+	void Swap(Actor t,int born){
+		if(!t||born>1)return;
+		let inv=Inventory(t);
+		if(inv&&inv.owner)return;
+		name to=sqai_smoke&&SquadAI.Roll(sqai_smokefind)?'SquadSmokeGrenadeAmmo':sqai_gas&&SquadAI.Roll(sqai_gasfind)?'SquadGasGrenadeAmmo':'';
+		if(to=='')return;
+		let s=Actor.Spawn(to,t.pos,ALLOW_REPLACE);
+		if(!s)return;
+		s.angle=t.angle;s.vel=t.vel;s.bdropped=t.bdropped;
+		t.Destroy();
+	}
+}
+
+extend class HDHumanoid{
+	bool squadnadecarrier; //passed the grenade carry roll (SquadStockFrags)
+	bool squadsmokecarrier; //started with a smoke grenade: death drop roll sqai_smokedrop (build.py SquadDropPicked)
+	bool squadgascarrier; //started with a tear gas grenade: death drop roll sqai_gasdrop (build.py SquadDropPicked)
+	void SquadCarrySmoke(){ //frags (or its tear gas) out, one smoke grenade in
+		class<HDAmmo> fr="HDFragGrenadeAmmo",gs="SquadGasGrenadeAmmo";
+		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==fr||squadpc[i]==gs)SquadUnpocket(i);
+		squadgascarrier=false;
+		SquadPocket("SquadSmokeGrenadeAmmo",1,true);squadsmokecarrier=true;
+	}
+}

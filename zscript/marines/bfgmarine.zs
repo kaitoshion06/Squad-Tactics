@@ -2,7 +2,7 @@
 // build.py hooks the shoot dispatch, sprite (Allied Marines AL10), translation (white-silver), pistol mags and armour.
 // Keeps 10 m from the target, BFG at any range, pistol only once the BFG is spent, shoves like the Thunderbuster marine (SquadShove, thunder.zs).
 class BFGMarine:HDOperator{
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
 	default{maxdropoffheight 48; //HD wall climb limit (CheckClimb reads the default)
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;

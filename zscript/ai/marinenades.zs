@@ -409,6 +409,7 @@ mixin class SquadNades{
 	}
 	//hurt mid-throw (camping wind-up or a thrown-back frag in hand) = lets go: live frag at its feet, spoon off
 	override void SquadNadeHurt(){
+		SquadSmokeHurt(); //smoke can wind-up (marinesmoke.zs)
 		if(squadheld){SquadNadeDrop();return;} //thrown-back frag: its fuze keeps counting
 		if(!squadnadeat)return;
 		squadnadeat=0;

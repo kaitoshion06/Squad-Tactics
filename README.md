@@ -98,6 +98,8 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 - SMG with an underbarrel grenade launcher
 - Sawn-off Slayer (Super Shorty)
+- Smoke grenades: thrown like frags, they pop 2 seconds after the spoon and the cloud blows downwind until a wall or shut door stops it. Monsters can't see you through it, thermal goggles can, and lasers glow in it. Some map frags are smoke grenades instead
+- Marines carry smoke too: to hide a retreat, cover a fleeing teammate, mask a rush or walk through it once it hides you from them. Snipers carry smoke and throw it when you close in. Pick the smoke colour with the firemode key
 
 ---
 

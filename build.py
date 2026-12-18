@@ -2290,7 +2290,7 @@ AI_MENU = [
         ("sqai_mrzerkv3", 4.0, 0, 10, 0.1, "Berserk, Vulcanette/rocket, broken (in 10)"),
     ]),
     ("Grenades", [
-        "Carrying frags",
+        "Carrying grenades",
         ("sqai_campfragchance", 10.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
         ("sqai_campfrags0", 2, 0, 5, 1, "Frags carried, fewest"),
         ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),

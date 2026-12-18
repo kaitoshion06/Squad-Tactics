@@ -133,7 +133,7 @@ mixin class SquadCover{
 		for(int i=-1;i<=1;i++){
 			vector3 dd=level.Vec3Diff(eye,pt+(side*i,0));
 			FLineTraceData t;
-			if(!from.LineTrace(VectorAngle(dd.x,dd.y),dd.length(),-VectorAngle(dd.xy.length(),dd.z),TRF_THRUACTORS,eye.z-from.pos.z,data:t))return true;
+			if(!from.LineTrace(VectorAngle(dd.x,dd.y),dd.length(),-VectorAngle(dd.xy.length(),dd.z),TRF_THRUACTORS,eye.z-from.pos.z,data:t)&&!SquadSmoke.BlocksPt(eye,pt+(side*i,0)))return true; //smoke on the line hides it
 		}
 		return false;
 	}
@@ -150,15 +150,15 @@ mixin class SquadCover{
 	bool SquadPlayerWatches(){ //a player has it on screen: facing it within 65 degrees (widescreen view), clear line from his eyes
 		for(int i=0;i<MAXPLAYERS;i++){
 			let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
-			if(p&&p.health>0&&absangle(p.angle,p.AngleTo(self))<=65&&p.CheckSight(self))return true;
+			if(p&&p.health>0&&absangle(p.angle,p.AngleTo(self))<=65&&p.CheckSight(self)&&!SquadSmoke.Blocks(p,self))return true; //smoke hides it
 		}
 		return false;
 	}
 	bool SquadPlayerSeesMe(){
-		if(bfriendly)return SquadFoe(target)&&target.health>0&&target.checksight(self);
+		if(bfriendly)return SquadFoe(target)&&target.health>0&&target.checksight(self)&&!SquadSmoke.Blocks(target,self);
 		for(int i=0;i<MAXPLAYERS;i++){
 			let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
-			if(p&&p.health>0&&checksight(p))return true;
+			if(p&&p.health>0&&checksight(p)&&!SquadSmoke.Blocks(p,self))return true;
 		}
 		return false;
 	}
@@ -386,7 +386,7 @@ mixin class SquadCover{
 			if(!playeringame[i]||SquadMoraleHandler.FiredAgo(i)>sqai_lofquiet*TICRATE)continue;
 			let p=players[i].mo;
 			if(!p||p.health<1||p.Distance2D(self)>sqai_lofrange*HDCONST_ONEMETRE)continue;
-			if(me){if(absangle(p.angle,p.AngleTo(self))<=65&&p.CheckSight(self))return true;continue;}
+			if(me){if(absangle(p.angle,p.AngleTo(self))<=65&&p.CheckSight(self)&&!SquadSmoke.Blocks(p,self))return true;continue;}
 			vector2 d=level.Vec2Diff(p.pos.xy,pt.xy);
 			if(absangle(p.angle,VectorAngle(d.x,d.y))<=65&&SquadPointSeen(SquadEyeOf(p),pt,p))return true;
 		}
@@ -778,7 +778,7 @@ mixin class SquadCover{
 				squadwndout=flee?2:4;
 				if(fearstim){squadwndout=3;SquadWndStim();}
 				else if(flee&&SquadFbOk()&&SquadFbStart(squadwndfrom,1,true))squadwndout=6; //shaken/broken: a fighting walk back to cover, stim there
-				else if(flee&&!SquadFbOk()&&SquadFleeCover(squadwndfrom)){squadwndout=1;squadtc=0;squadwndstate=1;squadwndquiet=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;}
+				else if(flee&&!SquadFbOk()&&SquadFleeCover(squadwndfrom)){squadwndout=1;squadtc=0;squadwndstate=1;squadwndquiet=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;SquadSmokeFlee(squadwndfrom);}
 				else if(flee&&squadwndstims<sqai_stims){squadwndout=3;SquadWndStim();} //wanted to flee, nowhere to go: always stims
 				else if((!far||squadselfish||flee||brave)&&SquadAI.Roll(SquadMoodV(sqai_wndstim,"sqai_mrstim"))){squadwndout=3;SquadWndStim();} //no hiding spot in 3 s reach: stays and fights (stim roll)
 			}
@@ -788,13 +788,13 @@ mixin class SquadCover{
 		if((squadwndstate==1||squadwndstate==6)&&sqai_wndrun>0&&level.time-squadwndrun>=sqai_wndrun*TICRATE){ //ran too long: stop
 			squadwndgaveup=level.time;squadwndback=0;
 			actor th=squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target;
-			if(!(th&&th.checksight(self))){SquadWndHoldOff();return true;} //hidden: waits it out here, then heals
+			if(!(th&&th.checksight(self)&&!SquadSmoke.Blocks(th,self))){SquadWndHoldOff();return true;} //hidden (smoke too): waits it out here, then heals
 			if(!squadwndquiet&&HDBleedingWound.findbiggest(self)&&!squadwndregen){SquadWndStim();return !!squadwndstate;} //seen and bleeding: stim, then fight
 			squadwndstate=0;squadwndquiet=false;return false; //seen: fight
 		}
 		if(squadwndstate==1){ //flee: hiding spot if any, else HD's own flee plus a straight push away (HD's CHF_FLEE barely turns, see the BFG marine)
 			actor th=squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target;
-			if(th&&th.checksight(self))squadwndseen=level.time;
+			if(th&&th.checksight(self)&&!SquadSmoke.Blocks(th,self))squadwndseen=level.time; //smoke hides it
 			if(!th||!target||level.time-squadwndseen>=sqai_wndhidden*TICRATE){ //escaped: get 5-15 m farther away out of sight, then heal
 				squadwndstate=6;if(squadwndfar<=0)squadwndfar=target?distance2d(target)+frandom(sqai_wndaway0,sqai_wndaway1)*HDCONST_ONEMETRE:0;squadhascover=false; //first goal kept: chasing it doesn't push it farther
 				return true;
@@ -1024,6 +1024,7 @@ mixin class SquadCover{
 		squadfb=why;squadfbstim=stim;squadfbend=0;
 		squadfbgive=level.time+(squadfbwlen>0?int(SquadRunTics(squadfbwlen)*3/(sqai_mrfbspeed*0.6))+TICRATE*3:SquadRunTics(level.Vec2Diff(pos.xy,squadfbspot).length())*3+TICRATE*2);
 		squadtc=0;SquadFlStop();squadholdtil=-1;squadrushtil=0;squadboomat=0;SquadRgStop(0);
+		SquadSmokeFlee(th); //may toss smoke behind it (marinesmoke.zs)
 		return true;
 	}
 	void SquadFbStop(int how){
@@ -1215,6 +1216,7 @@ mixin class SquadCover{
 		if(!SquadFleeCover(th))squadhascover=false; //none within 3 s (straight or round corners): runs straight away
 		squadwndfrom=th;squadpanicrun=true;squadwndstate=1;squadwndquiet=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;squadtc=0;
 		squadholdtil=-1;squadrushtil=0;squadboomat=0; //drop other plans
+		SquadSmokeFlee(th); //may toss smoke behind it (marinesmoke.zs)
 	}
 	//at least sqai_wndbraven live marines on its side within sqai_wndbraver m
 	bool SquadBrave(){

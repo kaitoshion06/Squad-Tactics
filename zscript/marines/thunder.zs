@@ -1,7 +1,7 @@
 // Squad Tactics: Thunderbuster marine (summon ThunderMarine). HD's operator code runs it (wep HDMW_THUNDER);
 // build.py hooks the shoot/reload dispatch, ammo, sprite (Allied Marines ALY8) and translation (light blue).
 class ThunderMarine:HDOperator{
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadCover;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
 	override void beginplay(){super.beginplay();SquadStockFrags();}
 	default{
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
@@ -145,6 +145,7 @@ class ThunderMarine:HDOperator{
 			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
 			if(!tbkamikaze&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m (kamikaze ones stay)
 			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (marineherp.zs)
+			if(SquadSmokeStep(meleestate,missilestate,flags,speedmult))return; //smoke grenade (marinesmoke.zs)
 			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
 			if(SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 			if(SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): detonator at it first (marineherp.zs)
@@ -152,12 +153,15 @@ class ThunderMarine:HDOperator{
 			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 			if(SquadReactFirst(missilestate))return;
 			if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now (quickreact.zs)
+			if(missilestate&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you (marinesmoke.zs)
 			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways (quickreact.zs)
 		}
 		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
 		speedmult=SquadRush(speedmult); //hit the player, lost sight: may rush (quickreact.zs)
 		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
+		if(!tbflee&&SquadSmokeShy())hold=true; //shaken/broken: no step into smoke (marinesmoke.zs)
+		if(!hold&&!tbflee&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //search for you (marinesearch.zs)
 		if(SquadRouteChase(speedmult,flags,!hold&&!tbflee&&squadtc<2&&!SquadLadBusy())){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		state before=curstate;
 		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:SquadLeash(flags),speedmult);

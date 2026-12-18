@@ -10,7 +10,7 @@ class SquadMoraleHandler:EventHandler{
 	array<HDMobBase> nearq;array<int> nearqat; //close calls waiting a few tics: dropped if that marine gets hit (the bullet passed close on its way in)
 	array<actor> bhit;array<int> bhitat; //marines a bullet hit lately (HD can work out the hit before or after the same bullet's close call)
 	int phitat; //last counted hit on you (level.time): one per sqai_mrphitcool s, any attacker
-	actor phitwho;int phitpat,pwoundat,phitold,phithp;string phitby; //a hit on you waiting a tic: HD works out its wound after the damage call (bullets: after the impact hit)
+	actor phitwho,phitmob;int phitpat,pwoundat,phitold,phithp,pwoundmar;string phitby; //pwoundmar: last time a marine's hit wounded you (smoke hunt, marinesmoke.zs) //a hit on you waiting a tic: HD works out its wound after the damage call (bullets: after the impact hit)
 	int hitat[2]; //last counted hit on a foe per side (one per 0.5 s)
 	double minor[2]; //close calls + hits on foes this second (capped at sqai_mrminor)
 	bool pdown[MAXPLAYERS],pdead[MAXPLAYERS];
@@ -161,7 +161,7 @@ class SquadMoraleHandler:EventHandler{
 		if(h.phitat&&level.time-h.phitat<sqai_mrphitcool*TICRATE)return;
 		if(h.phitwho||!you)return; //a hit this tic already waits
 		let p=HDPlayerPawn(you);
-		h.phitwho=you;h.phitpat=level.time;h.phitby=a.GetTag();h.phithp=you.health;
+		h.phitwho=you;h.phitmob=a;h.phitpat=level.time;h.phitby=a.GetTag();h.phithp=you.health;
 		h.phitold=p?p.burncount+p.aggravateddamage+p.oldwoundcount:0;
 	}
 	//HD gave you a bleeding wound (build.py MORALE_WOUND on wounds.zs)
@@ -174,7 +174,8 @@ class SquadMoraleHandler:EventHandler{
 		if(level.time<=phitpat)return;
 		let p=HDPlayerPawn(phitwho);
 		bool w=pwoundat>=phitpat||(p&&p.burncount+p.aggravateddamage+p.oldwoundcount>phitold)||((hd_nobleed||hd_disintegrator)&&phitwho&&phitwho.health<phithp);
-		phitwho=null;phitat=phitpat;
+		if(w&&HDMobBase(phitmob)&&HDMobBase(phitmob).SquadTeammate())pwoundmar=level.time;
+		phitwho=null;phitmob=null;phitat=phitpat;
 		Add(0,w?sqai_mrphit:sqai_mrphitarmor,"hit on you by "..phitby..(w?"":" (no wound)"));
 	}
 	//a marine hit a foe that is not you (allies hitting monsters, marines hitting allies): once per 0.5 s per side
