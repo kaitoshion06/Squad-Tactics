@@ -641,7 +641,7 @@ class SquadRouteHandler:EventHandler{
 		int np=px.size();
 		if(sg.size()!=np){sg.resize(np);spar.resize(np);sst.resize(np);sclo.resize(np);svia.resize(np);for(int i=0;i<np;i++){sst[i]=0;sclo[i]=0;}sid=0;}
 		sid++;sgoal=g;hp.clear();hf.clear();
-		WireLoad(r);
+		WireLoad(r);ZapLoad(r);
 		sst[s]=sid;sg[s]=0;spar[s]=-1;svia[s]=-1;HPush(s,0);
 		return true;
 	}
@@ -664,6 +664,7 @@ class SquadRouteHandler:EventHandler{
 				if(sclo[n]==sid||(f&LK_CLIMB&&!r.climb))continue;
 				int wl=wcx0.size()?WireLink(p,n,r):0;
 				if(wl==2)continue; //a set tripwire it knows across it (marinewire.zs)
+				if(zcx.size()&&ZapLink(p,n,r))continue; //a fresh Thunder Buster blast it keeps out of (misc/thunderzone.zs)
 				double c=(px[n]-px[p],py[n]-py[p]).length();
 				if(wl==1)c+=WIRE_HOPCOST; //hops it
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
@@ -1079,6 +1080,7 @@ class SquadRouteHandler:EventHandler{
 					if((pj-pa).length()>RT_PULLMAX)break;
 					int pf=Walk(PatchAt(pa.x,pa.y),PatchAt(pj.x,pj.y),pa,pj,RT_PULLRAD,true);
 					if(pf<0||(pf&(LK_DYN|LK_CLIMB)))break;
+					if(zcx.size()&&ZapSeg(pa,pj))break; //a straight cut through a fresh Thunder Buster blast it keeps out of (misc/thunderzone.zs)
 					best=j;fl|=pf;
 				}
 			}
@@ -1558,6 +1560,7 @@ class SquadRouteWalker:Thinker{
 		if(rt.state==3){if(trip)EndTrip(h);else Fail(rt.why);return;}
 		status=1;
 		if(level.time<mo.squadwhopt&&!jgo){Hold();return;} //hopping a tripwire (marinewire.zs)
+		if(SquadZap.Ahead(mo,rt.asked)&&!jgo){Replan();return;} //a Thunder Buster blast newer than its route just ahead: a route round it (misc/thunderzone.zs)
 		if(SquadGas.Ahead(mo)&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //next step into tear gas: waits till it drifts off (misc/teargas.zs)
 		if(mo.SquadLofHeld()&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //waits out of your view while you fire (marinecover.zs SquadSupTick)
 		if(idle>0&&level.time-ping>idle&&!jgo){if(status==1&&h.CrossesBlock(mo.pos.xy,mo.pos.xy+mo.vel.xy*11,-1,mo.radius))mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;}
@@ -1757,7 +1760,7 @@ extend class HDMobBase{
 		let h=SquadRouteHandler.Get();
 		if(!h||!h.done)return false;
 		int sw=h.Walk(-1,-1,pos.xy,goal,radius,true);
-		if(d<3*HDCONST_ONEMETRE||sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadRouteHandler.WireOnLine(pos.xy,goal,bfriendly,self))return false; //a set tripwire or a fresh Thunder Buster blast on the straight way: by route
+		if(d<3*HDCONST_ONEMETRE||sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadRouteHandler.WireOnLine(pos.xy,goal,bfriendly,self)&&!SquadZap.OnLine(self,pos.xy,goal))return false; //a set tripwire or a fresh Thunder Buster blast on the straight way: by route
 		int gm=h.Near(pos.xy),gg=h.Near(goal);if(gm<0)return false;
 		bool jp=sqai_rtjump&&SquadRtJumps(); //jumps, ladders, climbs in its routes (step 9): ledges and gaps don't cut it off
 		if(gg>=0&&h.SameWay(gg,gm,jp))return true;

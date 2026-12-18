@@ -994,7 +994,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -2407,6 +2407,10 @@ AI_MENU = [
         ("sqai_nadehitspeed", 5.0, 0, 30, 1, "Kicked frag hurts you above (m/s)"),
         ("sqai_nadekickscuff", 2.5, 0, 10, 0.5, "Kick scuffs it off to the side (in 10)"),
         ("sqai_nadekickwhiff", 1.0, 0, 10, 0.5, "Kick misses it completely (in 10)"),
+        "Thunder Buster blasts",
+        ("sqai_zapavoid", True, "Keeps out of Thunder Buster blast zaps"),
+        ("sqai_zapavoid0", 2.0, 0, 10, 0.5, "Keeps out of it for, shortest (s)"),
+        ("sqai_zapavoid1", 4.0, 0, 10, 0.5, "Keeps out of it for, longest (s)"),
     ]),
     ("DERPs and HERPs", [
         "Kicking your DERP",
@@ -3375,6 +3379,8 @@ _TIPS = {
     "sqai_nadecurvem": "How far sideways a curl can bend the frag over a long kick. Over a 20 to 35 metre kick.",
     "sqai_nadehitspeed": "A kicked frag that hits you faster than this hurts you.",
     "sqai_nadekickscuff": "Chance the kick scuffs your frag off to the side.",
+    "sqai_zapavoid": "A Thunder Buster detonator blast, yours or a Thunder marine's, leaves crackling arcs that zap anything around it for about 10 s. For a short while after the blast, marines standing in it walk out and marines on the move find a way round it. Off = they walk through it.",
+    "sqai_zapavoid0 sqai_zapavoid1": "How long after a blast a marine keeps out of its zaps. Each marine rolls its own time between these. After that it walks through even if it still crackles.",
     "sqai_nadekickwhiff": "Chance the kick misses your frag completely.",
     # DERPs and HERPs
     "sqai_kickr": "A marine kicks your DERP when it gets within this distance of it.",
@@ -3858,7 +3864,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)

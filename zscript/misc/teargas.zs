@@ -270,6 +270,7 @@ class SquadGas play{
 	//one hook in HD's A_HDChase (build.py GAS_CHASE) + the top of our marines' chase: 2 = walking out of gas or
 	//stumbling (nothing else this step), 1 = next step is into gas (no move), 0 = nothing
 	static int Chase(HDMobBase m,double speedmult){
+		int zap=SquadZap.Chase(m,speedmult);if(zap)return zap; //Thunder Buster blast zaps (thunderzone.zs)
 		if(!sqai_gas||!m||m.health<1||!(m is "HDHumanoid"))return 0;
 		let d=SquadGasDose(m.FindInventory("SquadGasDose"));
 		bool stum=d&&d.stumble>level.time;
