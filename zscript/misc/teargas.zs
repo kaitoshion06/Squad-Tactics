@@ -16,11 +16,60 @@ class SquadGasGrenades:SquadSmokeGrenades{
 		hdgrenadethrower.ammotype "SquadGasGrenadeAmmo";
 		hdgrenadethrower.throwtype "SquadGasGrenade";
 		inventory.icon "SQTGA0";
+		hdgrenadethrower.wiretype "SquadTripwireGas";
 	}
 	override bool HasColour(){return false;}
+	override bool HasWire(){return true;}
 	override string,double getpickupsprite(){return "SQTGA0",0.6;}
 	override string GetStatusIcon(){
 		return (weaponstatus[0]&FRAGF_SPOONOFF)?"SQTGB0D0":(weaponstatus[0]&FRAGF_PINOUT)?"SQTGF0":"SQTGA0";
+	}
+	states{
+	zoom: //tripwire, as HD's frag
+		TNT1 A 0;
+		goto HDGrenadeThrower::zoom;
+	}
+}
+//tear gas tripwire: HD's own tripwire with the gas can on the wall
+class SquadTripwireGas:Tripwire{
+	default{
+		weapon.selectionorder 1023;
+		tripwire.ammotype "SquadGasGrenadeAmmo";
+		tripwire.throwtype "SquadTrippingGas";
+		tripwire.spoontype "HDFragSpoon";
+		tripwire.weptype "SquadGasGrenades";
+	}
+	override string,double getpickupsprite(){return "SQTGA0",0.6;}
+	override void DrawHUDStuff(HDStatusBar sb,HDWeapon hdw,HDPlayerPawn hpl){
+		int have=hpl.countinv(grenadeammotype);
+		if(sb.hudlevel==1){
+			sb.drawimage("SQTGA0",(-52,-4),sb.DI_SCREEN_CENTER_BOTTOM,scale:(0.6,0.6));
+			sb.drawnum(have,-45,-8,sb.DI_SCREEN_CENTER_BOTTOM);
+		}
+		sb.drawwepnum(have,(HDCONST_MAXPOCKETSPACE/ENC_FRAG));
+		sb.drawwepnum(hdw.weaponstatus[FRAGS_FORCE],50,posy:-10,alwaysprecise:true);
+		if(!(hdw.weaponstatus[0]&FRAGF_SPOONOFF)){
+			sb.drawrect(-21,-19,5,4);
+			if(!(hdw.weaponstatus[0]&FRAGF_PINOUT))sb.drawrect(-25,-18,3,2);
+		}
+	}
+}
+class SquadTrippingGas:TrippingGrenade{
+	default{
+		scale 0.3;
+		trippinggrenade.rollertype "SquadGasRoller";
+		trippinggrenade.spoontype "HDFragSpoon";
+		trippinggrenade.droptype "SquadGasGrenadeAmmo";
+		hdupk.pickuptype "SquadGasGrenadeAmmo";
+	}
+	override void postbeginplay(){
+		super.postbeginplay();
+		pickupmessage=getdefaultbytype(droptype).pickupmessage();
+	}
+	states{
+	spawn:
+		SQTG A 1 nodelay A_TrackStuckHeight();
+		wait;
 	}
 }
 

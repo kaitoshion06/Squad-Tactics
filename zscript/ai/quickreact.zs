@@ -756,6 +756,7 @@ mixin class SquadQuickChase{
 		if(squadgapfly||!SquadHolding()&&!squadfpon&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadDropMate(); //never a teammate as its target (marinecover.zs)
 		SquadNextPlayer();
+		if(squadwph){super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);return;} //setting a tripwire (marinewire.zs): it moves itself
 		if(SquadGas.Chase(self,speedmult)>1)return; //tear gas: walking out of it / stumbling out blinded (misc/teargas.zs)
 		if((threat is "HDFragGrenade"||threat is "HDFragGrenadeRoller")&&!SquadNadeStay(threat)&&(squadtc||squadwndstate)&&squadfleefrag!=threat)SquadFragFlee(threat); //HD's fear of a frag: stays while its cover blocks the blast, else runs (HD's own flee barely moves it from cover)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
@@ -979,7 +980,7 @@ class SquadRushHandler:EventHandler{
 		for(int i=0;i<shots.size();i++)if(shots[i]&&HDMobBase(shots[i].target))HDMobBase(shots[i].target).SquadFired();
 		for(int i=0;i<derps.size();i++)if(derps[i]&&derps[i].curstate==derps[i].FindState("noreallyfire"))derpfireat[i]=level.time; //its 1-tic muzzle flash frame
 		for(int i=0;i<derps.size();i++)if(derps[i])derps[i].bnevertarget=SquadAI.DerpDry(derps[i]); //out of ammo: HD's look skips it (DERPs never set it themselves)
-		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();m.SquadSrTick();m.SquadSupTick();m.SquadWakeTick();m.SquadDoorTick();} //every tic: mid-burst too
+		for(int i=0;i<aimees.size();i++){let m=aimees[i];if(!m||m.health<1)continue;if(m.bfriendly&&m.target&&(m.target.player||m.target.bfriendly))m.A_ClearTarget(); /*turned friendly (soulsphere): off you and its new teammates*/let pl=PlayerAimingAt(m);if(pl)m.SquadUnderFire(pl,DerpFiringAt(m));else if(derps.size())m.SquadDerpScan();if(barrels.size())m.SquadBarrelScan();m.SquadLoneTick();m.SquadSrTick();m.SquadSupTick();m.SquadWakeTick();m.SquadDoorTick();m.SquadWireTick();} //every tic: mid-burst too
 		shots.clear();
 		for(int i=0;i<derprush.size();i++){ //every tic: a DERP runner that stops to look or starts an attack goes straight back to running
 			let r=derprush[i];
@@ -1124,7 +1125,7 @@ class SquadAI{
 	static int Secs(double a,double b){return int(frandom(min(a,b),max(a,b))*TICRATE);}
 	static int Rnd(int a,int b){return random(min(a,b),max(a,b));}
 	static bool DerpDry(actor d){let b=DERPBot(d);return b&&b.ammo<1;} //out of ammo: harmless, marines lose interest in it
-	static bool Prop(actor a,actor want=null){return a&&a!=want&&a.bsolid&&!a.bismonster&&!a.player;} //solid map Thing (pillar, lamp, barrel): a wall for shots and throws
+	static bool Prop(actor a,actor want=null){return a&&a!=want&&a.bsolid&&!a.bismonster&&!a.player&&!(a is "SquadWireBlock");} //solid map Thing (pillar, lamp, barrel): a wall for shots and throws
 }
 //menu entry in HD options (build.py ai_menu_lumps): MENUDEF can only append, so it moves itself to just below HD's add-on menu
 class OptionMenuItemSquadAIEntry:OptionMenuItemSubmenu{

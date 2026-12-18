@@ -79,6 +79,7 @@ mixin class SquadCover{
 				vector3 pt=(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85);
 				if(herp?SquadHerpSees(herp,pt):SquadAnySees(eye,pt,threat))continue;
 				if(also&&SquadPointSeen(also.pos+(0,0,also.height*0.5),pt,also))continue;
+				if(SquadWireAvoid((np,pt.z-height*0.85)))continue; //near a tripwire frag it knows (marinewire.zs)
 				best=d;squadcover=np;squadhascover=true;
 				break;
 			}
@@ -100,7 +101,7 @@ mixin class SquadCover{
 			if(SquadAnySees(eye,(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85)))break; //players only (building distance)
 			p=np;
 			double pd=level.Vec2Diff(np,target.pos.xy).length();
-			if(pd>squadwalkd){squadwalkd=pd;squadwalkspot=np;}
+			if(pd>squadwalkd&&!SquadWireAvoid((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)))){squadwalkd=pd;squadwalkspot=np;}
 		}
 		return p;
 	}
@@ -269,6 +270,7 @@ mixin class SquadCover{
 					q=nq;
 					if(level.Vec2Diff(nq,target.pos.xy).length()<4*HDCONST_ONEMETRE)continue;
 					if(SquadAnySees(eye,(nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS)+height*0.85)))continue;
+					if(SquadWireAvoid((nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS))))continue;
 					best=got=leg+e;squadtcvia=p;squadcover=nq;squadtchasvia=true;
 					break;
 				}
@@ -532,6 +534,7 @@ mixin class SquadCover{
 				if(!SquadStepOk(np))break;
 				p=np;
 				if(SquadLineFrom((np+SquadGunAt(np,eye),getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+gunheight),eye,target))continue;
+				if(SquadWireAvoid((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS))))continue;
 				if(swap&&level.Vec2Diff(np,squadtcpeeklast).length()<1.5*HDCONST_ONEMETRE){if(d<alt){alt=d;altspot=np;gotalt=true;}break;}
 				best=d;squadtcpeekspot=np;got=true;
 				break;
@@ -740,7 +743,7 @@ mixin class SquadCover{
 		if(!squadwndwaitt||squadwndheard==level.time)squadwndwaitt=SquadAI.Secs(sqai_wndwait0,sqai_wndwait1);
 		bool hit=health<squadwndhp;squadwndhp=health;
 		if(!squadwndstate)squadpanicrun=false;
-		if(SquadRwOf(SRW_COVER)&&(squadcrfor==1?squadwndstate!=1:!InStateSequence(curstate,ResolveState("squadreloadrun"))))SquadCrStop(); //its flee or reload run ended
+		if(SquadRwOf(SRW_COVER)&&(squadcrfor==1||squadcrfor==3?squadwndstate!=1:!InStateSequence(curstate,ResolveState("squadreloadrun"))))SquadCrStop(); //its flee or reload run ended
 		if(!sqai_wounded&&!squadpanicrun){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
 		if(hit&&(squadwndstate==2||squadwndstate==5||squadwndstate==7)){squadwndstate=0;squadwndquiet=false;} //hurt mid-heal: decides again
 		if(!squadwndstate&&!seen&&level.time>=squadwndbleedchk&&!squadpanicrun){ //waiting for a quiet moment: would it bleed out first?
@@ -795,13 +798,14 @@ mixin class SquadCover{
 		if(squadwndstate==1){ //flee: hiding spot if any, else HD's own flee plus a straight push away (HD's CHF_FLEE barely turns, see the BFG marine)
 			actor th=squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target;
 			if(th&&th.checksight(self)&&!SquadSmoke.Blocks(th,self))squadwndseen=level.time; //smoke hides it
-			if(!th||!target||level.time-squadwndseen>=sqai_wndhidden*TICRATE){ //escaped: get 5-15 m farther away out of sight, then heal
+			if((!th||!target||level.time-squadwndseen>=sqai_wndhidden*TICRATE)&&!(squadcrfor==3&&SquadRwOf(SRW_COVER))){ //escaped (a door run goes on to its door): get 5-15 m farther away out of sight, then heal
 				squadwndstate=6;if(squadwndfar<=0)squadwndfar=target?distance2d(target)+frandom(sqai_wndaway0,sqai_wndaway1)*HDCONST_ONEMETRE:0;squadhascover=false; //first goal kept: chasing it doesn't push it farther
 				return true;
 			}
 			if(SquadRwOf(SRW_COVER)){ //route round corners: keeps it while the spot stays hidden, the time limit runs from the walk's length
 				squadwndtil=max(squadwndtil,squadcrend+TICRATE);
-				if(th&&level.time>=squadcrcheck){
+				if(squadcrfor==3)squadwndrun=level.time; //door run: the running-away time limit starts past the door
+				else if(th&&level.time>=squadcrcheck){
 					squadcrcheck=level.time+TICRATE;
 					vector2 v=squadrw.goal;
 					if(SquadAnySees(SquadEyeOf(th),(v,level.PointInSector(v).floorplane.ZAtPoint(v)+squadrtz),th)){SquadCrStop();squadhascover=false;squadcovert=0;} //you moved and see it now: picks again (same check height as the pick)
@@ -928,6 +932,7 @@ mixin class SquadCover{
 				bool vis=false; //hidden with a margin: a step either way still out of sight (the walk ends within half a metre or so)
 				for(int q=0;q<4&&!vis;q++)vis=SquadAnySees(eye,(v+(q==0?(16,0):q==1?(-16,0):q==2?(0,16):(0,-16)),z+height*0.85),th);
 				if(vis)continue;
+				if(SquadWireAvoid((v,z)))continue;
 				setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
 				if(!fits)continue;
 				squadrtspot=v;squadrtlen=ds[i];squadrtteam=tm>0;
@@ -938,7 +943,7 @@ mixin class SquadCover{
 	}
 	//Cover runs round corners (sqai_rtcover): a wounded or panicked flee or a reload run with no hiding spot in a straight line walks a route
 	//(round corners, through doorways) to the nearest hidden one within the same reach, measured in walking. Its own legs as before otherwise.
-	int squadcrfor,squadcrend,squadcrnext,squadcrcheck;bool squadcrthere; //walker; 1 flee, 2 reload run; give up then; no new route before then; next "spot still hidden" check; flee reached its spot (no re-pick while unseen)
+	int squadcrfor,squadcrend,squadcrnext,squadcrcheck;bool squadcrthere; //walker; 1 flee, 2 reload run, 3 flee to a door to wire; give up then; no new route before then; next "spot still hidden" check; flee reached its spot (no re-pick while unseen)
 	bool SquadCrStart(actor th,double maxw,int why){
 		SquadCrStop();
 		if(!sqai_rtcover||level.time<squadcrnext||!th||!SquadRouteSpot(th,maxw,distance2d(th)*0.7,false))return false;
@@ -969,6 +974,12 @@ mixin class SquadCover{
 	//wounded/panic flee: a hiding spot within 3 s run in a straight line, else one round corners within 3 s of walking
 	bool SquadFleeCover(actor th){
 		SquadCrStop();squadcrthere=false;
+		if(SquadWireDoorPick(th)){ //door run (marinewire.zs): through a door, shut it, wire its far side
+			SquadRwGo(SRW_COVER,squadwddest,1.,true);
+			squadcrfor=3;squadcrcheck=level.time+TICRATE;squadcrend=level.time+SquadRunTics(squadwdlen)*2+TICRATE*2;
+			squadcover=squadwddest;squadhascover=true;
+			return true;
+		}
 		if(SquadFindCover(th)&&SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length())<=TICRATE*3)return true;
 		bool far=squadhascover;vector2 fc=squadcover; //straight spot past 3 s: kept as before if no route turns up
 		if(SquadCrStart(th,max(speed*0.29,1.)*TICRATE*3,1))return true;
@@ -991,7 +1002,7 @@ mixin class SquadCover{
 				if(!SquadStepOk(np))break;
 				p=np;
 			}
-			if(level.Vec2Diff(p0.xy,p).length()>=3*HDCONST_ONEMETRE){squadfbspot=p;got=true;}
+			if(level.Vec2Diff(p0.xy,p).length()>=3*HDCONST_ONEMETRE&&!SquadWireAvoid((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)))){squadfbspot=p;got=true;}
 		}
 		setxyz(p0);maxdropoffheight=mdoh;
 		return got;
@@ -1015,7 +1026,11 @@ mixin class SquadCover{
 		double r=sqai_mrfbrange*HDCONST_ONEMETRE,far=sqai_mrfbfar*HDCONST_ONEMETRE;
 		squadfbopen=false;squadfbwlen=0;
 		SquadRwEnd(SRW_FALLBACK);
-		if(SquadFindCover(th,r,false,null,far,true)||SquadFindCover(th,r,false,null,far))squadfbspot=squadcover;
+		if(SquadWireDoorPick(th,true)){ //through a door, shut it, wire its far side (marinewire.zs), still facing you
+			squadfbspot=squadwddest;squadfbwlen=squadwdlen;
+			SquadRwGo(SRW_FALLBACK,squadfbspot,sqai_mrfbspeed*0.6,false,0);
+		}
+		else if(SquadFindCover(th,r,false,null,far,true)||SquadFindCover(th,r,false,null,far))squadfbspot=squadcover;
 		else if(SquadFbRoute(th,far)){ //round corners: walks the route (searched over the next tics), still facing you
 			SquadRwGo(SRW_FALLBACK,squadfbspot,sqai_mrfbspeed*0.6,false,0); //0.6 x run speed: walking back; idle 0: keeps walking it back through its shots (HD's missile states don't call the chase)
 		}
@@ -1206,6 +1221,20 @@ mixin class SquadCover{
 	actor squadcfby,squadcfby2; int squadcfbyat,squadcfby2at; //needy side: who covers it (shaken/broken: up to 2); the claim lapses then (level.time)
 	HDMobBase squadcffor; int squadcfend,squadcflook,squadcfshot; //covering side
 	override bool SquadTeammate(){return health>0&&!SquadZed();}
+	override bool SquadWireBusy(){return squadnadeat||squadkami||squadgapfly||SquadLadBusy()||squadderpgo||squadfl||squadzerkend||SquadZed()||squadtc==3;} //tripwires (marinewire.zs)
+	override bool SquadWireCover(){return squadtc==2;}
+	override int SquadWireFrags(){return SquadHas("HDFragGrenadeAmmo");}
+	override bool SquadWireTakeFrag(){return SquadTakeRounds("HDFragGrenadeAmmo",1)>0;}
+	override int SquadWireGasCans(){return SquadGasOK()?SquadHas("SquadGasGrenadeAmmo"):0;}
+	override bool SquadWireTakeGas(){return SquadTakeRounds("SquadGasGrenadeAmmo",1)>0;}
+	override bool SquadCanHop(){return SquadGapMax()>0;}
+	override bool SquadWireFlying(){return squadgapfly||SquadLadBusy();}
+	override void SquadWireLand(){if(!squadgapfly){squadgapfly=new("SquadGapLand");squadgapfly.mob=self;}}
+	override void SquadWireMoved(vector2 v){ //stepped clear of a frag it knows: the spot it holds moves with it
+		if(squadtc==2||squadtc==1)squadtcspot=v;
+		if(squadhascover&&level.Vec2Diff(squadcover,pos.xy).length()<2*HDCONST_ONEMETRE)squadcover=v;
+		if(squadfb&&squadfbwlen<=0)squadfbspot=v;
+	}
 	//saw 2+ teammates killed within sqai_panicwin s of each other: flee from the killer (else its target) like a wounded marine, to cover within 3 s run, else away
 	override void SquadPanic(actor src,double chance){
 		if(health<1||SquadZed()||squadselfish||bNOFEAR||squadwndstate||!SquadAI.Roll(chance))return;
@@ -1366,6 +1395,7 @@ mixin class SquadCover{
 			if(near)continue;
 			checks++;
 			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
+			if(SquadWireAvoid((v,z)))continue; //near a tripwire frag it knows (marinewire.zs)
 			int hit=-1;
 			for(int k=pass?ng:0;k<(pass?ax.size():ng)&&hit<0;k++){vector3 from=(v,z+gy),to=(ax[k],ay[k],az[k]);if(SquadFpLine(from,to))hit=k;}
 			if(hit<0)continue;

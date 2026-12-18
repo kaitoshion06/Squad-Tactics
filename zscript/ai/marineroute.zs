@@ -641,6 +641,7 @@ class SquadRouteHandler:EventHandler{
 		int np=px.size();
 		if(sg.size()!=np){sg.resize(np);spar.resize(np);sst.resize(np);sclo.resize(np);svia.resize(np);for(int i=0;i<np;i++){sst[i]=0;sclo[i]=0;}sid=0;}
 		sid++;sgoal=g;hp.clear();hf.clear();
+		WireLoad(r);
 		sst[s]=sid;sg[s]=0;spar[s]=-1;svia[s]=-1;HPush(s,0);
 		return true;
 	}
@@ -661,7 +662,10 @@ class SquadRouteHandler:EventHandler{
 				int n=lkto[j],f=lkflag[j];
 				if(edge&&sclo[n]!=sid&&!InsideOk(p,n,ein,r.climb,jin))continue;
 				if(sclo[n]==sid||(f&LK_CLIMB&&!r.climb))continue;
+				int wl=wcx0.size()?WireLink(p,n,r):0;
+				if(wl==2)continue; //a set tripwire it knows across it (marinewire.zs)
 				double c=(px[n]-px[p],py[n]-py[p]).length();
+				if(wl==1)c+=WIRE_HOPCOST; //hops it
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
 				if(f&LK_DROP)c+=32;
 				double ng=sg[p]+c;
@@ -1250,6 +1254,8 @@ class SquadRoute{
 	int state,why; //state 0 queued, 1 searching, 2 found, 3 none; why (3): 1 off the route map, 2 cut off (other group), 3 no way, 4 search too long, 5 map changed
 	array<double> wx,wy;array<int> wflag,wcross,wuse,wjump; //waypoints; link flags on the leg into each; moving line crossed on that leg + the line that opens it (-1 none); jump (LK_JTAKE/LK_JUMP)
 	int asked,tics,nexp,npatch;double ms;
+	int wside; //set tripwires it walks round: 1 enemy marines', 2 friendly marines', 0 any (marinewire.zs)
+	HDMobBase who;bool hop;double hoph; //asker: only the wires it knows count; it may hop them (its height for the headroom check)
 	int jm,njump;double gapmax,climbmax,sawmax,ladmax,dnmax,jpen; //jumps/ladders/climbs the asker may use (SquadRtAbility, 0 = walking only), its limits, the walk-first margin per jump; jumps taken
 	double Len(){ //walking length (teleporter hops count 0)
 		double l=0;vector2 p=from;
@@ -1547,10 +1553,11 @@ class SquadRouteWalker:Thinker{
 		if(status==2||status<0)return;
 		let h=SquadRouteHandler.Get();
 		if(!h){Fail(1);return;}
-		if(!rt){rt=h.Ask(mo.pos.xy,goal,climb,trip);if(!trip)mo.SquadRtAbility(rt);}
+		if(!rt){rt=h.Ask(mo.pos.xy,goal,climb,trip);mo.SquadWireRoute(rt);if(!trip)mo.SquadRtAbility(rt);}
 		if(rt.state<2){status=0;chkat=level.time+TICRATE;chkfrom=mo.pos.xy;return;}
 		if(rt.state==3){if(trip)EndTrip(h);else Fail(rt.why);return;}
 		status=1;
+		if(level.time<mo.squadwhopt&&!jgo){Hold();return;} //hopping a tripwire (marinewire.zs)
 		if(SquadGas.Ahead(mo)&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //next step into tear gas: waits till it drifts off (misc/teargas.zs)
 		if(mo.SquadLofHeld()&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //waits out of your view while you fire (marinecover.zs SquadSupTick)
 		if(idle>0&&level.time-ping>idle&&!jgo){if(status==1&&h.CrossesBlock(mo.pos.xy,mo.pos.xy+mo.vel.xy*11,-1,mo.radius))mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;}
@@ -1646,7 +1653,8 @@ class SquadRouteWalker:Thinker{
 		if(lasti>=0&&(mo.pos.xy-lastpos).length()<0.5){if(++frz>=4){badmask|=1<<lasti;frz=0;if(badmask==127)badmask=0;}}else{frz=0;badmask=0;}
 		vector2 dir=to;bool ok=false;lasti=-1;dbgmask=0;blk=null;
 		vector2 base=to,alt=to;bool round=false; //a solid prop (torch, pillar, barrel) straight ahead: the route map doesn't know it, so it steers round its edge
-		if(!mo.checkmove(mo.pos.xy+to*max(v,4))){let b=mo.BlockingMobj;if(b&&!b.bISMONSTER&&!b.player&&b.bSOLID){
+		if(rt.hop&&mo.SquadWireAhead(to)){Hold();return;} //a tripwire it knows just ahead: hops it (marinewire.zs)
+		if(!mo.checkmove(mo.pos.xy+to*max(v,4))){let b=mo.BlockingMobj;if(b is "SquadWireBlock"&&rt.hop&&mo.SquadWireBump(b,to)==2){Hold();return;} /*a tripwire it knows: hops it*/if(b is "SquadWireBlock"&&rt.asked<=SquadWireBlock(b).made){Replan();if(++replans>3)Fail(10);return;} /*a tripwire set after this route was found*/if(b&&!b.bISMONSTER&&!b.player&&b.bSOLID&&!(b is "SquadWireBlock")){
 			vector2 aw=level.Vec2Diff(b.pos.xy,mo.pos.xy);double al=aw.length();
 			if(al>0.01){aw/=al;vector2 t1=Actor.RotateVector(aw,90),t2=Actor.RotateVector(aw,-90);double d1=t1 dot to,d2=t2 dot to;
 				if((abs(d1-d2)<0.2||level.time<propstick)&&propside)base=propside>0?t1:t2;else{base=d1>=d2?t1:t2;propside=d1>=d2?1:-1;}alt=propside>0?t2:t1;round=true;}
@@ -1749,7 +1757,7 @@ extend class HDMobBase{
 		let h=SquadRouteHandler.Get();
 		if(!h||!h.done)return false;
 		int sw=h.Walk(-1,-1,pos.xy,goal,radius,true);
-		if(d<3*HDCONST_ONEMETRE||sw>=0&&!(sw&SquadRouteHandler.LK_DYN))return false;
+		if(d<3*HDCONST_ONEMETRE||sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadRouteHandler.WireOnLine(pos.xy,goal,bfriendly,self))return false; //a set tripwire or a fresh Thunder Buster blast on the straight way: by route
 		int gm=h.Near(pos.xy),gg=h.Near(goal);if(gm<0)return false;
 		bool jp=sqai_rtjump&&SquadRtJumps(); //jumps, ladders, climbs in its routes (step 9): ledges and gaps don't cut it off
 		if(gg>=0&&h.SameWay(gg,gm,jp))return true;
@@ -1791,7 +1799,7 @@ extend class HDMobBase{
 			return jm||level.time-squadwkat[slot]<3*TICRATE?0:-1; //search still queued after 3 s (huge map, many asks): as before / ladder trips keep waiting
 		}
 		if(r)r.cancel=true;
-		r=h.Ask(pos.xy,to);if(jm)SquadRtAbility(r);
+		r=h.Ask(pos.xy,to);SquadWireRoute(r);if(jm)SquadRtAbility(r);
 		squadwkr[slot]=r;squadwkx[slot]=to.x;squadwky[slot]=to.y;squadwkat[slot]=level.time;
 		h.Now(r);
 		return r.state==2?(!jm&&SquadWalkLong(r)?-1:1):r.state==3?no:0;

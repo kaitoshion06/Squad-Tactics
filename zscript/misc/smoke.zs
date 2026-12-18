@@ -54,9 +54,11 @@ class SquadSmokeGrenades:HDGrenadeThrower{
 	}
 	override string gethelptext(){
 		string s=super.gethelptext();
+		if(!HasWire())s.Replace(LWPHELP_ZOOM..StringTable.Localize("$GRENWH_ZOOM"),""); //no tripwire with a smoke can
 		if(weaponstatus[0]&FRAGF_SPOONOFF||!HasColour())return s;
 		return s..LWPHELP_FIREMODE.."  Smoke colour ("..ColourName(weaponstatus[SMOKES_COLOUR])..")\n";
 	}
+	virtual bool HasWire(){return false;}
 	override string,double getpickupsprite(){return "SQSGA0",0.6;}
 	override string GetStatusIcon(){
 		return (weaponstatus[0]&FRAGF_SPOONOFF)?"SQSGB0D0":(weaponstatus[0]&FRAGF_PINOUT)?"SQSGF0":"SQSGA0";

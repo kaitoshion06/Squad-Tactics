@@ -994,7 +994,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1369,6 +1369,12 @@ RUSH_HIT = [("\t\t//determine bullet resistance\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target))hdmobbase(bbb.target).SquadFired(); //Squad Tactics: marine shot = tell the team (quickreact.zs)\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
 BUST_BUMP = [("\t\t\t\t\t\tckmv=blockingline.activate(self,0,SPAC_Use);\n",
               "\t\t\t\t\t\tckmv=!SquadBustBump(blockingline,vecto,flags)&&blockingline.activate(self,0,SPAC_Use); //Squad Tactics: a marine heading for you busts the door instead (marinebust.zs)\n")]
+# HD's chase walking into the posts of a marine tripwire the marine knows: hops it (marinewire.zs SquadWireBump)
+WIRE_BUMP = [("\t\t\t\t\t}else ckmv=false;\n",
+              "\t\t\t\t\t}else{int sqwb=SquadWireBump(blockingmobj,vecto);if(sqwb==2){maxdropoffheight=mdohbak;return;}ckmv=sqwb==1;} //Squad Tactics: hops a tripwire it knows (marinewire.zs)\n")]
+# a flying monster crossing a marine tripwire's string passes over it (marinewire.zs GumAndString.SquadFlyOver)
+WIRE_FLY = [("\t\tactor wiretripper=wirecheck.hitactor;\n",
+             "\t\tactor wiretripper=wirecheck.hitactor;\n\t\tif(wiretripper&&SquadFlyOver(wiretripper))wiretripper=tracer; //Squad Tactics: flyers pass over marine tripwires (marinewire.zs)\n")]
 BUST_UNSTICK = [("\t\t---- A 1{\n\t\t\tactor dbs=spawn(\"DoorBuster\",pos,ALLOW_REPLACE);\n",
                  "\t\t---- A 1{\n\t\t\tif(SquadBustBreak())return; //Squad Tactics: a marine's buster breaks apart, no pickup (marinebust.zs)\n\t\t\tactor dbs=spawn(\"DoorBuster\",pos,ALLOW_REPLACE);\n")]
 SOUND_FADE = [("\t\t\t\tactor stt=lastheard?lastheard:cursector.soundtarget;\n",
@@ -1458,7 +1464,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + SMOKE_SIGHT + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
@@ -2300,6 +2306,9 @@ AI_MENU = [
         ("sqai_mrpstep3", 2.0, 0, 10, 0.5, "Panic per further kill, broken (in 10)"),
         ("sqai_mrzerk3", 2.0, 0, 10, 0.1, "Last stand berserk, broken (in 10)"),
         ("sqai_mrzerkv3", 4.0, 0, 10, 0.1, "Berserk, Vulcanette/rocket, broken (in 10)"),
+        "Tripwires",
+        ("sqai_mrtripadd2", 2.0, 0, 10, 0.5, "Tripwire chance added, shaken (in 10)"),
+        ("sqai_mrtripadd3", 4.0, 0, 10, 0.5, "Tripwire chance added, broken (in 10)"),
     ]),
     ("Grenades", [
         "Carrying grenades",
@@ -2349,6 +2358,16 @@ AI_MENU = [
         "Bank throws",
         ("sqai_fragbank", True, "Banks frags off walls round corners"),
         ("sqai_bankreach", 3.0, 0.5, 6, 0.5, "Bank throw must stop within (m) of you"),
+        "Tripwires",
+        ("sqai_tripwire", True, "Sets tripwires in narrow spots"),
+        ("sqai_tripset", 4.0, 0, 10, 0.5, "Chance per narrow spot (in 10)"),
+        ("sqai_tripmax", 6, 0, 20, 1, "Most marine tripwires at once"),
+        ("sqai_tripdoorr", 20.0, 0, 40, 1, "Runs to a door to wire it, within (m)"),
+        ("sqai_tripsee", 10.0, 0, 30, 1, "Sees a tripwire within (m)"),
+        ("sqai_tripmiss", 3.5, 0, 10, 0.5, "Misses a tripwire coming into view (in 10)"),
+        ("sqai_tripclear", 6.0, 0, 20, 1, "Keeps clear of a known tripwire frag (m)"),
+        ("sqai_tripmonsters", True, "Other monsters notice marine tripwires"),
+        ("sqai_tripmissmon", 1.0, 0, 10, 0.5, "Other monsters miss a wire or buster (in 10)"),
         "Kamikaze",
         ("sqai_kamihealth", 2.5, 0, 10, 0.5, "Below this much health (tenths)"),
         ("sqai_kamirange", 12.0, 0, 40, 1, "You within (m)"),
@@ -2896,7 +2915,7 @@ def ai_preset_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 2
+DEFAULTS_VERSION = 3
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -2984,6 +3003,8 @@ DEFAULT_MIGRATIONS = {1: {
 }, 2: {
     'sqai_gasdrop': (3.5,),
     'sqai_smokecarrysmg': (5.0,),
+}, 3: {
+    'sqai_tripset': (2.5,),
 }}
 
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
@@ -3277,6 +3298,16 @@ _TIPS = {
     "sqai_campmax": "It won't throw from farther than this.",
     "sqai_blurnade": "While you are blurred, chance on each roll to lob a frag at where it last glimpsed you. Same distances as flushing you out, never near a teammate.",
     "sqai_blurroll": "Wait between throw rolls at blurred you.",
+    "sqai_tripwire": "A marine running away from you, shutting a door behind it, or waiting in cover may set a tripwire across a doorway or narrow corridor, the same way you set yours. It uses a frag, or a tear gas can once it has no frags left (never with a teammate near the can on your side or downwind). It needs you out of its sight but seen in the last 20 s; it stops if it sees you. Marines that know about a wire keep out of it, hop over it or walk round.",
+    "sqai_tripset": "Chance a marine sets a tripwire at each narrow spot it gets (in cover: once per cover spot; badly hurt or panicking: rolled as it starts running away, used on a door if one is in reach). Shaken and broken marines add to it (Morale tactics page). Only gaps under 4.5 m wall to wall.",
+    "sqai_tripmax": "Most tripwires set by marines on the map at once.",
+    "sqai_mrtripadd2 sqai_mrtripadd3": "Added to the tripwire chance (Grenades > Tripwires) for marines with shaken or broken morale, at every roll: narrow spots, doors it shuts, cover, and the door it runs to.",
+    "sqai_tripdoorr": "A badly hurt or panicking marine that wins its tripwire chance as it starts running away, or a shaken or broken one as it starts falling back, heads for a door this far away by walking, with you on the near side. It goes through, shuts the door and wires its own side. No door in reach: it runs away or falls back as usual. 0 = never goes to doors.",
+    "sqai_tripsee": "The marine that set a wire knows it. Any other marine, on either side, gets a chance to notice it each time the string or the frag comes into view this close with a clear line. 0 = only the setter knows.",
+    "sqai_tripmiss": "Chance a marine misses a wire it comes into view of. Missed: it walks into the wire like any monster. It gets another chance once it has been out of view and comes back.",
+    "sqai_tripclear": "Marines never pick a spot to stand or wait this close to the frag of a wire they know, unless a wall is between them. One standing there steps out. For a tear gas wire it is the gas cloud length instead.",
+    "sqai_tripmonsters": "Other monsters (demons too) notice marine tripwires the same way as marines, at the range above. One that knows a wire never walks through it and steps clear of its frag, but never hops it: if the wire blocks its way for 5 s it walks through anyway. Flying monsters pass over the string and never set it off. Off = only marines notice them.",
+    "sqai_tripmissmon": "Chance another monster misses a marine tripwire it comes into view of, or a marine's planted door buster. Marines use the chance above.",
     "sqai_fragbank": "When a wall or corner blocks every throw at where it knows or last saw you, it bounces the frag off a nearby wall instead. A wall bounce only carries a frag a few metres.",
     "sqai_bankreach": "A bank throw only counts if the frag should stop this close to you with an open line to you.",
     "sqai_blurfresh": "It only throws while its guess of where you are is this new (a glimpse of you or a teammate's call).",

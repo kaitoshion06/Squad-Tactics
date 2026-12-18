@@ -7,6 +7,7 @@ extend class HDMobBase{
 	int squaddoorchk; //next door look (level.time)
 	int squaddoorhold; //busy shutting one till then (level.time)
 	int squaddoorlast,squaddoorlastat; //door sector it last shut + when: not that one again for 10 s
+	int squaddoorskip,squaddoorskipat; //AI log: door it last logged a skip for + when (once per door per 10 s)
 	int squadsecnow,squadleft0,squadleft1,squadleft2,squadleftat0,squadleftat1,squadleftat2; //sector it stands in + the last 3 it left, and when
 	virtual bool SquadAwayRun(){return level.time-squadfleeat<12;} //running away from its target (marinecover.zs adds the mod's own runs)
 	bool SquadLeftLately(int si){
@@ -34,14 +35,22 @@ extend class HDMobBase{
 			if(di==squaddoorlast&&level.time-squaddoorlastat<TICRATE*10||!SquadLeftLately(di))continue; //only a door it just came through
 			if(level.PointOnLineSide(pos.xy,ln)||SquadDoorShut.SegDist(pos.xy,ln)>reach||!SquadDoorShut.Open(ds))continue;
 			bool far=level.PointOnLineSide(target.pos.xy,ln)!=0;
-			if(!far&&target.CheckSight(self))continue; //on its side and it sees it: no point
-			if(far&&!SquadDoorShut.Reopens(ds,ln))continue; //the target could not open it again from there
-			if(SquadBustMateDoor(ln)||SquadDoorShut.Blocked(ds,ln,self)||SquadDoorMateBehind(ln))continue;
+			if(!far&&target.CheckSight(self)){SquadDoorNoShut(di,"its target is on its side and sees it");continue;} //no point
+			if(far&&!SquadDoorShut.Reopens(ds,ln)){SquadDoorNoShut(di,"its target could not open it again from its side");continue;}
+			if(SquadBustMateDoor(ln)){SquadDoorNoShut(di,"a teammate's door buster is on it");continue;}
+			if(SquadDoorShut.Blocked(ds,ln,self)){SquadDoorNoShut(di,"someone in the doorway");continue;}
+			if(SquadDoorMateBehind(ln)){SquadDoorNoShut(di,"a teammate running close behind");continue;}
 			let h=SquadRouteHandler.Get();
-			if(h){let q=h.Q(di,false);if(q&&q.w.size())continue;} //marines taking turns at it
+			if(h){let q=h.Q(di,false);bool other=false;if(q)for(int k=0;k<q.mo.size()&&!other;k++)other=q.mo[k]&&q.mo[k]!=self;if(other){SquadDoorNoShut(di,"other marines taking turns at it");continue;}} //its own walk signs it up too
 			SquadDoorShut.Start(self,ln);
 			return;
 		}
+	}
+	//AI log only: why it left an open door it just ran through as it was
+	void SquadDoorNoShut(int di,string why){
+		if(!SquadAILog.LogOn()||di==squaddoorskip&&level.time-squaddoorskipat<TICRATE*10)return;
+		squaddoorskip=di;squaddoorskipat=level.time;
+		SquadAILog.Mob(self,"no door shut: "..why);
 	}
 	//a teammate running away too within 3 m of the door on the far side: it would be shut out
 	bool SquadDoorMateBehind(Line ln){
@@ -95,7 +104,7 @@ class SquadDoorShut:Thinker{
 		let it=BlockThingsIterator.CreateFromPos(m.x,m.y,ds.CenterFloor(),ds.CenterCeiling()-ds.CenterFloor(),ln.delta.length()+128,false);
 		while(it.Next()){
 			let o=it.thing;
-			if(!o||o==me||!o.bsolid&&!o.player)continue;
+			if(!o||o==me||!o.bsolid&&!o.player||o is "SquadWireBlock")continue;
 			if(SquadRouteQ.BodyOn(ds,o.pos.xy,o.radius))return true;
 		}
 		let bi=ThinkerIterator.Create("DoorBusterPlanted");DoorBusterPlanted db;
@@ -115,10 +124,13 @@ class SquadDoorShut:Thinker{
 		mo.angle+=clamp(Actor.deltaangle(mo.angle,VectorAngle(d.x,d.y)),-30,30);
 		if(t==PRESS){
 			Sector ds=ln.backsector;
-			if(!ds||!Open(ds)||Blocked(ds,ln,mo)){mo.squaddoorhold=0;Destroy();return;} //someone stepped in: back to running, may try again
+			if(!ds||!Open(ds)||Blocked(ds,ln,mo)){ //someone stepped in: back to running, may try again
+				if(SquadAILog.LogOn())SquadAILog.Mob(mo,"door shut called off: someone stepped in or it closed");
+				mo.squaddoorhold=0;Destroy();return;
+			}
 			Shut(mo,ln,ds);
 		}
-		if(t>=HOLD)Destroy();
+		if(t>=HOLD){mo.SquadWireDoor(ln);Destroy();} //may wire its own side now (marinewire.zs)
 	}
 	static void Shut(HDMobBase mo,Line ln,Sector ds){
 		int spd=ln.args[1];

@@ -428,7 +428,7 @@ mixin class SquadSearch{
 		array<double> sc;sc.resize(op.size());
 		for(int i=0;i<op.size();i++){
 			int p=op[i];vector2 v=(h.px[p],h.py[p]);sc[i]=-1;
-			if(level.Vec2Diff(v,g.spot.xy).length()<2*mt||!h.SameWay(gm,p,false))continue;
+			if(level.Vec2Diff(v,g.spot.xy).length()<2*mt||!h.SameWay(gm,p,false)||SquadWireAvoid((v,h.pz[p])))continue;
 			bool taken=false;
 			for(int k=0;!taken&&k<g.mem.size();k++){let o=g.mem[k];if(o&&o!=self){vector2 s=o.SquadSrGuardAt();taken=s!=(0,0)&&level.Vec2Diff(s,v).length()<2*mt;}}
 			if(!taken)sc[i]=level.Vec2Diff(pos.xy,v).length();
