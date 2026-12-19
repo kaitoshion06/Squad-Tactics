@@ -4,13 +4,14 @@ last tic and writes a line per change, only to the engine log file (nothing on s
 New behaviour worth tracking = one row in FIELDS."""
 import os, re, glob
 
-# kind: state = log every change (names), stamp = level.time field newly set, count = went up, flag = bool on/off, actor = who
+# kind: state = log every change (names), stamp = level.time field newly set, count = went up, flag = bool on/off, actor = who,
+# burst = level.time stamp logged only after BURST_GAP tics without one (first launch of a burst)
+BURST_GAP = 17  # tics (~0.5 s): shorter gaps are the same burst
 FIELDS = [
     ("squadqr", "state", "first sight", {1: "attacks first", 2: "normal AI"}),
-    ("=(m.target&&m.target.health>0&&m.SquadFoe(m.target)&&m.CheckSight(m.target))|SquadQuickReact", "flag", "sees its target"),
     ("squadspotted", "stamp", "first saw you"),
     ("squadforcehp", "stamp", "forced first attack"),
-    ("squadlogshot", "stamp", "shot fired"),
+    ("squadlogshot", "burst", "shot fired"),
     ("squadurgeat", "stamp", "fired: seen too long without a shot"),
     ("squadrlsafeat", "stamp", "fired: rocket the moment it was past 8 m"),
     ("squadrlpistol", "flag", "rocket marine stuck 6-8 m 2 s: pistol"),
@@ -193,6 +194,8 @@ def zs(root, cvarinfo, version):
             report.append(f'\t\tif(o!=n&&i=={i}){{string s=""..n;switch(n){{{names}}}Say(a,"{lab}: "..s);}}')
         elif k == "stamp":
             report.append(f'\t\tif(o!=n&&n>0&&i=={i})Say(a,n>level.time?String.Format("{lab} (%.1f s)",(n-level.time)/35.):"{lab}");')
+        elif k == "burst":
+            report.append(f'\t\tif(n>o&&i=={i}&&(o==0||n-o>{BURST_GAP}))Say(a,"{lab}");')
         elif k == "count":
             report.append(f'\t\tif(n>o&&i=={i})Say(a,"{lab} ("..n..")");')
         else:
