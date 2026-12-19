@@ -3633,14 +3633,12 @@ MENU_HIDE = {**{f"sqai_cg{k}": ("sqai_cgall", 1) for k in ("vulc", "rocket", "th
 
 # per-page reset button label and the SquadAIMenu alias (its own rows: sqai_log + the Adaptive Tactics switch)
 PAGE_RESET = "Reset everything in this page to default"
-PAGE_RESET_ALIAS = "sqai_reset_top"
 
 
 def ai_menu_lumps():
     """CVARINFO, MENUDEF, KEYCONF (all-pages + per-page reset aliases) from AI_MENU."""
     cv, menus, subs, names, vals = [], [], [], [], []
     pages = []  # (title, alias, page cvars) for the per-page reset buttons
-    top_names = []  # settings shown on SquadAIMenu itself
 
     def row(r, tips=True):
         if isinstance(r, str):
@@ -3670,13 +3668,16 @@ def ai_menu_lumps():
         hide = f', "{hide[0]}", {hide[1]}, "Hide"' if hide else ""
         return [f'\tSquadSlider "{label}", "{n}", {lo}, {hi}, {st}, {dec}{hide}'] + tip + [f'\tStaticText "{t}"' for t in sub]
 
+    ai_subs, ai_names = None, None  # "Everything else" and below go to their own menu (Squad Tactics Miscellanea)
     for item in AI_MENU:
+        if item == "Everything else":
+            ai_subs, ai_names, subs = subs, list(names), []
+            continue
         if isinstance(item, str):  # top-menu heading over the pages below it
             subs += ['\tStaticText " "', f'\tStaticText "{item}", 1']
             continue
         if isinstance(item[0], str) and item[0].startswith("sqai_"):  # a setting shown on the top menu itself
             subs += row(item, tips=False)
-            top_names.append(item[0])
             continue
         title, rows = item
         mn = "SquadAI_" + re.sub(r"\W", "", title)
@@ -3685,7 +3686,6 @@ def ai_menu_lumps():
         if title == "Adaptive Tactics":  # its own section: switch in the main menu, sliders on the page
             subs += ['\tStaticText " "', '\tStaticText "Adaptive Tactics", 1', '\tSquadOption "On", "sqai_adapton", "OnOff"',
                      f'\tSubmenu "Counter-doctrine settings", "{mn}"']
-            top_names.append("sqai_adapton")  # the switch on SquadAIMenu is part of that page
         else:
             subs.append(f'\tSubmenu "{title}", "{mn}"')
         m = [f'OptionMenu "{mn}"{{', f'\tTitle "{title}"']
@@ -3702,17 +3702,24 @@ def ai_menu_lumps():
     assert AI_MENU_USER <= set(names), f"AI_MENU_USER: no such row {sorted(AI_MENU_USER - set(names))}"
     assert not set(TIPS) - set(names), f"tooltips for missing settings: {sorted(set(TIPS) - set(names))}"
     assert len({a for _, a, _ in pages}) == len(pages), "duplicate page reset alias"
-    assert not ({a for _, a, _ in pages} | {"sqai_reset", PAGE_RESET_ALIAS}) & set(names)
-    top_cvars = list(dict.fromkeys(top_names))
-    top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n}\n'  # moves itself below HD's add-on menu (quickreact.zs)
+    menu_resets = {"sqai_reset", "sqai_reset_ai", "sqai_reset_misc"}
+    assert not ({a for _, a, _ in pages} | menu_resets) & set(names)
+    assert not menu_resets & {a for _, a, _ in pages}, "page reset alias clashes with a menu reset alias"
+    assert ai_subs is not None, 'AI_MENU: "Everything else" heading missing'
+    misc_names = [n for n in names if n not in ai_names]
+    reset_all = "Reset everything in all pages to default"
+    top = ('AddOptionMenu "HDOptionsMenu"{\n\tSquadAIEntry "Squad Tactics AI", "SquadAIMenu"\n'  # both move below HD's add-on menu (quickreact.zs)
+           '\tSquadAIEntry "Squad Tactics Miscellanea", "SquadMiscMenu"\n}\n'
            'OptionMenu "SquadAIMenu"{\n\tTitle "Squad Tactics AI"\n\tStaticText "Changes apply at once. Loadouts, health, armour: newly spawned marines.", 1\n'
            '\tStaticText " "\n\tSubmenu "Presets...", "SquadPresetMenu"\n'
+           + "\n".join(ai_subs)
+           + f'\n\tStaticText " "\n\tSafeCommand "{reset_all}", "sqai_reset_ai"\n}}\n'
+           'OptionMenu "SquadMiscMenu"{\n\tTitle "Squad Tactics Miscellanea"\n\tStaticText "Changes apply at once.", 1\n\tStaticText " "\n'
            + "\n".join(subs)
-           + f'\n\tStaticText " "\n\tSafeCommand "{PAGE_RESET}", "{PAGE_RESET_ALIAS}"\n'
-           + '\tStaticText " "\n\tSafeCommand "Reset everything in all pages to default", "sqai_reset"\n}\n'
+           + f'\n\tStaticText " "\n\tSafeCommand "{reset_all}", "sqai_reset_misc"\n}}\n'
            'OptionMenu "SquadPresetMenu"{\n\tTitle "Presets"\n\tClass "SquadPresetMenu"\n}\n'
            'OptionMenu "SquadPresetDeleteMenu"{\n\tTitle "Delete a saved preset"\n\tClass "SquadPresetDeleteMenu"\n}\n')
-    aliases = [("sqai_reset", names), (PAGE_RESET_ALIAS, top_cvars)] + [(a, ns) for _, a, ns in pages]
+    aliases = [("sqai_reset", names), ("sqai_reset_ai", ai_names), ("sqai_reset_misc", misc_names)] + [(a, ns) for _, a, ns in pages]
     keyconf = "".join(f'alias {a} "' + ";".join("resetcvar " + n for n in ns) + '"\n' for a, ns in aliases)
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'

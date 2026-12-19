@@ -1128,16 +1128,26 @@ class SquadAI{
 	static bool DerpDry(actor d){let b=DERPBot(d);return b&&b.ammo<1;} //out of ammo: harmless, marines lose interest in it
 	static bool Prop(actor a,actor want=null){return a&&a!=want&&a.bsolid&&!a.bismonster&&!a.player&&!(a is "SquadWireBlock");} //solid map Thing (pillar, lamp, barrel): a wall for shots and throws
 }
-//menu entry in HD options (build.py ai_menu_lumps): MENUDEF can only append, so it moves itself to just below HD's add-on menu
+//menu entries in HD options (build.py ai_menu_lumps): MENUDEF can only append, so Squad Tactics AI moves itself to just
+//below HD's add-on menu and Squad Tactics Miscellanea to just below Squad Tactics AI (both run each time, any order)
 class OptionMenuItemSquadAIEntry:OptionMenuItemSubmenu{
 	override void OnMenuCreated(){
 		let d=OptionMenuDescriptor(MenuDescriptor.GetDescriptor('HDOptionsMenu'));
 		if(!d)return;
-		int me=d.mItems.Find(self),at=-1;
-		for(int i=0;i<d.mItems.size();i++)if(d.mItems[i].GetAction()=='HDAddonMenu')at=i+1;
-		if(at<0||me>=d.mItems.size()||me==at)return;
+		Place(d,'SquadAIMenu','HDAddonMenu');
+		Place(d,'SquadMiscMenu','SquadAIMenu');
+	}
+	static void Place(OptionMenuDescriptor d,name what,name after){
+		int me=-1,at=-1;
+		for(int i=0;i<d.mItems.size();i++){
+			name a=d.mItems[i].GetAction();
+			if(a==what&&d.mItems[i] is "OptionMenuItemSquadAIEntry")me=i;
+			else if(a==after)at=i+1;
+		}
+		if(me<0||at<0||me==at)return;
+		let it=d.mItems[me];
 		d.mItems.Delete(me);
-		d.mItems.Insert(me<at?at-1:at,self);
+		d.mItems.Insert(me<at?at-1:at,it);
 	}
 }
 //marine AI menu items (build.py ai_menu_lumps): a value changed from its default is drawn in gold
