@@ -1334,6 +1334,8 @@ mixin class SquadCover{
 	}
 	//saw 2+ teammates killed within sqai_panicwin s of each other: flee from the killer (else its target) like a wounded marine, to cover within 3 s run, else away
 	override void SquadPanic(actor src,double chance){
+		if(squadblastgo){squadblastgo=0;SquadBlastBegin();return;}
+		if(squadbev)return; //an explosion evacuation already owns this marine
 		if(health<1||SquadZed()||squadselfish||bNOFEAR||squadwndstate||!SquadAI.Roll(chance))return;
 		actor th=src&&src!=self&&src.health>0&&SquadFoe(src)?src:target&&target.health>0&&SquadFoe(target)?target:null;
 		if(!th)return;
@@ -2012,6 +2014,220 @@ mixin class SquadCover{
 		#### E 0 SquadMShoveShot();
 		goto see;
 	}
+	//A real explosion nearby, or one seen killing a teammate: leave the area, far from its opponents,
+	//and finish behind cover (SquadBlastHandler puts the trigger in marineblast.zs).
+	transient int squadbev,squadbevend,squadbevprog,squadbevsafe,squadbevcheck,squadbevnext;
+	transient vector3 squadbevlast;
+	transient vector2 squadbevgoal;
+	transient double squadbevneed,squadbevgoalz,squadbevbest;
+	transient bool squadbevhas,squadbevgoroute;
+	//The closest live opponent for geometry, and the smallest horizontal distance to the opponents.
+	actor SquadBlastThreat(){
+		if(!bfriendly){
+			actor best=null;double bd=1<<30;
+			for(int i=0;i<MAXPLAYERS;i++){
+				let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
+				if(!p||p.health<1||!SquadFoe(p))continue;
+				double d=level.Vec2Diff(pos.xy,p.pos.xy).length();
+				if(d<bd){bd=d;best=p;}
+			}
+			if(best)return best;
+		}
+		if(target&&target.health>0&&SquadFoe(target))return target;
+		if(!bfriendly)return null;
+		actor best=null;double bd=2048*HDCONST_ONEMETRE;
+		let it=BlockThingsIterator.Create(self,2048*HDCONST_ONEMETRE);
+		while(it.next()){
+			let a=it.thing;
+			if(!a||a==self||a.health<1||!a.bismonster||!SquadFoe(a))continue;
+			double d=level.Vec2Diff(pos.xy,a.pos.xy).length();
+			if(d<bd){bd=d;best=a;}
+		}
+		return best;
+	}
+	double SquadBlastSep(actor th){
+		if(!th)return 0;
+		if(!bfriendly){
+			double best=1<<30;
+			for(int i=0;i<MAXPLAYERS;i++){
+				let p=playeringame[i]?BotBot.GetPMoOrBot(i):null;
+				if(!p||p.health<1||!SquadFoe(p))continue;
+				best=min(best,level.Vec2Diff(pos.xy,p.pos.xy).length());
+			}
+			if(best<(1<<30))return best;
+		}
+		return level.Vec2Diff(pos.xy,th.pos.xy).length();
+	}
+	bool SquadBlastHidden(actor th,vector2 v,double z){
+		if(!th)return true;
+		vector3 eye=SquadEyeOf(th);
+		for(int q=0;q<5;q++){
+			vector2 off=q==0?(0,0):q==1?(16,0):q==2?(-16,0):q==3?(0,16):(0,-16);
+			if(SquadAnySees(eye,(v+off,z+height*0.85),th))return false;
+		}
+		return true;
+	}
+	bool SquadBlastCoverPoint(actor th,vector2 v,double z){
+		if(!SquadBlastHidden(th,v,z))return false;
+		if(SquadWireAvoid((v,z)))return false;
+		actor hot=null;
+		if(SquadFire.At(self,(v,z),hot))return false;
+		vector3 p0=pos;
+		setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+		return fits;
+	}
+	//Farthest suitable straight-line spot found by walking every direction; the caller restores pos.
+	bool SquadBlastDirect(actor th,double maxrange,double mindist){
+		vector3 p0=pos;
+		double step=radius*1.99,best=mindist;
+		double mydist=level.Vec2Diff(pos.xy,th.pos.xy).length(),keep=max(mydist-2*HDCONST_ONEMETRE,mydist*0.75);
+		vector2 bestv=(0,0);double bestz=0;bool got=false;
+		for(int a=0;a<16;a++){
+			vector2 dir=angletovector(a*22.5,1),p=p0.xy;
+			for(double d=step;d<=maxrange;d+=step){
+				vector2 np=p0.xy+dir*d;
+				setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)));
+				if(!SquadStepOk(np))break;
+				p=np;
+				double td=level.Vec2Diff(np,th.pos.xy).length();
+				if(td<keep)break;
+				if(td<mindist||td<=best)continue;
+				double z=getzat(np.x,np.y,0,GZF_ABSOLUTEPOS);
+				if(!SquadBlastCoverPoint(th,np,z))continue;
+				got=true;best=td;bestv=np;bestz=z;
+			}
+		}
+		setxyz(p0);
+		if(got){squadbevgoal=bestv;squadbevgoalz=bestz;}
+		return got;
+	}
+	//Farthest suitable cover the walking map can reach within maxw, preferring real cover over a straight run.
+	bool SquadBlastRouteGoal(actor th,double maxw,double mindist){
+		let h=SquadRouteHandler.Get();
+		if(!h||!h.done)return false;
+		array<int> ps;array<double> ds;
+		if(h.Reach(pos.xy,maxw,ps,ds)<0)return false;
+		vector3 p0=pos;
+		double mydist=level.Vec2Diff(pos.xy,th.pos.xy).length(),keep=max(mydist-2*HDCONST_ONEMETRE,mydist*0.75);
+		double best=mindist;vector2 bestv=(0,0);double bestz=0;bool got=false;
+		for(int i=0;i<ps.size();i++){
+			int p=ps[i];
+			if(ds[i]<2*HDCONST_ONEMETRE)continue;
+			vector2 v=(h.px[p],h.py[p]);
+			double td=level.Vec2Diff(v,th.pos.xy).length();
+			if(td<mindist||td<=best)continue;
+			if(h.ReachNear(p,th.pos.xy,keep))continue;
+			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
+			if(!SquadBlastCoverPoint(th,v,z))continue;
+			got=true;best=td;bestv=v;bestz=z;
+		}
+		setxyz(p0);
+		if(got){squadbevgoal=bestv;squadbevgoalz=bestz;}
+		return got;
+	}
+	bool SquadBlastFind(actor th,double mindist){
+		double d=SquadBlastSep(th);
+		if(SquadBlastRouteGoal(th,45*HDCONST_ONEMETRE,mindist)){
+			SquadRwGo(SRW_COVER,squadbevgoal,1.,true);
+			squadbevgoroute=true;return true;
+		}
+		double r=max(30*HDCONST_ONEMETRE,min(mindist-d+5*HDCONST_ONEMETRE,60*HDCONST_ONEMETRE));
+		if(SquadBlastDirect(th,r,mindist)){squadbevgoroute=false;return true;}
+		return false;
+	}
+	void SquadBlastChoose(actor th){
+		SquadRwEnd(SRW_COVER);squadbevhas=false;squadbevnext=level.time+TICRATE/2;
+		double d=SquadBlastSep(th);
+		if(SquadBlastFind(th,squadbevneed)){squadbevhas=true;return;}
+		if(d+HDCONST_ONEMETRE<squadbevneed&&SquadBlastFind(th,d+HDCONST_ONEMETRE)){squadbevhas=true;return;}
+	}
+	void SquadBlastCancel(){
+		SquadRwEnd(SRW_COVER);
+		squadbev=0;squadbevhas=false;squadbevsafe=0;
+	}
+	void SquadBlastBegin(){
+		if(health<1||SquadZed()||HDMobBase.SquadIsDown(self))return;
+		squadblaststop=false;
+		actor th=SquadBlastThreat();
+		if(!th){SquadBlastCancel();return;}
+		SquadRwEnd(SRW_COVER);
+		if(squadfb)SquadFbStop(4);
+		squadwndstate=0;squadpanicrun=false;
+		squadholdtil=-1;squadrushtil=0;squadboomat=0;
+		SquadCrStop();SquadFlStop();SquadRgStop(0);squadtc=0;
+		squadbev=level.time;squadbevend=level.time+15*TICRATE;squadbevprog=level.time;squadbevbest=SquadBlastSep(th);
+		squadbevlast=pos;squadbevsafe=0;squadbevnext=level.time;
+		squadbevhas=false;squadbevgoal=(0,0);squadbevgoalz=0;
+		squadbevneed=SquadBlastSep(th)+15*HDCONST_ONEMETRE;
+		bool busy=squadgapfly||SquadLadBusy()||squadwph;
+		for(int i=0;i<SQUADNOKICK.size()&&!busy;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))busy=true;
+		if(!busy)setstatelabel("see");
+	}
+	bool SquadBlastRun(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(squadblaststop){squadblaststop=false;if(squadbev)SquadBlastCancel();}
+		if(!squadbev)return false;
+		if(squadfleefrag)return false; //a live frag's immediate flight stays first; this resumes after it
+		actor th=SquadBlastThreat();
+		if(!th){SquadBlastCancel();return false;}
+		double d=SquadBlastSep(th);
+		if(d>=squadbevneed&&SquadBlastHidden(th,pos.xy,pos.z)){
+			squadbevprog=level.time;
+			if(!squadbevsafe)squadbevsafe=level.time;
+			if(level.time-squadbevsafe>=TICRATE){SquadBlastCancel();return false;}
+			SquadRwEnd(SRW_COVER);squadbevhas=false;vel.xy=(0,0);
+			super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);
+			squadwndknown=lasttargetpos;
+			return true;
+		}
+		squadbevsafe=0;
+		if(level.time>squadbevend){SquadBlastCancel();return false;}
+		vector3 dv=level.Vec3Diff(pos,squadbevlast);
+		if(d>squadbevbest+0.5*HDCONST_ONEMETRE){squadbevbest=d;squadbevprog=level.time;}
+		else if(dv.xy.length()>HDCONST_ONEMETRE&&d>=squadbevbest-HDCONST_ONEMETRE)squadbevprog=level.time; //rounding a corner at the same distance is still trying
+		squadbevlast=pos;
+		if(level.time-squadbevprog>=3*TICRATE){SquadBlastCancel();return false;}
+		if(squadbevhas&&level.time>=squadbevcheck){
+			squadbevcheck=level.time+TICRATE;
+			if(!SquadBlastHidden(th,squadbevgoal,squadbevgoalz)){
+				SquadRwEnd(SRW_COVER);squadbevhas=false;squadbevnext=level.time;
+			}
+		}
+		if(!squadbevhas&&level.time>=squadbevnext)SquadBlastChoose(th);
+		if(squadbevhas){
+			if(squadbevgoroute){
+				int r=SquadRwStep(SRW_COVER,squadbevgoal);
+				if(r==3){let w=SquadRwAgain();r=w?1:-1;}
+				if(r==2){
+					SquadRwEnd(SRW_COVER);squadbevhas=false;
+					vel.xy=(0,0);
+					super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);
+					squadwndknown=lasttargetpos;
+					return true;
+				}
+				if(r<0){SquadRwEnd(SRW_COVER);squadbevhas=false;squadbevnext=level.time+TICRATE;}
+				else{
+					super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);
+					squadwndknown=lasttargetpos;
+					return true;
+				}
+			}else{
+				squadcover=squadbevgoal;
+				int r=SquadRunTo(flags,speedmult);
+				if(r==2){
+					squadbevhas=false;vel.xy=(0,0);
+					super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);
+					squadwndknown=lasttargetpos;
+					return true;
+				}
+				if(r==1)return true;
+				squadbevhas=false;squadbevnext=level.time+TICRATE;
+			}
+		}
+		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,speedmult*1.7);
+		squadwndknown=lasttargetpos;
+		SquadPushAway(th);
+		return true;
+	}
 }
 //marine stim: 8 health a second for 20 s (bodydamage lowered too, else HD's mob tick drains the extra health right back)
 class SquadStimRegen:Thinker{
@@ -2319,4 +2535,6 @@ extend class HDMobBase{
 		shot.angle+=deltaangle(angle+t.x,VectorAngle(d.x,d.y)); //marine's own aim line -> the body, offsets (pellets) kept
 		shot.pitch+=wp-(pitch+t.y);
 	}
+
+
 }

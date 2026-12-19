@@ -13,6 +13,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - A marine that shoots at you tells nearby allies where you are
 - They patch up downed teammates and stim them back on their feet
 - When they run from you, they shut the door behind them, and may set traps
+- A real explosion nearby, or seeing one kill a teammate, sends them running away from you and into cover
 - When they hear you coming, they may hide still with their gun up instead of looking for you
 
 ### Real-time Pathfinding

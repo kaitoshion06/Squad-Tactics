@@ -1430,6 +1430,24 @@ PUSH_BLAST = [("extend class HDActor{", '#include "zscript/squad_pushresist.zs"\
               ("\t\t\tif(!tiers)continue;\n",
                "\t\t\tif(!tiers)continue;\n"
                "\t\t\tif(sqai_blastboner&&BoneDrone(it)&&(blastdamage>0||fragradius>0)&&dist<=sqai_blastbonerm*HDCONST_ONEMETRE)BoneDrone(it).squadsetoff=true;\n")]
+# Real detonations feed the marine evacuation handler. Its hook surrounds HD's common blast loop, so weapons, barrels,
+# monsters and other content all count once; launch fire and a burning pool explicitly opt out before calling A_HDBlast.
+BLAST_REACT = [
+    ("\t\t//get the biggest radius\n\t\tdouble bigradius=max(",
+     "\t\t//get the biggest radius\n\t\tSquadBlastHandler.Begin(caller); //Squad Tactics\n\t\tdouble bigradius=max("),
+    ("\t\tif(caller)caller.addz(-callerhalfheight);\n\t}\n}",
+     "\t\tSquadBlastHandler.End(); //Squad Tactics\n\t\tif(caller)caller.addz(-callerhalfheight);\n\t}\n}"),
+]
+BLAST_SKIP_ROCKET = [
+    ("\t\t\t\tA_HDBlast(\n\t\t\t\t\tblastradius:128,blastdamage:96,blastdamagetype:\"fire\",",
+     "\t\t\t\tSquadBlastHandler.Skip(); //Squad Tactics: rocket launch flash, not a detonation\n\t\t\t\tA_HDBlast(\n\t\t\t\t\tblastradius:128,blastdamage:96,blastdamagetype:\"fire\","),
+]
+BLAST_SKIP_BARREL = [
+    ("\t\t\tif(!random(0,4))A_HDBlast(\n\t\t\t\trandom(12,128),random(2,4),64,\"Balefire\"\n\t\t\t);",
+     "\t\t\tif(!random(0,4)){\n\t\t\t\tSquadBlastHandler.Skip(); //Squad Tactics: a burning pool, not a detonation\n\t\t\t\tA_HDBlast(\n\t\t\t\t\trandom(12,128),random(2,4),64,\"Balefire\"\n\t\t\t\t);\n\t\t\t}"),
+    ("\tdeath:\n\t\tFIR7 A 0{\n\t\t\tA_HDBlast(\n\t\t\t\timmolateradius:stamina+4,",
+     "\tdeath:\n\t\tFIR7 A 0{\n\t\t\tSquadBlastHandler.Skip(); //Squad Tactics: a fire pool going out, not a detonation\n\t\t\tA_HDBlast(\n\t\t\t\timmolateradius:stamina+4,"),
+]
 PUSH_ARMOUR = [("victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage;", "victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage*SquadPushResist.Mult(victim);"),
                ("hitactor.vel+=vu*0.001*hitheight*mass;", "hitactor.vel+=vu*0.001*hitheight*mass*SquadPushResist.Mult(hitactor);")]
 PUSH_SHIELD = [("\t\t\t/victim.mass\n\t\t);", "\t\t\t/victim.mass\n\t\t)*SquadPushResist.Mult(victim);")]
@@ -1466,10 +1484,10 @@ THERMAL_PALS = "IGBNSRK"  # thermal colours (sqai_thermpal): iron, gray, blue, g
 THERMAL_ANIMDEFS = "".join(f"cameratexture SQT{v}{p}_{k} {w} {h}\n" for k, w, h in THERMAL_SCOPES.values() for v in "CRSD" for p in THERMAL_PALS)
 THERMAL_CAMGLDEFS = "".join(f'HardwareShader Texture SQT{v}{p}_{k}{{\n\tShader "shaders/squadthermcam{v.lower()}{p.lower()}.fp"\n}}\n' for k, w, h in THERMAL_SCOPES.values() for v in "CRSD" for p in THERMAL_PALS)
 
-PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
-           "zscript/wep_rocket.zs": ROCKET,
+           "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
@@ -3935,7 +3953,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)

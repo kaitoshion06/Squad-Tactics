@@ -3,6 +3,7 @@
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
 #include "zscript/squad_presetdata.zs"
 #include "zscript/squad_presets.zs"
+#include "zscript/squad_marineblast.zs"
 extend class HDMobBase{
 	bool squadally; //allied bot with the marine AI (allies.zs)
 	static bool SquadIsPlayer(actor t){return t&&(t.player||t is "BotBot");} //a player or HD's bot for a player slot
@@ -779,6 +780,7 @@ mixin class SquadQuickChase{
 		if(SquadNadeShoot(missilestate))return; //you hold a grenade in its sight: shoot at once (before the pin rush/flee it heard)
 		if(missilestate&&SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP
 		if(missilestate&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
+		if(SquadBlastRun(meleestate,missilestate,flags,speedmult))return; //real explosions: run far from the player and into cover (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
 		if(missilestate&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
 		if(missilestate&&SquadWounded(flags,speedmult))return;
