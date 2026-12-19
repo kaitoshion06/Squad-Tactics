@@ -848,7 +848,7 @@ SCAV_FIELDS = """
 		super.Tick();
 		if(!self||isfrozen())return;
 		if(!squadskinchk){squadskinchk=true;SquadSkinFix();}
-		if(squadskinspr)sprite=squadskinspr; //class states re-set their own sprite (spawn); kept through death
+		if(squadskinspr)sprite=SquadBareSkin(); //class states re-set their own sprite (spawn); kept through death (weaponless when down/dead, allies.zs)
 		if(!squadraised)return;
 		//idle (no target): still looks for a gun or ammo every 2 s
 		if(--squadidle<1){

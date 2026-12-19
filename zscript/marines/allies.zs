@@ -35,6 +35,26 @@ class SquadAllyBotBot:BotBot{mixin SquadQuickReact;mixin SquadRocketRules;mixin 
 // Friendly revived marines (soulsphere, friendly raises): scavenge like any raised marine till they hold a loaded gun their own
 // gun code fires, then they are marines again (SquadRushHandler.WorldTick, once a second): own gun code, full marine AI.
 extend class HDHumanoid{
+	SpriteID squadbarefor,squadbarespr; //skin last checked, its weaponless swap (0 = not a Doomguy-body gun set)
+	//forced skin: an Allied Marines gun set while down, dead or being raised shows the weaponless set (ALY1)
+	SpriteID SquadBareSkin(){
+		if(frame>22||!SquadBarePose())return squadskinspr;
+		if(squadbarefor!=squadskinspr){
+			squadbarefor=squadskinspr;
+			squadbarespr=0;
+			static const name ARMED[]={"ALY2","ALY3","ALY5","AL11"};
+			for(int i=0;i<4;i++)if(squadskinspr==GetSpriteIndex(ARMED[i]))squadbarespr=GetSpriteIndex("ALY1");
+		}
+		return squadbarespr?squadbarespr:squadskinspr;
+	}
+	//a hit can knock down/kill after this tic's Tick ran: swap at once (the gun sets have no frames past G)
+	override int DamageMobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
+		int r=super.DamageMobj(inflictor,source,damage,mod,flags,angle);
+		if(!self||frame>22||!SquadBarePose())return r;
+		if(squadskinspr)sprite=SquadBareSkin();
+		let op=HDOperator(self);if(op)op.SquadSprBare();
+		return r;
+	}
 	virtual bool SquadNative(){return false;} //held gun moved into the class's own gun fields: true
 	//save from before the forced sprite was saved by name (loads as 0): set it again
 	virtual void SquadSkinFix(){

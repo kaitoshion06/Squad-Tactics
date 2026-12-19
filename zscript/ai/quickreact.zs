@@ -20,6 +20,10 @@ extend class HDMobBase{
 	//a downed foe: a player incapacitated, a monster knocked down
 	static bool SquadIsDown(actor t){let p=HDPlayerPawn(t);return p?p.incapacitated>0:t.InStateSequence(t.curstate,t.ResolveState("falldown"));}
 	virtual void SquadHeardDown(actor p){}
+	//knocked down or getting up (HD's falldown/standup)
+	bool SquadDownPose(){return InStateSequence(curstate,ResolveState("falldown"))||InStateSequence(curstate,ResolveState("standup"));}
+	//down, dead or being raised: Doomguy-body marines show the weaponless set there (ALY1), no gun in hand
+	bool SquadBarePose(){return health<1||SquadDownPose()||InStateSequence(curstate,ResolveState("raise"))||InStateSequence(curstate,ResolveState("ungib"))||InStateSequence(curstate,ResolveState("raisezombie"));}
 	actor squadaimby;int squadaimtic; //player whose aim was last on it + when (AimScan, any target)
 	virtual void SquadUnderFire(actor pl,actor dp){} //a player's crosshair on it (+ a DERP shooting it, else null), every tic: marinederp.zs
 	virtual void SquadDerpScan(){} //enemy DERPs around: pick between you and them (0.5 s), marinederp.zs

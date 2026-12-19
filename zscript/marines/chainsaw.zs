@@ -352,6 +352,20 @@ class ChainsawMarine:HDHumanoid{
 		}
 		ALY7 G 1{vel.xy=(0,0);A_SetTics(random(15,25));} //0.5-0.8 s in all
 		goto see;
+	falldown: //HD's knockdown frames on ALY1 (weaponless set, like every marine down or dead): ALY7's are a gory death
+		ALY1 H 5;
+		ALY1 I 5 A_Vocalize(deathsound);
+		ALY1 JJKKK 2 A_SetSize(-1,max(deathheight,height-10));
+		ALY1 L 0 A_SetSize(-1,deathheight);
+		ALY1 L 10 A_KnockedDown();
+		wait;
+	standup:
+		ALY1 K 6;
+		ALY1 J 0 A_Jump(160,2);
+		ALY1 J 0 A_Vocalize(seesound);
+		ALY1 JI 4 A_Recoil(-0.3);
+		ALY1 HE 6;
+		ALY7 A 0 setstatelabel("see");
 	death:
 		ALY1 H 5 A_DropSaw(); //ALY1 = same body without the saw (ALY7's death frames keep it in hand)
 		ALY1 I 5 A_Vocalize(deathsound);
@@ -363,7 +377,7 @@ class ChainsawMarine:HDHumanoid{
 		wait;
 	raise:
 		ALY1 MLK 7;
-		ALY7 JHE 4{screamat=0;screamed=false;} //comes back sawing; the saw drops only once
+		ALY1 JHE 4{screamat=0;screamed=false;} //saw back in hand from see on (dropped only once)
 		goto see;
 	gib:
 		ALY1 O 5 A_DropSaw();
@@ -382,7 +396,7 @@ class ChainsawMarine:HDHumanoid{
 		ALY1 VUT 7;
 		ALY1 SRQ 5;
 		ALY1 PO 4;
-		ALY7 H 4;
+		ALY1 H 4;
 		goto see;
 	}
 }

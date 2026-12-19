@@ -74,6 +74,11 @@ extend class HDOperator{
 		int w=wep;
 		if(w>0&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))w=0; //HD fires the pistol with the main gun still picked when it is empty
 		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(w,0,7)]];
+		if(frame<=22&&SquadBarePose())sprite=squadspr[1]; //down, dead or being raised: weaponless set
+	}
+	void SquadSprBare(){
+		if(!bplayingid)return;
+		for(int i=0;i<10;i++)if(sprite==squadspr[i]){sprite=squadspr[1];return;}
 	}
 	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 	//GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
