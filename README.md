@@ -48,6 +48,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
 - Hurt marines might try to KAMIKAZE with grenades or otherwise!
 - Some go out with a stim or a berserk before rushing you down
+- A chainsaw marine raised without its saw gets up bare-handed and only picks the saw back up if it lies close
 
 ### Scavenging and Self-Defense
 - They carry a limited amount of ammo, and search for new weapons and ammo when dry

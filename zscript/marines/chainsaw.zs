@@ -1,6 +1,8 @@
 // Squad Tactics: chainsaw marine (summon ChainsawMarine). Own HDHumanoid, Allied Marines ALY7 sprites (Doomguy frame layout),
 // dark green suit (TRNSLATE SquadSawGreen). Always sprints, death scream 250 ms after first seeing the player, saw idles nonstop,
 // in reach = full rev then a kill after 1 s, 50% leap (up to 5 m) on coming within 12 m, fearless, selfish, 1 in 16 hits staggers him (stops dead 0.5-0.8 s, cancels a rev).
+// Killed it drops its Lumberjack; raised again without it in hand (taken, gone, or more than 5 m off) it fights on bare-handed
+// in ALY1 art, same chase, its punches as hard as a berserk marine's. The dropped saw is only gone back for within 5 m.
 class ChainsawMarine:HDHumanoid{
 	mixin SquadGap; //gap jumps (quickreact.zs)
 	default{
@@ -34,6 +36,9 @@ class ChainsawMarine:HDHumanoid{
 	int airtics;
 	double leapdist; //planned leap length
 	vector2 leapfrom;
+	bool sawless; //no saw in hand (it was dropped and is not back yet): bare-handed, ALY1 art, berserk-strength punches
+	HDWeapon sawseek; //the dropped saw it is walking to
+	HDWeapon sawgaveup; //the dropped saw it could not reach: left alone for good
 	override bool SquadTough(){return true;} //half stun, stays fast when hurt (build.py TOUGH_DAMAGE)
 	override void beginplay(){squadselfish=true;super.beginplay();} //selfish (marinecover.zs): ignores teammates, shoves them out of its way
 	override void postbeginplay(){
@@ -54,7 +59,7 @@ class ChainsawMarine:HDHumanoid{
 		}
 		bool sawing=curstate==ResolveState("sawgrind");
 		if(!sawing&&IsActorPlayingSound(CHAN_WEAPON,"squad/sawfull"))A_StopSound(CHAN_WEAPON);
-		bool idle=health>0&&!sawing&&!squadraised&&!squadfumbled //no saw in its hands: silent
+		bool idle=health>0&&!sawing&&!squadraised&&!squadfumbled&&!sawless //no saw in its hands: silent
 			&&!InStateSequence(curstate,ResolveState("falldown"))
 			&&!InStateSequence(curstate,ResolveState("standup"));
 		//Doom's held chainsaw: DSSAWIDL restarted every 8 tics (cut off mid-sound), not looped whole
@@ -141,9 +146,10 @@ class ChainsawMarine:HDHumanoid{
 		SquadKickFly.Away(d,self);
 	}
 	void A_SawChase(){
+		if(squadfumbled)SawBare(); //saw knocked out of its hands (SquadFumble): bare-handed from now on
 		SquadSelfishShove();
 		if(SquadGapJump())return; //gap jump (marinegap.zs)
-		if(SquadFumbleStep())return; //saw knocked out of its hands by a fall: back to it after 1.6 s
+		if(SawFetchStep())return; //its dropped saw lies within 5 m: walk over and pick it up
 		if(SawDerpRun())return; //an enemy DERP closer than you when it spotted it: run over and kick it
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
 		if(SquadSawUp())return; //target up a ledge: jump up onto it
@@ -166,7 +172,8 @@ class ChainsawMarine:HDHumanoid{
 			}
 			//in sight: straight at it, never HD's keep-your-distance chase; HD's pathing only when blocked or out of sight
 			if(floorz>=pos.z&&checksight(target)){
-				if(d<meleerange+radius+target.radius){angle=AngleTo(target);setstatelabel("melee");return;}
+				//sawless: HD's humanoid punch line is meleerange long (the saw's reach is longer): close in before swinging
+				if(d<(sawless?meleerange+target.radius-4:meleerange+radius+target.radius)){angle=AngleTo(target);setstatelabel("melee");return;}
 				if(!SquadChWalking()){ //walking round a ledge/gap instead of jumping (SquadWalkFirst): the walker steers
 					angle=AngleTo(target);
 					if(TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return;}
@@ -285,6 +292,39 @@ class ChainsawMarine:HDHumanoid{
 		sawdropped=true;
 		DropNewWeapon("Lumberjack");
 	}
+	//bare-handed: no saw in hand, ALY1 art (forced sprite), no idle/rev sound, HD's humanoid melee at berserk strength
+	void SawBare(){
+		sawless=true;sawtics=0;sawseek=null;
+		squadfumbled=false;squadfum=null;
+		if(bplayingid)squadskinspr=GetSpriteIndex("ALY1");
+	}
+	//raised after its saw left its hands (death/gib drop, or a fumble): it does not come back with a saw
+	override void SquadRaise(){
+		super.SquadRaise();
+		if(sawdropped||sawless)SawBare();
+	}
+	//its dropped saw (squadlost) is only fetched again while it lies within 5 m; farther off, taken or unreachable it is left alone.
+	//true = walking to it this tic (the caller skips the rest of its chase)
+	bool SawFetchStep(){
+		if(!sawless)return false;
+		let g=HDWeapon(squadlost);
+		if(!g||g.owner||g==sawgaveup){sawseek=null;return false;}
+		if(distance3d(g)>5*HDCONST_ONEMETRE){sawseek=null;return false;}
+		if(distance2d(g)<radius+g.radius+12&&abs(g.pos.z-pos.z)<height){
+			g.Destroy();sawseek=null;sawless=false;sawdropped=false;squadlost=null;squadskinspr=0;sawtics=0;
+			sprite=GetSpriteIndex("ALY7"); //squadskinspr forced ALY1; the engine keeps the sprite field when newstate and prevstate are both ALY7 (the spawn sprite): put the saw art back by hand
+			return false;
+		}
+		if(sawseek!=g){sawseek=g;squadbest=distance2d(g);squadstuck=0;squadskip.clear();}
+		SquadWalk(g);
+		if(squadskip.find(g)<squadskip.size()){sawgaveup=g;sawseek=null;}
+		return true;
+	}
+	//bare-handed punches hit like a last stand berserk marine's (SquadZerkPunch): sqai_zerkpunch x HD's humanoid punch, 1.4 for a downed target
+	override void A_HumanoidMeleeAttack(double hitheight,double mult){
+		if(sawless){bool low=target&&target.pos.z+target.height<pos.z+height*0.6;mult=(low?1.4:1.)*sqai_zerkpunch;}
+		super.A_HumanoidMeleeAttack(hitheight,mult);
+	}
 	void A_SawGrind(){
 		if(squadfumbled){setstatelabel("see");return;} //saw knocked out of its hands mid-rev: the rev is lost
 		frame=(sawtics&2)?5:4; //E/F flicker while revving
@@ -323,8 +363,8 @@ class ChainsawMarine:HDHumanoid{
 		ALY7 A 6 SawKickIt();
 		goto see;
 	melee:
-		ALY7 E 0 A_JumpIf(!squadraised,"sawmelee");
-		goto super::melee; //sawless: HD's humanoid punches/kicks
+		ALY7 E 0 A_JumpIf(!squadraised&&!sawless,"sawmelee");
+		goto super::melee; //sawless: HD's humanoid punches/kicks at berserk strength
 	sawmelee:
 		ALY7 E 0{
 			sawtics=0;
