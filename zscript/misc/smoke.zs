@@ -2,7 +2,7 @@
 // out (2 s after the spoon flies) the can pops and puffs smoke for sqai_smokesecs (60 s) in the colour picked with the
 // firemode key (default the player's own colour, or white/red/green/yellow/violet); the map's wind stretches it into a wall up to
 // sqai_smokesize long (25 m) downwind (see SquadSmokeCloud).
-// Monsters can't see through it (one hook in HD's CheckTargetInSight -> SquadSmoke.Hides): 1.5 m or more of the
+// Monsters can't see through it (hooks in HD's CheckTargetInSight -> SquadSmoke.Hides, noticing + target picking -> Screens): 1.5 m or more of the
 // line from their eyes to the target inside smoke = not seen. They still hear you and shoot at your last known spot.
 // Found like frags: a share of map-start frags (sqai_smokefind) become smoke grenades (dropped frags never do),
 // and HD's random backpack contents pick the item up by itself (refid "smk").
@@ -149,6 +149,7 @@ class SquadSmokeGrenade:HDFragGrenade{
 		}
 		if(!isfrozen()&&bmissile&&fuze>=140&&inthesky){destroy();return;} //lost in the sky: no blast
 		color t=tint;int cm=colmode;vector3 p=pos;
+		if(bmissile&&!isfrozen())SquadSmoke.Sink(self);
 		super.tick();
 		//HD's tick/death state spawns the roller right here: hand it the colour (only once it landed or its fuze ran out)
 		if(bmissile&&fuze<140)return;
@@ -172,7 +173,7 @@ class SquadSmokeGrenade:HDFragGrenade{
 			gr.vel=self.keeprolling;
 			gr.keeprolling=self.keeprolling;
 			gr.A_StartSound("misc/fragknock",CHAN_BODY);
-			if(gr is "SquadGasRoller")HDMobAI.Frighten(gr,512);
+			if(gr is "SquadGasRoller"){HDMobAI.Frighten(gr,512);SquadGas.Unscare(gr);}
 		}stop;
 	}
 }
@@ -183,25 +184,42 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 	SquadSmokeCloud cloud;
 	int smokeleft; //kicked away while burning: tics of smoke left for a new cloud where it stops
 	color tint;bool tinted;int colmode; //the thrown can's smoke colour (handed over by SquadSmokeGrenade.tick)
+	bool sunk; //burning under water: muffled burble and bubbles instead of the hiss
+	double watertop;
+	void Hiss(){ //the burning can's loop: a hiss in air, a low muffled burble under water
+		bool g=self is "SquadGasRoller";
+		if(sunk)A_StartSound("misc/fwoosh",CHAN_7,CHANF_LOOPING,g?0.14:0.1,ATTN_NORM,g?0.35:0.25);
+		else A_StartSound("misc/fwoosh",CHAN_7,CHANF_LOOPING,g?0.35:0.25,ATTN_NORM,g?0.9:0.45);
+	}
+	bool CheckSunk(){ //true when it changed
+		bool uw;double top;[uw,top]=SquadSmoke.WaterTop(pos);
+		bool was=sunk;sunk=uw&&top-pos.z>=SquadSmoke.COVERED;watertop=top;
+		return sunk!=was;
+	}
 	default{
 		obituary "%o was hit by %k's smoke can.";
 	}
 	override void tick(){
 		if(isfrozen())return;
+		bool burning=smokeleft>1||cloud&&cloud.can==self&&cloud.age<cloud.emit;
+		if(burning&&!(level.time&7)&&CheckSunk())Hiss(); //kicked into or out of water while burning
+		if(burning&&sunk&&level.time%3==0)SquadSmokeBubble.Rise(self,watertop);
+		if(!bnointeraction)SquadSmoke.Sink(self);
 		if(bnointeraction){
 			if(vel==(0,0,0)){NextTic();return;} //settled and spent: lies still
 			bnointeraction=false;bshootable=true; //kicked (Use, jump kick, a push): rolls again and settles where it stops
 		}
-		if(smokeleft>1){ //still burning while it flies and rolls: a trail of smoke from the can
+		if(smokeleft>1){ //still burning while it flies and rolls: a trail of smoke from the can (bubbles under water)
 			smokeleft--;
-			if(!(smokeleft&1))SquadSmokeTrail.Puff(self);
+			if(!(smokeleft&1)&&!sunk)SquadSmokeTrail.Puff(self);
 		}
 		if(!popped&&++fuze>=140){
 			popped=true;
-			bool g=self is "SquadGasRoller"; //tear gas: a higher, louder hiss
-			A_StartSound("misc/fwoosh",CHAN_6,CHANF_OVERLAP,0.6,ATTN_NORM,1.5);
-			A_StartSound("misc/fwoosh",CHAN_7,CHANF_LOOPING,g?0.35:0.25,ATTN_NORM,g?0.9:0.45);
-			cloud=SquadSmokeCloud.Make(self);
+			CheckSunk();
+			A_StartSound("misc/fwoosh",CHAN_6,CHANF_OVERLAP,sunk?0.2:0.6,ATTN_NORM,sunk?0.5:1.5);
+			Hiss(); //tear gas: a higher, louder hiss
+			if(sunk&&pos.z>floorz+1)smokeleft=int(max(1.,self is "SquadGasRoller"?sqai_gassecs:sqai_smokesecs)*TICRATE); //still sinking: bubbles now, the cloud once it settles
+			else cloud=SquadSmokeCloud.Make(self);
 		}
 		//popped and stopped: lie still, no longer a grenade to marines (HD and our AI skip bnointeraction ones)
 		if(popped&&pos.z<=floorz+1&&vel.xy.length()<0.4){
@@ -240,6 +258,8 @@ class SquadSmokeCloud:Thinker{
 	int live; //puffs alive
 	array<Actor> walled; //AI log only: who already got the "a wall holds the gas back" line
 	bool gas; //tear gas cloud (teargas.zs): thinner, grey-yellow, doses whoever breathes it
+	double wet; //1 = dry can; a can under water: the share of its smoke that bubbles up (0 = none), the cloud sits on the surface
+	double sunk; //water over the can (map units), 0 = dry
 	double clear; //the middle line is clear of walls up to here (Reaches)
 	//gates = two-sided lines across the middle line (doors, lifts): a spot on each, and the times each was shut
 	array<Line> gline;array<double> gx,gy;array<int> gopen;
@@ -250,6 +270,14 @@ class SquadSmokeCloud:Thinker{
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		double m=HDCONST_ONEMETRE;
 		c.can=can;c.at=(can.pos.xy,can.floorz);
+		c.wet=1;
+		bool gas=can is "SquadGasRoller";
+		double reach=(gas?1.5:3.)*m,up=1; //under water: the smoke bubbles up and comes out on the surface; water soaks up the rest
+		bool uw;double top;[uw,top]=SquadSmoke.WaterTop(can.pos);
+		if(uw&&top-can.pos.z>=SquadSmoke.COVERED){ //tear gas powder gets trapped faster than smoke
+			c.sunk=top-can.pos.z;up=clamp(1.-c.sunk/reach,0.,1.);
+			c.wet=up*(1.-(gas?0.5:0.3)*min(1.,c.sunk/(0.5*m)));c.at.z=top; //a few cm of water barely matter, from half a metre it soaks up its share
+		}
 		if(SquadSmokeRoller(can)){c.tint=SquadSmokeRoller(can).tint;c.colmode=SquadSmokeRoller(can).colmode;}
 		c.gas=can is "SquadGasRoller";
 		if(c.gas)c.tint=color(255,0xE8,0xE8,0xD0);
@@ -258,6 +286,7 @@ class SquadSmokeCloud:Thinker{
 		c.outside=can.ceilingpic==skyflatnum;
 		double l=max(4.,c.gas?sqai_gassize:sqai_smokesize)*m,wide=1;
 		if(!c.outside){l*=0.4;wide=1.6;}
+		if(c.sunk){l*=0.3+0.7*up;wide*=0.6+0.4*up;} //what bubbles up makes a smaller cloud
 		//downwind: a wall (or a step over 1 m) cuts it short and it piles up wider; doors and lifts across it are gates
 		//(gas stops at them while shut, flows on when open); one shut at the pop also piles it up wider
 		double wall=l,piled=l;
@@ -291,11 +320,13 @@ class SquadSmokeCloud:Thinker{
 		c.len=l;
 		c.r0=2*m*wide;
 		c.r1=(2*m+l*0.08)*wide;
-		c.hmax=2.5*m;
+		c.hmax=2.5*m*(c.sunk?0.5+0.5*up:1);
 		c.speed=l/DRIFT;
 		c.emit=left>0?left:int(max(1.,c.gas?sqai_gassecs:sqai_smokesecs)*TICRATE);
 		c.cap=clamp(int(20+l/m*2.5),20,100); //25 m = 82 puffs
+		if(c.sunk)c.cap=c.wet>0?max(6,int(c.cap*(0.4+0.6*up))):0;
 		if(h)h.clouds.push(c);
+		if(SquadAILog.LogOn()&&c.sunk)c.Say(String.Format("can pops under %.1f m of water: %s",c.sunk/m,c.wet>0?"it bubbles up, a thinner cloud comes out on the surface":"too deep, only bubbles reach the surface"));
 		if(SquadAILog.LogOn())c.Say(c.gas?String.Format("tear gas can pops: %s, wind toward %s, up to %.1f m long, hisses %.0f s",c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.):String.Format("can pops: %s%s, %s, wind toward %s, wall up to %.1f m long, puffs %.0f s",
 			SquadSmokeGrenades.ColourName(c.colmode),c.tint.a?String.Format(" (%02x%02x%02x)",c.tint.r,c.tint.g,c.tint.b):"",
 			c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.));
@@ -319,7 +350,7 @@ class SquadSmokeCloud:Thinker{
 		return u<r0?r*min(1.,0.3+0.7*age/double(GROW)):r; //the column at the can swells for GROW
 	}
 	double Half(double u){return min(hmax,Rad(u)*0.8);}
-	double Thick(double u){return 1.-0.5*clamp(u/len,0.,1.);} //thinner downwind
+	double Thick(double u){return (1.-0.5*clamp(u/len,0.,1.))*wet;} //thinner downwind (and when it bubbled up through water)
 	double Front(){return min(len,speed*age);}
 	double Back(){return age>emit?speed*(age-emit)*Slow():-r0*0.5;}
 	double Slow(){return gas&&!outside&&age>emit?0.5:1;} //tear gas indoors: the tail hangs around twice as long
@@ -434,6 +465,8 @@ class SquadSmokeCloud:Thinker{
 			let a=it.thing;
 			if(!SquadGas.Breathes(a))continue;
 			vector3 e=SquadGas.Eye(a);
+			bool uw;double wt;[uw,wt]=SquadSmoke.WaterTop(e);
+			if(uw)continue; //head under water: holds its breath
 			vector3 o=level.Vec3Diff(at,e);
 			double ou=o.xy dot wdir;
 			if(!Inside(ou,o.xy dot (wdir.y,-wdir.x),o.z))continue;
@@ -465,6 +498,7 @@ class SquadSmokeCloud:Thinker{
 	}
 	bool Holds(vector3 p){return Contains(p)&&Reaches(p);} //p in the plume and no wall between it and the middle line
 	bool Inside(double u,double sd,double z){
+		if(wet<=0)return false; //too deep: nothing reached the surface
 		if(u<Back()||u>Front())return false;
 		double r=Rad(u),hh=Half(u);
 		if(r<1||hh<1)return false;
@@ -571,10 +605,74 @@ class SquadSmokePuff:Actor{
 	}
 }
 
-//a kicked burning can's trail (SquadSmokeRoller.smokeleft): looks only, swells, rises a little, drifts downwind and fades in 3 s
-//(the clouds before and after the kick are the cover; a trail this thin hides nobody)
+//a kicked burning can's trail (SquadSmokeRoller.smokeleft): swells, rises a little, drifts downwind and fades in 3 s
+//(the clouds before and after the kick are the cover; a trail this thin hides nobody); a tear gas trail gives a light dose (SquadGas.TrailDose)
+//a can burning under water: bubbles wobble up and spread out as they rise (from 5 m deep they surface over about 1 m), then
+//break the surface as brief white froth (looks only; Boom water hides every sprite under its surface when seen from above)
+class SquadSmokeBubble:Actor{
+	double top,climb,depth;vector2 drift;int age;bool therm;
+	default{
+		+nointeraction +noblockmap +forcexybillboard +notonautomap
+		renderstyle "translucent";alpha 0.5;radius 1;height 1;
+	}
+	static void Rise(Actor can,double top){
+		let b=SquadSmokeBubble(Actor.Spawn("SquadSmokeBubble",can.pos+(frandom(-2,2),frandom(-2,2),3)));
+		if(!b)return;
+		b.top=top;b.climb=frandom(1.,1.6);
+		b.depth=max(1.,top-b.pos.z);
+		b.drift=Actor.AngleToVector(frandom(0,360),sqrt(frandom(0,1))*max(3.,b.depth*0.1)); //where it surfaces, off the can
+		double s=frandom(0.02,0.05); //5-15 cm
+		b.scale=(s*randompick(-1,1),s);
+		b.frame=random(0,3);
+	}
+	override void Tick(){
+		if(isfrozen())return;
+		age++;
+		climb=min(climb+0.05,4.);
+		vector3 p=pos+(drift*climb/depth+(frandom(-0.6,0.6),frandom(-0.6,0.6)),climb);
+		if(p.z>=top){SquadSmokeFroth.Burst(p.xy,top,therm);Destroy();return;}
+		if(age>TICRATE*10){Destroy();return;}
+		if(age==1||!(age&7)){ //drawing only: almost clear in this PC's thermal view, like the smoke
+			let mo=players[consoleplayer].mo;
+			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
+			therm=amp&&amp.squadthermon;
+		}
+		SetOrigin(p,true);
+		alpha=0.5*min(1.,age/4.)*(therm?0.08:1.);
+	}
+	states{
+	spawn:
+		SQSM A -1;
+		stop;
+	}
+}
+
+//a bubble breaking the surface: two specks of white froth that spread a little and vanish in about a quarter second,
+//kept fully above the surface; no smoke (the water trapped it: what gets through is the can's cloud on the surface)
+class SquadSmokeFroth:SquadSmokeBubble{
+	double s0;
+	static void Burst(vector2 at,double top,bool therm){
+		for(int i=0;i<2;i++){
+			double s=frandom(0.015,0.03); //4-8 cm
+			let f=SquadSmokeFroth(Actor.Spawn("SquadSmokeFroth",(at+(frandom(-2,2),frandom(-2,2)),top+s*64+0.5)));
+			if(!f)continue;
+			f.top=top;f.s0=s;f.scale=(s*randompick(-1,1),s);f.frame=random(0,3);f.therm=therm;
+			f.A_SetRenderStyle(0,STYLE_TranslucentStencil);f.SetShade(color(255,255,255,255));
+		}
+	}
+	override void Tick(){
+		if(isfrozen())return;
+		age++;
+		if(age>=9){Destroy();return;}
+		double t=age/9.,s=s0*(1+0.6*t);
+		scale=(scale.x<0?-s:s,s);
+		SetOrigin((pos.xy,top+s*64+0.5),true); //bottom stays on the surface as it spreads
+		alpha=0.7*(1-t*t)*(therm?0.08:1.);
+	}
+}
+
 class SquadSmokeTrail:SquadSmokePuff{
-	vector3 home,dv;double s0,s1,amax;bool therm;
+	vector3 home,dv;double s0,s1,amax;bool therm,gas;
 	const LIFE=TICRATE*3;
 	static void Puff(SquadSmokeRoller can){
 		let pf=SquadSmokeTrail(Actor.Spawn("SquadSmokeTrail",can.pos+(0,0,4)));
@@ -587,7 +685,7 @@ class SquadSmokeTrail:SquadSmokePuff{
 		pf.home=pf.pos;
 		pf.dv=(Actor.AngleToVector(h?h.windang:0,outside?1.2:0.3)+(frandom(-0.3,0.3),frandom(-0.3,0.3)),frandom(0.3,0.6));
 		pf.s0=frandom(0.12,0.18);pf.s1=pf.s0*frandom(3.,4.); //about 0.5 m wide, 2 m when it fades
-		pf.amax=gas?0.35:0.6;
+		pf.amax=gas?0.35:0.6;pf.gas=gas;
 		pf.scale=(pf.s0*randompick(-1,1),pf.s0);
 	}
 	override void Tick(){
@@ -606,6 +704,7 @@ class SquadSmokeTrail:SquadSmokePuff{
 		p.z=max(floorz,min(p.z,roof-s*64.));
 		SetOrigin(p,true);
 		scale=(scale.x<0?-s:s,s);
+		if(gas&&!(age%5))SquadGas.TrailDose(self,s*64.,1.-t);
 		alpha=amax*min(1.,age/6.)*(1.-t)*(therm?0.08:1.);
 	}
 }
@@ -618,6 +717,39 @@ class SquadSmoke play{
 		while(it.Next()){let m=HDMobBase(it.thing);if(m&&m.threat==can&&m.SquadTeammate())m.threat=null;}
 	}
 	static bool IsCan(Actor a){return a is "SquadSmokeGrenade"||a is "SquadSmokeRoller";}
+	//a can in water: sinks at most about 1 m/s (falls slower, sinks if it floats) and rolls slower
+	static void Sink(Actor a){
+		if(a.pos.z<=a.floorz+1)return;
+		if(a.waterlevel>=2){a.SetZ(max(a.floorz,a.pos.z-0.8));a.vel.xy*=0.94;return;} //swimmable water: the engine lets light things sink only slowly
+		bool uw;double top;[uw,top]=WaterTop(a.pos);
+		if(!uw)return;
+		a.vel.z=clamp(a.vel.z-0.1,-1.,a.vel.z<-1.?-1.:a.vel.z);
+		a.vel.xy*=0.94;
+	}
+	const COVERED=4; //water this deep over a can's spot (map units, about 10 cm) covers it: it burns under water
+	static bool IsWaterFlat(TextureID t){ //Doom marks no flat as liquid: go by the name
+		string n=TexMan.GetName(t).MakeUpper();
+		return n.Left(6)=="FWATER"||n.Left(6)=="NUKAGE"||n.Left(5)=="SLIME"||n.Left(5)=="BLOOD";
+	}
+	//deep water over p: Boom deep water (looks like water, the engine lets you breathe), ZDoom swimmable heights, swimmable 3D floors
+	static bool,double WaterTop(vector3 p){
+		sector s=level.PointInSector(p.xy);
+		bool uw=false;double top=p.z;
+		let hs=s.heightsec;
+		if(hs&&!(hs.MoreFlags&Sector.SECMF_IGNOREHEIGHTSEC)){
+			double z=hs.floorplane.ZAtPoint(p.xy);
+			let td=hs.GetFloorTerrain(Sector.floor),ts=s.GetFloorTerrain(Sector.floor);
+			//the surface seen from above is the sector's own floor flat, the bottom seen under water the control sector's: either one
+			if(z>p.z&&((hs.MoreFlags&Sector.SECMF_UNDERWATERMASK)||IsWaterFlat(s.GetTexture(Sector.floor))||IsWaterFlat(hs.GetTexture(Sector.floor))||td&&td.IsLiquid||ts&&ts.IsLiquid)){uw=true;top=z;}
+		}
+		for(int i=0;i<s.Get3DFloorCount();i++){
+			let f=s.Get3DFloor(i);
+			if(!(f.flags&F3DFloor.FF_EXISTS)||!(f.flags&F3DFloor.FF_SWIMMABLE))continue;
+			double t=f.top.ZAtPoint(p.xy),b=f.bottom.ZAtPoint(p.xy);
+			if(p.z>=b-1&&p.z<t&&t>top){uw=true;top=t;}
+		}
+		return uw,top;
+	}
 	//true = target hidden from looker by smoke: 1.5 m or more of the line from its eyes inside clouds (thinner smoke counts less)
 	static bool Hides(Actor looker,Actor target,bool log=true){
 		if(!looker||!target)return false;
@@ -632,6 +764,16 @@ class SquadSmoke play{
 		bool hid=inside>=1.5*HDCONST_ONEMETRE;
 		if(log&&hid&&SquadAILog.LogOn())h.LogHidden(looker,target,inside);
 		return hid;
+	}
+	//HD's noticing/target picking (build.py SMOKE_LOOK): smoke clouds + gassed eyes, no darkness (its own hook), no log line
+	static bool Screens(Actor looker,Actor target){
+		if(!looker||!target)return false;
+		if(SquadGas.SightCut(looker,target,false))return true;
+		if(!sqai_smoke&&!sqai_gas)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		if(!h||!h.clouds.size())return false;
+		vector3 a=looker.player?(looker.pos.xy,looker.player.viewz):looker.pos+(0,0,looker.height*0.8);
+		return Through(h,a,target.pos+(0,0,target.height*0.5),1.5*HDCONST_ONEMETRE)>=1.5*HDCONST_ONEMETRE;
 	}
 	//our own "does it see me" checks (quickreact.zs/marinecover.zs/marinesmoke.zs): same rule, no log line
 	static bool Blocks(Actor looker,Actor target){return Hides(looker,target,false);}

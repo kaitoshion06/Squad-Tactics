@@ -1078,11 +1078,13 @@ VULC_MARINE = [
      'HDBulletActor.FireBullet(self,"HDB_426",spread:2+((self is "VulcanetteMarine"&&target)?max(0,distance3d(target)-HDCONST_ONEMETRE*20)/(HDCONST_ONEMETRE*10):0),'
      ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
 ]
-GAS_CHASE = [("\t\tif(onground)CheckFootstepSound();\n",  # tear gas: humans walk out of it, never into it (misc/teargas.zs)
+GAS_CHASE = [("\t\tif(onground)CheckFootstepSound();\n",  # tear gas: monsters walk out of it, never into it (misc/teargas.zs)
               "\t\tif(onground)CheckFootstepSound();\n\t\tint sqgas=SquadGas.Chase(self,speedmult);if(sqgas>1)return;if(sqgas)flags|=CHF_DONTMOVE; //Squad Tactics: tear gas (teargas.zs)\n"
               "\t\tint sqhz=SquadMonHaz(speedmult);if(sqhz>1)return;if(sqhz)flags|=CHF_DONTMOVE; //Squad Tactics: other monsters keep off marine door busters and tripwires they know (marinebust.zs)\n")]
 DARK_LOOK = [("\t\t\t\t\t&&checksight(other)\n",  # darkness: noticing a player in the first place (misc/darkness.zs)
-              "\t\t\t\t\t&&checksight(other)&&!SquadDarkHandler.Hides(self,other) //Squad Tactics: darkness (darkness.zs)\n")]
+              "\t\t\t\t\t&&checksight(other)&&!SquadDarkHandler.Hides(self,other)&&!SquadSmoke.Screens(self,other) //Squad Tactics: darkness (darkness.zs), smoke and tear gas (smoke.zs)\n")]
+SMOKE_LOOK = [("\t\tbool newtargetinsight=checksight(newtarget);\n",  # smoke + tear gas: a new target behind smoke isn't seen (misc/smoke.zs)
+               "\t\tbool newtargetinsight=checksight(newtarget)&&!SquadSmoke.Screens(self,newtarget); //Squad Tactics: smoke and tear gas (smoke.zs)\n")]
 SMOKE_SIGHT = [("\t\t;\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n",
                 "\t\t;\n\t\tif(targetinsight&&SquadSmoke.Hides(self,target))targetinsight=false; //Squad Tactics: smoke grenade clouds block sight (smoke.zs)\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n")]
 NO_SPRINT = [("\t\t\t//hurry up!\n\t\t\tspeedmult*=1.7;\n",
@@ -1471,7 +1473,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + _thermscope("TB"), "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + GAS_CHASE, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
@@ -3615,7 +3617,7 @@ _TIPS = {
     "sqai_smoke": "Smoke grenades: thrown like frags (slot 0), the can puffs a grey cloud. Monsters can't see you through it or inside it, they still hear you. Thermal goggles see through it. Off = no smoke grenades found, clouds block nothing.",
     "sqai_smokefind": "Chance each frag placed in the map is a smoke grenade instead. Dropped frags never change.",
     "sqai_smokesecs": "How long the can puffs smoke. Then the last of it drifts off downwind.",
-    "sqai_gas": "Tear gas grenades: thrown like frags (slot 0), the can hisses a cloud. Breathing it makes eyes stream and makes you and monsters cough. Marines and zombies shoot wide, see less far, walk out of it and won't walk into it. Demons see and aim a little worse. Robots, skeletons, Lost Souls and ghosts don't breathe. HD's radsuit protects you. Off = none found, clouds do nothing.",
+    "sqai_gas": "Tear gas grenades: thrown like frags (slot 0), the can hisses a cloud. Breathing it makes eyes stream and makes you and monsters cough. Marines, zombies and demons shoot wide and see less far. All but demons bigger than an imp walk out of it and won't walk into it. Robots, skeletons, Lost Souls, ghosts, the Cyberdemon and the Spider Mastermind aren't affected. HD's radsuit protects you. Off = none found, clouds do nothing.",
     "sqai_gasfind": "Chance each frag placed in the map is a tear gas grenade instead (rolled after the smoke grenade roll). Dropped frags never change.",
     "sqai_gassecs": "How long the can hisses gas. Then the cloud drifts off downwind. Indoors the last of it hangs around twice as long.",
     "sqai_gassize": "The gas drifts downwind into a cloud this long, thickest at the can. Thinner than smoke: you see through a few metres of it.",
@@ -3625,7 +3627,7 @@ _TIPS = {
     "sqai_gasstim": "While HD's stim is still working in you, the gas wears off this much sooner.",
     "sqai_gasshake": "How much your aim sways with a medium or heavy dose (up to 2 degrees at x1).",
     "sqai_gascough": "Gassed people and monsters cough. Your coughing is a noise monsters within 15 m can hear.",
-    "sqai_gasaim": "Extra spread on a gassed marine or zombie's shots at a full dose. Demons get half.",
+    "sqai_gasaim": "Extra spread on a gassed monster's shots at a full dose.",
     "sqai_smokesize": "Each map has its own light wind: the smoke drifts downwind into a wall this long, thickest at the can. A wall downwind cuts it short and it piles up wider. Indoors the air barely moves: shorter and fatter.",
     "sqai_laserweapon": "Chance a laser sight lies next to each weapon placed in the map, at map start.",
     "sqai_slayertoggle": "Tap firemode to switch between one and both barrels. Off = hold firemode like HD.",

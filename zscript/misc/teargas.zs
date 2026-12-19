@@ -119,7 +119,7 @@ class SquadGasRoller:SquadSmokeRoller{
 	}
 	states{
 	spawn:
-		SQTG A 0 nodelay{if(!popped||cloud&&cloud.age<cloud.emit){HDMobAI.Frighten(self,512);SquadSmoke.Unscare(self);}} //a burnt-out can scares nobody
+		SQTG A 0 nodelay{if(!popped||cloud&&cloud.age<cloud.emit){HDMobAI.Frighten(self,512);SquadSmoke.Unscare(self);SquadGas.Unscare(self);}} //a burnt-out can scares nobody; big demons never fear it
 		goto spawn2;
 	}
 }
@@ -128,6 +128,7 @@ class SquadGasRoller:SquadSmokeRoller{
 class SquadGasDose:Inventory{
 	double dose,fall;
 	int lastin; //last time a cloud dosed it
+	int trailat; //last time a kicked can's trail dosed it (one trail dose per 5 tics, however many puffs overlap)
 	bool wasin;
 	SquadSmokeCloud cloud; //the cloud that last dosed it (walk-out direction)
 	int nextcough,stumble,pick,logat,chaseat;
@@ -173,7 +174,6 @@ class SquadGasDose:Inventory{
 			if(owner.player)SquadAILog.Log("gas | you: "..s);else SquadAILog.Mob(owner,s);
 		}
 		if(owner.health<1)return;
-		bool hum=owner.player||owner is "HDHumanoid";
 		if(sqai_gascough&&dose>=3&&level.time>=nextcough){ //from every 6 s (light) to every 1.5 s (heavy)
 			sound snd=owner.player?PlayerCough():owner.PainSound;
 			if(snd){ //the whole pain sound, a little higher
@@ -189,7 +189,7 @@ class SquadGasDose:Inventory{
 			wa=oa;wp=op;
 			let hdp=HDPlayerPawn(owner); //heavy: out of breath, HD's own sprint limit kicks in
 			if(hdp&&dose>60&&!(level.time%10)&&hdp.fatigue<HDCONST_SPRINTFATIGUE+int(10*(dose-60)/40))hdp.fatigue++;
-		}else if(hum){
+		}else if(!SquadGas.Big(owner)){
 			//busy shooting (no chase step for a while): shuffles out of the cloud while it fights
 			if(Inside()&&dose>=5&&level.time-chaseat>4&&!owner.bnointeraction&&!owner.TryMove(owner.pos.xy+SquadGas.ExitDir(self,owner)*max(1,owner.speed)*0.25,false))pick++;
 			if(dose>=60&&Inside()&&!stumbled){
@@ -205,9 +205,19 @@ class SquadGasDose:Inventory{
 }
 
 class SquadGas play{
-	//don't breathe: robots, skeletons, Lost Souls, ghosts (DERP/HERP aren't monsters to begin with)
+	//not affected: robots, skeletons, Lost Souls, ghosts, Cyberdemon, Spider Mastermind (DERP/HERP aren't monsters to begin with)
 	static bool Immune(Actor a){
-		return a is "Boner"||a is "BoneDrone"||a is "Hatchling"||a is "GhostlyNecromancer"||a.bghost||a.bnoblood&&!(a is "HDHumanoid");
+		return a is "Boner"||a is "BoneDrone"||a is "Hatchling"||a is "GhostlyNecromancer"||a is "SatanRobo"||a is "Spiderdemon"||a.bghost||a.bnoblood&&!(a is "HDHumanoid");
+	}
+	//demons heavier than an imp (Baron, Knight, Mancubus, Arachnotron, Cacodemon, Pain Elemental,
+	//Arch-vile, Spectre; Cyberdemon and Spider are immune): still cough, see less and shoot wide, but walk on through the gas to reach you
+	static bool Big(Actor a){
+		return a is "HDMobBase"&&!(a is "HDHumanoid")&&a.mass>GetDefaultByType("FighterImp").mass;
+	}
+	static void Unscare(Actor can){ //big demons don't run from a gas can: drop HD's Frighten threat on it
+		if(!can)return;
+		let it=BlockThingsIterator.Create(can,520);
+		while(it.Next()){let m=HDMobBase(it.thing);if(m&&m.threat==can&&Big(m))m.threat=null;}
 	}
 	static bool Breathes(Actor a){
 		if(!a||a.health<1||!a.bshootable||Immune(a))return false;
@@ -215,6 +225,36 @@ class SquadGas play{
 		return !a.FindInventory("WornRadsuit");
 	}
 	static vector3 Eye(Actor a){return a.player?(a.pos.xy,a.player.viewz):a.pos+(0,0,a.height*0.8);}
+	//a kicked tear gas can's trail puff (smoke.zs SquadSmokeTrail), every 5 tics: whoever has their eyes in it breathes a little.
+	//At most 0.3x sqai_gasrate a second in a fresh puff, less as it fades; only builds a light dose (up to 25), never counts as
+	//being in the cloud (no walking out, the dose starts fading right away)
+	const TRAILRATE=0.3;
+	const TRAILMAX=25.;
+	static void TrailDose(Actor pf,double r,double thick){
+		if(!sqai_gas||!pf||thick<=0)return;
+		vector3 c=pf.pos+(0,0,r);
+		let it=BlockThingsIterator.CreateFromPos(c.x,c.y,c.z,r+16,r+64,false);
+		while(it.Next()){
+			let a=it.thing;
+			if(!Breathes(a))continue;
+			vector3 e=Eye(a),o=level.Vec3Diff(c,e);
+			if(o.xy.length()>r+8||abs(o.z)>r+8)continue;
+			bool uw;double wt;[uw,wt]=SquadSmoke.WaterTop(e);
+			if(uw)continue; //head under water: holds its breath
+			if(!SquadSmokeCloud.Passes(c.xy,e.xy))continue;
+			let d=SquadGasDose(a.FindInventory("SquadGasDose"));
+			bool fresh=!d;
+			if(fresh){a.GiveInventory("SquadGasDose",1);d=SquadGasDose(a.FindInventory("SquadGasDose"));}
+			if(!d||level.time-d.trailat<5)continue;
+			if(fresh)d.lastin=level.time-100; //never "in a cloud": starts fading at once
+			d.trailat=level.time;
+			if(d.dose<TRAILMAX)d.dose=min(TRAILMAX,d.dose+sqai_gasrate*TRAILRATE*thick*5/TICRATE);
+			if(!d.Inside()){ //out of every cloud: fade rate from the new dose (same rule as walking out of a cloud)
+				d.wasin=false;
+				d.fall=d.dose/max(1,(sqai_gaslight+(sqai_gasheavy-sqai_gaslight)*clamp(d.dose/100.,0,1))*TICRATE);
+			}
+		}
+	}
 	static double Dose(Actor a){
 		let d=a?SquadGasDose(a.FindInventory("SquadGasDose")):null;
 		return d?d.dose:0;
@@ -226,20 +266,19 @@ class SquadGas play{
 		for(int i=0;i<h.clouds.size();i++){let c=h.clouds[i];if(c&&c.gas&&c.Holds(p))return c;}
 		return null;
 	}
-	//gassed eyes see less far: humans 40 m (light) down to 8 m (heavy), demons 2.5x that
+	//gassed eyes see less far: 40 m (light) down to 8 m (heavy), every monster alike
 	static bool SightCut(Actor looker,Actor target,bool log){
 		if(!sqai_gas||!looker||!target||looker.player)return false;
 		let d=SquadGasDose(looker.FindInventory("SquadGasDose"));
 		if(!d||d.dose<5)return false;
 		double lim=(40-32*min(1.,d.dose/80.))*HDCONST_ONEMETRE;
-		if(!(looker is "HDHumanoid"))lim*=2.5;
 		if(looker.Distance3D(target)<=lim)return false;
 		if(log&&SquadAILog.LogOn()&&level.time>=d.logat-TICRATE*4)SquadAILog.Mob(looker,String.Format("tear gas: can't see %s past %.0f m",target.player?"you":SquadAILog.Name(target),lim/HDCONST_ONEMETRE));
 		return true;
 	}
-	//humans only: its next step (toward you, or where it's going) would be into gas = holds
+	//any monster: its next step (toward you, or where it's going) would be into gas = holds
 	static bool Ahead(Actor m){
-		if(!sqai_gas||!m||!(m is "HDHumanoid"))return false;
+		if(!sqai_gas||!m||!(m is "HDMobBase")||Big(m))return false;
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		if(!h||!h.clouds.size())return false;
 		double mm=HDCONST_ONEMETRE;
@@ -271,7 +310,7 @@ class SquadGas play{
 	//stumbling (nothing else this step), 1 = next step is into gas (no move), 0 = nothing
 	static int Chase(HDMobBase m,double speedmult){
 		int zap=SquadZap.Chase(m,speedmult);if(zap)return zap; //Thunder Buster blast zaps (thunderzone.zs)
-		if(!sqai_gas||!m||m.health<1||!(m is "HDHumanoid"))return 0;
+		if(!sqai_gas||!m||m.health<1||Big(m))return 0;
 		let d=SquadGasDose(m.FindInventory("SquadGasDose"));
 		bool stum=d&&d.stumble>level.time;
 		if(d&&d.dose>=5&&(d.Inside()||stum)){
@@ -311,7 +350,7 @@ class SquadGasHandler:EventHandler{
 		}
 		return null;
 	}
-	double Spread(SquadGasDose d){return sqai_gasaim*min(1.,d.dose/80.)*(d.owner is "HDHumanoid"?1:0.5);}
+	double Spread(SquadGasDose d){return sqai_gasaim*min(1.,d.dose/80.);}
 	override void WorldThingSpawned(WorldEvent e){
 		let t=e.thing;
 		if(!t||!sqai_gas||!doses.size())return;
