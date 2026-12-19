@@ -82,7 +82,9 @@ FIELDS = [
     ("squadderpgo", "actor", "DERP rush at"),
     ("squadgapcd", "stamp", "gap jump"),
     ("=(ChainsawMarine(m)?ChainsawMarine(m).sawup:0)", "state", "jump up", {0: "done", 1: "walking to its take-off spot"}),
-    ("squadladph", "state", "ladder", {0: "done", 1: "to the ladder foot", 2: "setting it up", 3: "climbing", 4: "waiting up top", 5: "walking back for it", 6: "to an edge to jump down"}),
+    ("squadladph", "state", "ladder", {0: "done", 1: "going to the ladder's near end", 2: "setting it up", 3: "climbing", 4: "off at the far end (owner)", 5: "walking back for its spot ladder", 6: "to an edge to jump down"}),
+    ("=m.squadladclaim||m.squadlad", "flag", "holds the ladder claim (one claimant, no queue)"),
+    ("=m.squadcrowdtil>level.time", "flag", "forgets a full/busy platform for now (retry cooldown)"),
     # "=expr|Mixin": a ZScript expression on the marine m (only classes with that mixin; none = all), logged like a field
     ("=(level.time<m.squadleashfree?(m.threat?1:m.reactiontime>0?2:m.firefatigue>=HDCONST_MAXFIREFATIGUE?4:!SquadAILog.ShotClear(m)?3:5):0)|SquadQuickReact", "state", "sees you, no shot from its spot, leash off", {0: "leash back on", 1: "why: spooked", 2: "why: reaction time", 3: "why: shot line blocked", 4: "why: fire fatigue", 5: "why: other (gun/chance)"}),
     ("=(!m.squadladph&&m.target&&m.CheckSight(m.target)&&m.squadanchorsaw>=level.time-1&&level.time-max(m.squadsawsince,m.squadtacfired)>10*TICRATE)|SquadQuickReact", "flag", "STARING: sees you 10 s+ without firing"),

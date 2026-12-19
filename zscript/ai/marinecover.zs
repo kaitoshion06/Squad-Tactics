@@ -2131,8 +2131,10 @@ extend class HDMobBase{
 		bool giveup=r==1&&level.time>=squadchgive;if(giveup)r=3;
 		if(r==3&&!giveup&&SquadRwAgain()){r=1;SquadAILog.Mob(self,"chase: goes on after a pause");} //paused over a second (pain, a shot, a dodge): on to the same spot at its pace, from here (a straight stretch left must not hand it to HD's slow search)
 		if(r==2){squadledgetil=0;SquadChStop(TICRATE*2,"at the spot");return false;} //there: HD's own search from there
-		if(r==-1){if(squadchledge){squadwkoff=level.time+20*TICRATE;squadledgetil=0;} //no way after all: ladders and jumps as before for 20 s
-			int why=squadrw.why;SquadChStop(why>=1&&why<=5?TICRATE*10:TICRATE*3,String.Format("gave up (why %d)",why));return false;} //no way there: don't search again every second
+		if(r==-1){
+			int why=squadrw.why;
+			if(squadchledge){if(why!=6&&why!=7&&why!=16)squadwkoff=level.time+20*TICRATE;squadledgetil=0;} //no way after all: ladders and jumps as before for 20 s; full/busy is only for now
+			SquadChStop(why>=1&&why<=5?TICRATE*10:TICRATE*3,String.Format("gave up (why %d)",why));return false;} //no way there: don't search again every second
 		if(r>=3)SquadChStop(0,r==3?"restarts":"new spot"); //another behaviour had it for a while / heard or told of a new spot: look again from here
 		if(r!=1){
 			if(level.time<squadchnext||SquadRwClaimed(SRW_CHASE))return false; //another behaviour's walk under way, even paused (pain frames, a shot): never taken over

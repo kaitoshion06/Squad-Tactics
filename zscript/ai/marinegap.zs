@@ -199,9 +199,9 @@ mixin class SquadGap{ //every marine class mixes this in
 		return true;
 	}
 	//---- marine ladder: its own kind, stood up from below onto a platform 1 step to 16 m higher.
-	//Goes up when another marine stands on a platform 1.5 m+ higher within 40 m with fewer than 4 marines on it (or heading up),
-	//or when its ammo/gun goal is up there. Uses a ladder already up there (or being set up) first; BFG carries none, Chainsaw never climbs.
-	//The owner climbs first, waits on top till everyone heading up it is up (3 s at least), then takes it back.
+	//Goes up when another marine stands on a platform 1.5 m+ higher within 40 m, or when its ammo/gun goal is up there.
+	//Uses the one ladder for that pair of platforms first (its single claimant at a time: walking there, setting up or climbing).
+	//BFG carries none, Chainsaw never climbs. A route-built ladder stays up for the pair; a spot ladder is taken back as before.
 	SquadLadder squadlad; //ladder it is going to / climbing / waiting at
 	SquadLadder squadladmine; //its own ladder while out of its pack (planned or standing)
 	SquadLadderClimb squadladfly; //on the ladder
@@ -214,7 +214,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	int squadladsaw; //owner last saw a player near its height (level.time): no fetching its ladder for 15 s after
 	double squadladbest; //closest it got to where it walks
 	bool squadladdn; //this trip goes down the ladder (top to foot)
-	int squadladwait; //last tic it stood at a ladder's end waiting to get on: the player sees it and no teammate gives covering fire (SquadLadCover)
+	int squadladwait; //last tic it stood at a ladder's end waiting to get on: the player sees it and no teammate gives covering fire (SquadLadCover); not a place in a queue
 	int squadladnoup,squadladnodown; //no regroup climb up / chase climb down before (level.time): stops up-down-up loops
 	bool squadladchase; //went down after its target: no regroup climb up while that target lives (else down-up-down every 50 s)
 	bool squadladreg; //this trip joins teammates up high: dropped once its target is in view
@@ -310,7 +310,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		squadladscan=level.time+2*TICRATE;
 		return SquadLadderPlan((dest.pos.xy,dest.floorz))&&SquadLadderGo();
 	}
-	//another marine standing 1.5 m to 16 m higher within 40 m, fewer than 4 marines on (or heading up to) that height
+	//another marine standing 1.5 m to 16 m higher within 40 m; the platform budget and the ladder's one claim decide whether it can go now
 	bool SquadLadderAlly(){
 		if(squadselfish||level.time<squadladnoup)return false; //selfish: no joining teammates; just came down chasing
 		if(squadladchase){if(target&&target.health>0)return false;squadladchase=false;}
@@ -322,7 +322,6 @@ mixin class SquadGap{ //every marine class mixes this in
 			if(a==self||a.health<1||a.bfriendly!=bfriendly||!SquadLadder.IsMarine(a)||HDMobBase(a).squadselfish||a.pos.z>a.floorz+1)continue;
 			double up=a.floorz-floorz;
 			if(up<=max(maxstepheight,sqai_ladmin*m)||up>sqai_ladheight*m||distance2d(a)>sqai_ladrange*m)continue;
-			if(SquadLadder.OnPlatform(a.floorz,pos,sqai_ladrange*m)>=sqai_ladcrowd)continue;
 			int ww=SquadWalkWay(a.pos.xy,1,true);
 			if(ww>0){SquadLedgeGo(a.pos.xy,a.floorz,1);return true;} //a route up there (ladders on the way included): walks it (marineroute.zs)
 			if(ww==0)return false; //still looking: asked again on the next scan
@@ -411,9 +410,9 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	double SquadFloorAt(vector2 p){return level.PointInSector(p).floorplane.ZAtPoint(p);}
 	double SquadCeilAt(vector2 p){return level.PointInSector(p).ceilingplane.ZAtPoint(p);}
-	//way up/down to the floor at "at": a ladder already there (either way), else its own on the edge nearest to it
+	//way up/down to the floor at "at": the one ladder for its platform pair (either way) if one exists, else its own on the edge nearest to it
 	//only before the route map is ready (or with its routes' ladders off, sqai_rtjump): otherwise ladders come from routes (SquadWalkWay lad)
-	//shortcut: any ladder between those heights within 40 m counts as the same platform; check the top connects if maps have twin platforms
+	//with the route map: the walking-only platform group (pgrp) pair is the key, any distance along the ledge. Before it is built: height + 40 m.
 	bool SquadLadderPlan(vector3 at){
 		squaddownt=null;
 		if(squadselfish)return false; //ShellShade marine: no ladders, no planned jump-downs
@@ -421,10 +420,26 @@ mixin class SquadGap{ //every marine class mixes this in
 		double m=HDCONST_ONEMETRE,pz=down?floorz:at.z,gz=down?at.z:floorz; //platform / ground heights
 		vector2 hp=down?pos.xy:at.xy; //a spot on the platform
 		if(down&&SquadJumpPlan(at,pz,gz))return true; //jumps down instead of a ladder when the fall can't put it down
+		let h=SquadRouteHandler.Get();
+		int gs=-1,gd=-1;
+		if(h&&h.done){gs=h.CrowdGroup(pos.xy);gd=h.CrowdGroup(at.xy);}
+		if(gd>=0&&SquadCrowdForbidden(gd))return false; //it gave up on that platform for now
 		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
+		bool ladpair=false;
 		while(l=SquadLadder(ti.Next())){
-			if(abs(l.top.z-pz)<=maxstepheight&&abs(l.foot.z-gz)<=maxstepheight&&level.Vec2Diff(pos.xy,down?l.top.xy:l.foot.xy).length()<40*m&&SquadLadReach(down?l.top.xy:l.foot.xy)&&SquadLadLinks(down?l.foot.xy:l.top.xy,at.xy)){squadladdn=down;return SquadLadderJoin(l);}
+			bool match=gs>=0&&gd>=0?l.OnPair(gs,gd):abs(l.top.z-pz)<=maxstepheight&&abs(l.foot.z-gz)<=maxstepheight&&level.Vec2Diff(pos.xy,down?l.top.xy:l.foot.xy).length()<40*m;
+			if(!match)continue;
+			if(gs>=0&&gd>=0)ladpair=true;
+			if(!SquadLadReach(down?l.top.xy:l.foot.xy)||!SquadLadLinks(down?l.foot.xy:l.top.xy,at.xy))continue;
+			//an existing ladder for the pair: claim it now if free, never put up a second
+			if(gd>=0&&SquadCrowdDeny(gd))return false;
+			squadladdn=down;
+			if(SquadLadderJoin(l))return true;
+			if(gd>=0)SquadCrowdForget(gd);
+			return false; //busy (or gone): not now
 		}
+		if(ladpair)return false; //a ladder exists for the pair and cannot be used from here: no second one
+		if(gd>=0&&SquadCrowdDeny(gd))return false; //platform full: no new ladder toward it
 		if(!SquadCarriesLadder())return false;
 		//edges: walk out from the platform spot in 12 directions (toward the low spot first) till the floor drops; the foot must be on the low level
 		double a0=down?VectorAngle(at.x-pos.x,at.y-pos.y):VectorAngle(pos.x-at.x,pos.y-at.y),best=40*m,ba=0;
@@ -464,8 +479,10 @@ mixin class SquadGap{ //every marine class mixes this in
 		l=SquadLadder(Actor.Spawn("SquadLadder",bf));
 		if(!l)return false;
 		l.owner=self;l.foot=bf;l.top=bt;l.wall=bw;l.angle=ba;
+		if(gs>=0&&gd>=0){l.grouped=true;l.grpFoot=down?gd:gs;l.grpTop=down?gs:gd;}
 		squadladmine=l;squadladdn=down;
-		return SquadLadderJoin(l);
+		if(!SquadLadderJoin(l)){squadladmine=null;l.owner=null;l.Destroy();return false;}
+		return true;
 	}
 	//landing from h units up after the step-off hop: the most SquadFall can deal leaves it over a quarter of its health (HD mob_damage: under a quarter can knock it down)
 	bool SquadSafeDrop(double h){
@@ -509,9 +526,20 @@ mixin class SquadGap{ //every marine class mixes this in
 		squadladph=6;squadladt=level.time;squadladbest=1e9;squadjgz=gz;squaddownt=null;
 		return true;
 	}
+	//this ladder's one place: a route claim already held for the leg, or a spot trip takes it now. No queue, no waiting.
 	bool SquadLadderJoin(SquadLadder l){
-		if(l.users.find(self)==l.users.size())l.users.push(self);
+		if(!l)return false;
+		if(l.Busy(self)){
+			SquadAILog.Mob(self,String.Format("ladder busy: platforms %d-%d, not now",l.grpFoot,l.grpTop));
+			SquadCrowdForget(l.grouped?(squadladdn?l.grpFoot:l.grpTop):-1);
+			return false;
+		}
+		bool wasmine=l.claimant==self;
+		l.claimant=self;
+		l.down=squadladdn;
+		if(squadladclaim==l){squadladclaim=null;squadladclaimj=-1;}
 		squadlad=l;squadladph=1;squadladreg=false;squadladt=level.time;squadladbest=1e9;
+		if(!wasmine)SquadAILog.Mob(self,String.Format("ladder claimed: %s, platforms %d-%d",squadladdn?"down":"up",l.grpFoot,l.grpTop));
 		return true;
 	}
 	override void SquadLadHurt(){ //hurt by something else while climbing: lets go (falls, HD fall damage) and drops that ladder for 60 s
@@ -522,13 +550,17 @@ mixin class SquadGap{ //every marine class mixes this in
 		SquadLadderQuit();
 		squadladscan=level.time+5*TICRATE;
 	}
-	void SquadLadderQuit(){
+	void SquadLadderQuit(string why=""){
 		let l=squadlad;
 		if(l){
-			int i=l.users.find(self);if(i<l.users.size())l.users.delete(i);
+			if(l.claimant==self){SquadAILog.Mob(self,String.Format("ladder released: %s",why==""?"trip ended":why));l.Release(self);}
 			if(l.owner==self&&!l.placed){l.Destroy();squadladmine=null;}
 		}
 		squadlad=null;squadladph=0;
+	}
+	override void SquadLadDropped(SquadLadder l){ //that ladder was destroyed under it (lift moved an end, owner died before setting it up)
+		if(squadlad==l){squadlad=null;squadladph=0;}
+		if(squadladclaim==l){squadladclaim=null;squadladclaimj=-1;}
 	}
 	//walks toward a spot (veers 45/90 degrees round what's in the way, eases in to stop on it); false = 3 s without getting closer
 	bool SquadLadderWalkTo(vector2 at){
@@ -585,13 +617,11 @@ mixin class SquadGap{ //every marine class mixes this in
 		vector3 st=squadladdn?l.top:l.foot,en=squadladdn?l.foot:l.top; //where it gets on / off
 		switch(squadladph){
 		case 1:{ //to the end it gets on at (foot, or top going down)
-			if(squadladreg&&target&&target.health>0&&CheckSight(target)){SquadLadderQuit();squadladscan=level.time+5*TICRATE;return false;} //joining teammates: its target in view comes first
+			if(squadladreg&&target&&target.health>0&&CheckSight(target)){SquadLadderQuit("target in view");squadladscan=level.time+5*TICRATE;return false;} //joining teammates: its target in view comes first
 			double d=level.Vec2Diff(pos.xy,st.xy).length();
-			bool ready=l.placed?!l.climber||l.climber==self:l.owner==self; //standing: its own too waits while a teammate climbs (blocked at the foot = gave up on its own ladder)
-			if(!ready&&d<3*m){squadladt=level.time;squadladbest=1e9;return false;} //owner still setting it up / someone on it: fight from by it
 			if(d<=12){
 				squadladbest=1e9;squadladt=level.time; //at its end counts as progress: shoved off while waiting = walks back, no give-up
-				if(l.placed&&(!l.climber||l.climber==self)){
+				if(l.placed){
 					int cov=SquadLadCover();
 					if(!cov){ //seen, nobody covering: fights from the ladder's end till covered or out of sight
 						if(!SquadLadWaiting())SquadAILog.Mob(self,"waits at a ladder: player sees it, no covering fire");
@@ -602,12 +632,12 @@ mixin class SquadGap{ //every marine class mixes this in
 				}
 				vel.xy=(0,0);angle=l.angle+180;
 				if(!l.placed){squadladph=2;squadladt=level.time+TICRATE;return true;} //1 s to stand it up
-				if(l.climber&&l.climber!=self)return true;
+				if(l.climber&&l.climber!=self){SquadLadderQuit("someone else is on it");squadladscan=level.time+5*TICRATE;return false;}
 				l.climber=self;bnogravity=true;squadladph=3;
 				squadladfly=new("SquadLadderClimb");squadladfly.mob=self;squadladfly.lad=l;squadladfly.down=squadladdn;
 				return true;
 			}
-			if(!SquadLadderWalkTo(st.xy)){SquadLadderQuit();squadladscan=level.time+10*TICRATE;squadladbad=st.xy;squadladbadtil=level.time+60*TICRATE;return false;}
+			if(!SquadLadderWalkTo(st.xy)){SquadCrowdForget(l.grouped?(squadladdn?l.grpFoot:l.grpTop):-1);SquadLadderQuit("could not reach it");squadladscan=level.time+10*TICRATE;squadladbad=st.xy;squadladbadtil=level.time+60*TICRATE;return false;}
 			return true;
 		}
 		case 2: //setting it up
@@ -616,22 +646,24 @@ mixin class SquadGap{ //every marine class mixes this in
 			return true;
 		case 3:{ //climbing
 			if(squadladfly)return true;
-			int i=l.users.find(self);if(i<l.users.size())l.users.delete(i);
-			if(l.left&&!l.users.size()&&abs(pos.z-en.z)<=8){A_StartSound("misc/ladder",CHAN_AUTO);l.Destroy();squadlad=null;squadladph=0;squadgapseen=squadgapcd-1;squadladscan=level.time+5*TICRATE;return false;} //left by its owner on a route: the last one up takes it
+			l.Release(self);
+			SquadAILog.Mob(self,String.Format("ladder released: %s",abs(pos.z-en.z)<=8?"at the far end":"fell off"));
 			if(abs(pos.z-en.z)<=8){if(squadladdn)squadladnoup=level.time+30*TICRATE;else squadladnodown=level.time+20*TICRATE;}
-			if(abs(pos.z-en.z)>8||l.owner!=self){ //off (or fell off): free again
+			if(abs(pos.z-en.z)>8||l.owner!=self){ //off (or fell off, or not its own): free again; a route ladder stays up for the pair
 				squadlad=null;squadladph=0;
 			}else{squadladph=4;squadladt=level.time+3*TICRATE;}
 			squadgapseen=squadgapcd-1; //leash: its spot is up here now
 			squadladscan=level.time+5*TICRATE;
 			return false;
 		}
-		case 4: //off at the far end, owner: fight from here till everyone using it is off
+		case 4: //off at the far end, owner: a route-built ladder stays up for its platform pair, a spot ladder is taken back when clear
+			if(l.routebuilt){squadlad=null;squadladph=0;squadladscan=level.time+5*TICRATE;return false;}
 			if(SquadLadForget())return false;
-			if(level.time<squadladt||l.users.size())return false;
+			if(level.time<squadladt||l.claimant||l.climber)return false;
 			squadladph=5;squadladt=level.time;squadladbest=1e9;
 		case 5:{ //back to the top of it, take it
 			if(SquadLadForget())return false;
+			if(l.claimant&&l.claimant!=self){squadlad=null;squadladph=0;return false;} //another claimed it: leave it to them
 			if(target&&target.health>0&&checksight(target)){squadladscan=level.time+TICRATE;squadladbest=1e9;} //target in view: normal AI (shoot, cover, flank, flee), fetch again 1 s after losing it
 			if(level.time<squadladscan)return false; //also blocked last try: fight a moment, then try again
 			if(level.Vec2Diff(pos.xy,en.xy).length()<2*m&&abs(pos.z-en.z)<24){ //within reach of its end
@@ -687,14 +719,12 @@ mixin class SquadGap{ //every marine class mixes this in
 		}
 		if(!squadrtmv||squadrtj!=j)return -1;
 		if(k>=SquadRouteHandler.JK_LADUP){ //the ladder code: to its end, stand it up, climb
-			let l=squadlad;
-			if(squadladph>=4){ //the owner off at the far end: takes it along, or leaves it to the ones still using it (the last one up takes it)
-				if(l&&!l.users.size()){A_StartSound("misc/ladder",CHAN_AUTO);l.Destroy();}else if(l)l.left=true;
+			if(squadladph>=4){ //owner off at the far end: the ladder stays up for its platform pair, so the next marine can reuse it
 				squadlad=null;squadladph=0;squadrtmv=0;return 2;
 			}
 			if(!squadladph){squadrtmv=0;return abs(pos.z-bz)<=maxstepheight?2:-2;} //off at the far end (not its own), or it gave up on the way
 			SquadLadderGo();
-			return SquadLadWaiting()?3:1; //3: waiting to get on (SquadLadCover), the walker's 25 s limit starts over
+			return SquadLadWaiting()?3:1; //3: waits at the foot for covering fire / out of view (combat), not for a ladder place; the walker's 25 s limit starts over
 		}
 		if(squadrtsub==2){if(squadgapfly||pos.z>floorz+1)return 1;squadrtmv=0;return 2;} //landed
 		if(pos.z>floorz+1)return 1;
@@ -725,22 +755,53 @@ mixin class SquadGap{ //every marine class mixes this in
 		squadrtsub=2;
 		return 1;
 	}
-	//the ladder for a route's ladder leg: one already standing there (either way), else its own on that edge
+	//the ladder for a route's ladder leg is claimed before the walk heads there; this activates that claim
 	bool SquadRtLadder(SquadRouteHandler h,int j){
 		bool down=h.jkind[j]==SquadRouteHandler.JK_LADDN;
+		let l=squadladclaim;
+		if(!l||squadladclaimj!=j)return false;
+		squadladdn=down;squaddownt=null;
+		return SquadLadderJoin(l);
+	}
+	//commit to a route ladder leg NOW: 1 = claimed, 0 = not now (busy/full/forgotten; cooldown set), 2 = the existing ladder for the pair
+	//is at another edge (ask the route again to that end), -1 = this marine cannot put up a ladder (and none exists for the pair)
+	override int SquadLadRouteReserve(SquadRouteHandler h,int j,bool gate){
+		if(!h||j<0||j>=h.jfrom.size())return -1;
+		int k=h.jkind[j];
+		if(k!=SquadRouteHandler.JK_LADUP&&k!=SquadRouteHandler.JK_LADDN)return -1;
+		bool down=k==SquadRouteHandler.JK_LADDN;
+		int gfrom=h.pgrp[h.jfrom[j]],gto=h.pgrp[h.jto[j]]; //walking-only platforms it starts on / lands on
 		vector2 a=(h.jax[j],h.jay[j]),b=(h.jbx[j],h.jby[j]),mp=(h.jmx[j],h.jmy[j]);
 		vector3 foot=down?(b,h.jbz[j]):(a,h.jaz[j]),top=down?(a,h.jaz[j]):(b,h.jbz[j]);
-		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
-		while(l=SquadLadder(ti.Next())){
-			if(abs(l.top.z-top.z)<=maxstepheight&&abs(l.foot.z-foot.z)<=maxstepheight&&level.Vec2Diff(l.foot.xy,foot.xy).length()<48){squadladdn=down;squaddownt=null;return SquadLadderJoin(l);}
+		if(gate){
+			if(SquadCrowdForbidden(gto))return 0; //it gave up on that platform for now
+			if(SquadCrowdDeny(gto))return 0; //platform full: no ladder toward it
 		}
-		if(!SquadCarriesLadder())return false;
-		vector2 nh=level.Vec2Diff(foot.xy,top.xy);nh/=max(nh.length(),1.); //toward the platform
+		let l=SquadLadder.FindPair(gfrom,gto);
+		if(l){
+			if(l.Busy(self)){
+				SquadAILog.Mob(self,String.Format("ladder busy: platforms %d-%d, not now",gfrom,gto));
+				if(gate)SquadCrowdForget(gto);
+				return 0;
+			}
+			if(!l.Serves(h,j))return 2; //it stands at another edge of the pair: route to that end, never build a second
+			if(!l.Claim(self))return 0;
+			l.down=down;
+			squadladclaim=l;squadladclaimj=j;squadladdn=down;
+			SquadAILog.Mob(self,String.Format("ladder claimed: existing, %s, platforms %d-%d",down?"down":"up",gfrom,gto));
+			return 1;
+		}
+		if(!SquadCarriesLadder())return -1;
 		l=SquadLadder(Actor.Spawn("SquadLadder",foot));
-		if(!l)return false;
+		if(!l)return -1;
+		vector2 nh=level.Vec2Diff(foot.xy,top.xy);nh/=max(nh.length(),1.);
 		l.owner=self;l.foot=foot;l.top=top;l.wall=mp-nh;l.angle=VectorAngle(-nh.x,-nh.y);
-		squadladmine=l;squadladdn=down;squaddownt=null;
-		return SquadLadderJoin(l);
+		l.grouped=true;l.grpFoot=down?gto:gfrom;l.grpTop=down?gfrom:gto;l.jidx=j;l.routebuilt=true;
+		l.claimant=self;
+		l.down=down;
+		squadladclaim=l;squadladclaimj=j;squadladdn=down;
+		SquadAILog.Mob(self,String.Format("ladder claimed: new ladder, %s, platforms %d-%d",down?"down":"up",gfrom,gto));
+		return 1;
 	}
 }
 class SquadWalkTracer:LineTracer{ //SquadLadReach: hits a wall a monster can't walk through (heights come from its floor samples)
@@ -766,30 +827,54 @@ class SquadWalkTracer:LineTracer{ //SquadLadReach: hits a wall a monster can't w
 		return TRACE_Skip;
 	}
 }
-//marine ladder (SquadGap): planned at the foot until Place(), then HD's ladder sections up the wall
+//marine ladder (SquadGap): built at the foot until Place(), then HD's ladder sections up the wall.
+//One ladder per pair of walking platforms (grpFoot/grpTop). One marine at a time claims it: walking there, setting it up, climbing it.
 class SquadLadder:Actor{
 	default{+nointeraction +invisible radius 1;height 1;}
-	actor owner,climber;
+	actor owner,claimant,climber;
 	vector3 foot,top; //where the climber stands below / steps off on the platform
 	vector2 wall; //just off the wall face (sections)
-	bool placed,left; //left: its owner walked on along a route while others still used it (the last one up takes it)
-	array<actor> users; //marines going up it (owner included till it is up)
+	bool placed;
+	int grpFoot,grpTop;bool grouped; //walking-only route-map platform groups it connects (pgrp); grouped = they are known
+	bool down; //this claimant's trip goes down (toward grpFoot); up goes toward grpTop
+	int jidx;bool routebuilt; //route ladder leg it was built from, and it stays up for its pair (a spot ladder is taken back as before)
 	array<actor> pieces;
 	static bool IsMarine(actor a){
+		if(!a)return false;
 		name n=a.GetClassName();
 		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine"||n=="SniperMarine"||HDMobBase(a)&&HDMobBase(a).squadally;
 	}
-	//marines standing at floor height pz within r of c (not selfish ones), plus marines heading up a ladder to that height
-	static int OnPlatform(double pz,vector3 c,double r){
-		int n=0;
-		let it=BlockThingsIterator.CreateFromPos(c.x,c.y,c.z,0,r,false);
-		while(it.Next()){
-			let a=it.thing;
-			if(a.health>0&&IsMarine(a)&&!HDMobBase(a).squadselfish&&a.pos.z<=a.floorz+1&&abs(a.floorz-pz)<=8)n++;
-		}
+	//the same walking-only platform pair (canonical: either direction)
+	bool OnPair(int ga,int gb){
+		if(!grouped||grpFoot<0||grpTop<0||ga<0||gb<0)return false;
+		return grpFoot==ga&&grpTop==gb||grpFoot==gb&&grpTop==ga;
+	}
+	//this ladder stands at the spot of route ladder leg j (either direction): its ends are the leg's near / far ends
+	bool Serves(SquadRouteHandler h,int j){
+		if(!h||j<0||j>=h.jfrom.size())return false;
+		int k=h.jkind[j];if(k!=SquadRouteHandler.JK_LADUP&&k!=SquadRouteHandler.JK_LADDN)return false;
+		bool down=k==SquadRouteHandler.JK_LADDN;
+		vector3 f=down?(h.jbx[j],h.jby[j],h.jbz[j]):(h.jax[j],h.jay[j],h.jaz[j]);
+		vector3 t=down?(h.jax[j],h.jay[j],h.jaz[j]):(h.jbx[j],h.jby[j],h.jbz[j]);
+		return abs(foot.z-f.z)<=maxstepheight+1&&abs(top.z-t.z)<=maxstepheight+1&&level.Vec2Diff(foot.xy,f.xy).length()<16&&level.Vec2Diff(top.xy,t.xy).length()<16;
+	}
+	//one claimant at a time: the marine walking to it, setting it up or climbing it. No slots, no queue.
+	bool Busy(actor who=null){return claimant&&claimant!=who&&claimant.health>0;}
+	bool Claim(actor who){
+		if(!who||who.health<1)return false;
+		if(Busy(who))return false;
+		claimant=who;return true;
+	}
+	void Release(actor who){
+		if(claimant==who)claimant=null;
+		if(climber==who&&(!claimant||claimant==who))climber=null;
+	}
+	//the ladder for a platform pair, wherever along the ledges it stands (null = none exists yet)
+	static SquadLadder FindPair(int ga,int gb){
+		if(ga<0||gb<0)return null;
 		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
-		while(l=SquadLadder(ti.Next()))if(abs(l.top.z-pz)<=8)for(int i=0;i<l.users.size();i++)if(l.users[i]&&l.users[i].pos.z<pz-8)n++; //down users up top are counted above
-		return n;
+		while(l=SquadLadder(ti.Next()))if(l.OnPair(ga,gb))return l;
+		return null;
 	}
 	void Place(){
 		placed=true;
@@ -807,16 +892,17 @@ class SquadLadder:Actor{
 	}
 	override void OnDestroy(){
 		let o=HDMobBase(owner);if(placed&&o)o.squadladcool=level.time+int(sqai_ladcool*TICRATE); //taken back, fell, anything: no new ladder for a while
+		let c=HDMobBase(claimant);if(c)c.SquadLadDropped(self);
+		let k=HDMobBase(climber);if(k)k.SquadLadDropped(self);
 		for(int i=0;i<pieces.size();i++)if(pieces[i])pieces[i].Destroy();
 		super.OnDestroy();
 	}
 	bool Drifted(vector3 p){return abs(level.PointInSector(p.xy).floorplane.ZAtPoint(p.xy)-p.z)>4;}
 	override void Tick(){
 		if(Drifted(foot)||Drifted(top)){A_StartSound("misc/ladder",CHAN_AUTO);Destroy();return;} //a lift moved an end: it falls, climbers drop off, users go back to normal AI
-		for(int i=users.size()-1;i>=0;i--)if(!users[i]||users[i].health<1)users.delete(i);
+		if(claimant&&claimant.health<1){SquadAILog.Mob(claimant,"ladder claim released: died");claimant=null;}
 		if(climber&&climber.health<1)climber=null;
 		if(!placed&&(!owner||owner.health<1))Destroy(); //owner died before standing it up
-		if(left&&!users.size()&&!climber){A_StartSound("misc/ladder",CHAN_AUTO);Destroy();} //left behind and nobody on it or heading up any more
 	}
 }
 class SquadLadderHandler:EventHandler{ //once a second: idle marines check for ladder business
@@ -936,4 +1022,32 @@ class SquadWallClimb:SquadGapLand{ //SquadClimbWall: straight up the wall, then 
 	}
 	void Done(){if(mob)mob.bnogravity=GetDefaultByType(mob.GetClass()).bnogravity;Destroy();}
 }
-extend class HDMobBase{virtual int SquadLadCover(){return 1;}virtual bool SquadSeeBelow(actor mo){return false;}virtual void SquadLadHurt(){}int squadladcool;} //marines only (SquadGap)
+extend class HDMobBase{
+	virtual int SquadLadCover(){return 1;}virtual bool SquadSeeBelow(actor mo){return false;}virtual void SquadLadHurt(){}int squadladcool;
+	virtual int SquadLadRouteReserve(SquadRouteHandler h,int j,bool gate){return -1;}
+	virtual void SquadLadDropped(SquadLadder l){} //that ladder was destroyed under it (SquadGap clears its trip / claim)
+	SquadLadder squadladclaim; //route ladder leg: the ladder it has claimed before squadlad is active
+	int squadladclaimj; //the route jump that claim is for; -1 none
+	int squadcrowdgrp,squadcrowdtil; //platform group it gave up on for now (full/busy/failed ladder), level.time deadline
+	bool SquadCrowdForbidden(int g){return squadcrowdtil>level.time&&squadcrowdgrp==g;}
+	void SquadCrowdForget(int g){ //forget that destination now; only a later natural route ask looks again
+		if(g<0)return;
+		squadcrowdgrp=g;squadcrowdtil=level.time+int(sqai_crowdcool*TICRATE);
+		SquadAILog.Mob(self,String.Format("platform retry cooldown set: group %d, %.0f s",g,sqai_crowdcool));
+	}
+	bool SquadCrowdDeny(int g){ //true = full for it now (logs the census, sets the cooldown)
+		let h=SquadRouteHandler.Get();
+		if(!h||!h.done||g<0||!h.CrowdFull(g,self))return false;
+		h.CrowdLogFull(self);
+		SquadCrowdForget(g);
+		return true;
+	}
+	void SquadLadClaimDrop(string why="route ended"){ //only a pre-move claim; an active climb is released by SquadLadderQuit/the ladder itself
+		let l=squadladclaim;
+		if(l){
+			if(l.claimant==self){SquadAILog.Mob(self,String.Format("ladder released: %s",why));l.Release(self);}
+			if(l.owner==self&&!l.placed)l.Destroy();
+		}
+		squadladclaim=null;squadladclaimj=-1;
+	}
+} //marines only (SquadGap)

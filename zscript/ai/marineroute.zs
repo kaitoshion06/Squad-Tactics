@@ -55,7 +55,7 @@ class SquadRouteHandler:EventHandler{
 	transient array<int> lflag;transient array<bool> smove; //per sector: can move (tagged, or behind a line with an action = manual door)
 	transient array<int> ccount,cstart,clines; //per cell: lines touching it = clines[cstart[c] .. cstart[c]+ccount[c]-1]
 	transient array<int> pfirst,pnum; //per cell: its patches
-	transient array<double> px,py,pz,pc;transient array<int> psz,psec,pflag,pgrp;
+	transient array<double> px,py,pz,pc;transient array<int> psz,psec,pflag,pgrp;transient array<double> garea;
 	transient array<int> lkfirst,lknum,lkto,lkflag;
 	transient array<int> uf,gsize;transient array<bool> glive;
 	transient double buildms,maxslice,t0;transient int buildtics,ngroups,nlivegrp,nlive,nlivelinks,ndrop,ndyn,nclimb,biggest;
@@ -68,6 +68,11 @@ class SquadRouteHandler:EventHandler{
 	transient array<int> jfrom,jto,jkind,jhead,jnext,gj;transient array<double> jmx,jmy,jax,jay,jbx,jby,jaz,jbz,jw;transient int jline0;
 	//jumps: from/to patch, kind, per patch first jump + next (jhead/jnext), the ledge line spot, take-off spot + floor, landing spot + floor, gap width;
 	//gj: per walking group, its group once jumps join groups (different = no route even with jumps)
+	//garea: per walking group, the sum of its patch areas (psz*psz, map units squared): the platform's usable area for crowding
+	//platform crowding census scratch (CrowdCount / CrowdFull): total + what makes it up
+	transient int cnPres,cnRoute,cnClimb,cnTotal,cnCap,cnSelf,cnGroup;transient double cnArea;
+	//one ladder per platform pair: ladders seen this tic, for LadEdgeOpen during route searches
+	transient int ladct;transient array<SquadLadder> ladcs;
 	transient int why,whyline; //last Walk refusal (tests): 1 wall too close, 2 no room at the start, 3 blocking line, 4 step/drop/headroom at a line, 5 step/drop/headroom at the end
 
 	static SquadRouteHandler Get(){return SquadRouteHandler(EventHandler.Find("SquadRouteHandler"));}
@@ -77,7 +82,8 @@ class SquadRouteHandler:EventHandler{
 		minsz=msz;stage=1;it=0;sub=0;done=false;buildms=0;maxslice=0;buildtics=0;
 		if(cur){cur.state=0;cur=null;}sg.clear();spar.clear();sst.clear();sclo.clear();cstamp.clear();
 		lflag.clear();ccount.clear();cstart.clear();clines.clear();pfirst.clear();pnum.clear();
-		px.clear();py.clear();pz.clear();pc.clear();psz.clear();psec.clear();pflag.clear();pgrp.clear();
+		px.clear();py.clear();pz.clear();pc.clear();psz.clear();psec.clear();pflag.clear();pgrp.clear();garea.clear();
+		ladct=-1;ladcs.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
 		banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();
@@ -532,8 +538,8 @@ class SquadRouteHandler:EventHandler{
 				pgrp.push(r);
 				it++;if(Over())return;
 			}
-			for(int i=0;i<np;i++){int r=pgrp[i];if(uf[r]==r){uf[r]=-1-ngroups;gsize.push(0);ngroups++;}}
-			for(int i=0;i<np;i++){int g=-1-uf[pgrp[i]];pgrp[i]=g;gsize[g]++;}
+			for(int i=0;i<np;i++){int r=pgrp[i];if(uf[r]==r){uf[r]=-1-ngroups;gsize.push(0);garea.push(0);ngroups++;}}
+			for(int i=0;i<np;i++){int g=-1-uf[pgrp[i]];pgrp[i]=g;gsize[g]++;garea[g]+=psz[i]*psz[i];} //area: patch side squared (map units)
 			it=0;sub=3;return;
 		}
 		//jump groups: walking groups joined by any jump/ladder/climb (either way)
@@ -552,6 +558,78 @@ class SquadRouteHandler:EventHandler{
 	int GRoot(int g){while(gj[g]!=g){gj[g]=gj[gj[g]];g=gj[g];}return g;}
 	//a route can link patches a and b (jumps: with jumps, ladders and climbs)
 	bool SameWay(int a,int b,bool jumps){return pgrp[a]==pgrp[b]||jumps&&gj.size()&&gj[pgrp[a]]==gj[pgrp[b]];}
+
+	//---- platform crowding: a platform is the walking-only route-map group (pgrp), nothing else ----
+	int CrowdGroup(vector2 v){int p=Near(v);return p<0?-1:pgrp[p];}
+	double CrowdArea(int g){return g<0||g>=garea.size()?0:garea[g]/(HDCONST_ONEMETRE*HDCONST_ONEMETRE);}
+	//capacity: the usable area with circulation room (0.75) divided by the space one marine needs, at least 1
+	int CrowdCap(int g){double a=CrowdArea(g);if(a<=0)return 1;return max(1,int(floor(a*0.75/max(0.25,sqai_crowdspace))));}
+	//live occupancy of group g, each actor once: (a) living non-selfish marines physically standing in g,
+	//(b) marines with an active route whose destination is in g, (c) ladder claimants/climbers heading into g.
+	//Nothing is stored or allocated: derived from positions, routes and claims every time it is asked.
+	int CrowdCount(int g,actor who=null){
+		cnPres=0;cnRoute=0;cnClimb=0;cnSelf=0;cnGroup=g;cnTotal=0;cnCap=CrowdCap(g);cnArea=CrowdArea(g);
+		if(g<0||!done)return 0;
+		array<actor> seen;
+		let it=ThinkerIterator.Create("HDMobBase");HDMobBase m;
+		while(m=HDMobBase(it.Next())){
+			if(m.health<1||!SquadLadder.IsMarine(m)||m.squadselfish||m.pos.z>m.floorz+1)continue;
+			if(CrowdGroup(m.pos.xy)!=g)continue; //on the floor of a patch in this walking group
+			if(seen.find(m)<seen.size())continue;
+			seen.push(m);cnPres++;
+		}
+		let wi=ThinkerIterator.Create("SquadRouteWalker");SquadRouteWalker w;
+		while(w=SquadRouteWalker(wi.Next())){
+			let rm=HDMobBase(w.mo);if(!rm||rm.health<1||!SquadLadder.IsMarine(rm)||rm.squadselfish)continue;
+			if(w.status<0||w.status>=2)continue; //not given up, not arrived: waiting for its route or walking it
+			if(!w.rt||(w.rt.state!=1&&w.rt.state!=2))continue; //its route was accepted (searching or found); a queued/refused ask is not a commitment
+			vector2 dst=w.trip?w.maingoal:w.goal; //a door/lift switch trip is on the way to its real goal
+			if(CrowdGroup(dst)!=g)continue;
+			if(seen.find(rm)<seen.size())continue;
+			seen.push(rm);cnRoute++;
+		}
+		let li=ThinkerIterator.Create("SquadLadder");SquadLadder l;
+		while(l=SquadLadder(li.Next())){
+			let ar=l.claimant; //the one marine walking to it, setting it up or climbing it
+			let rm=HDMobBase(ar);
+			if(rm&&rm.health>0&&!rm.squadselfish&&SquadLadder.IsMarine(rm)){
+				int dg=l.down?l.grpFoot:l.grpTop;
+				if(dg==g&&seen.find(rm)==seen.size()){seen.push(rm);cnClimb++;}
+			}
+		}
+		cnSelf=who&&seen.find(who)<seen.size()?1:0;
+		cnTotal=seen.size();
+		return cnTotal;
+	}
+	//full for who as a new arrival? who already on its way here (a route goal or a ladder claim in g) counts once, not twice.
+	bool CrowdFull(int g,actor who=null){
+		int n=CrowdCount(g,who);
+		int t=n+(who&&!cnSelf?1:0);
+		return t>cnCap;
+	}
+	void CrowdLogFull(actor who){
+		SquadAILog.Mob(who,String.Format("platform full: %d/%d, area %.1f m2, group %d (%d present, %d inbound, %d climbing)",
+			cnTotal+(cnSelf?0:1),cnCap,cnArea,cnGroup,cnPres,cnRoute,cnClimb));
+	}
+	//one ladder per platform pair: route ladder legs may only use the spot of the ladder that exists for the pair
+	void LadCensus(){
+		if(ladct==level.time)return;
+		ladct=level.time;ladcs.clear();
+		let ti=ThinkerIterator.Create("SquadLadder");SquadLadder l;
+		while(l=SquadLadder(ti.Next()))if(l.grouped)ladcs.push(l);
+	}
+	bool LadEdgeOpen(int j){
+		if(j<0||j>=jfrom.size())return false;
+		LadCensus();
+		int ga=pgrp[jfrom[j]],gb=pgrp[jto[j]];
+		bool any=false;
+		for(int i=0;i<ladcs.size();i++){
+			let l=ladcs[i];if(!l||!l.OnPair(ga,gb))continue;
+			any=true;
+			if(l.Serves(self,j))return true; //the ladder that exists: this is its edge
+		}
+		return !any; //no ladder for the pair yet: any ladder edge is a candidate to build one at
+	}
 
 	void Finish(){
 		done=true;nlive=0;nlivelinks=0;ndrop=0;ndyn=0;nclimb=0;nlivegrp=0;biggest=0;
@@ -638,6 +716,11 @@ class SquadRouteHandler:EventHandler{
 		int s=Near(r.from),g=Near(r.to);
 		if(s<0||g<0){r.state=3;r.why=1;return false;}
 		if(!SameWay(s,g,r.jm!=0)){r.state=3;r.why=2;return false;}
+		if(r.gate&&r.who&&pgrp[s]!=pgrp[g]){ //an elective arrival from another platform: is there room on its destination?
+			int gg=pgrp[g];
+			if(r.who.SquadCrowdForbidden(gg)){r.state=3;r.why=7;return false;} //forgotten for now after full/busy (no waiting, no poll)
+			if(CrowdFull(gg,r.who)){CrowdLogFull(r.who);r.who.SquadCrowdForget(gg);r.state=3;r.why=6;return false;}
+		}
 		int np=px.size();
 		if(sg.size()!=np){sg.resize(np);spar.resize(np);sst.resize(np);sclo.resize(np);svia.resize(np);for(int i=0;i<np;i++){sst[i]=0;sclo[i]=0;}sid=0;}
 		sid++;sgoal=g;hp.clear();hf.clear();
@@ -692,6 +775,10 @@ class SquadRouteHandler:EventHandler{
 	//cost of jump j for the asker (its own limits, SquadRtAbility): its distance + its time at run speed + the walk-first margin; -1 = can't
 	double JCost(int j,SquadRoute r){
 		int k=jkind[j];if(!(r.jm&k)||Banned(-1-j))return -1;
+		if(k==JK_LADUP||k==JK_LADDN){
+			if(r.gate&&r.who&&r.who.squadcrowdtil>level.time&&r.who.squadcrowdgrp==pgrp[jto[j]])return -1; //it forgot this destination for now
+			if(!LadEdgeOpen(j))return -1; //one ladder per platform pair: only its own edge (elsewhere along the ledge) may be used
+		}
 		double h=abs(jbz[j]-jaz[j]),d=(jbx[j]-jax[j],jby[j]-jay[j]).length(),c;
 		if(k==JK_GAP){if(jw[j]>r.gapmax)return -1;c=d+32;}
 		else if(k==JK_DROP){if(h>r.dnmax)return -1;c=d+64;}
@@ -1258,6 +1345,7 @@ class SquadRoute{
 	int asked,tics,nexp,npatch;double ms;
 	int wside; //set tripwires it walks round: 1 enemy marines', 2 friendly marines', 0 any (marinewire.zs)
 	HDMobBase who;bool hop;double hoph; //asker: only the wires it knows count; it may hop them (its height for the headroom check)
+	bool gate; //elective arrival: the platform budget and its per-marine forget cooldown apply (SquadRwElective; never cover/flee/door work)
 	int jm,njump;double gapmax,climbmax,sawmax,ladmax,dnmax,jpen; //jumps/ladders/climbs the asker may use (SquadRtAbility, 0 = walking only), its limits, the walk-first margin per jump; jumps taken
 	double Len(){ //walking length (teleporter hops count 0)
 		double l=0;vector2 p=from;
@@ -1296,6 +1384,7 @@ class SquadRouteWalker:Thinker{
 	transient SquadRoute rt; //not saved: asks again after a load
 	int status,why,wi,replans,stuckn,chkat,doorat,doorwait,began,doneat,opened;vector2 chkfrom;
 	int progwi,progat;double progd;
+	bool ladmoved; //re-planned because the ladder for the pair stands at another edge: no way after that = forget the destination
 	vector2 stuckspot;bool stuckonce; //where its last re-plan for being stuck happened: stuck again within 1.5 m = the same snag, gives up at once
 	int lasti,frz,badmask,propside,propstick;vector2 lastpos; //a push that doesn't move it (the engine refuses a step the check allowed): that way is skipped till it moves //progress check: 1 m closer to the current waypoint every 3 s, else re-plan (catches running in place)
 	int ping,idle; //idle > 0: only moves it while the caller set ping within that many tics (its own AI took over meanwhile)
@@ -1312,14 +1401,14 @@ class SquadRouteWalker:Thinker{
 		w.began=level.time;w.chkat=level.time+TICRATE;w.chkfrom=mo.pos.xy;w.nbm=mo.bnoblockmonst;
 		return w;
 	}
-	override void OnDestroy(){if(rt)rt.cancel=true;JumpStop();Pass(false);super.OnDestroy();}
+	override void OnDestroy(){if(rt)rt.cancel=true;JumpStop();if(mo)mo.SquadLadClaimDrop("walk ended");Pass(false);super.OnDestroy();}
 	bool SameSnag(){ //stuck where it got stuck before the last re-plan: the same route would snag the same way
 		bool same=stuckonce&&level.Vec2Diff(stuckspot,mo.pos.xy).length()<1.5*HDCONST_ONEMETRE;
 		stuckonce=true;stuckspot=mo.pos.xy;
 		return same;
 	}
-	void Replan(){if(rt)rt.cancel=true;rt=null;wi=0;JumpStop();}
-	void Fail(int w){status=-1;why=w;if(rt)rt.cancel=true;JumpStop();Pass(false);}
+	void Replan(){if(rt)rt.cancel=true;rt=null;wi=0;JumpStop();if(mo)mo.SquadLadClaimDrop("replanning");}
+	void Fail(int w){status=-1;why=w;if(rt)rt.cancel=true;JumpStop();if(mo)mo.SquadLadClaimDrop("route gave up");Pass(false);}
 	//---- jumps, ladders, climbs in the route (step 9): at the take-off spot the marine's own move takes over (SquadRtMove), the walk goes on from where it lands
 	int jgo,jat; //a move under way (since): runs to its end even while the walk's owner is busy (a marine halfway up a ladder)
 	void JumpStop(){if(jgo&&mo)mo.SquadRtMove(0,null,-1);jgo=0;}
@@ -1334,7 +1423,7 @@ class SquadRouteWalker:Thinker{
 			jgo=1;jat=level.time;Hold();return;
 		}
 		int r=mo.SquadRtMove(2,h,j);
-		if(r==3){jat=level.time;Hold();return;} //waiting at a ladder to get on (covering fire / out of the player's sight)
+		if(r==3){jat=level.time;Hold();return;} //waits at the foot for covering fire / out of sight (combat), not for a place
 		if(r==1&&level.time-jat<TICRATE*25){Hold();return;}
 		if(r==1){mo.SquadRtMove(0,h,j);r=-1;} //25 s: gave up on it
 		jgo=0;
@@ -1555,10 +1644,40 @@ class SquadRouteWalker:Thinker{
 		if(status==2||status<0)return;
 		let h=SquadRouteHandler.Get();
 		if(!h){Fail(1);return;}
-		if(!rt){rt=h.Ask(mo.pos.xy,goal,climb,trip);mo.SquadWireRoute(rt);if(!trip)mo.SquadRtAbility(rt);}
+		if(!rt){
+			rt=h.Ask(mo.pos.xy,goal,climb,trip);mo.SquadWireRoute(rt);
+			if(!trip){mo.SquadRtAbility(rt);rt.gate=mo.SquadRwElective(mo.squadrwby);} //elective arrivals obey the platform budget
+		}
 		if(rt.state<2){status=0;chkat=level.time+TICRATE;chkfrom=mo.pos.xy;return;}
-		if(rt.state==3){if(trip)EndTrip(h);else Fail(rt.why);return;}
+		if(rt.state==3){
+			if(trip)EndTrip(h);
+			else{
+				if(ladmoved){ladmoved=false;mo.SquadCrowdForget(h.CrowdGroup(goal));} //no way to the existing ladder's end: forget that destination for now
+				Fail(rt.why);
+			}
+			return;
+		}
 		status=1;
+		if(!jgo){ //commit to the next ladder leg NOW: free = claim; busy/full = not now (cooldown, fall through), never wait or poll
+			int lj=-1;
+			for(int k=wi;k<rt.wjump.size();k++){
+				int jj=rt.wjump[k];
+				if(jj>=0&&(h.jkind[jj]==SquadRouteHandler.JK_LADUP||h.jkind[jj]==SquadRouteHandler.JK_LADDN)){lj=jj;break;}
+			}
+			if(lj>=0){
+				if(mo.squadladclaimj!=lj||!mo.squadladclaim){
+					if(mo.squadladclaim)mo.SquadLadClaimDrop("next ladder leg");
+					int sr=mo.SquadLadRouteReserve(h,lj,rt.gate);
+					if(sr==2){ //an existing ladder for the pair is at another edge: ask the route again to that end, never build a second
+						Replan();ladmoved=true;
+						if(++replans>3){Fail(15);return;}
+						return;
+					}
+					if(sr<=0){Fail(sr==0?16:15);return;} //not now, or this marine cannot: nothing held, no waiting
+					ladmoved=false;
+				}
+			}else if(mo.squadladclaim||mo.squadladclaimj>=0)mo.SquadLadClaimDrop("no ladder leg left");
+		}
 		if(level.time<mo.squadwhopt&&!jgo){Hold();return;} //hopping a tripwire (marinewire.zs)
 		if(SquadZap.Ahead(mo,rt.asked)&&!jgo){Replan();return;} //a Thunder Buster blast newer than its route just ahead: a route round it (misc/thunderzone.zs)
 		if(SquadGas.Ahead(mo)&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //next step into tear gas: waits till it drifts off (misc/teargas.zs)
@@ -1717,6 +1836,9 @@ extend class HDMobBase{
 	bool SquadRwClaimed(int by){return squadrw&&squadrwby!=by&&squadrw.status>=0&&squadrw.status<2;} //another behaviour's walk still under way (paused or not: its owner ends it)
 	void SquadRwKeep(){if(squadrw&&squadrw.status>=0){squadrw.ping=level.time;squadrwping=level.time;}} //its walk is on a jump/ladder/climb leg (SquadRtMove drives it): still its own, not dropped (SquadRwStep 3)
 	bool SquadRwActive(int by=0){return squadrw&&(!by||squadrwby==by)&&squadrw.status>=0&&level.time-squadrwping<=8;}
+	//does the platform crowding budget apply to a walk this behaviour owns? Not to urgent cover (also blast evacuation),
+	//fleeing/falling back or door work: those still run first (SquadChaseBody order). Everything else is an elective arrival.
+	bool SquadRwElective(int by){return by>0&&by!=SRW_COVER&&by!=SRW_FALLBACK&&by!=SRW_BUST;}
 	SquadRouteWalker SquadRwGo(int by,vector2 to,double mult=1,bool face=true,int idle=8){
 		SquadRwEnd();
 		let w=SquadRouteWalker.Go(self,to,mult,face);w.idle=idle;w.ping=level.time;
@@ -1835,7 +1957,10 @@ extend class HDMobBase{
 		if(abs(floorz-squadwkgz)<=maxstepheight&&level.Vec2Diff(pos.xy,squadrwspot).length()<3*HDCONST_ONEMETRE){SquadRwEnd(SRW_LEDGE);return false;}
 		int r=SquadRwStep(SRW_LEDGE,squadrwspot);
 		if(r==1)return true;
-		if(r==-1||r==2&&abs(floorz-squadwkgz)>maxstepheight)squadwkoff=level.time+20*TICRATE; //no way after all (or "there" on the wrong floor) (stuck, a door that never opened): ladders and jumps as before for 20 s
+		if(r==-1){
+			int wy=w.why; //6 full, 7 forgotten for now, 16 busy/full at the ladder: the route way still works later, do not fall back for 20 s
+			if(wy!=6&&wy!=7&&wy!=16)squadwkoff=level.time+20*TICRATE; //no way after all (stuck, a door that never opened): ladders and jumps as before for 20 s
+		}else if(r==2&&abs(floorz-squadwkgz)>maxstepheight)squadwkoff=level.time+20*TICRATE;
 		SquadRwEnd(SRW_LEDGE);
 		return false;
 	}
