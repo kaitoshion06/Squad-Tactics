@@ -162,6 +162,18 @@ class SquadSmokeGrenade:HDFragGrenade{
 	spawn:
 		SQSG BCD 2;
 		loop;
+	death: //HD's landing, minus its frag scare: a smoke can is harmless, only tear gas scares monsters
+		TNT1 A 10{
+			bmissile=false;
+			let gr=HDFragGrenadeRoller(spawn(rollertype,self.pos,ALLOW_REPLACE));
+			if(!gr)return;
+			gr.target=self.target;gr.master=self.master;
+			gr.fuze=self.fuze;
+			gr.vel=self.keeprolling;
+			gr.keeprolling=self.keeprolling;
+			gr.A_StartSound("misc/fragknock",CHAN_BODY);
+			if(gr is "SquadGasRoller")HDMobAI.Frighten(gr,512);
+		}stop;
 	}
 }
 
@@ -169,13 +181,21 @@ class SquadSmokeGrenade:HDFragGrenade{
 class SquadSmokeRoller:HDFragGrenadeRoller{
 	bool popped;
 	SquadSmokeCloud cloud;
+	int smokeleft; //kicked away while burning: tics of smoke left for a new cloud where it stops
 	color tint;bool tinted;int colmode; //the thrown can's smoke colour (handed over by SquadSmokeGrenade.tick)
 	default{
 		obituary "%o was hit by %k's smoke can.";
 	}
 	override void tick(){
 		if(isfrozen())return;
-		if(bnointeraction){NextTic();return;} //settled and spent: lies still
+		if(bnointeraction){
+			if(vel==(0,0,0)){NextTic();return;} //settled and spent: lies still
+			bnointeraction=false;bshootable=true; //kicked (Use, jump kick, a push): rolls again and settles where it stops
+		}
+		if(smokeleft>1){ //still burning while it flies and rolls: a trail of smoke from the can
+			smokeleft--;
+			if(!(smokeleft&1))SquadSmokeTrail.Puff(self);
+		}
 		if(!popped&&++fuze>=140){
 			popped=true;
 			bool g=self is "SquadGasRoller"; //tear gas: a higher, louder hiss
@@ -186,6 +206,7 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 		//popped and stopped: lie still, no longer a grenade to marines (HD and our AI skip bnointeraction ones)
 		if(popped&&pos.z<=floorz+1&&vel.xy.length()<0.4){
 			vel=(0,0,0);SetZ(floorz);
+			if(smokeleft>0){cloud=SquadSmokeCloud.Make(self,smokeleft);smokeleft=0;} //burns on where it stopped
 			bnointeraction=true;bshootable=false;bmissile=false;
 			NextTic();return;
 		}
@@ -193,7 +214,7 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 	}
 	states{
 	spawn:
-		SQSG A 0 nodelay{HDMobAI.Frighten(self,512);SquadSmoke.Unscare(self);} //thrown: looks like a frag to other monsters; marines know a smoke can
+		SQSG A 0 nodelay; //harmless: no frag scare (tear gas has its own spawn state)
 		goto spawn2;
 	}
 }
@@ -224,7 +245,7 @@ class SquadSmokeCloud:Thinker{
 	array<Line> gline;array<double> gx,gy;array<int> gopen;
 	array<int> sgate,sfrom,still; //shut periods: gate, from age, till age (-1 = still shut)
 
-	static SquadSmokeCloud Make(Actor can){
+	static SquadSmokeCloud Make(Actor can,int left=0){
 		let c=new("SquadSmokeCloud");
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		double m=HDCONST_ONEMETRE;
@@ -272,7 +293,7 @@ class SquadSmokeCloud:Thinker{
 		c.r1=(2*m+l*0.08)*wide;
 		c.hmax=2.5*m;
 		c.speed=l/DRIFT;
-		c.emit=int(max(1.,c.gas?sqai_gassecs:sqai_smokesecs)*TICRATE);
+		c.emit=left>0?left:int(max(1.,c.gas?sqai_gassecs:sqai_smokesecs)*TICRATE);
 		c.cap=clamp(int(20+l/m*2.5),20,100); //25 m = 82 puffs
 		if(h)h.clouds.push(c);
 		if(SquadAILog.LogOn())c.Say(c.gas?String.Format("tear gas can pops: %s, wind toward %s, up to %.1f m long, hisses %.0f s",c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.):String.Format("can pops: %s%s, %s, wind toward %s, wall up to %.1f m long, puffs %.0f s",
@@ -309,7 +330,13 @@ class SquadSmokeCloud:Thinker{
 	override void Tick(){
 		if(level.isFrozen())return;
 		age++;
-		if(can&&!can.bnointeraction)at+=(level.Vec3Diff(at,(can.pos.xy,can.floorz)))*0.05; //a kicked can drags it along
+		//can kicked or rolled 1 m away while burning: this cloud stays put and drifts off, the can starts a new one where it stops
+		if(can&&age<=emit&&level.Vec2Diff(at.xy,can.pos.xy).length()>HDCONST_ONEMETRE){
+			let r=SquadSmokeRoller(can);
+			if(r){r.smokeleft=emit-age+1;r.cloud=null;}
+			if(SquadAILog.LogOn())Say(String.Format("can moved off with %.0f s of smoke left, this cloud drifts off",(emit-age+1)/35.));
+			emit=age-1;can=null;
+		}
 		if(age==emit&&can)can.A_StopSound(CHAN_7);
 		if(age>emit&&Back()>=Front()&&live<1){
 			if(SquadAILog.LogOn())Say(String.Format("gone after %.0f s, it last reached %s",age/35.,Where(Front())));
@@ -541,6 +568,45 @@ class SquadSmokePuff:Actor{
 	spawn:
 		SQSM A -1;
 		stop;
+	}
+}
+
+//a kicked burning can's trail (SquadSmokeRoller.smokeleft): looks only, swells, rises a little, drifts downwind and fades in 3 s
+//(the clouds before and after the kick are the cover; a trail this thin hides nobody)
+class SquadSmokeTrail:SquadSmokePuff{
+	vector3 home,dv;double s0,s1,amax;bool therm;
+	const LIFE=TICRATE*3;
+	static void Puff(SquadSmokeRoller can){
+		let pf=SquadSmokeTrail(Actor.Spawn("SquadSmokeTrail",can.pos+(0,0,4)));
+		if(!pf)return;
+		bool gas=can is "SquadGasRoller";
+		color t=gas?color(255,0xE8,0xE8,0xD0):can.tint;
+		if(t.a){pf.A_SetRenderStyle(0,STYLE_TranslucentStencil);pf.SetShade(t);}
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		bool outside=can.ceilingpic==skyflatnum;
+		pf.home=pf.pos;
+		pf.dv=(Actor.AngleToVector(h?h.windang:0,outside?1.2:0.3)+(frandom(-0.3,0.3),frandom(-0.3,0.3)),frandom(0.3,0.6));
+		pf.s0=frandom(0.12,0.18);pf.s1=pf.s0*frandom(3.,4.); //about 0.5 m wide, 2 m when it fades
+		pf.amax=gas?0.35:0.6;
+		pf.scale=(pf.s0*randompick(-1,1),pf.s0);
+	}
+	override void Tick(){
+		if(isfrozen())return;
+		age++;
+		if(age>=LIFE){Destroy();return;}
+		double t=age/double(LIFE),s=s0+(s1-s0)*sqrt(t);
+		vector3 p=pos+dv*(1.-t);
+		if(age==1||!(age&7)){ //walls stop its drift (it stays on the can's side); a low ceiling keeps it under (sky strips, see SquadSmokePuff)
+			if(!SquadSmokeCloud.Passes(home.xy,p.xy+dv.xy*8))dv.xy=(0,0);
+			roof=level.PointInSector(p.xy).ceilingplane.ZAtPoint(p.xy);
+			let mo=players[consoleplayer].mo; //drawing only: almost clear in this PC's thermal view
+			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
+			therm=amp&&amp.squadthermon;
+		}
+		p.z=max(floorz,min(p.z,roof-s*64.));
+		SetOrigin(p,true);
+		scale=(scale.x<0?-s:s,s);
+		alpha=amax*min(1.,age/6.)*(1.-t)*(therm?0.08:1.);
 	}
 }
 

@@ -119,7 +119,7 @@ class SquadGasRoller:SquadSmokeRoller{
 	}
 	states{
 	spawn:
-		SQTG A 0 nodelay{HDMobAI.Frighten(self,512);SquadSmoke.Unscare(self);}
+		SQTG A 0 nodelay{if(!popped||cloud&&cloud.age<cloud.emit){HDMobAI.Frighten(self,512);SquadSmoke.Unscare(self);}} //a burnt-out can scares nobody
 		goto spawn2;
 	}
 }
