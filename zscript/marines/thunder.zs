@@ -296,6 +296,7 @@ class ThunderMarine:HDOperator{
 			A_StartSound("weapons/plasidle",CHAN_WEAPON);
 			ThunderBuster.ThunderZap(self,gunheight,tbscatter,gunloaded);
 			SquadFired(); //tell the team (quickreact.zs)
+			SquadShotMade(); //AI log: shot fired
 			//drain and heat as the player's gun does
 			if(tbscatter){
 				if(!random(0,4))gunloaded--;

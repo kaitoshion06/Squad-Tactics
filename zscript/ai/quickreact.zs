@@ -39,6 +39,7 @@ mixin class SquadQuickReact{
 	int squadforcehp; //health when the first attack was forced, 0 = none yet
 	int squadreact; //reaction time in tics
 	int squadspotted; //level.time it first saw the player, 0 = not yet
+	int squadlogshot; //AI log: level.time it last fired a shot
 	int squadholdtil; //hold-on-hearing end (level.time), 0 = not rolled yet, -1 = rolled no
 	override void OnAlert(bool dostate){
 		super.OnAlert(dostate);
@@ -135,6 +136,7 @@ mixin class SquadQuickReact{
 			}
 		}
 	}
+	override void SquadShotMade(){squadlogshot=level.time;}
 	override bool SquadTold(actor p,vector3 spot){
 		if(squadselfish||SquadZed()||!SquadAI.Known(spot))return false;
 		if(!targetinsight){lasttargetpos=spot;squadblurat=level.time;} //HD's chase heads there; cover/wounded count it as hearing the player; fresh for blur frags

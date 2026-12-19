@@ -7,8 +7,10 @@ import os, re, glob
 # kind: state = log every change (names), stamp = level.time field newly set, count = went up, flag = bool on/off, actor = who
 FIELDS = [
     ("squadqr", "state", "first sight", {1: "attacks first", 2: "normal AI"}),
+    ("=(m.target&&m.target.health>0&&m.SquadFoe(m.target)&&m.CheckSight(m.target))|SquadQuickReact", "flag", "sees its target"),
     ("squadspotted", "stamp", "first saw you"),
     ("squadforcehp", "stamp", "forced first attack"),
+    ("squadlogshot", "stamp", "shot fired"),
     ("squadurgeat", "stamp", "fired: seen too long without a shot"),
     ("squadrlsafeat", "stamp", "fired: rocket the moment it was past 8 m"),
     ("squadrlpistol", "flag", "rocket marine stuck 6-8 m 2 s: pistol"),
@@ -201,8 +203,9 @@ class SquadAILog:StaticEventHandler{{
 	static const bool FLAG[]={{{",".join("true" if f[1] == "flag" else "false" for f in ints)}}};
 	bool cvdone,on,fromsave;
 	static void Log(string s){{
-		int t=level.maptime/35;
-		console.PrintfEx(PRINT_HIGH|PRINT_NONOTIFY|PRINT_NOCONSOLE,"SQAI %02d:%02d %s",t/60,t%60,s);
+		int t=level.time;
+		int sec=t/TICRATE;
+		console.PrintfEx(PRINT_HIGH|PRINT_NONOTIFY|PRINT_NOCONSOLE,"SQAI %02d:%02d.%03d %s",sec/60,sec%60,(t%TICRATE)*1000/TICRATE,s);
 	}}
 	string Who(Actor a){{
 		if(!a)return "nobody";
@@ -290,4 +293,3 @@ class SquadAILog:StaticEventHandler{{
 	}}
 }}
 '''
-

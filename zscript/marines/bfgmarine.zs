@@ -267,6 +267,7 @@ class BFGMarine:HDOperator{
 				if(b){
 					b.vel-=vel; //ShootBall adds the shooter's speed: backing off at ~6 a tic would stall the ball (speed 6)
 					SquadStraighten(b);
+					SquadShotMade(); //AI log: shot fired
 				}
 			}
 			gunloaded--;
