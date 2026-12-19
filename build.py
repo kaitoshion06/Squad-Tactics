@@ -2168,10 +2168,10 @@ AI_MENU = [
         ("sqai_wndflee", 3.0, 0, 10, 0.5, "Chance to flee (in 10)"),
         ("sqai_wndbraven", 2, 1, 10, 1, "No flee roll with this many teammates close"),
         ("sqai_wndbraver", 10.0, 0, 50, 1, "Teammates count as close within (m)"),
-        ("sqai_wndfleet0", 2.5, 0, 10, 0.5, "Seen while fleeing = stims, shortest (s)"),
-        ("sqai_wndfleet1", 3.5, 0, 10, 0.5, "Seen while fleeing = stims, longest (s)"),
         ("sqai_wndhidden", 1.0, 0, 10, 0.5, "Escaped once out of your sight for (s)"),
-        ("sqai_wndrun", 5.0, 0, 30, 1, "Gives up running away after (s)"),
+        ("sqai_wndrun", 20.0, 0, 60, 1, "Gives up running away after (s)"),
+        ("sqai_wndcorner", 2.0, 0, 10, 0.5, "Cornered after no headway for (s)"),
+        ("sqai_wndshoot", 3.0, 0, 10, 0.5, "Chance to fire back while fleeing (in 10)"),
         ("sqai_wndaway0", 15.0, 0, 40, 1, "Then backs off a further, shortest (m)"),
         ("sqai_wndaway1", 25.0, 0, 40, 1, "Then backs off a further, longest (m)"),
         "You close",
@@ -2182,6 +2182,8 @@ AI_MENU = [
         ("sqai_panicstep", 1.0, 0, 10, 0.5, "Chance added per further kill (in 10)"),
         ("sqai_panicwin", 2.0, 0.5, 10, 0.5, "Kills count as quick within (s)"),
         ("sqai_panicr", 16.0, 0, 50, 1, "Sees the kill within (m)"),
+        ("sqai_wndfleet0", 2.5, 0, 10, 0.5, "Panic: seen this long = fights, shortest (s)"),
+        ("sqai_wndfleet1", 3.5, 0, 10, 0.5, "Panic: seen this long = fights, longest (s)"),
         "Doors",
         ("sqai_doorshut", True, "Shut doors behind them when running away"),
         "Fearless marines",
@@ -2960,7 +2962,7 @@ def ai_preset_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 5
+DEFAULTS_VERSION = 6
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3054,6 +3056,8 @@ DEFAULT_MIGRATIONS = {1: {
 }, 5: {
     'sqai_bloodstay': (120.0,),
     'sqai_bloodstaym': (60.0,),
+}, 6: {
+    'sqai_wndrun': (5.0,),
 }}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
 USER_DEFAULTS_VERSION = 1
@@ -3235,9 +3239,11 @@ _TIPS = {
     "sqai_wndflee": "With you far away, chance a badly hurt marine runs away. With nowhere to run to it stims instead.",
     "sqai_wndbraven": "With this many teammates close by it never runs away, it only rolls to stim and fight.",
     "sqai_wndbraver": "Teammates within this distance count as close. 0 = off.",
-    "sqai_wndfleet0 sqai_wndfleet1": "If you can still see it after running this long, it stops running, stims and fights." + _RANGE,
+    "sqai_wndfleet0 sqai_wndfleet1": "If you can still see a panicking marine after it has run this long, it stops running and fights." + _RANGE,
     "sqai_wndhidden": "It has escaped once it has been out of your sight this long.",
-    "sqai_wndrun": "Longest it runs away and backs off in one go. Then it heals there if hidden, else stims if bleeding and fights. 0 = no limit.",
+    "sqai_wndrun": "Longest it runs away and backs off in one go. Then it heals there if hidden, else stims if bleeding and fights. It only starts to flee if it knows a hidden spot at least the shortest back-off distance farther from you that it can reach in this time, without running toward you. 0 = no limit.",
+    "sqai_wndcorner": "A fleeing marine that gets no farther from you or from where it started for this long is cornered: it heals there if hidden, else stims if bleeding and fights. Shooting back, shutting doors, setting tripwires, throwing smoke, ladders and jumps don't count. 0 = never.",
+    "sqai_wndshoot": "Once a second while you can see a fleeing marine, chance it stops, turns and fires one burst at you, then runs on (at least 2 s apart). Only when no other marine is fighting you and no teammate is in the line of fire. Panicking marines never do.",
     "sqai_wndaway0 sqai_wndaway1": "After escaping it backs off this much further before healing." + _RANGE,
     "sqai_mrshow": "Shows the current marine morale at the top right of the screen, coloured green when high, white normal, yellow shaken, red broken. A second line shows the allies' morale when you have any.",
     "sqai_mrstart": "All marines share one morale from 0 to 10, reset each map. 8 and up is high, 4 and up normal, 2 and up shaken, under 2 broken. It changes how they fight (Morale tactics page).",

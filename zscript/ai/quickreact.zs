@@ -32,6 +32,7 @@ extend class HDMobBase{
 	virtual void SquadSupNear(){} //one of your bullets passed or landed near it (marinemorale.zs BulletSeg): pinned-down meter (marinecover.zs)
 	virtual void SquadSupTick(){} //pinned down + won't step into your view while you fire (marinecover.zs)
 	virtual bool SquadLofHeld(){return false;}
+	virtual bool SquadFightsYou(actor pl){return false;} //after pl and fighting (not fleeing, healing, falling back or downed): a fleeing teammate leaves the shooting to it (marinecover.zs)
 }
 mixin class SquadQuickReact{
 	int squadqr; //0 not rolled yet, 1 attacks first, 2 normal AI (rolled so, or already attacked)
