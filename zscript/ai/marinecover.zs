@@ -2121,7 +2121,7 @@ extend class HDMobBase{
 			let h=SquadRouteHandler.Get();int sw=h?h.Walk(-1,-1,pos.xy,target.pos.xy,radius,true):0;
 			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)){ledge=false;squadledgetil=0;}
 		}
-		bool zap=target&&SquadZap.OnLine(self,pos.xy,target.pos.xy); //a fresh Thunder Buster blast between: round it by route, in view or not (misc/thunderzone.zs)
+		bool zap=target&&SquadAvoid.OnLine(self,pos.xy,target.pos.xy); //a Thunder Buster blast or harmful fire between: round it by route, in view or not
 		if(!sqai_rtchase&&!ledge&&!zap||!may||health<1||!target||target.health<1||!SquadFoe(target)||seen&&!ledge&&!zap||flags&CHF_FLEE||threat&&!bnofear||bfloat){
 			if(SquadRwOf(SRW_CHASE))SquadChStop(0,seen?"sees its target":"other plan");
 			return false;

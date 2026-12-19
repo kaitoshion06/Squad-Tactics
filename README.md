@@ -20,6 +20,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - They use doors, lifts, teleporters, switches, ladders and jumps to reach you
 - They take turns at lifts, teleporters and narrow doors
 - One marine uses a ladder at a time, and they only head for a landing that has room for them
+- They stay out of burning barrels and other harmful lingering fire while it can still hurt, and go around it
 - They form search parties to find you, track fresh blood and take note of warm dead bodies
 - Wounded or reloading marines run for cover around corners
 - Two marines may come at you from different sides at the same time

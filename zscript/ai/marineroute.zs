@@ -1174,6 +1174,7 @@ class SquadRouteHandler:EventHandler{
 			r.wx.push(qx[best]);r.wy.push(qy[best]);r.wflag.push(fl);r.wcross.push(qc[best]);r.wuse.push(qu[best]);r.wjump.push(qj[best]);
 			a=best;
 		}
+		FireDone(r);
 		r.state=2;
 	}
 
@@ -1342,6 +1343,7 @@ class SquadRoute{
 	vector2 from,to;bool climb,cancel,notrig;int ntele,nswitch; //teleporters taken, switches away from their door/lift used
 	int state,why; //state 0 queued, 1 searching, 2 found, 3 none; why (3): 1 off the route map, 2 cut off (other group), 3 no way, 4 search too long, 5 map changed
 	array<double> wx,wy;array<int> wflag,wcross,wuse,wjump; //waypoints; link flags on the leg into each; moving line crossed on that leg + the line that opens it (-1 none); jump (LK_JTAKE/LK_JUMP)
+	array<Actor> firewho;array<double> firexx,fireyy,firerr; //harmful-fire sources this route considered, and their positions/reach when it was planned (firezone.zs)
 	int asked,tics,nexp,npatch;double ms;
 	int wside; //set tripwires it walks round: 1 enemy marines', 2 friendly marines', 0 any (marinewire.zs)
 	HDMobBase who;bool hop;double hoph; //asker: only the wires it knows count; it may hop them (its height for the headroom check)
@@ -1679,7 +1681,8 @@ class SquadRouteWalker:Thinker{
 			}else if(mo.squadladclaim||mo.squadladclaimj>=0)mo.SquadLadClaimDrop("no ladder leg left");
 		}
 		if(level.time<mo.squadwhopt&&!jgo){Hold();return;} //hopping a tripwire (marinewire.zs)
-		if(SquadZap.Ahead(mo,rt.asked)&&!jgo){Replan();return;} //a Thunder Buster blast newer than its route just ahead: a route round it (misc/thunderzone.zs)
+		if(sqai_fireavoid&&!jgo&&FireOwnStep())return; //already in harmful heat: walk out; at its edge: wait (misc/firezone.zs)
+		if((SquadZap.Ahead(mo,rt.asked)||sqai_fireavoid&&(FireStale()||FireAhead()))&&!jgo){Replan();return;} //Thunder Buster blast or harmful fire on its route: a route round it
 		if(SquadGas.Ahead(mo)&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //next step into tear gas: waits till it drifts off (misc/teargas.zs)
 		if(mo.SquadLofHeld()&&!jgo){mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;} //waits out of your view while you fire (marinecover.zs SquadSupTick)
 		if(idle>0&&level.time-ping>idle&&!jgo){if(status==1&&h.CrossesBlock(mo.pos.xy,mo.pos.xy+mo.vel.xy*11,-1,mo.radius))mo.vel.xy=(0,0);Pass(false);chkat=level.time+TICRATE;chkfrom=mo.pos.xy;progat=level.time;return;}
@@ -1882,7 +1885,7 @@ extend class HDMobBase{
 		let h=SquadRouteHandler.Get();
 		if(!h||!h.done)return false;
 		int sw=h.Walk(-1,-1,pos.xy,goal,radius,true);
-		if(d<3*HDCONST_ONEMETRE||sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadRouteHandler.WireOnLine(pos.xy,goal,bfriendly,self)&&!SquadZap.OnLine(self,pos.xy,goal))return false; //a set tripwire or a fresh Thunder Buster blast on the straight way: by route
+		if(d<3*HDCONST_ONEMETRE||sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadRouteHandler.WireOnLine(pos.xy,goal,bfriendly,self)&&!SquadAvoid.OnLine(self,pos.xy,goal))return false; //a set tripwire, Thunder Buster blast or harmful fire on the straight way: by route
 		int gm=h.Near(pos.xy),gg=h.Near(goal);if(gm<0)return false;
 		bool jp=sqai_rtjump&&SquadRtJumps(); //jumps, ladders, climbs in its routes (step 9): ledges and gaps don't cut it off
 		if(gg>=0&&h.SameWay(gg,gm,jp))return true;
