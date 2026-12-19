@@ -1555,30 +1555,28 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 		}
 		return got;
 	}
-	//picked-up ammo still in the pockets falls out on death; unthrown frags: 1 in 15 both fall out, 1 in 10 one does, else none
+	//picked-up ammo still in the pockets falls out on death. Unthrown grenades: one roll, 1 in N each (menu, 0 never):
+	//frags one/two (never more than it still has), smoke/gas can one, SMG smoke two (thrown or not). Snipers: own rows
 	void SquadDropPicked(){
-		class<HDAmmo> fr="HDFragGrenadeAmmo";
-		int nf=0;
-		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==fr){nf+=squadpn[i];SquadUnpocket(i);}
-		int r=random(0,29); //2 in 30 = 1 in 15, 3 in 30 = 1 in 10
-		nf=min(nf,r<2?2:r<5?1:0);
-		if(nf>0){let s=Inventory(DropNewItem(fr));if(s)s.amount=nf;}
-		class<HDAmmo> sm="SquadSmokeGrenadeAmmo"; //smoke carrier: drops one sqai_smokedrop in 10, thrown already or not
-		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==sm)SquadUnpocket(i);
-		if(squadsmokecarrier){
-			int ns=0;
-			bool sn=SniperMarine(self);
-			if(sn||self is "SMGMarine"){ //own single roll: two (drop2) in 10, else one (drop1) in 10, never both
-				double d1=sn?sqai_snsmokedrop1:sqai_smgsmokedrop1,d2=sn?sqai_snsmokedrop2:sqai_smgsmokedrop2;
-				double r=frandom(0,10);
-				ns=r<d2?2:r<d2+d1?1:0;
-			}else if(SquadAI.Roll(sqai_smokedrop))ns=1;
-			if(ns>0){let s=Inventory(DropNewItem(sm));if(s)s.amount=ns;}
+		bool sn=SniperMarine(self)&&squadsmokecarrier,smg=self is "SMGMarine";
+		for(int k=0;k<3;k++){
+			class<HDAmmo> nc="HDFragGrenadeAmmo";
+			if(k==1)nc="SquadSmokeGrenadeAmmo";else if(k==2)nc="SquadGasGrenadeAmmo";
+			int n=0;
+			for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==nc){n+=squadpn[i];SquadUnpocket(i);}
+			int nd=0;
+			if(sn&&k==1){
+				double r2=frandom(0,10);
+				nd=r2<sqai_snsmokedrop2?2:r2<sqai_snsmokedrop2+sqai_snsmokedrop1?1:0;
+			}else{
+				int n1=k==0?sqai_fragdropn1:k==2?sqai_gasdropn:smg?sqai_smgsmokedropn1:sqai_smokedropn;
+				int n2=k==0?sqai_fragdropn2:k==1&&smg?sqai_smgsmokedropn2:0;
+				double p2=n2>0?1./n2:0,p1=n1>0?1./n1:0,r=frandom(0,1);
+				if(r<p2)nd=k==0?min(n,2):2; //SMG smoke two: thrown or not
+				else if(r<p2+p1)nd=min(n,1);
+			}
+			if(nd>0){let s=Inventory(DropNewItem(nc));if(s)s.amount=nd;}
 		}
-		class<HDAmmo> gs="SquadGasGrenadeAmmo"; //tear gas carrier: an unthrown can drops sqai_gasdrop in 10
-		int ng=0;
-		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==gs){ng+=squadpn[i];SquadUnpocket(i);}
-		if(ng>0&&squadgascarrier&&SquadAI.Roll(sqai_gasdrop)){let s=Inventory(DropNewItem(gs));if(s)s.amount=ng;}
 		for(int i=squadpc.size()-1;i>=0;i--){
 			if(!squadpp[i])continue;
 			if(SquadIsMag(squadpc[i]))HDMagAmmo.SpawnMag(self,squadpc[i],squadpn[i]);
@@ -2328,18 +2326,20 @@ AI_MENU = [
         ("sqai_campfragchance", 10.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
         ("sqai_campfrags0", 2, 0, 5, 1, "Frags carried, fewest"),
         ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),
+        ("sqai_fragdropn1", 15, 0, 50, 1, "Drops one frag on death (1 in N, 0 never)"),
+        ("sqai_fragdropn2", 25, 0, 50, 1, "Drops two frags on death (1 in N, 0 never)"),
         ("sqai_smokecarry", 2.0, 0, 10, 0.5, "Carries 1 smoke grenade instead (in 10)"),
         ("sqai_smokecarrysmg", 6.0, 0, 10, 0.5, "SMG marine carries smoke instead (in 10)"),
-        ("sqai_smokedrop", 3.5, 0, 10, 0.5, "Smoke carrier drops one on death (in 10)"),
-        ("sqai_smgsmokedrop1", 3.5, 0, 10, 0.5, "SMG carrier drops one on death (in 10)"),
-        ("sqai_smgsmokedrop2", 2.0, 0, 10, 0.5, "SMG carrier drops two on death (in 10)"),
+        ("sqai_smokedropn", 15, 0, 50, 1, "Smoke carrier drops it on death (1 in N)"),
+        ("sqai_smgsmokedropn1", 15, 0, 50, 1, "SMG carrier drops one on death (1 in N)"),
+        ("sqai_smgsmokedropn2", 0, 0, 50, 1, "SMG carrier drops two on death (1 in N)"),
         ("sqai_smokegroup", 3, 0, 10, 1, "Group this big always has smoke (0 off)"),
         ("sqai_smokegroupr", 15.0, 5, 40, 1, "Group: each within (m) of another"),
         ("sqai_gasmarines", True, "Marines carry tear gas"),
         ("sqai_gascarry", 2.0, 0, 10, 0.5, "Carries 1 tear gas grenade instead (in 10)"),
         ("sqai_gascarrysg", 6.0, 0, 10, 0.5, "Shotgun marine carries tear gas (in 10)"),
         ("sqai_gascarrysmg", 2.0, 0, 10, 0.5, "SMG marine carries tear gas (in 10)"),
-        ("sqai_gasdrop", 3.0, 0, 10, 0.5, "Tear gas carrier drops it on death (in 10)"),
+        ("sqai_gasdropn", 15, 0, 50, 1, "Tear gas carrier drops it on death (1 in N)"),
         "Using smoke",
         ("sqai_smokeuse", True, "Marines throw their smoke grenades"),
         ("sqai_smokeflee", 7.0, 0, 10, 0.5, "Smoke while fleeing (in 10)"),
@@ -3044,7 +3044,6 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_zm66hphi': (120.0,),
     'sqai_zm66hplo': (90.0,),
 }, 2: {
-    'sqai_gasdrop': (3.5,),
     'sqai_smokecarrysmg': (5.0,),
 }, 3: {
     'sqai_tripset': (2.5,),
@@ -3344,13 +3343,9 @@ _TIPS = {
     "sqai_gascarry": "Chance a marine that carries grenades has one tear gas grenade instead of its frags. Rolled with the smoke chance: smoke and tear gas shares come first, the rest carry frags.",
     "sqai_gascarrysg": "The same chance for Shotgun marines (they use this one instead).",
     "sqai_gascarrysmg": "The same chance for SMG marines (they use this one instead).",
-    "sqai_gasdrop": "Chance a killed marine that still has its tear gas grenade drops it.",
     "sqai_gasmin sqai_gasmax": "How far from your spot a marine throws tear gas from. Closer than the shortest it would gas itself.",
     "sqai_smokecarry": "Chance a marine that carries grenades has one smoke grenade instead of its frags. Needs smoke grenades on.",
     "sqai_smokecarrysmg": "The same chance for SMG marines (they use this one instead).",
-    "sqai_smokedrop": "Chance a marine that carried a smoke grenade drops one when killed, even if it already threw its own. SMG marines use the two rows below, sniper marines their own rows on the Special marines page.",
-    "sqai_smgsmokedrop1": "Chance a killed SMG marine that carried a smoke grenade drops one, even if it already threw its own. One roll covers this row and the next, so it drops one or two, never both.",
-    "sqai_smgsmokedrop2": "Chance a killed SMG marine that carried a smoke grenade drops two instead. Taken from the same roll as the row above.",
     "sqai_smokeuse": "Marines that carry a smoke grenade throw it: while running away from you, to hide a teammate running away in your view, and before rushing you. Off = they still carry and drop them, never throw them.",
     "sqai_smokeflee": "Chance a marine with a smoke grenade throws it when it starts running away (wounded, panic, or a shaken/broken fall back) while you see it. A quick toss a few metres toward you, then it runs on behind the smoke.",
     "sqai_smokecover": "Chance a marine throws its smoke grenade between you and a teammate running away in your view, within its covering fire range. Only one marine throws for each run.",
@@ -3361,6 +3356,12 @@ _TIPS = {
     "sqai_smokeshot": "Chance each second that a marine fires a blind burst into the smoke at where it last knew you were.",
     "sqai_smokehunt": "While you are bleeding or under half health, every marine that saw you hurt in the last 10 seconds, or after one of them wounded you, walks through the smoke after you, whatever its morale. Ones running away or healing keep doing that.",
     "sqai_smokegroup sqai_smokegroupr": "At map start, a group of at least this many marines, each within that distance of another one, always has a smoke grenade among them. If none rolled one, a marine with grenades swaps its frags for one (SMG marines first). 0 = off.",
+    "sqai_fragdropn1": "Chance a killed marine drops one of its unthrown frags, as 1 in this many. 0 = never. Rolled together with the row below, so it drops one or two, never both.",
+    "sqai_fragdropn2": "Chance a killed marine drops two unthrown frags instead, as 1 in this many. 0 = never. A marine that threw one can only drop the one it has left.",
+    "sqai_smokedropn": "Chance a killed marine drops its smoke grenade if it has not thrown it, as 1 in this many. 0 = never. SMG marines use the two rows below, sniper marines their own rows.",
+    "sqai_smgsmokedropn1": "Chance a killed SMG marine drops its smoke grenade if it has not thrown it, as 1 in this many. 0 = never.",
+    "sqai_smgsmokedropn2": "Chance a killed SMG marine drops two smoke grenades instead, as 1 in this many, even if it threw its own. 0 = never. Rolled together with the row above.",
+    "sqai_gasdropn": "Chance a killed marine drops its tear gas grenade if it has not thrown it, as 1 in this many. 0 = never.",
     "sqai_campfrags0 sqai_campfrags1": "How many frags a marine with frags carries. Each marine rolls between fewest and most.",
     "sqai_camprad": "You count as camping while you stay within this distance of one spot.",
     "sqai_campouter": "A camping spot you step out of stays remembered while you are within this distance of it.",

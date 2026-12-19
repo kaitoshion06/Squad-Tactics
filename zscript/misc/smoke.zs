@@ -687,8 +687,8 @@ class SquadSmokeHandler:EventHandler{
 
 extend class HDHumanoid{
 	bool squadnadecarrier; //passed the grenade carry roll (SquadStockFrags)
-	bool squadsmokecarrier; //started with a smoke grenade: death drop roll sqai_smokedrop (build.py SquadDropPicked)
-	bool squadgascarrier; //started with a tear gas grenade: death drop roll sqai_gasdrop (build.py SquadDropPicked)
+	bool squadsmokecarrier; //started with a smoke grenade: sniper smoke drop rows (build.py SquadDropPicked)
+	bool squadgascarrier; //started with a tear gas grenade: carry flag (build.py SquadDropPicked drops by what is left)
 	void SquadCarrySmoke(){ //frags (or its tear gas) out, one smoke grenade in
 		class<HDAmmo> fr="HDFragGrenadeAmmo",gs="SquadGasGrenadeAmmo";
 		for(int i=squadpc.size()-1;i>=0;i--)if(squadpc[i]==fr||squadpc[i]==gs)SquadUnpocket(i);
