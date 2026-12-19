@@ -994,7 +994,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
 # GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
@@ -1288,6 +1288,8 @@ TRNSLATE += 'SquadVulcRed="112:127=%[0,0,0]:[1.35,0.2,0.15]"\n'  # Vulcanette ma
 TRNSLATE += 'SquadSawGreen="112:127=%[0,0,0]:[0.3,0.6,0.25]"\n'  # chainsaw marine: dark-ish green suit (ALY7 = Doomguy palette)
 for _k in range(1, 9):  # thermal heat key (misc/thermal.zs, shaders/squadthermal.fp): green 0, blue full, red = heat; 8 = alive, lower = cooling body
     TRNSLATE += f'SqHeat{_k}="0:255=%[{0.25 + 0.45 * _k / 8:.3f},0,1]:[{0.25 + 0.75 * _k / 8:.3f},0,1]"\n'
+    for _b in range(8):  # 640-class sensor (sqai_thermsensor 0): range band 0-7 from the wearer in green, 0.012 per band
+        TRNSLATE += f'SqHeat{_k}_{_b}="0:255=%[{0.25 + 0.45 * _k / 8:.3f},{0.012 * (_b + 1):.3f},1]:[{0.25 + 0.75 * _k / 8:.3f},{0.012 * (_b + 1):.3f},1]"\n'
 TEXTURES = "".join(f'sprite {n},35,22{{\n\toffset {o}\n\tpatch ARMSA0,0,0{{translation "{TINT}"}}\n}}\n'
                    for n, o in (("ARMFA0", "18,22"), ("ARMFB0", "0,-8")))  # same tint for the HUD icons (no translation param there)
 # Super Shorty in hand (SSHG): HD's Doom 2 layout of the Slayer frames, drawn only from the IWAD's SHT2 pictures;
@@ -1458,9 +1460,9 @@ def _thermscope(k):
     if k == "TB":
         return [('name ctex="HDXCAM_TB";', 'name ctex=SquadThermCam.Tex("HDXCAM_TB"); //Squad Tactics: thermal scope (thermal.zs)')]
     return [(f'(hpc,"HDXCAM_{k}"', f'(hpc,SquadThermCam.Tex("HDXCAM_{k}")'), (f'CheckForTexture("HDXCAM_{k}"', f'CheckForTexture(SquadThermCam.Tex("HDXCAM_{k}")')]
-THERMAL_PALS = "IGB"  # thermal colours (sqai_thermpal): iron, gray, blue
-THERMAL_ANIMDEFS = "".join(f"cameratexture SQT{v}{p}_{k} {w} {h}\n" for k, w, h in THERMAL_SCOPES.values() for v in "CR" for p in THERMAL_PALS)
-THERMAL_CAMGLDEFS = "".join(f'HardwareShader Texture SQT{v}{p}_{k}{{\n\tShader "shaders/squadthermcam{v.lower()}{p.lower()}.fp"\n}}\n' for k, w, h in THERMAL_SCOPES.values() for v in "CR" for p in THERMAL_PALS)
+THERMAL_PALS = "IGBNSRK"  # thermal colours (sqai_thermpal): iron, gray, blue, green, sepia, red hot, black hot
+THERMAL_ANIMDEFS = "".join(f"cameratexture SQT{v}{p}_{k} {w} {h}\n" for k, w, h in THERMAL_SCOPES.values() for v in "CRSD" for p in THERMAL_PALS)
+THERMAL_CAMGLDEFS = "".join(f'HardwareShader Texture SQT{v}{p}_{k}{{\n\tShader "shaders/squadthermcam{v.lower()}{p.lower()}.fp"\n}}\n' for k, w, h in THERMAL_SCOPES.values() for v in "CRSD" for p in THERMAL_PALS)
 
 PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_vulcanette.zs": VULC, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
@@ -1925,7 +1927,7 @@ LASER_COLS = [("Red", b"\xff\x20\x20"), ("Green", b"\x30\xff\x30"), ("Blue", b"\
 # Rows in AI_MENU_USER become per-player cvars, each player sets their own: personal taste only, never game rules.
 # Code still running for other players (thermal goggles on every PC, weapon pick tracking) must read the owner's value
 # (CVar.GetCVar(name, owner.player)); screen-only code reads the viewer's (players[consoleplayer]). All others are server cvars.
-AI_MENU_USER = {"sqai_laserothers", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermagc", "sqai_thermsmear",
+AI_MENU_USER = {"sqai_laserothers", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
                 "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
@@ -2751,12 +2753,15 @@ AI_MENU = [
     ("Goggles", [
         "Thermal mode",
         ("sqai_thermal", True, "Light amp thermal mode (Zoom + use)"),
+        ("sqai_thermstart", True, "Goggles start in thermal mode"),
         ("sqai_thermdrain", 3.0, 1, 10, 0.5, "Battery drain (x full brightness)"),
-        ("sqai_thermpal", 0, ["Iron", "Gray", "Blue"], "Colours"),
-        ("sqai_thermglow", True, "Dark world with glow round heat"),
+        ("sqai_thermpal", 0, ["Iron", "Gray", "Blue", "Green", "Sepia", "Red hot", "Black hot"], "Colours"),
+        ("sqai_thermglow", False, "Dark world with glow round heat"),
+        ("sqai_thermbright", False, "Bright walls"),
         ("sqai_thermreal", True, "Sensor look (coarse, grainy)"),
+        ("sqai_thermsensor", 0, ["640-class", "Classic"], "Sensor"),
         ("sqai_thermcool", 45.0, 5, 180, 5, "Bodies cool down in (s)"),
-        ("sqai_thermrange", 100.0, 0, 300, 25, "Heat dims a step every (m)"),
+        ("sqai_thermrange", 100.0, 0, 300, 25, "Heat fade distance (m)"),
         ("sqai_thermagc", True, "Grain stronger on flat scenes"),
         ("sqai_thermsmear", True, "Moving heat leaves a short trail"),
         ("sqai_thermnuc", True, "Recalibration click every 1-2 minutes"),
@@ -3049,6 +3054,27 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_bloodstay': (120.0,),
     'sqai_bloodstaym': (60.0,),
 }}
+# Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
+USER_DEFAULTS_VERSION = 1
+USER_DEFAULT_MIGRATIONS = {1: {
+    'sqai_thermglow': (True,),
+}}
+
+# Thermal goggles' heat glints (misc/thermal.zs SquadThermalGlint): floor flats that reflect heat like a dull mirror
+# (liquids, metal plates, tech tiles, light panels).
+THERM_SHINY = (["FWATER%d" % i for i in range(1, 5)] + ["SWATER%d" % i for i in range(1, 5)] + ["NUKAGE%d" % i for i in range(1, 4)]
+               + ["BLOOD%d" % i for i in range(1, 4)] + ["SLIME%02d" % i for i in range(1, 17)] + ["GATE%d" % i for i in range(1, 5)]
+               + ["FLAT14", "FLAT20", "FLAT22", "FLAT23", "FLOOR4_8", "STEP1", "STEP2", "TLITE6_1", "TLITE6_4", "TLITE6_5",
+                  "TLITE6_6", "CONS1_1", "CONS1_5", "CONS1_7", "COMP01"])
+
+
+def shiny_lump():
+    """Generated ZScript: SquadShinyFloors.Shiny(flat) for the heat glints."""
+    names = ",".join('"%s"' % n for n in THERM_SHINY)
+    return ("// Generated by build.py THERM_SHINY: floors that reflect heat (thermal goggles' glints).\n"
+            "class SquadShinyFloors{\n\tstatic const string NAMES[]={" + names + "};\n"
+            "\tstatic bool Shiny(TextureID t){\n\t\tif(!t.IsValid())return false;\n\t\tstring n=TexMan.GetName(t).MakeUpper();\n"
+            "\t\tfor(int i=0;i<SquadShinyFloors.NAMES.size();i++)if(n==SquadShinyFloors.NAMES[i])return true;\n\t\treturn false;\n\t}\n}\n")
 
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
 _RANGE = " Each time it rolls a value between shortest and longest."
@@ -3545,9 +3571,12 @@ _TIPS = {
     # Miscellaneous
     "sqai_midtex": "Bullets stop on the solid parts of grates, bars and fences and pass through the gaps. Off = they fly through.",
     "sqai_thermal": "Hold Zoom and use the light amp goggles to switch to thermal. Warm things glow, bodies cool down. Off = HD's goggles only.",
-    "sqai_thermglow": "On = dark map, fire and lamps light up nearby walls. Off = dim cold map, only warm things glow.",
-    "sqai_thermpal": "Thermal colours. Iron = purple to yellow, Gray = black to white, Blue = navy to cyan.",
-    "sqai_thermrange": "Far things look a step cooler every this many metres. 0 = no fade.",
+    "sqai_thermstart": "New goggles are set to thermal the first time you wear them. Off = they start as night vision. Zoom + use still switches.",
+    "sqai_thermglow": "Off (default) = looks like a real thermal camera. On = dark map, fire and lamps light up nearby walls.",
+    "sqai_thermbright": "On = walls always drawn bright, purple to magenta. Off = darker walls that dim further while something hot is in view, like a real camera.",
+    "sqai_thermpal": "Thermal colours. Iron = purple to yellow, Gray = black to white, Blue = navy to cyan, Green = dark to bright green, Sepia = brown to pale yellow, Red hot = gray with the hottest in red, Black hot = gray with hot things black.",
+    "sqai_thermrange": "640-class: far heat fades to half at this range and gets softer with distance. Classic: a step cooler every this many metres. 0 = no fade.",
+    "sqai_thermsensor": "640-class = sharp detail, almost no grain, far heat fades and blurs smoothly. Classic = the older coarse 240-line look.",
     "sqai_thermagc": "Grain shows most on walls all one temperature, least with something hot in view.",
     "sqai_thermsmear": "The sensor reacts a little slowly: moving monsters, fire and a fast turn of your view leave a short fading trail.",
     "sqai_thermnuc": "Every 1-2 minutes the goggles click and the picture goes flat for 0.4 s while they recalibrate. The sensor look's stripes are gone after it and slowly come back.",
@@ -3727,6 +3756,7 @@ def ai_menu_lumps():
                 'alias squad_laser "netevent sqlaser_toggle"\nalias squad_laseroff "netevent sqlaser_remove"\n'
                 'addmenukey "Laser sight on/off" squad_laser\naddmenukey "Take laser sight off the gun" squad_laseroff\n')
     cv.append("server int sqai_defaultsver=0;")  # hidden: default-migration progress, never reset by sqai_reset
+    cv.append("nosave int sqai_userdefaultsver=0;")  # hidden: same for per-player settings, this computer only
     # hidden: saved user presets, config-only (not sent to other players) and local to this computer.
     # String cvars hold at most 255 chars, so each preset is split into chunks. "nosave" here means
     # CVAR_CONFIG_ONLY (still saved to the config file), not a forgetful cvar; it also makes
@@ -3771,7 +3801,25 @@ def ai_defaults_lump():
                 else:
                     out.append(f'\t\t{{ let cv=CVar.FindCVar("{n}"); if(cv&&abs(cv.GetFloat()-{float(old)!r})<0.0001)cv.SetFloat({float(now)!r}); }}')
         out.append("\t}")
+    for ver in sorted(USER_DEFAULT_MIGRATIONS):
+        out.append(f"\tvoid MoveUser{ver}(){{")
+        for n, olds in sorted(USER_DEFAULT_MIGRATIONS[ver].items()):
+            assert n in rows and n in AI_MENU_USER, n
+            kind, now = rows[n]
+            assert kind == "bool", n
+            for old in olds:
+                out.append(f'\t\t{{ let cv=CVar.FindCVar("{n}"); if(cv&&cv.GetBool()=={"true" if old else "false"})cv.SetBool({"true" if now else "false"}); }}')
+        out.append("\t}")
+    assert USER_DEFAULTS_VERSION == max(USER_DEFAULT_MIGRATIONS)
+    out += ["\tvoid RunUser(){",
+            '\t\tlet v=CVar.FindCVar("sqai_userdefaultsver");',
+            f"\t\tif(!v||v.GetInt()>={USER_DEFAULTS_VERSION})return;",
+            "\t\tint old=v.GetInt();"]
+    for ver in sorted(USER_DEFAULT_MIGRATIONS):
+        out.append(f"\t\tif(old<{ver})MoveUser{ver}();")
+    out += [f"\t\tv.SetInt({USER_DEFAULTS_VERSION});", "\t}"]
     out += ["\tvoid Run(){",
+            "\t\tRunUser(); // every PC: its own per-player settings",
             "\t\tif(multiplayer&&consoleplayer>0)return; // the host owns server cvars",
             '\t\tlet v=CVar.FindCVar("sqai_defaultsver");',
             f"\t\tif(!v||v.GetInt()>={DEFAULTS_VERSION})return;",
@@ -3851,16 +3899,18 @@ def main():
         lumps = ai_menu_lumps()
         for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), lumps):  # marine AI menu
             out.writestr(lump, text)
-        out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION) + "\n" + ai_defaults_lump())  # AI log + default migration
+        out.writestr("zscript/squad_ailog.zs", ailog.zs(here, lumps[0], VERSION) + "\n" + ai_defaults_lump() + "\n" + shiny_lump())  # AI log + default migration + shiny floors
         out.writestr("TRNSLATE", TRNSLATE)
         out.write(os.path.join(here, "shaders", "squadthermal.fp"), "shaders/squadthermal.fp")  # thermal goggles (misc/thermal.zs)
         _cam = open(os.path.join(here, "shaders", "squadthermcam.fp"), encoding="utf-8").read()  # thermal scopes: clean + sensor look
         for _i, _p in enumerate(THERMAL_PALS):  # one shader per look x colours (sqai_thermpal)
             out.writestr(f"shaders/squadthermcamc{_p.lower()}.fp", f"#define SQPAL {_i}\n" + _cam)
             out.writestr(f"shaders/squadthermcamr{_p.lower()}.fp", f"#define SQREAL 1\n#define SQPAL {_i}\n" + _cam)
+            out.writestr(f"shaders/squadthermcams{_p.lower()}.fp", f"#define SQREAL 1\n#define SQ640 1\n#define SQPAL {_i}\n" + _cam)
+            out.writestr(f"shaders/squadthermcamd{_p.lower()}.fp", f"#define SQ640 1\n#define SQPAL {_i}\n" + _cam)
         out.writestr("ANIMDEFS", THERMAL_ANIMDEFS + LASER_ANIMDEFS)
         out.write(os.path.join(here, "shaders", "squadteargas.fp"), "shaders/squadteargas.fp")  # tear gas on your eyes (misc/teargas.zs)
-        out.writestr("GLDEFS", 'HardwareShader PostProcess scene{\n\tName "SquadTearGas"\n\tShader "shaders/squadteargas.fp" 330\n\tUniform float u_dose\n\tUniform float u_time\n}\n' + NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n\tUniform float u_agc\n\tUniform float u_tx\n\tUniform float u_ty\n\tUniform float u_shut\n\tUniform float u_fpn\n}\n' + THERMAL_CAMGLDEFS)
+        out.writestr("GLDEFS", 'HardwareShader PostProcess scene{\n\tName "SquadTearGas"\n\tShader "shaders/squadteargas.fp" 330\n\tUniform float u_dose\n\tUniform float u_time\n}\n' + NVSCENE_GLDEFS + 'HardwareShader PostProcess scene{\n\tName "SquadThermal"\n\tShader "shaders/squadthermal.fp" 330\n\tUniform float u_gain\n\tUniform float u_time\n\tUniform float u_real\n\tUniform float u_glow\n\tUniform float u_pal\n\tUniform float u_agc\n\tUniform float u_bright\n\tUniform float u_dim\n\tUniform float u_sky\n\tUniform float u_tx\n\tUniform float u_ty\n\tUniform float u_shut\n\tUniform float u_fpn\n\tUniform float u_s640\n\tUniform float u_range\n}\n' + THERMAL_CAMGLDEFS)
         out.writestr("textures/sqthsky.png", black_png(64, 64))  # thermal sky
         out.writestr("models/sqbeam/sqbeam.obj", SNBEAM_OBJ)  # sniper laser beam piece (marines/sniper.zs SquadSnBeam)
         for _i, (_c, _rgb) in enumerate(LASER_COLS):  # beam skin per laser colour (frame SQLB A + n)
@@ -3871,7 +3921,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)

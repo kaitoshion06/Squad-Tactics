@@ -110,7 +110,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Marines carry tear gas too: they throw it at you when you camp, or toss a can through a door and shut it hoping to box you in
 - Laser sights: use one with a gun in hand to mount it. It stays with the gun; toggle it with its key, or hold Use and press Mag Manager to take it off
 - The laser beam and dot follow your gun's real line of fire, glow in smoke and are completely customizable
-- A thermal mode for the light amp goggles: hold Zoom and Use to toggle. Fire, living enemies, barrels, batteries and anything with a battery in it glow. Invisible enemies show up, everything else goes dark, and the battery drains faster. Entirely customizable including a realistic mode.
+- A thermal mode for the light amp goggles: hold Zoom and Use to toggle. Fire, living enemies, barrels, batteries and anything with a battery in it glow. Invisible enemies show up, everything else turns dim and cold, and the battery drains faster. Entirely customizable including a realistic mode.
 
 ---
 
