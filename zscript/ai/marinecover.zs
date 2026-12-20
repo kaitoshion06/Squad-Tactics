@@ -62,10 +62,12 @@ mixin class SquadCover{
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
 		maxdropoffheight=maxstepheight;
-		double step=radius*1.99,best=range>0?range:(herp?20:10)*HDCONST_ONEMETRE; //a HERP's cone is wide: look farther
+		double step=radius*1.99,rangebest=range>0?range:(herp?20:10)*HDCONST_ONEMETRE; //a HERP's cone is wide: look farther
+		//darkness: a darker spot counts as nearer. fgot/fscore = best spot yet; fraw = farthest raw distance that can still beat it.
+		double fpct=(sqai_dark&&!herp)?clamp(sqai_darkcover,0,80):0,fmin=1.-fpct/100.,fscore=rangebest,fraw=rangebest;bool fgot=false;
 		array<double> matex,matey;
 		if(team){
-			let it=BlockThingsIterator.Create(self,best+sqai_mrfbteam*HDCONST_ONEMETRE);
+			let it=BlockThingsIterator.Create(self,rangebest+sqai_mrfbteam*HDCONST_ONEMETRE);
 			while(it.next()){let m=HDMobBase(it.thing);if(m&&m!=self&&m.bfriendly==bfriendly&&m.SquadTeammate()&&!m.squadselfish){matex.push(m.pos.x);matey.push(m.pos.y);}}
 			if(!matex.size())return false;
 		}
@@ -73,7 +75,7 @@ mixin class SquadCover{
 		for(int a=0;a<12;a++){
 			vector2 dir=angletovector(a0+a*30,1);
 			vector2 p=p0.xy;
-			for(double d=step;d<=best;d+=step){
+			for(double d=step;d<=fraw;d+=step){
 				vector2 np=p0.xy+dir*d;
 				setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS))); //step checks are against the floor it stands on
 				if(!SquadStepOk(np))break;
@@ -82,12 +84,17 @@ mixin class SquadCover{
 				if(d<2*HDCONST_ONEMETRE||(closer?td<4*HDCONST_ONEMETRE:(!herp&&td<mydist*0.7)))continue; //a HERP can be flanked: behind it is out of view
 				if(farther>0&&td<mydist+farther)continue;
 				if(team){bool nm=false;for(int k=0;k<matex.size()&&!nm;k++)nm=level.Vec2Diff(np,(matex[k],matey[k])).length()<=sqai_mrfbteam*HDCONST_ONEMETRE;if(!nm)continue;}
-				vector3 pt=(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85);
+				double fz=getzat(np.x,np.y,0,GZF_ABSOLUTEPOS);
+				vector3 pt=(np,fz+height*0.85);
 				if(herp?SquadHerpSees(herp,pt):SquadAnySees(eye,pt,threat))continue;
 				if(also&&SquadPointSeen(also.pos+(0,0,also.height*0.5),pt,also))continue;
-				if(SquadWireAvoid((np,pt.z-height*0.85)))continue; //near a tripwire frag it knows (marinewire.zs)
-				best=d;squadcover=np;squadhascover=true;
-				break;
+				if(SquadWireAvoid((np,fz)))continue; //near a tripwire frag it knows (marinewire.zs)
+				double fsc=d;
+				if(fpct>0)fsc*=SquadDarkHandler.PrefBand(SquadDarkHandler.SpotBand((np,fz+height*0.5)),int(fpct));
+				if(!fgot||fsc<fscore){
+					fgot=true;fscore=fsc;squadcover=np;squadhascover=true;
+					fraw=min(rangebest,fscore/fmin); //only a spot nearer than this can still win
+				}
 			}
 		}
 		setxyz(p0);
@@ -1489,12 +1496,16 @@ mixin class SquadCover{
 			if(mt.squadfpon){matex.push(mt.squadfpspot.x);matey.push(mt.squadfpspot.y);}
 		}
 		vector3 p0=pos,gp=SquadGunPos();double gy=gp.z;
+		//darkness: a darker spot counts as a shorter walk to it. fpp/fpscore = best spot yet; walk on only while a darker one could still beat it.
+		double fpct=sqai_dark?clamp(sqai_darkcover,0,80):0,fmin=1.-fpct/100.;
 		for(int pass=chest?0:1;pass<(shown?2:1);pass++){ //first a line to their chest (own spot, then the walk), then to where they showed
 			for(int k=pass?ng:0;k<(pass?ax.size():ng);k++){vector3 to=(ax[k],ay[k],az[k]);if(SquadFpLine(g,to)){squadfpspot=pos.xy;squadfppt=to;squadfplen=0;return true;}}
+			int fpp=-1;double fplen=0,fpscore=0;vector3 fppt=(0,0,0);bool fpgot=false;
 			for(int i=0,checks=0;!mw&&i<ps.size()&&checks<40;i++){
 			vector2 v=(h.px[ps[i]],h.py[ps[i]]);
 			if(ds[i]<m)continue;
 			if(SquadRunTics(ds[i])>sqai_fpmaxt*TICRATE)break; //walking order: the rest are farther
+			if(fpgot&&ds[i]>fpscore/fmin)break; //even a pitch black spot this far could not beat the best one
 			bool near=false;for(int k=0;k<matex.size()&&!near;k++)near=level.Vec2Diff(v,(matex[k],matey[k])).length()<1.5*m;
 			if(near)continue;
 			checks++;
@@ -1505,9 +1516,11 @@ mixin class SquadCover{
 			if(hit<0)continue;
 			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
 			if(!fits||hidden&&!SquadFpHiddenWay(h,ps[i],v))continue;
-			squadfpspot=v;squadfppt=(ax[hit],ay[hit],az[hit]);squadfplen=ds[i];
-			return true;
-		}
+			double fps=ds[i];
+			if(fpct>0)fps*=SquadDarkHandler.PrefBand(SquadDarkHandler.SpotBand((v,z+height*0.5)),int(fpct));
+			if(!fpgot||fps<fpscore){fpgot=true;fpscore=fps;fpp=ps[i];fplen=ds[i];fppt=(ax[hit],ay[hit],az[hit]);}
+			}
+			if(fpgot){squadfpspot=(h.px[fpp],h.py[fpp]);squadfppt=fppt;squadfplen=fplen;return true;}
 		}
 		return false;
 	}
@@ -1758,29 +1771,39 @@ mixin class SquadCover{
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
 		maxdropoffheight=maxstepheight;
-		double step=radius*1.99,best=sqai_flankwalk*HDCONST_ONEMETRE,a0=frandom(0,30);
+		//darkness: a spot in a dark sector counts as a shorter way there. fgot/fscore = best yet; fraw = farthest raw length that can still beat it.
+		double step=radius*1.99,maxrange=sqai_flankwalk*HDCONST_ONEMETRE,a0=frandom(0,30);
+		double fpct=sqai_dark?clamp(sqai_darkflank,0,80):0,fmin=1.-fpct/100.,fscore=maxrange,fraw=maxrange;bool fgot=false;
 		squadflroute=0;
 		for(int a=0;a<12;a++){
 			vector2 dir=angletovector(a0+a*30,1);
 			vector2 p=p0.xy;
 			double leg=0;
-			for(double e=step;e<best;e+=step){
+			for(double e=step;e<fraw;e+=step){
 				vector2 np=p0.xy+dir*e;
 				setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)));
 				if(!SquadStepOk(np))break;
 				p=np;leg=e;
-				if(SquadFlankOk(np,pa,aim,far,side)){best=squadflroute=e;squadflspot=np;squadfl=2;break;}
+				if(SquadFlankOk(np,pa,aim,far,side)){
+					double fsc=e;
+					if(fpct>0)fsc*=SquadDarkHandler.PrefBand(SquadDarkHandler.SpotBand((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.5)),int(fpct));
+					if(!fgot||fsc<fscore){fgot=true;fscore=fsc;fraw=min(maxrange,fscore/fmin);squadflroute=e;squadflspot=np;squadfl=2;}
+				}
 			}
-			if(leg<radius*4||leg>=best)continue;
+			if(leg<radius*4||leg>=fraw)continue;
 			for(int b=0;b<8;b++){
 				vector2 dir2=angletovector(a0+b*45,1);
 				vector2 q=p;
-				for(double e=step;leg+e<best;e+=step){
+				for(double e=step;leg+e<fraw;e+=step){
 					vector2 nq=p+dir2*e;
 					setxyz((q,getzat(q.x,q.y,0,GZF_ABSOLUTEPOS)));
 					if(!SquadStepOk(nq))break;
 					q=nq;
-					if(SquadFlankOk(nq,pa,aim,far,side)){best=squadflroute=leg+e;squadflspot=nq;squadflvia=p;squadfl=1;break;}
+					if(SquadFlankOk(nq,pa,aim,far,side)){
+						double fsc=leg+e;
+						if(fpct>0)fsc*=SquadDarkHandler.PrefBand(SquadDarkHandler.SpotBand((nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS)+height*0.5)),int(fpct));
+						if(!fgot||fsc<fscore){fgot=true;fscore=fsc;fraw=min(maxrange,fscore/fmin);squadflroute=leg+e;squadflspot=nq;squadflvia=p;squadfl=1;}
+					}
 				}
 			}
 		}
@@ -1795,11 +1818,12 @@ mixin class SquadCover{
 		let h=SquadRouteHandler.Get();
 		if(!sqai_rtflank||!h||!h.done)return false;
 		array<int> ps;array<double> ds;
-		if(h.Reach(pos.xy,sqai_rtflankwalk*HDCONST_ONEMETRE,ps,ds)<0)return false;
+		double fpct=sqai_dark?clamp(sqai_darkflank,0,80):0;
+		if(h.Reach(pos.xy,sqai_rtflankwalk*HDCONST_ONEMETRE,ps,ds,3000,fpct)<0)return false; //dark way round: dark sectors cost less, so a slightly longer dark way is picked first
 		vector3 p0=pos;int checks=0;
 		for(int i=0;i<ps.size()&&checks<60;i++){
 			int p=ps[i];vector2 v=(h.px[p],h.py[p]);
-			if(ds[i]<2*HDCONST_ONEMETRE)continue;
+			if(h.rraw[i]<2*HDCONST_ONEMETRE)continue;
 			vector2 d=level.Vec2Diff(aim.xy,v);double td=d.length();
 			if(td<4*HDCONST_ONEMETRE||td>far||!SquadFlSide(pa,VectorAngle(d.x,d.y),side))continue;
 			if(h.ReachNear(p,aim.xy,td*0.7))continue;
@@ -1813,7 +1837,7 @@ mixin class SquadCover{
 				if(fits&&SquadFlankOk(w,pa,aim,far,side)){got=true;v=w;}
 			}
 			if(!got)continue;
-			squadflspot=v;squadflroute=ds[i];squadfl=3;
+			squadflspot=v;squadflroute=h.rraw[i];squadfl=3;
 			return true;
 		}
 		return false;

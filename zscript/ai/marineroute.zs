@@ -729,7 +729,7 @@ class SquadRouteHandler:EventHandler{
 		sst[s]=sid;sg[s]=0;spar[s]=-1;svia[s]=-1;HPush(s,0);
 		return true;
 	}
-	double Hx(int p,SquadRoute r){return (px[p]-r.to.x,py[p]-r.to.y).length()*1.1;} //a little greedy: faster, routes a bit less than shortest
+	double Hx(int p,SquadRoute r){double h=(px[p]-r.to.x,py[p]-r.to.y).length()*1.1;return r.darkdisc>0?h*(1.-r.darkdisc/100.):h;} //a little greedy: faster, routes a bit less than shortest (dark flank routes: scaled with their discount so A* stays admissible)
 	void Expand(SquadRoute r){
 		if(r.cancel){cur=null;return;}
 		remote=!r.notrig;
@@ -750,6 +750,7 @@ class SquadRouteHandler:EventHandler{
 				if(wl==2)continue; //a set tripwire it knows across it (marinewire.zs)
 				if(zcx.size()&&ZapLink(p,n,r))continue; //a fresh Thunder Buster blast it keeps out of (misc/thunderzone.zs)
 				double c=(px[n]-px[p],py[n]-py[p]).length();
+				if(r.darkdisc>0)c*=SquadDarkHandler.PrefBand(SquadDarkHandler.PatchBand(self,n),r.darkdisc); //dark flank route: dark sectors cost less (darkness.zs)
 				if(wl==1)c+=WIRE_HOPCOST; //hops it
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
 				if(f&LK_DROP)c+=32;
@@ -814,29 +815,32 @@ class SquadRouteHandler:EventHandler{
 		return top;
 	}
 	//outp/outd = patches + walk lengths in walking order (no climbs, doors as they are now, shut ones it can open cost RT_DOORCOST); -1 = off the map
-	int Reach(vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000){
-		outp.clear();outd.clear();
+	//darkpct: dark sectors cost this much less for a flank (0 = plain walking length); rw holds the plain lengths then (rraw)
+	transient array<double> rraw,rrw;
+	int Reach(vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000,double darkpct=0){
+		outp.clear();outd.clear();rraw.clear();
 		int s=Near(from);if(s<0)return -1;
 		bool rm=remote;remote=false;
 		int np=px.size();
-		if(rst.size()!=np){rg.resize(np);rpar.resize(np);rst.resize(np);for(int i=0;i<np;i++)rst[i]=0;rid=0;}
+		if(rst.size()!=np){rg.resize(np);rrw.resize(np);rpar.resize(np);rst.resize(np);for(int i=0;i<np;i++)rst[i]=0;rid=0;}
 		rid+=2; //rst: rid = reached, rid+1 = done
 		rhp.clear();rhf.clear();
-		rst[s]=rid;rg[s]=(px[s]-from.x,py[s]-from.y).length();rpar[s]=-1;HeapPush(rhp,rhf,s,rg[s]);
+		rst[s]=rid;rg[s]=(px[s]-from.x,py[s]-from.y).length();rrw[s]=rg[s];rpar[s]=-1;HeapPush(rhp,rhf,s,rg[s]);
 		while(rhp.size()&&outp.size()<cap){
 			int p=HeapPop(rhp,rhf);
 			if(rst[p]==rid+1)continue;
-			rst[p]=rid+1;outp.push(p);outd.push(rg[p]);
+			rst[p]=rid+1;outp.push(p);outd.push(rg[p]);rraw.push(rrw[p]);
 			vector2 ein;bool edge;[edge,ein]=EntryOf(p,rpar[p],-1,from);int jin=edge&&rpar[p]>=0?LinkIdx(rpar[p],p):-1;
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
 				int n=lkto[j],f=lkflag[j];
 				if(rst[n]==rid+1||f&LK_CLIMB)continue;
 				if(edge&&!InsideOk(p,n,ein,false,jin))continue;
-				double c=(px[n]-px[p],py[n]-py[p]).length();
-				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
-				if(f&LK_DROP)c+=32;
+				double c=(px[n]-px[p],py[n]-py[p]).length(),rawc=c;
+				if(darkpct>0)c*=SquadDarkHandler.PrefBand(SquadDarkHandler.PatchBand(self,n),darkpct); //dark flank spots: dark way there counts shorter
+				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;rawc+=d;}
+				if(f&LK_DROP){c+=32;rawc+=32;}
 				double ng=rg[p]+c;if(ng>maxd)continue;
-				if(rst[n]!=rid||ng<rg[n]){rst[n]=rid;rg[n]=ng;rpar[n]=p;HeapPush(rhp,rhf,n,ng);}
+				if(rst[n]!=rid||ng<rg[n]){rst[n]=rid;rg[n]=ng;rrw[n]=rrw[p]+rawc;rpar[n]=p;HeapPush(rhp,rhf,n,ng);}
 			}
 		}
 		remote=rm;
@@ -1346,6 +1350,7 @@ class SquadRoute{
 	array<double> wx,wy;array<int> wflag,wcross,wuse,wjump; //waypoints; link flags on the leg into each; moving line crossed on that leg + the line that opens it (-1 none); jump (LK_JTAKE/LK_JUMP)
 	array<Actor> firewho;array<double> firexx,fireyy,firerr; //harmful-fire sources this route considered, and their positions/reach when it was planned (firezone.zs)
 	int asked,tics,nexp,npatch;double ms;
+	double darkdisc; //dark sectors cost this % less on the way: flank walks only (SquadDarkRoute, darkness.zs); 0 = off
 	int wside; //set tripwires it walks round: 1 enemy marines', 2 friendly marines', 0 any (marinewire.zs)
 	HDMobBase who;bool hop;double hoph; //asker: only the wires it knows count; it may hop them (its height for the headroom check)
 	bool gate; //elective arrival: the platform budget and its per-marine forget cooldown apply (SquadRwElective; never cover/flee/door work)
@@ -1648,7 +1653,7 @@ class SquadRouteWalker:Thinker{
 		let h=SquadRouteHandler.Get();
 		if(!h){Fail(1);return;}
 		if(!rt){
-			rt=h.Ask(mo.pos.xy,goal,climb,trip);mo.SquadWireRoute(rt);
+			rt=h.Ask(mo.pos.xy,goal,climb,trip);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);
 			if(!trip){mo.SquadRtAbility(rt);rt.gate=mo.SquadRwElective(mo.squadrwby);} //elective arrivals obey the platform budget
 		}
 		if(rt.state<2){status=0;chkat=level.time+TICRATE;chkfrom=mo.pos.xy;return;}

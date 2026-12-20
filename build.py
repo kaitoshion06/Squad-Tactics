@@ -2906,6 +2906,16 @@ AI_MENU = [
         "Light giving you away",
         ("sqai_darkflash", 1.5, 0, 5, 0.5, "Your gun flash shows you for (s)"),
         ("sqai_darklinger", 1.0, 0, 5, 0.5, "Light still counts after it goes (s)"),
+        "Aim in the dark",
+        ("sqai_darkaimdim", 1.25, 1.0, 3.0, 0.05, "Dim light: monsters' aim error (x)"),
+        ("sqai_darkaimdark", 1.45, 1.0, 3.0, 0.05, "In the dark: monsters' aim error (x)"),
+        ("sqai_darkaimblack", 1.65, 1.0, 3.0, 0.05, "Pitch black: monsters' aim error (x)"),
+        "Marines using the dark",
+        ("sqai_darkcover", 30, 0, 80, 5, "Dark spots pull cover picks (%)"),
+        ("sqai_darkflank", 30, 0, 80, 5, "Dark flank routes count shorter (%)"),
+        ("sqai_darksrch", True, "Search dark rooms closer"),
+        ("sqai_darksrchslow", 40, 0, 80, 5, "Slower walking in dark rooms (%)"),
+        ("sqai_darksrchlook", 50, 0, 200, 10, "Longer looks in dark rooms (%)"),
     ]),
     # its weapon rows are added in code (misc/weaponkeys.zs)
     ("Weapon keys", [
@@ -3842,6 +3852,18 @@ _TIPS = {
     "sqai_darkstill": "Standing still (not crouched) makes you harder to spot in the dark: sight range times this.",
     "sqai_darkflash": "After each shot your muzzle flash shows you as if you stood in full light for this long.",
     "sqai_darklinger": "When you step out of light, or your gun flash ends, monsters keep seeing you as before for this long.",
+    "sqai_darkaimdim": "While you are only dimly lit, every monster shot aimed at you has its angle off the monster's aim point multiplied by this: a wider spread. 1 = normal aim.",
+    "sqai_darkaimdark": "While you are in the dark, every monster shot aimed at you has its angle off the monster's aim point multiplied by this: a wider spread.",
+    "sqai_darkaimblack": "While you are in pitch black, every monster shot aimed at you has its angle off the monster's aim point multiplied by this: a wider spread.",
+    "sqai_darkcover": "Marines pick cover and firing positions by walking distance, with a darker spot counting as nearer: pitch black counts this much less, dark and dim proportionally less. 0 = lit or dark, the nearest spot always wins.",
+    "sqai_darkflank": "Flankers look for a dark way round: a walk through dark sectors counts this much shorter at pitch black (dark and dim proportionally less). 0 = the shortest way always wins.",
+    "sqai_darksrch": "Searching a dark room (dark or pitch black at its look spot): marines walk slower, walk on to the far side of the room for a second look, and look round longer. Off = dark rooms are searched like lit ones.",
+    "sqai_darksrchslow": "How much slower marines walk to and inside a dark room while searching.",
+    "sqai_darksrchlook": "How much longer each look round lasts in a dark room while searching.",
+    "sqai_hv": "Marines who have identified the Thunder Buster, Vulcanette or BFG hold protected positions by default and keep teammates out of one blast or open firing lane, while one marine at a time may sortie. Weapons are remembered for five minutes after confirmation; seeing another weapon for three seconds relaxes the stance to remembered-only.",
+    "sqai_hvnade": "While holding against a Thunder Buster, Vulcanette or BFG, a squad may throw one of its existing frags at a player who keeps closing. A short push usually causes none.",
+    "sqai_hvnadechance": "Chance of an advance-denial frag on each shared three-second roll, with steady morale. Shaken adds 1 in 10 and broken adds 2. Group cooldowns and limits still apply.",
+    "sqai_hvnadecool": "Minimum time between advance-denial frags from the same squad, including after it stops and restarts holding.",
 }
 TIPS = {n: t for k, t in _TIPS.items() for n in k.split()}
 

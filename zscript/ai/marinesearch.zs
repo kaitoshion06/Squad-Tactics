@@ -245,6 +245,7 @@ mixin class SquadSearch{
 	int squadsrph; //0 none, 1 guards your last spot, 2 searches rooms, 3 stays put after the search, 4 walks back, 5 waits where it lost you, 6 time up: waits for the others
 	int squadsrend; //why it last stopped (log): 1 sees you, 2 new clue where you are, 3 hit by you, 4 morale broken, 5 other plan, 6 search off, 7 you're gone
 	int squadsrtry,squadsrstart,squadsrtil,squadsrband,squadsrroom,squadsrlook,squadsrlook0,squadsrclue,squadsrno,squadsrrdy,squadsrchk,squadsrsec,squadsrbodychk,squadsrshot;
+	int squadsrdark,squadsrdeep;vector2 squadsrdeeppt; //dark room (darkness.zs step 3): band of its look spot; sweep 0 none, 1 walk to the far point after the first look, 2 looking there; the far point
 	bool squadsrguard,squadsrgok;
 	double squadsrf,squadsrface,squadsrbase,squadsrback;
 	vector2 squadsrhome,squadsrvel,squadsrtrail,squadsrgspot;vector3 squadsrlast,squadsrpsp,squadsrgsp;int squadsrpst,squadsrgat; //gsp/gat: the spot it gave up on and when (no new search there without a new clue) //pst/psp: a search put off for another plan (its start, its spot)
@@ -299,7 +300,7 @@ mixin class SquadSearch{
 		bool back=squadsrpst&&level.Vec3Diff(g.spot,squadsrpsp).length()<4*HDCONST_ONEMETRE; //back to a search it put off for another plan: same clock
 		squadsrg=g;squadsrph=role;squadsrguard=role==SSR_GUARD;squadsrend=0;squadsrstart=back?squadsrpst:level.time;if(!back)squadsrf=frandom(0,1);squadsrpst=0;
 		squadsrband=clamp(SquadMood(),0,2);squadsrtil=squadsrstart+SquadSrSecs(squadsrband);
-		squadsrroom=-1;squadsrlook=0;squadsrgok=false;squadsrfails=0;squadsrfailr.clear();squadsrtrail=pos.xy;squadsrlast=lasttargetpos;squadsrshot=0;squadsrsec=level.time+random(0,TICRATE);
+		squadsrroom=-1;squadsrlook=0;squadsrgok=false;squadsrfails=0;squadsrfailr.clear();squadsrtrail=pos.xy;squadsrlast=lasttargetpos;squadsrshot=0;squadsrsec=level.time+random(0,TICRATE);squadsrdark=0;squadsrdeep=0;
 		if(squadsrhome==(0,0))squadsrhome=pos.xy;
 		SquadChStop(0,"search");
 		SquadAILog.Mob(self,String.Format("search: %s, gives up after %.0f s",role==SSR_GUARD?"guards your last spot":"searches rooms",(squadsrtil-level.time)/double(TICRATE)));
@@ -308,7 +309,7 @@ mixin class SquadSearch{
 		if(squadsrg)squadsrg.Release(self);
 		if(squadsrph&&why)SquadAILog.Mob(self,String.Format("search: ends (%s)",why==1?"sees you":why==2?"new clue where you are":why==3?"hit by you":why==4?"morale broken":why==5?"other plan":why==6?"search off":why==8?"can't walk to any room near your last spot":why==9?"fighting something else":"you're gone"));
 		if(why==5&&squadsrg&&(squadsrph==SSR_GUARD||squadsrph==SSR_SEARCH)){squadsrpst=squadsrstart;squadsrpsp=squadsrg.spot;}else squadsrpst=0;
-		squadsrg=null;squadsrph=0;squadsrend=why;squadsrroom=-1;squadsrlook=0;squadsrguard=false;
+		squadsrg=null;squadsrph=0;squadsrend=why;squadsrroom=-1;squadsrlook=0;squadsrguard=false;squadsrdark=0;squadsrdeep=0;
 		SquadRwEnd(SRW_SEARCH);SquadRwEnd(SRW_RETURN);
 		squadsrno=level.time+TICRATE*(why==8?20:2);squadsrfails=0;squadsrfailr.clear();
 	}
@@ -467,14 +468,30 @@ mixin class SquadSearch{
 		return pos.xy;
 	}
 	//route walk to: 1 walking, 2 there, -1 no way
-	int SquadSrWalk(int by,vector2 to){
+	int SquadSrWalk(int by,vector2 to,double mult=0.6){
 		if(level.Vec2Diff(pos.xy,to).length()<HDCONST_ONEMETRE){SquadRwEnd(by);return 2;}
-		int r=SquadRwStep(by,to,0.6);
+		int r=SquadRwStep(by,to,mult);
 		if(r==2){SquadRwEnd(by);return 2;}
 		if(r==-1){SquadRwEnd(by);return -1;}
 		if(r==3&&!SquadRwAgain())return -1;
-		if(!r||r==4)SquadRwGo(by,to,0.6);
+		if(!r||r==4)SquadRwGo(by,to,mult);
 		return 1;
+	}
+	//dark room sweep (darkness.zs step 3): the walkable spot of search area `area` farthest from its look spot, 3 m+ away and
+	//on the same walking platform as here; (0,0) = none. In a dark room the searcher walks on to it after the first look.
+	vector2 SquadSrDeepSpot(int area,vector2 look){
+		let h=SquadRouteHandler.Get();let sh=SquadSearchHandler.Get();
+		if(!sqai_dark||!sqai_darksrch||!h||!h.done||!sh||!sh.roomsok)return (0,0);
+		int gm=h.Near(pos.xy);if(gm<0)return (0,0);
+		int best=-1;double bd=0;
+		for(int p=0;p<h.px.size()&&p<sh.parea.size();p++){
+			if(sh.parea[p]!=area)continue;
+			double d=level.Vec2Diff((h.px[p],h.py[p]),look).length();
+			if(d<=bd||d<3*HDCONST_ONEMETRE)continue;
+			if(!h.SameWay(gm,p,false)||SquadWireAvoid((h.px[p],h.py[p],h.pz[p])))continue;
+			bd=d;best=p;
+		}
+		return best<0?(0,0):(h.px[best],h.py[best]);
 	}
 	//stands, gun up, turning to face
 	void SquadSrHold(statelabel meleestate,statelabel missilestate,int flags,double speedmult,double face){
@@ -518,6 +535,7 @@ mixin class SquadSearch{
 		if(squadsrph==SSR_SEARCH){
 			if(!g){SquadSrStop(5);return false;}
 			let sh=SquadSearchHandler.Get();let h=SquadRouteHandler.Get();
+			bool sd=sqai_dark&&sqai_darksrch; //dark rooms: slower, a walk further in, longer looks (darkness.zs step 3)
 			if(squadsrlook){
 				if(level.time<squadsrlook){
 					double t=(level.time-squadsrlook0)/double(max(1,squadsrlook-squadsrlook0));
@@ -525,25 +543,32 @@ mixin class SquadSearch{
 					return true;
 				}
 				squadsrlook=0;
-				if(squadsrroom>=0&&squadsrroom<g.rooms.size()){
-					g.rdone[squadsrroom]=true;
-					SquadAILog.Mob(self,String.Format("search: room %d checked",g.rooms[squadsrroom]));
+				if(squadsrdeep!=1){ //not between the first look and the walk to the far point: the room is checked
+					if(squadsrroom>=0&&squadsrroom<g.rooms.size()){
+						g.rdone[squadsrroom]=true;
+						SquadAILog.Mob(self,String.Format("search: room %d checked",g.rooms[squadsrroom]));
+					}
+					squadsrroom=-1;squadsrdeep=0;
 				}
-				squadsrroom=-1;
 			}
-			if(squadsrroom>=0&&(squadsrroom>=g.rooms.size()||g.rdone[squadsrroom]||g.rown[squadsrroom]!=self))squadsrroom=-1; //seen by a teammate meanwhile
+			if(squadsrroom>=0&&(squadsrroom>=g.rooms.size()||g.rdone[squadsrroom]||g.rown[squadsrroom]!=self)){squadsrroom=-1;squadsrdeep=0;} //seen by a teammate meanwhile
 			if(squadsrroom<0){
-				squadsrroom=g.Claim(self);
+				squadsrroom=g.Claim(self);squadsrdeep=0;squadsrdark=0;
 				if(squadsrroom<0&&g.AllDone()&&g.ring<3&&sh){g.ring++;sh.Fill(g);squadsrroom=g.Claim(self);if(squadsrroom>=0)SquadAILog.Mob(self,"search: wider ring");}
 				if(squadsrroom<0){SquadSrLookRound(TICRATE*2);SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //nothing left it can reach: looks round where it is
+				int lr=g.rlp[squadsrroom];
+				if(sd&&h)squadsrdark=SquadDarkHandler.SpotBand((h.px[lr],h.py[lr],h.pz[lr]+height*0.5));
 				SquadAILog.Mob(self,String.Format("search: heads for room %d (%.0f m walk from your last spot)",g.rooms[squadsrroom],g.rdist[squadsrroom]/HDCONST_ONEMETRE));
 			}
 			int lp=g.rlp[squadsrroom];
-			if(!h){g.rdone[squadsrroom]=true;squadsrroom=-1;return false;}
-			int r=SquadSrWalk(SRW_SEARCH,(h.px[lp],h.py[lp]));
+			if(!h){g.rdone[squadsrroom]=true;squadsrroom=-1;squadsrdeep=0;return false;}
+			bool dark=sd&&squadsrdark>1;
+			vector2 st=(h.px[lp],h.py[lp]);
+			if(squadsrdeep)st=squadsrdeeppt;
+			int r=SquadSrWalk(SRW_SEARCH,st,dark?0.6*max(0.1,1.-sqai_darksrchslow/100.):0.6);
 			if(r==1){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return true;}
 			if(r<0){
-				g.rdone[squadsrroom]=true;squadsrfailr.push(squadsrroom);squadsrroom=-1;
+				g.rdone[squadsrroom]=true;squadsrfailr.push(squadsrroom);squadsrroom=-1;squadsrdeep=0;
 				bool samesnag=squadsrfails>0&&level.Vec2Diff(squadsrfailat,pos.xy).length()<2*HDCONST_ONEMETRE;squadsrfailat=pos.xy; //failed again where the last room failed: the same snag
 				if(++squadsrfails>=3||samesnag){ //can't get there from here: the rooms stay open for teammates who can
 					for(int i=0;i<squadsrfailr.size();i++)if(squadsrfailr[i]<g.rdone.size())g.rdone[squadsrfailr[i]]=false;
@@ -552,7 +577,13 @@ mixin class SquadSearch{
 				SquadAILog.Mob(self,"search: no way to that room");return false;
 			}
 			squadsrfails=0;squadsrfailr.clear(); //got there
-			SquadSrLookRound(int(sqai_srchlook*TICRATE));
+			if(squadsrdeep==1){ //was walking to the far point: now looking round there
+				squadsrdeep=2;
+			}else if(dark&&squadsrdeep==0&&squadsrroom>=0&&squadsrroom<g.rooms.size()){
+				vector2 dp=SquadSrDeepSpot(g.rooms[squadsrroom],st);
+				if(dp!=(0,0)){squadsrdeeppt=dp;squadsrdeep=1;SquadAILog.Mob(self,String.Format("search: dark room, walks %.0f m further in",level.Vec2Diff(st,dp).length()/HDCONST_ONEMETRE));}
+			}
+			SquadSrLookRound(max(1,int(sqai_srchlook*TICRATE*(dark?1.+sqai_darksrchlook/100.:1.))));
 			SquadSrHold(meleestate,missilestate,flags,speedmult,angle);
 			return true;
 		}
