@@ -854,7 +854,7 @@ mixin class SquadQuickReact{
 		double a=CVar.FindCVar(n.."0").GetFloat(),b=CVar.FindCVar(n.."1").GetFloat();
 		return roll?frandom(min(a,b),max(a,b)):a+(b-a)*squaddodgeskill;
 	}
-	override bool SquadBusyMove(){return super.SquadBusyMove()||squadgapfly||SquadLadBusy()||squadladfly||squadderpgo;} //jumps, ladders, DERP/grenade runs
+	override bool SquadBusyMove(){return super.SquadBusyMove()||squadgapfly||SquadLadBusy()||squadladfly||squadderpgo||squadhvmoving;} //jumps, ladders, DERP/grenade runs, heavy spacing walk (walks facing where it goes)
 	override void SquadAimedAt(actor p,bool on){
 		if(squadzerkend||self is "BFGMarine"||self is "VulcanetteMarine")return;
 		if(on&&(target!=p||!checksight(p)||SquadExecSafe()))on=false; //doesn't know it's being aimed at / you are down and it feels safe
@@ -1272,6 +1272,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
 		if(missilestate&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
 		if(missilestate&&SquadWounded(flags,speedmult))return;
+		if(missilestate&&(squadhvactive||squadhvmoving||SquadHeavy.InStance(self))&&(SquadReactFirst(missilestate)||SquadFireUrge(missilestate)))return; //first-sight quick shot and the seen-too-long fire urge run before the heavy-weapon hold / spacing walk; the stance carries on after the shot
 		if(SquadHeavyTactics(meleestate,missilestate,flags,speedmult))return; //Thunder/Vulcanette: hold, spread and defend
 		if(SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view: waits out of it (marinecover.zs SquadSupTick)
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
