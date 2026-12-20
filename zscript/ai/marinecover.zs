@@ -387,7 +387,7 @@ mixin class SquadCover{
 	override bool SquadFightsYou(actor pl){return health>0&&!SquadZed()&&target==pl&&!squadwndstate&&!squadfb&&!SquadIsDown(self)&&(targetinsight||SquadAgo(squadtcknew)<TICRATE*4);}
 	override bool SquadAwayRun(){return super.SquadAwayRun()||squadwndstate==1||squadwndstate==6||squadfb||SquadRwOf(SRW_COVER)||InStateSequence(curstate,ResolveState("squadreloadrun"));} //fleeing, backing off, falling back, cover/reload runs: shuts doors behind it (marinedoor.zs)
 	bool SquadLofFree(){ //moves it makes whatever you do
-		return bfriendly||SquadZed()||squadraised||health<1||squadwndstate||squadzerkend||squadfleefrag||squadtc==3||squadbustph||squadgapfly||SquadLadBusy()||!target||!target.player||target.health<1;
+		return bfriendly||SquadZed()||squadraised||health<1||squadwndstate||squadzerkend||squadfleefrag||squadtc==3||squadbustph||squadgapfly||SquadLadBusy()||SquadRwOf(SRW_HEAVY)||!target||!target.player||target.health<1;
 	}
 	//a player who fired within sqai_lofquiet s and is within sqai_lofrange m has pt on screen with a clear line (me = has this marine on screen now)
 	bool SquadLofSees(vector3 pt,bool me){

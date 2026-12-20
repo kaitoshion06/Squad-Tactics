@@ -200,6 +200,7 @@ mixin class SquadQuickReact{
 				let m=HDMobBase(it.thing);
 				if(!m||m.target!=target||m.health<1||web.find(m)<web.size()||web[i].distance3d(m)>r)continue;
 				if(m.SquadTold(target,lasttargetpos)){
+					SquadHeavy.Tell(HDMobBase(web[i]),m); //also pass on a heavy weapon this teller has confirmed
 					web.push(m);hop.push(hop[i]+1);
 					if(web.size()>sqai_tellmax)return;
 				}
@@ -821,6 +822,297 @@ class SquadFaceGuard:Thinker{
 }
 mixin class SquadQuickChase{
 	int squadchasein,squadchaselogat; //chase calls nested in this tic: a state that jumps straight back into the chase can't loop forever
+	//How many teammates one blast or one open Vulcanette lane could catch together with a position.
+	//Thunder Buster's A_HDBlast blastradius is 420 map units (wep_thunderbuster.zs); BFG9K keeps the wider 840 bound.
+	int SquadHeavyBundle(actor pl,vector2 spot,double z){
+		let hh=SquadHeavyHandler.Get();if(!hh)return 0;
+		let k=hh.K(self,pl,false);if(!k)return 0;
+		bool ton=k.tAt>0&&level.time-k.tAt<=300*TICRATE,von=k.vAt>0&&level.time-k.vAt<=300*TICRATE,bon=k.bAt>0&&level.time-k.bAt<=300*TICRATE;
+		if(!ton&&!von&&!bon)return 0;
+		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return 0;
+		bool seen=checksight(pl);
+		vector3 eye=seen?SquadEyeOf(pl):lasttargetpos+(0,0,lasttargetheight*0.8);
+		vector3 cand=(spot,z+height*0.7);int n=0;
+		for(int i=0;i<rh.aimees.size();i++){
+			let o=rh.aimees[i];if(!o||o==self||o.health<1||o.bfriendly!=bfriendly||!o.SquadTough())continue;
+			double d=level.Vec2Diff(o.pos.xy,spot).length();
+			if(d>40*HDCONST_ONEMETRE)continue;
+			vector3 oe=o.pos+(0,0,o.height*0.85);
+			if((ton&&d<=420||bon&&d<=2*420)&&SquadPointSeen(oe,cand,o))n++;
+			if(von&&d<=30*HDCONST_ONEMETRE&&SquadPointSeen(eye,o.pos+(0,0,o.height*0.55),pl)&&SquadPointSeen(eye,cand,pl)&&SquadPointSeen(oe,cand,o))n++;
+		}
+		return n;
+	}
+	//Nearest same-side tough teammate to a spot: the spacing measure for a spot that cannot lower the blast bundle.
+	double SquadHeavyGap(vector2 spot,double z){
+		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return 1e9;
+		double best=1e9;
+		for(int i=0;i<rh.aimees.size();i++){
+			let o=rh.aimees[i];if(!o||o==self||o.health<1||o.bfriendly!=bfriendly||!o.SquadTough())continue;
+			double d=level.Vec3Diff(o.pos,(spot,z)).length();
+			if(d<best)best=d;
+		}
+		return best;
+	}
+	//Route-map spots in walking order, up to 30 m. The patch centre and a ring around it are tried because most
+	//centres overlap a wall or a packed teammate. A spot must widen the nearest-teammate gap by 0.75 m or more
+	//and must not raise the blast bundle; a lower bundle wins, then the wider gap. A clear gun line is preferred
+	//but not required: in a packed room nearly every line to you passes through a teammate. The old seeker checked
+	//only 160 patch centres with a clear line, which in the real map left 0-2 candidates for a whole bunch.
+	bool SquadHeavyPickSpot(actor pl){
+		int cur=SquadHeavyBundle(pl,pos.xy,pos.z);if(cur<=0)return false;
+		double curgap=SquadHeavyGap(pos.xy,pos.z);
+		double curpl=level.Vec2Diff(pos.xy,pl.pos.xy).length();
+		vector3 aim=checksight(pl)?pl.pos+(0,0,pl.height*0.67):lasttargetpos+(0,0,lasttargetheight*0.67);
+		vector3 p0=pos,gp=SquadGunPos();double gy=gp.z;
+		int bestn=cur;double bestgap=curgap;vector2 bestv=(0,0);bool got=false,bestline=false;
+		int tried=0,total=0,lowest=cur;double far=0;
+		double m=HDCONST_ONEMETRE,mingain=0.75*m;
+		let h=SquadRouteHandler.Get();
+		if(h&&h.done){
+			array<int> ps;array<double> ds;
+			if(h.Reach(pos.xy,30*m,ps,ds,1200)>=0){
+				int here=h.Near(pos.xy);
+				for(int i=0;i<ps.size();i++){
+					if(ds[i]>30*m)break;
+					far=ds[i];
+					//Route patches are navigation cells, not all standable spots for a marine-sized actor: their
+					//centres often overlap a wall or a packed teammate. Try the centre and a ring of positions in
+					//the same reachable patch area, so a narrow ledge or a body does not hide every way out.
+					for(int off=-1;off<8;off++){
+						vector2 v=(h.px[ps[i]],h.py[ps[i]]);
+						if(off>=0)v+=AngleToVector(off*45,radius+8);
+						//Reach can cross a drop to another walking group; the route walker (climb false) cannot.
+						int pp=h.Near(v);if(pp<0||ps.Find(pp)<0||here<0||!h.SameWay(here,pp,false))continue;
+						total++;
+						if(level.Vec2Diff(v,pos.xy).length()<1.5*m)continue;
+						double dpl=level.Vec2Diff(v,pl.pos.xy).length();
+						if(dpl<4*m)continue;
+						double z=h.pz[pp];
+						setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+						if(!fits)continue;
+						if(SquadWireAvoid((v,z)))continue;
+						actor hot=null;if(SquadFire.At(self,(v,z),hot))continue;
+						bool lineok=SquadFpLine((v,z+gy),aim);
+						if(!SquadHeavyRoutesClear(pl,(v,z),2*m))continue;
+						tried++;
+						int n=SquadHeavyBundle(pl,v,z);
+						if(n<lowest)lowest=n;
+						if(n>cur)continue;
+						double gap=SquadHeavyGap(v,z);
+						//Spreading means the nearest teammate is actually farther away, whether or not the new
+						//view happens to cut the predicted blast count. A lower count with a smaller gap is just
+						//a different firing angle from the same bunch (seen in real logs as 0.8 -> 0.7 m).
+						if(gap<curgap+mingain)continue;
+						if(n==cur&&dpl<curpl)continue; //a move that does not lower the blast count must not close in on you
+						if(n<bestn||n==bestn&&(gap>bestgap||gap==bestgap&&lineok&&!bestline)){bestn=n;bestgap=gap;bestv=v;bestline=lineok;got=true;}
+					}
+				}
+			}
+		}
+		setxyz(p0);
+		squadhvtried=tried;squadhvtotal=total;squadhvlowest=lowest;squadhvfarthest=far/m;
+		if(got){
+			squadhvgoal=bestv;squadhvgoaln=bestn;squadhvgoalcur=cur;
+			squadhvcurgap=curgap;squadhvgoalgap=bestgap;squadhvgoalclear=bestline;
+		}
+		return got;
+	}
+	bool SquadHeavyRoutesClear(actor pl,vector3 spot,double r){
+		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return true;
+		for(int i=0;i<rh.aimees.size();i++){
+			let o=rh.aimees[i];if(!o||o==self||o.health<1||o.bfriendly||o.target!=pl||!o.squadhvmoving)continue;
+			if(level.Vec2Diff(o.squadhvgoal,spot.xy).length()<r+HDCONST_ONEMETRE)return false;
+		}
+		return true;
+	}
+	int SquadHeavyMovers(actor pl){
+		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return 0;
+		int n=0;
+		for(int i=0;i<rh.aimees.size();i++){let o=rh.aimees[i];if(o&&o.health>0&&o.target==pl&&o.squadhvmoving)n++;}
+		return n;
+	}
+	void SquadHeavyRelease(int cooldown){
+		let hh=SquadHeavyHandler.Get();
+		if(hh&&target)hh.Cool(self,level.time+cooldown);
+		SquadRwEnd(SRW_HEAVY);squadhvmoving=false;
+	}
+	//a live frag near or a blast evacuation: the heavy stance stands down and any spacing move ends
+	override void SquadHeavyDrop(string why){
+		if(squadhvactive||squadhvmoving||squadnadeat)SquadHeavyEnd(why);
+		if(squadhvmoving)SquadHeavyRelease(2*TICRATE);
+	}
+	//heavy-weapon stance advance frag wind-up (th.pending == self): checked before the generic camping wind-up so that
+	//a target seen walking into the landing area cancels it before release and the frag stays in the pocket
+	bool SquadHeavyFragWind(){
+		if(!squadnadeat||!target)return false;
+		let hh=SquadHeavyHandler.Get();if(!hh)return false;
+		let th=hh.FindRecord(target);
+		if(!th||th.pending!=self)return false;
+		if(checksight(target)&&level.Vec2Diff(target.pos.xy,squadnadespot.xy).length()<6*HDCONST_ONEMETRE){
+			squadnadeat=0;SquadShowFrag(false);th.pending=null;
+			SquadAILog.Mob(self,"advance frag: aborted, you entered the danger area");
+			return false;
+		}
+		return SquadCampNade();
+	}
+	void SquadHeavyEnd(string why=""){
+		let hh=SquadHeavyHandler.Get();
+		if(hh&&target){
+			let th=hh.FindRecord(target);
+			if(th&&th.pending==self){th.pending=null;squadnadeat=0;SquadShowFrag(false);}
+			if(th&&th.sortie==self){th.sortie=null;th.sortieProbe=0;th.probeNext=level.time+TICRATE;}
+		}
+		if(squadhvactive){
+			squadhvactive=false;
+			if(why!="")SquadAILog.Mob(self,String.Format("heavy-weapon stance: stands down (%s%s)",why,squadhvmoving?"; finishing spacing move":""));
+			else SquadAILog.Mob(self,"heavy-weapon stance: stands down");
+		}
+	}
+	override void SquadFragHeavyDrop(){ //a live frag near (SquadFragClean): the stance stands down and any spacing move ends
+		SquadHeavyDrop("frag near");
+	}
+	bool SquadHeavyIntent(){return squadhunttil>level.time||squadfl>0||squadrushtil>level.time||squadtc==1||squadfpon>0;}
+	string SquadHeavyIntentName(){return squadhunttil>level.time?"hunt":squadfl>0?"flank":squadrushtil>level.time?"rush":squadtc==1?"cover":squadfpon>0?"firing position":"action";}
+	void SquadHeavyNoteSortie(SquadHeavyThreat th,string why){
+		if(why=="hunt")th.nhunt++;
+		else if(why=="flank")th.nflank++;
+		else if(why=="rush")th.nrush++;
+		else if(why=="cover")th.ncover++;
+	}
+	//One shared roll; the first eligible marine in the group takes it, using its own morale.
+	bool SquadHeavyFragRoll(actor pl){
+		let hh=SquadHeavyHandler.Get();if(!hh)return false;
+		let th=hh.FindRecord(pl);if(!th||!th.advancing||level.time<th.nextRoll)return false;
+		if(!sqai_hvnade)return false;
+		if(th.pending)return false;
+		int cool=int(sqai_hvnadecool*TICRATE);
+		if(th.lastLaunch&&level.time-th.lastLaunch<cool)return false;
+		if(th.launches.size()>=2||th.epLaunches>=2)return false;
+		if(squadhvfragep==th.episode)return false;
+		if(SquadHas("HDFragGrenadeAmmo")<1)return false;
+		vector3 spot=(th.kx,th.ky,th.kz);
+		double dd=level.Vec2Diff(pos.xy,spot.xy).length();
+		if(dd<8*HDCONST_ONEMETRE||dd>28*HDCONST_ONEMETRE)return false;
+		double rr=max(sqai_teamfrag,10.0)*HDCONST_ONEMETRE;
+		if(SquadGasOn(spot)||SquadBlastTeam(spot,rr)||!SquadHeavyRoutesClear(pl,spot,rr))return false;
+		if(!SquadArcClear(spot,true))return false;
+		int mood=SquadMood();
+		double ch=SquadHeavy.FragChance(mood);
+		th.nextRoll=level.time+3*TICRATE;
+		if(!SquadAI.Roll(ch)){
+			SquadAILog.Mob(self,String.Format("advance frag: no (%d in 10, %s morale)",int(ch),mood>=3?"broken":mood==2?"shaken":"steady"));
+			return false;
+		}
+		SquadAILog.Mob(self,String.Format("advance frag: throws at your known approach (%.1f m, %d in 10, %s morale)",dd/HDCONST_ONEMETRE,int(ch),mood>=3?"broken":mood==2?"shaken":"steady"));
+		if(!SquadNadeWind(spot))return false;
+		squadhvfragep=th.episode;th.pending=self;th.pendingTic=level.time;
+		return true;
+	}
+	//One tick of a committed spacing walk. 1 = the walk owns this tick's movement; 0 = it ended and normal stance/chase
+	//logic may continue. A stance loss does not stop a walk already under way; only these walk outcomes or a hard
+	//invalidation (checked by the caller) do.
+	bool SquadHeavyMoveStep(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(!squadhvmoving)return false;
+		if(level.time>=squadhvmoveend){
+			SquadHeavyRelease(3*TICRATE);
+			SquadAILog.Mob(self,"heavy-weapon stance: spacing move timed out after 20 s");
+			return false;
+		}
+		if(!SquadRwOf(SRW_HEAVY)){
+			SquadHeavyRelease(3*TICRATE);
+			SquadAILog.Mob(self,"heavy-weapon stance: spacing move dropped, another action took the route");
+			return false;
+		}
+		int r=SquadRwStep(SRW_HEAVY,squadhvgoal);
+		if(r==3){let w=SquadRwAgain();r=w?1:-1;}
+		if(r==2){
+			SquadHeavyRelease(4*TICRATE);
+			if(squadhvgoalclear)SquadAILog.Mob(self,"heavy-weapon stance: at a safer firing spot");else SquadAILog.Mob(self,"heavy-weapon stance: at a separated spot (no clear gun line)");
+			return false;
+		}
+		if(r<0){
+			int wy=squadrw?squadrw.why:-1;vector2 gv=squadhvgoal;
+			SquadHeavyRelease(4*TICRATE);
+			SquadAILog.Mob(self,String.Format("heavy-weapon stance: no route to a safer spot (walker reason %d, goal %.0f,%.0f)",wy,gv.x,gv.y));
+			return false;
+		}
+		super.A_HDChase("squadnomelee",missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;
+		return true;
+	}
+	bool SquadHeavyTactics(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(!SquadHeavy.InStance(self)||!SquadHeavy.Presented(self)){
+			if(squadhvactive)SquadHeavyEnd(SquadHeavy.LossReason(self));
+			if(squadhvmoving){
+				if(SquadHeavy.CanFinishSpacing(self)&&SquadHeavyMoveStep(meleestate,missilestate,flags,speedmult))return true;
+				if(squadhvmoving){
+					SquadHeavyRelease(3*TICRATE);
+					SquadAILog.Mob(self,String.Format("heavy-weapon stance: spacing move cancelled, %s",SquadHeavy.LossReason(self)));
+				}
+			}
+			return false;
+		}
+		actor pl=target;let hh=SquadHeavyHandler.Get();let th=hh.FindRecord(pl);
+		if(!squadhvactive){squadhvactive=true;SquadAILog.Mob(self,"heavy-weapon stance: waits for your approach");}
+		if(SquadHeavyFragRoll(pl))return true;
+		if(th.sortie&&(th.sortie.health<1||level.time>=th.sortieUntil||!SquadHeavy.InStance(HDMobBase(th.sortie)))){
+			if(th.sortie.health>0&&level.time>=th.sortieUntil&&HDMobBase(th.sortie))HDMobBase(th.sortie).squadhvnosortie=level.time+3*TICRATE;
+			th.sortie=null;th.sortieProbe=0;th.sortieLogged=0;th.probeNext=level.time+TICRATE/2;
+		}
+		if(th.sortie==self){
+			if(squadhvmoving)SquadHeavyRelease(2*TICRATE);
+			if(SquadHeavyIntent()){
+				th.sortieProbe=0;
+				th.sortieUntil=min(th.sortieStart+15*TICRATE,level.time+2*TICRATE);
+				if(!th.sortieLogged){th.sortieLogged=1;string why=SquadHeavyIntentName();SquadHeavyNoteSortie(th,why);SquadAILog.Mob(self,"heavy-weapon stance: sortie allowed, "..why);}
+				return false;
+			}
+			if(th.sortieProbe)return false;
+			//the action this permit was for is over (its intent is gone): give the permit up now instead of letting it
+			//run out, so no spacing walk starts while still holding it (the release at the top would drop it next tic)
+			th.sortie=null;th.sortieProbe=0;th.sortieLogged=0;th.probeNext=level.time+TICRATE/2;
+		}else if(!th.sortie&&!squadhvmoving&&SquadHeavyIntent()&&level.time>=squadhvnosortie){
+			th.sortie=self;th.sortieStart=level.time;th.sortieUntil=level.time+2*TICRATE;th.sortieProbe=0;th.sortieLogged=1;
+			if(squadhvmoving)SquadHeavyRelease(2*TICRATE);
+			string why=SquadHeavyIntentName();SquadHeavyNoteSortie(th,why);SquadAILog.Mob(self,"heavy-weapon stance: sortie allowed, "..why);
+			return false;
+		}else if(!th.sortie&&level.time>=th.probeNext){
+			actor cand=SquadHeavy.Probe(pl);th.probeNext=level.time+15;
+			if(cand){th.sortie=cand;th.sortieStart=level.time;th.sortieUntil=level.time+2*TICRATE;th.sortieProbe=1;th.sortieLogged=0;}
+			if(th.sortie==self){if(squadhvmoving)SquadHeavyRelease(2*TICRATE);return false;}
+		}
+		//Spacing is separate from the sortie permit. Any watcher that is not the sortie holder may keep its relocation
+		//route while another marine runs its sortie. The old gate released every mover as soon as the next probe was
+		//picked and only offered picks in the 0.5 s gap after a sortie expired.
+		if(squadhvmoving&&SquadHeavyMoveStep(meleestate,missilestate,flags,speedmult))return true;
+		if(level.time>=squadhvcheckat){
+			squadhvcheckat=level.time+10;
+			int hn=SquadHeavyBundle(pl,pos.xy,pos.z);
+			squadhvneedn=hn;squadhvneed=hn>0;
+		}
+		bool need=squadhvneed;
+		if(need&&SquadHeavy.OtherWatcher(self,pl)&&!hh.IsCool(self)&&level.time>=th.pickNext){
+			int cap=clamp(1+squadhvneedn/2,1,4); //a dense bunch peels off up to four at once (5+ mates: three, 6+: four)
+			if(SquadHeavyMovers(pl)<cap){
+				th.pickNext=level.time+8;
+				if(SquadHeavyPickSpot(pl)){
+					SquadRwGo(SRW_HEAVY,squadhvgoal,1.,true);squadhvmoving=true;squadhvmoveend=level.time+20*TICRATE;
+					SquadAILog.Mob(self,String.Format("heavy-weapon stance: moves to a %s (bundle %d -> %d, nearest mate %.1f -> %.1f m)",squadhvgoalclear?"separated firing spot":"separated spot with no clear gun line",squadhvgoalcur,squadhvgoaln,squadhvcurgap/HDCONST_ONEMETRE,squadhvgoalgap/HDCONST_ONEMETRE));
+					super.A_HDChase("squadnomelee",missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;return true;
+				}
+				if(level.time>=squadhvlogat){
+					squadhvlogat=level.time+5*TICRATE;
+					SquadAILog.Mob(self,String.Format("heavy-weapon stance: bundled with %d teammates; no reachable spot spreads them (nearest mate %.1f m; %d of %d spots tried up to %.1f m, lowest bundle %d)",squadhvneedn,SquadHeavyGap(pos.xy,pos.z)/HDCONST_ONEMETRE,squadhvtried,squadhvtotal,squadhvfarthest,squadhvlowest));
+				}
+				SquadHeavyRelease(4*TICRATE);
+			}
+		}
+		vel.xy=(0,0);state before=curstate;
+		super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
+		squadwndknown=lasttargetpos;
+		SquadHoldPose(before);
+		return true;
+	}
 	override void A_HDChase(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
 		if(squadchasein>=4){ //4 deep: a state loop (state -> chase -> state ...), stop here instead of overflowing the engine
 			vel.xy=(0,0);
@@ -857,6 +1149,7 @@ mixin class SquadQuickChase{
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		let sgm=ShotgunMarine(self);if(sgm)sgm.SquadLimp(); //operators limp in their own chase
 		if(missilestate&&!squadselfish&&SquadFragKami())return; //grenade kamikaze: winding up; the run is SquadDerpRunAt
+		if(SquadHeavyFragWind())return; //heavy advance frag wind-up: finishes the throw, unless you walk into the landing area
 		if(squadnadeat&&SquadCampNade())return; //camping/blur frag wind-up under way: it finishes the throw (only getting hurt stops it, SquadNadeHurt)
 		if(SquadSmokeStep(meleestate,missilestate,flags,speedmult))return; //smoke grenade wind-up, a rush waiting for its smoke, smoke for a fleeing teammate (marinesmoke.zs)
 		if(SquadNadeShoot(missilestate))return; //you hold a grenade in its sight: shoot at once (before the pin rush/flee it heard)
@@ -866,6 +1159,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
 		if(missilestate&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
 		if(missilestate&&SquadWounded(flags,speedmult))return;
+		if(SquadHeavyTactics(meleestate,missilestate,flags,speedmult))return; //Thunder/Vulcanette: hold, spread and defend
 		if(SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view: waits out of it (marinecover.zs SquadSupTick)
 		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s

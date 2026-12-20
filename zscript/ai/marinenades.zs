@@ -436,6 +436,7 @@ mixin class SquadNades{
 		gg.angle=angle;
 		gg.vel=lv;
 		squadfragthrew=level.time;
+		SquadHeavy.FragLeft(self); //an advance-denial frag left the hand: charge the shared group budget
 		//cooked: goes off about 1.5 s after landing instead of rolling for up to 4 s (HD fuze 140 tics)
 		let fg=HDFragGrenade(gg);
 		if(fg)fg.fuze=clamp(140-(burst?3:bank!=(0,0,0)?55:52)-int(level.Vec2Diff(pos.xy,spot.xy).length()/max(lv.xy.length(),1.)),0,140);

@@ -46,7 +46,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Marines can breach-frag-clear with doorbusters and frags or tear gas
 - Some like to stand there and hose you down on full auto
 - Wounded marines flee, find cover, use stims and heal from a safe distance
-- They can hear certain actions from the player and act accordingly
+- If marines know you carry the Thunder Buster, Vulcanette or BFG, your footsteps warn them before they see you. While you present it they hold covered firing positions and split up, but still send one marine on a flank, rush or hunt while the rest cover; they may also frag you if you keep pushing. After you clearly put it away for a moment they return to normal aggression
 - May flush you out with nades if you stay in one area too long
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
 - Hurt marines might try to KAMIKAZE with grenades or otherwise!
