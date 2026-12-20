@@ -1445,6 +1445,22 @@ GUN_OPSHOT = [("\t\tactor mmm=spawn(missiletype,(pos.xy,pos.z+gunheight),ALLOW_R
 GUN_THUNDER = [("\t\tvector3 shootpos=(0,0,zoffset);\n",
                 "\t\tvector3 shootpos=(0,0,zoffset);\n\t\tif(hdmobbase(caller)){vector3 sqg=hdmobbase(caller).SquadGunPos();shootpos.xy=sqg.xy;vector2 sqt=SquadMuzzle.Turn(caller,caller.pos+shootpos);shootangle+=sqt.x;shootpitch+=sqt.y;} //Squad Tactics: gun side (marinecover.zs)\n")]
 GUN_TICK = [("\t\tif(firefatigue>0)firefatigue--;\n", "\t\tif(firefatigue>0)firefatigue--;\n\t\tSquadGunTick(); //Squad Tactics: gun side offset for the sprite in hand (marinecover.zs)\n")]
+# Player footsteps: hostile marines hear by movement speed (healthy 800-bulk baseline 22/12/3 m, floors 16/8/2 m), crouched or still silent (marinefootsteps.zs)
+FOOTSTEP = [
+    ("\t\tif(player.crouchfactor<0.7){\n\t\t\tif(frame==3)return;\n\t\t\tmult*=0.4;\n\t\t}\n", ""),
+    ("\t\tHDHumanoid.FootStepSound(self,mult);\n",
+     "\t\tSquadPlayerStep(mult); //Squad Tactics: footstep playback and marine hearing (marinefootsteps.zs)\n"),
+    ("\n\t\tif(frandom(0,20)<mult*mult){\n\t\t\tblockthingsiterator it=blockthingsiterator.create(self,256);\n\t\t\twhile(it.next()){\n\t\t\t\tlet itt=hdmobbase(it.thing);\n\t\t\t\tif(\n\t\t\t\t\t!!itt\n\t\t\t\t\t&&itt.target==self\n\t\t\t\t\t&&!HDMath.IsDead(itt)\n\t\t\t\t){\n\t\t\t\t\titt.lasttargetpos=(pos.x+frandom(-64,64),pos.y+frandom(-64,64),floorz);\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t}\n\t\t\tit.destroy();\n\t\t}\n", ""),
+]
+# An optional distance scale on HD's common footstep sound: players use it to fade walking out at the current walking radius (3 m at baseline).
+FOOTSTEP_ATTEN = [
+    ("\tstatic void FootStepSound(\n\t\tactor caller,\n\t\tdouble mult=1.,\n\t\tsound drysound=\"\",\n\t\tsound wetsound=\"\"\n\t){",
+     "\tstatic void FootStepSound(\n\t\tactor caller,\n\t\tdouble mult=1.,\n\t\tsound drysound=\"\",\n\t\tsound wetsound=\"\",\n\t\tdouble attenuation=1.\n\t){"),
+    ("caller.A_StartSound(wetsound,88,CHANF_OVERLAP,volume:mult);",
+     "caller.A_StartSound(wetsound,88,CHANF_OVERLAP,volume:mult,attenuation:attenuation);"),
+    ("caller.A_StartSound(drysound,88,CHANF_OVERLAP,volume:mult);",
+     "caller.A_StartSound(drysound,88,CHANF_OVERLAP,volume:mult,attenuation:attenuation);"),
+]
 # SMG with an underbarrel grenade launcher (smggl.zs, packed as zscript/squad_smggl.zs; pickup art sprites/SGLN*, SGLS* from smgglart.py)
 SMGGL = [("class HDSMGRandom:IdleDummy{", '#include "zscript/squad_smggl.zs"\nclass HDSMGRandom:IdleDummy{'),
          ('let lll=HDSMG(spawn("HDSMG",pos,ALLOW_REPLACE));', 'let lll=HDSMG(spawn(SquadSMGGL.SquadWorldSMG(),pos,ALLOW_REPLACE)); //Squad Tactics: 1 in 4 world SMGs have the GL')]

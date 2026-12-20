@@ -1194,21 +1194,30 @@ class SquadRushHandler:EventHandler{
 		int i=s.Index();
 		return h&&i<h.fademark.size()&&level.time-h.fadeat[i]<sqai_soundfade*TICRATE?h.fademark[i]:null;
 	}
-	//who hears it = the engine's own sound reach (A_AlertMonsters marks lastheard within 15 m); every mark is put back after, so only the rush rolls act on it
-	void Heard(actor pm,double r,int what){ //what: 0 Second Flesh, 1 pin pulled, 2 grenade thrown, 3 went down
-		array<actor> near,was;
+	//the engine's own sound reach: A_AlertMonsters marks lastheard within r of pm (15 m for a shout); every other lastheard and
+	//sector sound mark is put back after. The ones who heard pm are left in alertheard.
+	//(SquadRushHandler.Heard, HDPlayerPawn.SquadPlayerStep)
+	array<actor> alertheard;
+	void AlertWho(actor pm,double r){
+		alertheard.clear();
+		array<actor> near,was,marks;
 		let it=BlockThingsIterator.Create(pm,r);
 		while(it.Next()){near.push(it.thing);was.push(it.thing.lastheard);it.thing.lastheard=null;}
-		array<actor> marks;
 		for(int i=0;i<level.sectors.size();i++)marks.push(level.sectors[i].soundtarget);
 		pm.A_AlertMonsters(r);
 		for(int i=0;i<level.sectors.size();i++)level.sectors[i].soundtarget=marks[i];
-		array<HDMobBase> heard;
 		for(int i=0;i<near.size();i++){
-			if(near[i].lastheard==pm&&HDMobBase(near[i]))heard.push(HDMobBase(near[i]));
+			if(near[i].lastheard==pm)alertheard.push(near[i]);
 			near[i].lastheard=was[i];
 		}
-		for(int i=0;i<heard.size();i++)if(what==3)heard[i].SquadHeardDown(pm);else if(what)heard[i].SquadHeardNade(pm,what==2);else heard[i].SquadHeardFlesh(pm);
+	}
+	//who hears it = AlertWho; only the rush rolls act on it
+	void Heard(actor pm,double r,int what){ //what: 0 Second Flesh, 1 pin pulled, 3 went down
+		AlertWho(pm,r);
+		for(int i=0;i<alertheard.size();i++){
+			let hm=HDMobBase(alertheard[i]);if(!hm)continue;
+			if(what==3)hm.SquadHeardDown(pm);else if(what)hm.SquadHeardNade(pm,what==2);else hm.SquadHeardFlesh(pm);
+		}
 	}
 }
 //menu values (build.py AI_MENU: CVARINFO + MENUDEF, HD's add-on menu): chances are "x in 10", times in seconds
