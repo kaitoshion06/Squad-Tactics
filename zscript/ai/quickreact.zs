@@ -598,7 +598,7 @@ mixin class SquadQuickReact{
 		bool bodies=sqai_sidecorpse&&level.time>=squadcorpseno;
 		int lf=(!missilestate||!target||target.health<1||!checksight(target))?0:SquadLineFrom(pos+SquadGunPos(),aim,target,0.5*HDCONST_ONEMETRE,bodies);
 		bool corpse=lf==1&&squadblocker&&squadblocker.health<1; //big corpse between it and you (you crouched or lying behind it): HD would fire into it
-		bool wall=lf==2&&level.time>=squadwallno&&SquadWallNear(aim); //eyes see it, gun hits a close wall: HD refuses the shot and it would aim forever
+		bool wall=sqai_wallm>0&&lf==2&&level.time>=squadwallno; //eyes see it, gun line hits a wall or the edge of the ledge it stands on: HD refuses the shot and it would aim forever (0 = off, as before)
 		if(!(lf==1&&(corpse||sqai_sidestep))&&!wall){squadsidetil=0;return false;}
 		if(level.time>=squadsidetil||level.Vec2Diff(pos.xy,squadsidespot).length()<=radius){
 			vector2 to=level.Vec2Diff(pos.xy,target.pos.xy);
@@ -622,7 +622,20 @@ mixin class SquadQuickReact{
 				}
 			}else for(int i=0;i<6;i++)offs.push(((i&1)?-s:s)*(1.5+(i>>1))*HDCONST_ONEMETRE);
 			bool found=false;
-			for(int i=0;i<offs.size();i++){
+			if(wall&&!squadblocker){ //a ledge lip or wall blocks the gun line: first step toward the target on the same floor until the line clears (from a high ledge the gun, lower than the eyes, hits the edge while the body below is in view)
+				double dm=HDCONST_ONEMETRE;
+				for(double d=0.5*dm;d<=3*dm+0.01&&!found;d+=0.5*dm){
+					vector2 c=pos.xy+to*d;
+					if(!SquadStepOk(c))continue; //no drop off a ledge, no wall
+					double fz=level.PointInSector(c).floorplane.ZAtPoint(c);
+					if(abs(fz-pos.z)>maxstepheight)continue;
+					if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c+to*radius,pos.z+maxstepheight+2))!=0)continue;
+					if(SquadLineFrom((c+SquadGunAt(c,aim),fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE,bodies)!=0)continue;
+					squadsidespot=c;found=true;
+					SquadAILog.Mob(self,"steps toward its target to clear the gun line");
+				}
+			}
+			for(int i=0;i<offs.size()&&!found;i++){
 				double o=offs[i];
 				vector2 c=pos.xy+rt*o;
 				double fz=level.PointInSector(c).floorplane.ZAtPoint(c);
