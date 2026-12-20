@@ -121,6 +121,7 @@ class BFGMarine:HDOperator{
 			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 			if(SquadReactFirst(missilestate))return; //first sight hold beats the own BFG timer
+			if(SquadHurtHunt(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
 			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways first, the BFG timer waits (quickreact.zs)
 			//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off

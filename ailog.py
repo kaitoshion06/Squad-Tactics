@@ -17,6 +17,7 @@ FIELDS = [
     ("squadrlpistol", "flag", "rocket marine stuck 6-8 m 2 s: pistol"),
     ("squadholdtil", "stamp", "holds on hearing"),
     ("squadrushtil", "stamp", "RUSH"),
+    ("squadhunttil", "stamp", "hurt-door hunt"),
     ("squadexecgo", "stamp", "rushes in on you downed"),
     ("squadtellat", "stamp", "passed your spot to teammates"),
     ("squadpinfleetil", "stamp", "flees a grenade"),

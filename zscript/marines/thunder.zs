@@ -152,9 +152,10 @@ class ThunderMarine:HDOperator{
 			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 			if(SquadReactFirst(missilestate))return;
-			if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now (quickreact.zs)
-			if(missilestate&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you (marinesmoke.zs)
-			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
+		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now (quickreact.zs)
+		if(missilestate&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you (marinesmoke.zs)
+		if(!tbflee&&SquadHurtHunt(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
+		if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways (quickreact.zs)
 		}
 		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)

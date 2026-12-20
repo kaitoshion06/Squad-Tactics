@@ -371,9 +371,10 @@ class SniperMarine:HDOperator{
 			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
 			if(SquadLadderStep(SquadHolding()))return; //marine ladder (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: tops the rifle up (marinecover.zs)
-			if(SquadReactFirst(missilestate))return; //first sight hold
-			insight=target&&target.health>0&&checksight(target);
-			if(!insight&&missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //only while it can't see you: never leaves a firing spot
+		if(SquadReactFirst(missilestate))return; //first sight hold
+		insight=target&&target.health>0&&checksight(target);
+		if(!insight&&SquadHurtHunt(speedmult,false)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
+		if(!insight&&missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //only while it can't see you: never leaves a firing spot
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways first (quickreact.zs)
 			if(insight&&SnCanSnipe()){
 				lasttargetpos=target.pos;

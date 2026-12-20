@@ -31,10 +31,12 @@ extend class HDMobBase{
 	virtual void SquadUnderFire(actor pl,actor dp){} //a player's crosshair on it (+ a DERP shooting it, else null), every tic: marinederp.zs
 	virtual void SquadDerpScan(){} //enemy DERPs around: pick between you and them (0.5 s), marinederp.zs
 	virtual void SquadBarrelScan(){} //a barrel near you: shoot it first (quickreact.zs)
-	virtual void SquadLoneTick(){} //alone in cover: hides till it finds its courage (marinecover.zs)
-	virtual void SquadSupNear(){} //one of your bullets passed or landed near it (marinemorale.zs BulletSeg): pinned-down meter (marinecover.zs)
-	virtual void SquadSupTick(){} //pinned down + won't step into your view while you fire (marinecover.zs)
-	virtual bool SquadLofHeld(){return false;}
+virtual void SquadLoneTick(){} //alone in cover: hides till it finds its courage (marinecover.zs)
+virtual void SquadSupNear(){} //one of your bullets passed or landed near it (marinemorale.zs BulletSeg): pinned-down meter (marinecover.zs)
+virtual void SquadSupTick(){} //pinned down + won't step into your view while you fire (marinecover.zs)
+virtual void SquadHuntWatch(){} //per-tic hurt/hit sight record for the hurt-player door hunt (marinebust.zs)
+virtual bool SquadHuntCanJoin(actor pl){return false;} //may be recruited into a hurt-player hunt group (marinebust.zs)
+virtual bool SquadLofHeld(){return false;}
 	virtual bool SquadFightsYou(actor pl){return false;} //after pl and fighting (not fleeing, healing, falling back or downed): a fleeing teammate leaves the shooting to it (marinecover.zs)
 }
 mixin class SquadQuickReact{
@@ -88,6 +90,71 @@ mixin class SquadQuickReact{
 		//head for the last seen spot; refreshed only every 20 tics so HD's own sidestep around walls gets time to work
 		if(!(level.time%20)&&(lasttargetpos.xy-pos.xy).length()>2*HDCONST_ONEMETRE)movepos.xy=lasttargetpos.xy;
 		return (self is "VulcanetteMarine")?speedmult:speedmult*sqai_rushspeed;
+	}
+//hurt-player hunt (marinebust.zs): latched when a target seen hurt or just hit is lost; it walks the route to the last known spot
+//ahead of cover, flank and search so a shut door on the way gets the door-buster roll. A heal after the latch does not end it.
+	override void SquadHuntWatch(){ //every tic: the per-marine "saw you hurt/hit" record, independent of the chase branch order
+		bool seen=target&&SquadBustPl(target)&&checksight(target);
+		if(!seen)return;
+		if(squadbusthit&&level.time-squadbusthit<TICRATE*60)squadbustseen=level.time;
+		squadhuntready=SquadBustEligible();
+		if(squadhunttil)SquadHuntStop("sees you",0);
+	}
+	override bool SquadHuntCanJoin(actor pl){ //a nearby gun marine the leader may bring along: awake, free, not already hunting
+		if(health<1||SquadZed()||SquadIsDown(self)||SquadAsleep()||squadhunttil>level.time||squadhuntg)return false;
+		if(target&&target!=pl)return false;
+		if(target==pl&&checksight(pl))return false; //already fighting it
+		if(squadbustph||squadwph||squadwndstate||squadfb||squadzerkend||squadfleefrag||squadlone||squadsupon||SquadHolding()||squadgapfly||SquadLadBusy()||SquadRtBusy()||SquadSmokeShy()||squadbev||squadnadeat||squadheld||squadnadekickg||squadderpgo)return false;
+		return true;
+	}
+	void SquadHuntStop(string why,int wait){
+		if(squadhunttil)SquadAILog.Mob(self,"hurt-door hunt: ends ("..why..")");
+		squadhunttil=0;squadhuntready=false;squadhuntg=null;
+		if(SquadRwOf(SRW_HUNT))SquadRwEnd(SRW_HUNT);
+		if(squadbustph==10){squadbustph=0;squadbustno=level.time+TICRATE*5;SquadAILog.Mob(self,String.Format("door claim on line %d dropped: hurt-door hunt ended",squadbustli));}
+		squadchnext=level.time+wait;
+	}
+	bool SquadHurtHunt(double speedmult,bool rush=true){
+		if(target&&SquadBustPl(target)&&checksight(target))return false; //sight handling is SquadHuntWatch's, every tic
+		if(!squadhunttil){
+			if(!squadhuntready)return false;
+			squadhuntready=false;
+			if(!sqai_bust||health<1||!target||!SquadBustPl(target)||target.health<1)return false;
+			let hh=SquadHuntHandler.Get();if(!hh)return false;
+			if(hh.ForPlayer(target)){SquadAILog.Mob(self,"hurt-door hunt: a hunt is already out");return false;}
+			if(!SquadAI.Roll(sqai_huntchance)){SquadAILog.Mob(self,String.Format("hurt-door hunt: rolled no (%.1f in 10)",sqai_huntchance));return false;}
+			SquadAILog.Mob(self,String.Format("hurt-door hunt: starts (%s)",target.health<=sqai_busthp?"you hurt":"hit you"));
+			hh.Start(self);
+		}
+		if(level.time>=squadhunttil){SquadHuntStop("time up",0);return false;}
+		if(health<1||!target||target.health<1||!SquadBustPl(target)){SquadHuntStop("target gone",TICRATE*3);return false;}
+		if(squadbustph&&squadbustph!=10)return false; //the buster/gas phases run their own ticks first
+		if(squadwndstate||squadfb||squadzerkend||squadfleefrag||squadlone||squadsupon||SquadHolding()||squadgapfly||SquadLadBusy()||SquadRtBusy()||SquadSmokeShy())return false; //higher-priority care or movement: the latch waits
+		if(!SquadRwOf(SRW_HUNT)&&level.time<squadhuntnext)return false; //between tries: normal chase for now, the latch stays
+		if(squadsrph)SquadSrStop(5);
+		if(squadfl)SquadFlStop();
+		if(squadfpon)SquadFpStop(0);
+		if(squadrg)SquadRgStop(0);
+		if(squadtc)squadtc=0;
+		if(SquadRwOf(SRW_CHASE))SquadChStop(0,"hurt-door hunt");
+		if(rush)speedmult=SquadRush(speedmult);
+		double mult=clamp(speedmult,0.5,3);vector2 goal=lasttargetpos.xy;
+		int r=SquadRwStep(SRW_HUNT,goal,mult);
+		if(r==3){if(SquadRwAgain())r=1;else {SquadHuntStop("walk lost",TICRATE);return false;}}
+		if(r==4){SquadRwEnd(SRW_HUNT);squadhuntnext=level.time;r=0;}
+		if(r==2){SquadHuntStop("at its last spot",TICRATE*2);return false;}
+		if(r==-1){ //the route walker failed (stuck, no way): drop the walk, keep the latch and look again after a short wait
+			int why=squadrw.why;SquadRwEnd(SRW_HUNT);squadhuntnext=level.time+(why>=1&&why<=5?TICRATE*10:TICRATE*3);
+			SquadAILog.Mob(self,String.Format("hurt-door hunt: route gave up (why %d), looks again",why));return false;
+		}
+		if(r!=1){
+			squadhuntnext=level.time+TICRATE;
+			if(!SquadRwPlan(goal)){SquadHuntStop("no route",TICRATE);return false;}
+			SquadRwGo(SRW_HUNT,squadrwto,mult);squadrwspot=goal;
+			SquadAILog.Mob(self,String.Format("hurt-door hunt: route to its last spot, %.0f m straight",squadrwd/HDCONST_ONEMETRE));
+		}
+		let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see");
+		return true;
 	}
 	override bool SquadBustZed(){return SquadZed();}
 	override void SquadGasDoorAmbush(){ //door gas: holds the door, fires 0.25 s after seeing you (as the hearing hold)
@@ -813,6 +880,7 @@ mixin class SquadQuickChase{
 		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now
 		if(missilestate&&!squadselfish&&SquadFallBack(missilestate,flags,speedmult))return; //shaken/broken morale: walk back to cover facing you (marinecover.zs)
 		if(missilestate&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you: walks through, explosives, bursts (marinesmoke.zs)
+		if(SquadHurtHunt(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;return;} //hurt player lost: hunt the route to its last spot first; a shut door on it gets the buster roll (marinebust.zs)
 		if(missilestate&&!squadselfish&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
 		if(SquadFirePos(missilestate,flags,speedmult))return; //you stay put where it can't walk to: a spot with a gun line on you, fights from there (marinecover.zs)
 		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult,missilestate))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)

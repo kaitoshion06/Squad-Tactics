@@ -40,9 +40,64 @@ extend class SquadRouteHandler{
 		return key;
 	}
 }
+class SquadHuntGroup play{
+	actor pl;HDMobBase leader;array<HDMobBase> mem;int began,til;
+}
+class SquadHuntHandler:EventHandler{
+	array<SquadHuntGroup> groups;
+	static SquadHuntHandler Get(){return SquadHuntHandler(EventHandler.Find("SquadHuntHandler"));}
+	//the one live hurt-player hunt group for this player, if any: a second leader is never made while one exists
+	SquadHuntGroup ForPlayer(actor pl){
+		for(int i=groups.size()-1;i>=0;i--){
+			let g=groups[i];
+			if(!g||g.til<=level.time||!g.pl||g.pl.health<1){groups.delete(i);continue;}
+			if(g.pl==pl)return g;
+		}
+		return null;
+	}
+	override void WorldTick(){
+		for(int i=groups.size()-1;i>=0;i--){
+			let g=groups[i];
+			if(!g){groups.delete(i);continue;}
+			if(g.til<=level.time||!g.pl||g.pl.health<1){
+				for(int k=0;k<g.mem.size();k++){let m=g.mem[k];if(m&&m.squadhuntg==g){m.squadhuntg=null;if(m.squadhunttil==g.til)m.squadhunttil=0;}}
+				groups.delete(i);continue;
+			}
+			for(int k=g.mem.size()-1;k>=0;k--){let m=g.mem[k];if(!m||m.health<1||m.squadhuntg!=g||m.squadhunttil<g.til)g.mem.delete(k);}
+			if(!g.mem.size())groups.delete(i);
+		}
+	}
+	void Enlist(SquadHuntGroup g,HDMobBase o){
+		if(g.mem.find(o)>=g.mem.size())g.mem.push(o);
+		o.squadhuntg=g;o.squadhunttil=g.til;o.squadhuntnext=level.time;o.squadhuntready=false;
+		if(!o.target||o.target.health<1)o.target=g.pl;
+		o.lasttargetpos=g.leader.lasttargetpos;o.lasttargetheight=g.leader.lasttargetheight;
+		if(!o.InStateSequence(o.curstate,o.ResolveState("see")))o.SetStateLabel("see");
+	}
+	SquadHuntGroup Start(HDMobBase leader){
+		let g=new("SquadHuntGroup");g.pl=leader.target;g.leader=leader;g.began=level.time;g.til=level.time+TICRATE*60;groups.push(g);
+		Enlist(g,leader);
+		double r=sqai_huntrecruit*HDCONST_ONEMETRE;
+		array<HDMobBase> cand;array<double> cd;
+		let it=BlockThingsIterator.Create(leader,r);
+		while(it.Next()){
+			let o=HDMobBase(it.thing);
+			if(!o||o==leader||o.bfriendly!=leader.bfriendly||!o.SquadTeammate()||!o.SquadHuntCanJoin(g.pl)||level.Vec2Diff(o.pos.xy,leader.pos.xy).length()>r||!leader.checksight(o))continue;
+			double d=level.Vec2Diff(o.pos.xy,leader.pos.xy).length();int k=0;while(k<cand.size()&&cd[k]<=d)k++;
+			cand.insert(k,o);cd.insert(k,d);
+		}
+		int mx=clamp(int(sqai_huntmax),0,10),got=0;
+		for(int k=0;k<cand.size()&&got<mx;k++){
+			Enlist(g,cand[k]);got++;
+			SquadAILog.Mob(leader,String.Format("hurt-door hunt: recruits %s (%.1f m)",SquadAILog.Name(cand[k]),cd[k]/HDCONST_ONEMETRE));
+		}
+		return g;
+	}
+}
 extend class HDMobBase{
 	int squaddbs;bool squaddbset; //door busters carried (rolled the first time it matters)
 	int squadbusthit,squadbustseen; //level.time one of its bullets last hit its player target / it last saw that target (only tracked for a minute after a hit)
+	int squadhunttil,squadhuntnext;bool squadhuntready;SquadHuntGroup squadhuntg; //hurt-player hunt: latched till (level.time), next route look; the target was in sight and hurt/hit; its shared hunt group
 	int squadbustph,squadbustt0,squadbustno,squadbustli,squadbustsec,squadbusttic;bool squadbusthold; //phase (0 none, 1 planting, 2 backing off, 3 waiting to set it off, 4 just went off, 5 frag wind-up, 6 frag thrown); phase start; no new try till; door line, its sector
 	vector2 squadbustdoor,squadbustback,squadbustside;vector3 squadbustnadeat;DoorBusterPlanted squadbustdb; //door spot, where to back off to, unit vector from the door to its own side, frag spot
 	vector2 squadbustaway,squadbustback2;int squadbustlook,squadbustblock,squadbustawayre;bool squadbustyield;
@@ -76,6 +131,8 @@ extend class HDMobBase{
 		return gas?SquadMoodV(sqai_doorgas,"sqai_mrdgas"):SquadMoodV(sqai_doorbust,"sqai_mrdbust");
 	}
 	void SquadBustHitNote(bool boom){if(!boom)squadbusthit=level.time;} //SquadHitPlayer: bullets only
+	bool SquadBustHitOk(){return squadbusthit&&level.time-squadbusthit<TICRATE*60&&squadbustseen>=squadbusthit&&squadbustseen-squadbusthit<=sqai_bustwindow*TICRATE;}
+	bool SquadBustEligible(){return target&&SquadBustPl(target)&&(target.health<=sqai_busthp||SquadBustHitOk());}
 	bool SquadBustHas(){
 		if(!squaddbset){squaddbset=true;squaddbs=SquadAI.Roll(sqai_bustcarry)?1:0;}
 		return squaddbs>0;
@@ -142,11 +199,11 @@ extend class HDMobBase{
 		return ok;
 	}
 	bool SquadBustAt2(SquadRouteWalker w,int li,int sec,bool claim,bool mine){
-		if(w&&!(squadrwby==SRW_CHASE||squadrwby==SRW_FLANK||squadrwby==SRW_LEDGE&&squadwkfor==3||squadrwby==SRW_SEARCH&&sqai_srchbust))return false;
+		if(w&&!(squadrwby==SRW_CHASE||squadrwby==SRW_FLANK||squadrwby==SRW_LEDGE&&squadwkfor==3||squadrwby==SRW_SEARCH&&sqai_srchbust||squadrwby==SRW_HUNT))return false;
 		if(squadbustph&&!mine||!mine&&level.time<squadbustno||!sqai_bust||hd_nodoorbuster==1||health<1||SquadBustZed()||!SquadBustPl(target)||target.health<1)return false;
 		if(!mine)squadbustno=level.time+TICRATE;
-		bool hurt=target.health<=sqai_busthp;
-		bool hit=squadbusthit&&level.time-squadbusthit<TICRATE*60&&squadbustseen>=squadbusthit&&squadbustseen-squadbusthit<=sqai_bustwindow*TICRATE;
+		bool hurt=target.health<=sqai_busthp||level.time<squadhunttil;
+		bool hit=SquadBustHitOk();
 		Line ln=level.lines[li];
 		bool canbust=SquadBustHas(),cangas=sqai_gas&&SquadGasDoorHas()&&ln.backsector&&ln.backsector.Index()==sec&&SquadDoorShut.Kind(ln); //gas: a door it opens and shuts itself
 		if(!mine&&!hurt&&!hit||!canbust&&!cangas)return false;
@@ -196,6 +253,7 @@ extend class HDMobBase{
 		string wl=mine?"claimed on the way":"rolled at the door";
 		squadbustback=hid?pick:sgot?sfar:rgot?rfar:far;bool gotfirst=hid||sgot||rgot;
 		squadbustph=outc==2?11:1;squadbustt0=level.time;squadbustli=li;squadbustsec=sec;squadbustdb=null;
+		squadhunttil=0;squadhuntready=false; //the buster/gas phases own the marine from here
 		squadbustgas=outc==2;squadgdgo=false;squadgdwind=0;squadgdopen=0;squadgdcan=null;squadgdspot=(0,0,0);squadbustheardf=false;squadbustheardw=false;
 		if(!mine){h.bustby.push(self);h.bustsec.push(sec);} //a claim is already listed
 		if(squadbustgas){
