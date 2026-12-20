@@ -43,7 +43,7 @@ class ThunderMarine:HDOperator{
 			&&checksight(target)
 		){
 			tbkamiroll=level.time+140;
-			tbkamikaze=SquadAI.Roll(sqai_tbkami);
+			tbkamikaze=SquadAI.Roll(SquadLatComp.Tbkami(target));
 			if(tbkamikaze){ //pistol away now, mid-burst or mid-reload too
 				tbpistol=false;
 				wep=abs(wep);

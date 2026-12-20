@@ -308,7 +308,7 @@ class SniperMarine:HDOperator{
 		else{snang+=da*0.12+clamp(da,-0.15,0.15);snpitch+=dp*0.12+clamp(dp,-0.1,0.1);} //settles on in about half a second
 		if(!snlocked&&abs(deltaangle(snang,w.x))<0.4&&abs(w.y-snpitch)<0.4){snlocked=true;snlocktics=0;}
 		angle=snang;
-		if(snlocked&&++snlocktics>=int(sqai_snlock*TICRATE))setstatelabel("snipefire");
+		if(snlocked&&++snlocktics>=int(SquadLatComp.Snlock(target)*TICRATE))setstatelabel("snipefire");
 	}
 	//close: swings the laser onto the target fast (up to turn degrees a tic), with the hip-shot spread already in it
 	double snhipa,snhipp; //hip-shot spread, picked when the swing starts

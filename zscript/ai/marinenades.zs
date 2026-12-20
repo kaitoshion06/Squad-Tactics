@@ -29,7 +29,7 @@ mixin class SquadNades{
 			||SquadHas("HDFragGrenadeAmmo")<1||!checksight(target)
 		)return false;
 		squadkamiroll=level.time+int(sqai_kamiroll*TICRATE);
-		if(!SquadAI.Roll(sqai_kamichance*(bfriendly?1:SquadAdapt.BoomUse())))return false;
+		if(!SquadAI.Roll(SquadLatComp.Kamichance(target)*(bfriendly?1:SquadAdapt.BoomUse())))return false;
 		squadkami=new("SquadKamiFrag");
 		squadkami.mob=self;squadkami.arm=21;
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
@@ -65,7 +65,7 @@ mixin class SquadNades{
 	//tics from squadnadeknew before rolling: sqai_campknow0-1 s, shaken/broken their own range (sqai_mrcampt*/mrcamptx*)
 	int SquadCampWait(){
 		int b=SquadMood();
-		double lo=SquadMoraleHandler.MoodV(b,sqai_campknow0,"sqai_mrcampt"),hi=SquadMoraleHandler.MoodV(b,sqai_campknow1,"sqai_mrcamptx");
+		double lo=SquadMoraleHandler.MoodV(b,SquadLatComp.Campknow0(target),"sqai_mrcampt"),hi=SquadMoraleHandler.MoodV(b,SquadLatComp.Campknow1(target),"sqai_mrcamptx");
 		return int((min(lo,hi)+abs(hi-lo)*squadnadef)*TICRATE);
 	}
 	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 4-8 s (saw them, or heard them:
@@ -116,10 +116,10 @@ mixin class SquadNades{
 		}
 		if(fr&&SquadBlurNade())return true;
 		if(!squadnadeknew||level.time-squadnadeknew<SquadCampWait()||level.time<squadnaderoll)return false;
-		squadnaderoll=level.time+int(sqai_camproll*TICRATE);
+		squadnaderoll=level.time+int(SquadLatComp.Camproll(target)*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		double ch=SquadMoodV(sqai_campchance,"sqai_mrcamp")*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampnade)); //Adaptive Tactics camping: throws more often
+		double ch=SquadMoodV(SquadLatComp.Campchance(target),"sqai_mrcamp")*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampnade)); //Adaptive Tactics camping: throws more often
 		if(!fr){ //tear gas carrier: its can on the same roll
 			if(d<sqai_gasmin*m||d>sqai_gasmax*m||!SquadAI.Roll(ch))return false;
 			string why=SquadGasSkip(spot);
@@ -455,7 +455,7 @@ mixin class SquadNades{
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going
 		if(left*frandom(sqai_fuzeguess0,sqai_fuzeguess1)<need)return 1;
 		squadderpgo=g;squadderpgotil=level.time+left; //SquadDerpRunAt does the run
-		squadkickwant=SquadAI.Roll(sqai_nadekick);
+		squadkickwant=SquadAI.Roll(SquadLatComp.Nadekick(g.target));
 		if(squadholdtil>0)squadholdtil=-1;
 		if((!target||target.health<1)&&!SquadMateOf(g.target)){target=g.target;lasttargetpos=g.target.pos;} //a teammate's frag: never its thrower
 		setstatelabel("see");

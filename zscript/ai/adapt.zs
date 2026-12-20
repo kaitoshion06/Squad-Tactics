@@ -214,7 +214,7 @@ class SquadAdaptHandler:EventHandler{
 			else{ax[pn]=p.x;ay[pn]=p.y;az[pn]=p.z;ancsince[pn]=level.time;}
 			if(asn){ox[pn]=a.x;oy[pn]=a.y;oz[pn]=a.z;oldsince[pn]=asn;oldleft[pn]=level.time;}else oldleft[pn]=0;
 		}
-		return level.time-ancsince[pn]>=sqai_campknow0*TICRATE;
+		return level.time-ancsince[pn]>=SquadLatComp.Campknow0(pm)*TICRATE;
 	}
 	//a living enemy within BLURNEAR m has you as its target (walls in between don't matter)
 	static bool Hunted(actor pm){

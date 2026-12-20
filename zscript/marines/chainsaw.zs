@@ -165,7 +165,7 @@ class ChainsawMarine:HDHumanoid{
 				&&(abs(target.floorz-floorz)<=maxstepheight||!SquadWalkFirst()) //off or up a ledge at it: only with no walking route there (marineroute.zs)
 			){
 				leaprolled=true;
-				if(SquadAI.Roll(sqai_sawleap)&&d>meleerange+target.radius*2){
+				if(SquadAI.Roll(SquadLatComp.Sawleap(target))&&d>meleerange+target.radius*2){
 					setstatelabel("leap");
 					return;
 				}

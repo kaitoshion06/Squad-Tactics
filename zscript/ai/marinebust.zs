@@ -494,7 +494,7 @@ extend class HDMobBase{
 			vector2 near=squadbustdoor+squadbustside*(radius+16);
 			if(!h||!h.LineOpen(squadbustli,near)){SquadBustEnd("door held, opens it as usual");return false;}
 			squadbustnadeat=(0,0,0);
-			if(SquadAI.Roll(sqai_bustnade)&&SquadBustNadeSpot(true,true,false)){squadbustph=5;squadbustt0=level.time;return true;}
+			if(SquadAI.Roll(SquadLatComp.Bustnade(target))&&SquadBustNadeSpot(true,true,false)){squadbustph=5;squadbustt0=level.time;return true;}
 			if(squadbustnadeat!=(0,0,0)){ //wants a frag but no throw at you from here: to a spot in front of the door that has one (else 4.5 m in front) for up to 3 s, then past the door will do
 				squadbustfp=SquadBustFragPos();
 				SquadRwGo(SRW_BUST,squadbustfp,max(speedmult,1.));

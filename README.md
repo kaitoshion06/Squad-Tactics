@@ -100,7 +100,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Overrun makes every natural spawn able to become a marine, piles on heavy and special marines with generous limits, raises the kamikaze chance and ramps Adaptive Tactics fastest
 - All Marines is Standard with the marine minimum to 100%. Almost every enemy possible becomes a marine
 - Save your own presets: type a name and pick "Save current settings as a preset". You can have up to 8 unique presets.
-- Presets change marine behavior, kit, spawns and Adaptive Tactics only. Your weapons, goggles, items, robots, personal colors and logging are left alone
+- High-ping help: "High-ping help: my ping (ms)" at the top of Squad Tactics AI (0-500). Each player sets their own ping; marines use the setting of the player they are targeting for reaction and aim times. It works on top of any preset; the raised values show in gold on their pages
 
 ---
 

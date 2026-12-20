@@ -1,6 +1,8 @@
 // Squad Tactics: marines attack the player on first sight after their own reaction time, 0.25-0.35 s like HD's operator (no loitering,
 // no flinching from gunfire), then HD's normal AI. The menu roll sqai_qrnormal (default 2.5 in 10) skips the quick first shot.
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
+#include "zscript/squad_latcomp.zs"
+#include "zscript/squad_moblatency.zs"
 #include "zscript/squad_presetdata.zs"
 #include "zscript/squad_presets.zs"
 #include "zscript/squad_marineblast.zs"
@@ -51,7 +53,7 @@ mixin class SquadQuickReact{
 				squadholdtil=level.time+(dm<=sqai_holdneard?SquadAI.Secs(sqai_holdnear0,sqai_holdnear1):dm<=sqai_holdmidd?SquadAI.Secs(sqai_holdmid0,sqai_holdmid1):SquadAI.Secs(sqai_holdfar0,sqai_holdfar1));
 				if(!squadspotted&&!squadforcehp){ //fires on sight after 0.25 s, the fastest normal reaction (SquadReactFirst)
 					squadqr=1;
-					squadreact=SquadAI.Secs(sqai_holdsight0,sqai_holdsight1)+SquadExtraAim();
+					squadreact=SquadAI.Secs(SquadLatComp.Holdsight0(target),SquadLatComp.Holdsight1(target))+SquadExtraAim();
 				}
 			}else squadholdtil=-1;
 		}
@@ -90,7 +92,7 @@ mixin class SquadQuickReact{
 	override bool SquadBustZed(){return SquadZed();}
 	override void SquadGasDoorAmbush(){ //door gas: holds the door, fires 0.25 s after seeing you (as the hearing hold)
 		if(squadraised)return;
-		squadqr=1;squadspotted=0;squadforcehp=0;squadreact=SquadAI.Secs(sqai_holdsight0,sqai_holdsight1)+SquadExtraAim();
+		squadqr=1;squadspotted=0;squadforcehp=0;squadreact=SquadAI.Secs(SquadLatComp.Holdsight0(target),SquadLatComp.Holdsight1(target))+SquadExtraAim();
 	}
 	override bool SquadBustJoin(vector3 ltp,double lth){ //a teammate's door buster went off: rush through with it (not mid-rush or mid-flank)
 		if(squadselfish||squadrushtil||squadfl||squadwndstate||SquadZed())return false;
@@ -369,7 +371,7 @@ mixin class SquadQuickReact{
 		movepos.xy=squadanchor; //strayed out: walk back (HD's blocked-path turns and threat dodging still apply)
 		return flags|CHF_DONTCHANGEMOVEPOS;
 	}
-	int SquadExtraAim(){return (self is "VulcanetteMarine"||self is "RocketMarine")?int(sqai_heavysight*TICRATE):0;}
+	int SquadExtraAim(){return (self is "VulcanetteMarine"||self is "RocketMarine")?int(SquadLatComp.Heavysight(target)*TICRATE):0;}
 	//a live monster on its side (not itself, not its target) within r of an explosive's spot. Detonator 11 m, GL/rocket 8 m, frag 10 m
 	//shortcut: plain distance, ignores walls between (holds an explosive a bit more often than needed)
 	override bool SquadBlastTeam(vector3 spot,double r){
@@ -418,8 +420,8 @@ mixin class SquadQuickReact{
 		target=best;lasttargetpos=best.pos;
 	}
 	bool SquadQuick(){ //still on its first attack
-		if(!squadqr)squadqr=SquadAI.Roll(sqai_qrnormal)?2:1;
-		if(!squadreact)squadreact=SquadAI.Secs(sqai_sight0,sqai_sight1)+SquadExtraAim(); //+ the menu extra aim time for Vulcanette/Rocket marines (default 0)
+		if(!squadqr)squadqr=SquadAI.Roll(SquadLatComp.Qrnormal(target))?2:1;
+		if(!squadreact)squadreact=SquadAI.Secs(SquadLatComp.Sight0(target),SquadLatComp.Sight1(target))+SquadExtraAim(); //+ the menu extra aim time for Vulcanette/Rocket marines (default 0)
 		return squadqr==1&&!squadraised;
 	}
 	//explosive follow-up: grenade/rocket (HD's shootgl aims at the ground by the last seen spot) or the Thunder Buster's detonator
@@ -498,7 +500,7 @@ mixin class SquadQuickReact{
 	int squadurgesaw,squadurgein,squadurgenext,squadurgeat,squadurgeshot; //last tic in sight; tics seen since its last shot; next roll; last forced shot; last shot seen
 	bool SquadFireUrge(statelabel missilestate){
 		if(SquadNadeScared())return false;
-		if(!missilestate||sqai_urge<=0||squadraised||!SquadFoe(target)||target.health<1||level.time<TICRATE*5)return false;
+		if(!missilestate||SquadLatComp.Urge(target)<=0||squadraised||!SquadFoe(target)||target.health<1||level.time<TICRATE*5)return false;
 		if(squadtacfired!=squadurgeshot){squadurgeshot=squadtacfired;squadurgein=0;} //it fired: count again
 		if(!checksight(target)){if(level.time-squadurgesaw>3*TICRATE)squadurgein=0;return false;} //out of sight 3 s+: a fresh sighting
 		squadurgein+=clamp(level.time-squadurgesaw,0,8); //the chase runs every few tics; cover peeks and short blips keep the count
@@ -510,7 +512,7 @@ mixin class SquadQuickReact{
 		bool looked=SquadLooksAt(target,self,sqai_urgecone*0.5); //foe looking its way (within sqai_urgecone across, plus its body): sure sooner, by sqai_urgelook
 		double l=level.Vec3Diff(SquadEyeOf(target),pos+(0,0,height*0.5)).length();
 		double far=sqai_urgefar>0?1+max(0,l/HDCONST_ONEMETRE-sqai_urgenear)/sqai_urgefar:1; //farther = slower: each 20 m past the near range adds 1x the wait
-		if(frandom(0,(looked?min(sqai_urge,sqai_urgelook):sqai_urge)*far*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adurge))>waited)return false;
+		if(frandom(0,(looked?min(SquadLatComp.Urge(target),SquadLatComp.Urgelook(target)):SquadLatComp.Urge(target))*far*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adurge))>waited)return false;
 		lasttargetpos=target.pos;
 		reactiontime=0;
 		threat=null;
@@ -1163,11 +1165,15 @@ class OptionMenuItemSquadAIEntry:OptionMenuItemSubmenu{
 class OptionMenuItemSquadSlider:OptionMenuItemSlider{
 	override int Draw(OptionMenuDescriptor desc,int y,int indent,bool selected){
 		int r=super.Draw(desc,y,indent,selected);
-		if(!mCVar||mEnter||mShowValue<0||GetSliderValue()==round(mCVar.GetDefaultFloat()*scale)/scale)return r;
+		if(!mCVar||mEnter||mShowValue<0)return r;
+		double shown=GetSliderValue();
+		string ac=""..GetAction();
+		if(SquadLatComp.IsKnob(ac))shown=round(SquadLatComp.V(ac,players[consoleplayer].mo)*scale)/scale; // High-ping help: the number that is read, not the preset's
+		if(shown==round(mCVar.GetDefaultFloat()*scale)/scale)return r;
 		int right=mDrawX+(12*16+4)*CleanXfac_1; //where DrawSlider put the number: same text drawn over it
 		if(mSliderShort)right-=5*8*CleanXfac;
 		int tw=max(Menu.OptionWidth(FormatSliderValue(mMin),false),Menu.OptionWidth(FormatSliderValue(mMax),false))*CleanXfac_1;
-		if(right+tw<=screen.GetWidth())drawText(right,y,Font.CR_GOLD,GetSliderValueText(GetSliderValue()),IsGrayed());
+		if(right+tw<=screen.GetWidth())drawText(right,y,Font.CR_GOLD,GetSliderValueText(shown),IsGrayed());
 		return r;
 	}
 }

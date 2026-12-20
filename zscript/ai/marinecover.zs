@@ -184,7 +184,7 @@ mixin class SquadCover{
 	int squadmshot,squadmshotcd,squadmshovecd;
 	bool SquadShoveRoll(){
 		if(squadraised||squadzerkend||squadmpunch||SquadAllDry()||(target is "DERPBot")||!SquadShove.InReach(self))return false;
-		if(level.time>=squadmshovecd)return SquadAI.Roll(sqai_shove);
+		if(level.time>=squadmshovecd)return SquadAI.Roll(SquadLatComp.Shove(target));
 		if(!SquadAI.Roll(sqai_shovepunch))return true;
 		squadmpunch=true;
 		let l=new("SquadPunchLatch");l.mob=self;
@@ -958,7 +958,7 @@ mixin class SquadCover{
 			squadwndstate=0;squadwndquiet=false;squadwndheardstop=level.time;
 			if(SquadAI.Roll(sqai_healambush)){ //ambush: hold still, shoots 0.25 s after seeing you (as the hearing hold)
 				squadholdtil=level.time+SquadAI.Secs(sqai_holdnear0,sqai_holdnear1);
-				squadqr=1;squadspotted=0;squadforcehp=0;squadreact=SquadAI.Secs(sqai_holdsight0,sqai_holdsight1)+SquadExtraAim();
+				squadqr=1;squadspotted=0;squadforcehp=0;squadreact=SquadAI.Secs(SquadLatComp.Holdsight0(target),SquadLatComp.Holdsight1(target))+SquadExtraAim();
 			}
 			return false;
 		}
@@ -2518,7 +2518,7 @@ extend class HDMobBase{
 		squaddownlock=0;
 		let p=HDPlayerPawn(target);
 		if(!sqai_downaim||!SquadTeammate()||!p||p.incapacitated<1||p.health<1||!checksight(p))return lag;
-		if(!SquadExecuting())lag=max(lag,int(sqai_downwind*TICRATE)); //finishing you off: HD's own aim time, its sprint does the rest
+		if(!SquadExecuting())lag=max(lag,int(SquadLatComp.Downwind(p)*TICRATE)); //finishing you off: HD's own aim time, its sprint does the rest
 		squaddownlock=level.time+lag+3*TICRATE;
 		return lag;
 	}
