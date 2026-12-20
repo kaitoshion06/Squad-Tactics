@@ -106,6 +106,7 @@ class SquadRouteHandler:EventHandler{
 	}
 
 	override void WorldTick(){
+		if(stage<1&&!done)Start(32); //restored from a savegame: a local handler gets no WorldLoaded, its transient map is empty
 		if(done){QTick();Searches();return;}
 		if(stage<1||stage>6)return;
 		t0=MSTimeF();work=0;buildtics++;
