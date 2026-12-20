@@ -105,6 +105,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		static const string RELOADS[]={"reload","reloadsg","reloadsgloop","reloadrl","reloadrlloop","reloadmag","reloadgl","reloadthunder",
 			"reloadzm66","reloadssg","reloadsg2","reloadsgend","loadamag","squadreload"};
 		squaddiedreload=false;
+		bSPRITEFLIP=false; //a mirrored left-hand peek pose never sticks to a dead marine
 		for(int i=0;i<RELOADS.size()&&!squaddiedreload;i++){
 			State st=FindStateByString(RELOADS[i],true);
 			squaddiedreload=st&&InStateSequence(curstate,st);

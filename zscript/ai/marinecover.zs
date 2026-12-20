@@ -232,6 +232,7 @@ mixin class SquadCover{
 	int squadtcnext; //next peek (level.time)
 	int squadtcpeekend; //peek gives up then (level.time)
 	bool squadtcshot; //peek: went to attack
+	bool squadtcpeekleft; //peek: its spot uses the left-hand gun (sprite mirrored)
 	vector2 squadtcspot;
 	int squadtcpick; //next cover check (level.time)
 	int squadtcgive; //running: give this spot up then (level.time)
@@ -295,7 +296,7 @@ mixin class SquadCover{
 		if(g!=squadnadeg||level.time>=squadnadechk){squadnadeg=g;squadnadechk=level.time+4;squadnadesafeg=SquadNadeSafe(g)?g:null;}
 		if(squadnadesafeg!=g)return false;
 		if(threat==g)threat=null; //HD's Frighten
-		if(squadtc==3){squadtc=1;squadtcgive=level.time+TICRATE*3;} //peeking: back behind cover
+		if(squadtc==3){squadtc=1;squadtcpeekleft=false;bSPRITEFLIP=false;squadtcgive=level.time+TICRATE*3;} //peeking: back behind cover
 		return true;
 	}
 	bool SquadNadeSafe(actor g){
@@ -408,7 +409,7 @@ mixin class SquadCover{
 			else{squadhitat=0;squadrushtil=0;}
 		}else if(squadsupat&&level.time-squadsupat<=TICRATE*6/10&&squadsupat-squadsupfrom>=sqai_supbuild*TICRATE&&!squadwndstate&&!squadzerkend&&SquadFoe(target)&&target.health>0){
 			squadsupon=1;squadhitat=0;squadrushtil=0;squadrushcool=0;SquadFlStop();
-			if(squadtc==3){squadtc=1;squadtcgive=level.time+TICRATE*3;} //mid-peek: back behind its cover
+			if(squadtc==3){squadtc=1;squadtcpeekleft=false;bSPRITEFLIP=false;squadtcgive=level.time+TICRATE*3;} //mid-peek: back behind its cover
 			else if(!squadtc)squadtcpick=level.time; //no cover yet: look for some now
 		}
 		if(squadlofon){
@@ -464,13 +465,13 @@ mixin class SquadCover{
 			squadtc=3;squadtcpeekend=level.time+int(TICRATE*SquadMoodV(3,"sqai_mrpeek"));squadtcshot=false;squadtcpeeklast=squadtcpeekspot;squadtchaspeek=true;
 		}
 		if(squadtc==3){
-			if(squadtcshot||level.time>=squadtcpeekend){squadtc=1;squadtcgive=level.time+TICRATE*3;} //shot (or nothing to shoot): back to cover
+			if(squadtcshot||level.time>=squadtcpeekend){squadtc=1;squadtcpeekleft=false;bSPRITEFLIP=false;squadtcgive=level.time+TICRATE*3;} //shot (or nothing to shoot): back to cover
 			else{
 				statelabel ms=missilestate;
 				if(!SquadGunClear())ms=null; //eyes round the corner before the gun: no shot into the cover
 				int r=SquadTcMove(squadtcpeekspot,ms,flags,speedmult);
 				if(r==3)squadtcshot=true;
-				else if(r==0)squadtcpeekend=0;
+				else if(r==0){squadtcpeekend=0;squadtcpeekleft=false;bSPRITEFLIP=false;}
 				return true;
 			}
 		}
@@ -508,48 +509,55 @@ mixin class SquadCover{
 		static const double GPX[]={4,8,8,7,7,10,9,7};
 		for(int i=0;i<GSPR.size();i++)if(sprite==GetSpriteIndex(name(GSPR[i])))squadgunpxv=GPX[i];
 	}
-	clearscope double SquadGunPx(){return sqai_gunside?squadgunpxv*scale.x:0;}
+	clearscope double SquadGunSide(bool left=false){return sqai_gunside?(left?-squadgunpxv:squadgunpxv)*scale.x:0;} //one hand's offset, for planning (-1 = left)
+	clearscope double SquadGunPx(){return SquadGunSide(health>0&&squadtc==3&&squadtcpeekleft);} //current pose: the left hand only in a left-hand peek
 	override double SquadGunRight(){return SquadGunPx();}
 	override vector3 SquadGunPos(){return (angletovector(angle-90,SquadGunRight()),gunheight);}
-	override void SquadGunTick(){SquadGunLook();}
-	//gun offset standing at a spot facing a point
-	clearscope vector2 SquadGunAt(vector2 at,vector3 look){double s=SquadGunPx();if(!s)return (0,0);vector2 d=level.Vec2Diff(at,look.xy);return angletovector(VectorAngle(d.x,d.y)-90,s);}
-	bool SquadWallNear(vector3 at){
-		if(sqai_wallm<=0)return false;
-		vector3 e=pos+SquadGunPos(),dd=level.Vec3Diff(e,at);
-		return dd!=(0,0,0)&&SquadLineFrom(e,e+dd.unit()*sqai_wallm*HDCONST_ONEMETRE,target)==2; //wall or solid prop
+	override void SquadGunTick(){
+		SquadGunLook();
+		bSPRITEFLIP=sqai_gunside&&health>0&&squadtc==3&&squadtcpeekleft; //sprite mirrored for a left-hand peek
 	}
+	//gun offset standing at a spot facing a point (the hand asked for, not the current peek's)
+	clearscope vector2 SquadGunAt(vector2 at,vector3 look,bool left=false){double s=SquadGunSide(left);if(!s)return (0,0);vector2 d=level.Vec2Diff(at,look.xy);return angletovector(VectorAngle(d.x,d.y)-90,s);}
 	bool SquadGunClear(){
 		vector3 at=checksight(target)?target.pos+(0,0,target.height*0.6):lasttargetpos+(0,0,lasttargetheight*0.7);
 		return SquadLineFrom(pos+SquadGunPos(),at,target)==0;
 	}
-	//nearest spot within 3 m of the cover (8 ways, HD's step check) with a clear line from its gun to where it last knew the player's head
+	//nearest spot within 3 m of the cover (8 ways, HD's step check) with a clear line from its gun to where it last knew the player's head:
+	//right-hand gun first, else the left-hand one (mirrored sprite) at a half-step penalty in the ranking
 	bool SquadTcPeekFind(){
 		vector3 eye=lasttargetpos+(0,0,target.height*0.8);
 		vector3 p0=pos;
 		double mdoh=maxdropoffheight;
 		maxdropoffheight=maxstepheight;
-		double step=radius*1.99,best=sqai_peekrange*HDCONST_ONEMETRE,a0=frandom(0,45);
+		double step=radius*1.99,reach=sqai_peekrange*HDCONST_ONEMETRE,best=reach+step,a0=frandom(0,45); //best = best score, reach = the range cap
 		bool got=false,swap=sqai_mrpeekswap&&squadtchaspeek&&SquadMood()>1;
-		double alt=best;vector2 altspot;bool gotalt=false; //only spot near the last peek: used if nothing else
+		double alt=best;vector2 altspot;bool gotalt=false,altleft=false; //only spot near the last peek: used if nothing else
+		squadtcpeekleft=false;
 		for(int a=0;a<8;a++){
 			vector2 dir=angletovector(a0+a*45,1);
 			vector2 p=squadtcspot;
-			for(double d=step;d<=best;d+=step){
+			for(double d=step;d<=reach&&d<best;d+=step){
 				vector2 np=squadtcspot+dir*d;
 				setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)));
 				if(!SquadStepOk(np))break;
 				p=np;
-				if(SquadLineFrom((np+SquadGunAt(np,eye),getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+gunheight),eye,target))continue;
-				if(SquadWireAvoid((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS))))continue;
-				if(swap&&level.Vec2Diff(np,squadtcpeeklast).length()<1.5*HDCONST_ONEMETRE){if(d<alt){alt=d;altspot=np;gotalt=true;}break;}
-				best=d;squadtcpeekspot=np;got=true;
+				double fz=getzat(np.x,np.y,0,GZF_ABSOLUTEPOS);
+				bool left;
+				if(!SquadLineFrom((np+SquadGunAt(np,eye,false),fz+gunheight),eye,target))left=false;
+				else if(!SquadLineFrom((np+SquadGunAt(np,eye,true),fz+gunheight),eye,target))left=true;
+				else continue;
+				if(SquadWireAvoid((np,fz)))continue;
+				double sc=d+(left?step*0.5:0);
+				if(sc>=best)continue;
+				if(swap&&level.Vec2Diff(np,squadtcpeeklast).length()<1.5*HDCONST_ONEMETRE){if(sc<alt){alt=sc;altspot=np;altleft=left;gotalt=true;}break;}
+				best=sc;squadtcpeekspot=np;squadtcpeekleft=left;got=true;
 				break;
 			}
 		}
 		setxyz(p0);
 		maxdropoffheight=mdoh;
-		if(!got&&gotalt){squadtcpeekspot=altspot;got=true;}
+		if(!got&&gotalt){squadtcpeekspot=altspot;squadtcpeekleft=altleft;got=true;}
 		return got;
 	}
 	//tics to run a distance. shortcut: 4.6 units/tic measured on a ZM66 marine (speed 16), scaled by speed; measure others if timing looks off

@@ -125,6 +125,7 @@ FIELDS = [
     ("squadwndnopain", "stamp", "stim: no flinching"),
     ("=m.squadtchasvia|SquadQuickReact", "flag", "cover run: rounds a corner first"),
     ("squadtcshot", "flag", "peek: shooting"),
+    ("squadtcpeekleft", "flag", "peek: left hand (mirrored)"),
     ("squadflblind", "flag", "flanking your last known spot"),
     ("squadflpin", "actor", "flanking while pinned for by"),
     ("squadflmate", "actor", "pincer with"),
