@@ -955,7 +955,9 @@ class SquadRushHandler:EventHandler{
 		m.A_SetHealth(m.StartHealth);
 		m.PainChance=int(round(CVar.FindCVar(k.."flinch").GetFloat()*25.6));
 		m.bNOFEAR=SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_BOOM,CVar.FindCVar(k.."fearless").GetFloat(),sqai_adboomfear));
-		m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
+		let aw=m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
+		let ih=SquadInsulatedHandler(EventHandler.Find("SquadInsulatedHandler"));
+		if(aw&&ih)ih.Want(aw); //Adaptive Tactics: some issued garrison armour becomes insulated
 	}
 	override void WorldThingSpawned(WorldEvent e){
 		if(e.Thing is "HDHumanoid")SquadStats(HDHumanoid(e.Thing));

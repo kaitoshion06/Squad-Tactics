@@ -76,7 +76,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 ## Adaptive Tactics
 
-- Enemies adapt to how you play over a playthrough, MGSV-style. Lean on shotguns and SMGs and you meet more rifle marines. Snipe from far away and you meet more snipers, and they dodge and flank more. Use lots of explosives and they throw your grenades back faster. Wear battle armor and you meet more shotguns and rockets. Can be turned off
+- Enemies adapt to how you play over a playthrough, MGSV-style. Lean on shotguns and SMGs and you meet more rifle marines. Snipe from far away and you meet more snipers, and they dodge and flank more. Use lots of explosives and they throw your grenades back faster. Use the Thunder Buster and garrison-armoured marines switch to insulated armour. Wear battle armor and you meet more shotguns and rockets. Can be turned off
 
 ---
 

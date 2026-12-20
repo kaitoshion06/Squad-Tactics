@@ -85,6 +85,26 @@ class SquadInsulatedArmourWorn:HDArmourWorn{
 
 class SquadInsulatedHandler:EventHandler{
 	array<actor> armours;
+	array<HDArmourWorn> adapting;
+	array<int> adaptat;
+	//Adaptive Tactics: queue issued garrison armour for replacement after the spawn event has finished
+	void Want(HDArmourWorn w){
+		if(!w||!(w is "GarrisonArmourWorn"))return;
+		double chance=SquadAdapt.Insulant();
+		if(chance<=0||chance<1&&frandom(0,1)>=chance)return;
+		adapting.push(w);
+		adaptat.push(level.time+TICRATE);
+	}
+	//replace it, keeping the same share of its protection
+	static void Replace(HDArmourWorn w){
+		if(!w||!w.owner||!(w is "GarrisonArmourWorn"))return;
+		actor who=w.owner;
+		double share=clamp(w.durability/double(w.default.durability),0,1);
+		w.destroy();
+		let nw=HDArmourWorn(who.GiveInventoryType("SquadInsulatedArmourWorn"));
+		if(!nw)return;
+		nw.durability=clamp(int(ceil(share*nw.default.durability)),1,nw.default.durability);
+	}
 	override void WorldThingSpawned(WorldEvent e){
 		if(e.thing&&level.maptime<35&&(e.thing.getclassname()=='GarrisonArmour'||e.thing.getclassname()=='BattleArmour'))armours.push(e.thing); //map armour only, not dropped or tossed later
 	}
@@ -96,6 +116,12 @@ class SquadInsulatedHandler:EventHandler{
 			else if(SquadAI.Roll(sqai_insulated))Swap(a);
 		}
 		armours.clear();
+		for(int i=adapting.size()-1;i>=0;i--){
+			if(level.time<adaptat[i])continue;
+			Replace(adapting[i]);
+			adapting.delete(i);
+			adaptat.delete(i);
+		}
 	}
 	//same spot, angle and specials (a map pickup can trigger a script)
 	static void Swap(inventory a){

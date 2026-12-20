@@ -4,7 +4,7 @@
 extend class HDMobBase{virtual bool SquadDerpShoot(actor d){return false;}}
 
 class SquadAdapt:Thinker{
-	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_CAMP,SA_N}
+	enum EAdaptKind{SA_CLOSE,SA_LONG,SA_BOOM,SA_ROBOT,SA_BLUR,SA_BATTLE,SA_776,SA_CLEAN,SA_CAMP,SA_THUNDER,SA_N}
 	array<double> meter; //0-1 per kind: how hard the marines answer it
 	//this level: enemy damage by shotgun, SMG or pistol rounds (00, wad, 9 mm, .355), past 40 m by anything else, by fragments or the Thunder Buster's detonator mode, by your DERPs/HERPs;
 	//seconds with the blur sphere up and an enemy within 20 m after you (BLURNEAR), in battle armour; 7.76 rounds fired
@@ -69,7 +69,8 @@ class SquadAdapt:Thinker{
 		"More rocket, Thunder and shotgun marines",
 		"More of them wear battle armour",
 		"More marines, quicker to open fire, more covering fire",
-		"More of them carry tear gas and they throw grenades at your camping spot more often"
+		"More of them carry tear gas and they throw grenades at your camping spot more often",
+		"Garrison-armoured marines switch to insulated armour"
 	};
 	//what the marines say, per kind: light, medium, strong; | = pick one at random
 	static const string FLAVOR[]={
@@ -81,10 +82,12 @@ class SquadAdapt:Thinker{
 		"He's wearing a tin can.","Bring out the big guns.|He's a walking tank!","We're gonna need a bigger gun.|Juggernaut!",
 		"Those rounds go right through!","Suit up!|Plate up, boys.","Full metal jacket? Full metal vest!",
 		"Who is this guy?","We need more men!|He's untouchable!","He's a demon...",
-		"He's dug in.|He isn't moving.","Flush him out!|Smoke him out of that hole!","Gas, gas, gas!|Make him cry."
+		"He's dug in.|He isn't moving.","Flush him out!|Smoke him out of that hole!","Gas, gas, gas!|Make him cry.",
+		"Those sparks are conductive.","Rubber up!|Ground yourselves!","Insulate everything!"
 	};
 	//full answer at: 6 in 10 of your damage by shotgun/SMG/pistol rounds, 5 in 10 from afar, 4 in 10 by explosives or robots; 6 in 10 of your
-	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it. Clean: see CleanNeed
+	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it; Clean: see CleanNeed;
+	//Thunder Buster the same 4 in 10 share and 200 minimum as explosives
 	void Learn(){
 		double rate=1./max(3,sqai_adaptmaps);
 		if(lvdmg>=200){
@@ -92,6 +95,7 @@ class SquadAdapt:Thinker{
 			Move(SA_LONG,lv[SA_LONG]/lvdmg/0.5,rate);
 			Move(SA_BOOM,lv[SA_BOOM]/lvdmg/0.4,rate);
 			Move(SA_ROBOT,lv[SA_ROBOT]/lvdmg/0.4,rate);
+			Move(SA_THUNDER,lv[SA_THUNDER]/lvdmg/0.4,rate);
 		}
 		if(lvshots>=20)Move(SA_776,lv[SA_776]/lvshots/0.6,rate);
 		if(lvfight>=60)Move(SA_CAMP,lv[SA_CAMP]/lvfight/0.5,rate); //camping: full at half your fight time spent camping
@@ -103,11 +107,13 @@ class SquadAdapt:Thinker{
 		if(!sqai_adaptreport||!sqai_adapton||sqai_adapt<=0)return;
 		for(int i=0;i<SA_N;i++){
 			double e=Eff(i);
+			if(i==SA_THUNDER)e*=sqai_adapt/10.; //the strength slider moves the actual response tier too
 			if(e<=0)continue;
 			int tier=e<0.4?0:e<0.7?1:2;
 			array<string> opt;FLAVOR[i*3+tier].Split(opt,"|");
 			report.push("\cj\""..opt[random(0,opt.size()-1)].."\"");
-			report.push("\cc   "..SAY[i]..(tier==0?" (a little).":tier==2?" (a lot).":"."));
+			if(i==SA_THUNDER)report.push("\cc   "..(tier==0?"40":tier==1?"75":"100").."% of garrison-armoured marines wear insulated armour"..(tier==0?" (a little).":tier==2?" (a lot).":"."));
+			else report.push("\cc   "..SAY[i]..(tier==0?" (a little).":tier==2?" (a lot).":"."));
 		}
 	}
 	//blurred seconds near a hunting enemy for a full score: 120 s up to 100 monsters on the map, sliding to 200 s at 300 and up
@@ -119,6 +125,8 @@ class SquadAdapt:Thinker{
 	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
 	//value by report tier: the menu's "a little", medium or "a lot" value, 'none' while it isn't answered
 	static double Tier(int k,double little,double mid,double lot,double none){double e=S(k);return e<=0?none:e<0.4?little:e<0.7?mid:lot;}
+	//the share of GarrisonArmourWorn marines that receive SquadInsulatedArmourWorn instead
+	static double Insulant(){return Tier(SA_THUNDER,0.4,0.75,1,0);}
 	//spawn mix multiplier by report tier
 	//share of the map's sniper slots (in 10) that always hold a sniper when answering long range shots
 	static double SnGuarShare(){return Tier(SA_LONG,sqai_adlongsnguar1,sqai_adlongsnguar2,sqai_adlongsnguar,0);}
@@ -264,6 +272,8 @@ class SquadAdaptHandler:EventHandler{
 		double d=min(e.Damage,100);
 		a.lvdmg+=d;
 		if(bot){a.lv[SquadAdapt.SA_ROBOT]+=d;return;}
+		if(inf is "BeamSpot"||inf is "BeamSpotFlash"||inf is "LingeringThunder"
+			||(!inf&&e.DamageType=='electrical'&&src.player.readyweapon is "ThunderBuster"))a.lv[SquadAdapt.SA_THUNDER]+=d;
 		if(inf is "HDB_frag"&&!(inf is "HDB_fragBronto"))a.lv[SquadAdapt.SA_BOOM]+=d;
 		else if(inf is "BeamSpot"||inf is "LingeringThunder"||(!inf&&(e.DamageType=='electrical'||e.DamageType=='Balefire')))a.lv[SquadAdapt.SA_BOOM]+=d; //Thunder Buster detonator mode: beam hit (no inflictor), spot blast, lingering zaps; scattershot (BeamSpotFlash) doesn't count
 		if(inf is "HDB_00"||inf is "HDB_wad"||inf is "HDB_9"||inf is "HDB_355")a.lv[SquadAdapt.SA_CLOSE]+=d; //shotguns, SMG, pistol, revolver: distance alone would flag every Doom map
