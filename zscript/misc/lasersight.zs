@@ -5,7 +5,7 @@
 // Beam along the gun's real bullet line (gunangle/gunpitch from the gun position), dot where it lands; drawn with
 // the sniper marine's beam pieces (SquadSnBeam). Marines that see the dot or a nearby part of the beam learn where
 // you are (sqai_laserseen). Found: mounted on a killed sniper marine's rifle (sqai_lasersniper), next to map weapons
-// (sqai_laserweapon), HD's random backpack contents. Guns lying in the world with one show it built in (SquadLaserMark:
+// (sqai_laserweapon), next to map ammo boxes (sqai_laserammo), HD's random backpack contents. Guns lying in the world with one show it built in (SquadLaserMark:
 // laserart.py's floor sprites, lens in the colour of the last player holding it, red until then; other guns show it on top).
 class SquadLaserSight:HDPickup{
 	const MOUNTED=1<<20;
@@ -385,6 +385,7 @@ class SquadLaserHandler:EventHandler{
 	SquadLaserDot dots[MAXPLAYERS];
 	array<SquadLaserMark> marks; //one per loose gun with a laser sight on it
 	array<HDWeapon> mapguns; //guns placed in the map: a laser sight next to some (checked once they had a tic to be picked up)
+	array<HDAmBox> mapboxes; //ammo boxes placed in the map: a laser sight next to some (checked once they had a tic to be picked up)
 	//smoke puffs for lasers in smoke (SquadSmokeSpans), built at most once a tic and only when a beam asks (lasers off =
 	//no work): HD's smoke (HDSmoke + gun/rocket smoke, own thinker list), HD's puffs showing the smoke sprite (flames
 	//dying into smoke, bigger bullet dust puffs; HD's STAT_USER list) and burning debris (its trail is engine particles,
@@ -425,6 +426,8 @@ class SquadLaserHandler:EventHandler{
 		if(e.Thing is "HDSmokeChunk")smchunks.push(e.Thing);
 		let w=HDWeapon(e.Thing);
 		if(w&&level.maptime<2&&!w.owner&&!w.bdropped&&SquadLaserSight.CanTake(w))mapguns.push(w);
+		let b=HDAmBox(e.Thing);
+		if(b&&level.maptime<2)mapboxes.push(b);
 	}
 	bool combo[MAXPLAYERS]; //Use + Mag Manager went to the laser: the Mag Manager key stays hidden from the gun till let go
 	//Use + Mag Manager with a laser gun in hand takes the laser off. WorldTick runs before the players' own tic, so the
@@ -458,6 +461,15 @@ class SquadLaserHandler:EventHandler{
 				if(s){s.angle=frandom(0,360);s.vel.xy=Actor.AngleToVector(s.angle,frandom(1,2));}
 			}
 			mapguns.clear();
+		}
+		if(mapboxes.size()&&level.maptime>=2){
+			for(int i=0;i<mapboxes.size();i++){
+				let b=mapboxes[i];
+				if(!b||b.bnosector||b.binvisible||!sqai_laser||!SquadAI.Roll(sqai_laserammo))continue;
+				let s=Actor.Spawn("SquadLaserSight",b.pos,ALLOW_REPLACE);
+				if(s){s.angle=frandom(0,360);s.vel.xy=Actor.AngleToVector(s.angle,frandom(1,2));}
+			}
+			mapboxes.clear();
 		}
 		if(!(level.maptime%8))MarkGuns();
 		if(!(level.maptime%35))for(int i=smchunks.size()-1;i>=0;i--)if(!smchunks[i])smchunks.delete(i);
