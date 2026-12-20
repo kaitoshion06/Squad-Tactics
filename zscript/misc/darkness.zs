@@ -31,7 +31,9 @@ class SquadDarkHandler:EventHandler{
 	static int BandOf(double l){return l>=sqai_darklit?0:l>=sqai_darkdim?1:l>=sqai_darkdark?2:3;}
 
 	override void WorldThingSpawned(WorldEvent e){
-		let dl=DynamicLight(e.thing);
+		let t=e.thing;
+		if(!t)return;
+		let dl=DynamicLight(t);
 		if(dl)lamps.push(dl);
 		if(sqai_dark&&(t is "HDBulletActor"||t.bmissile))AimWiden(t);
 	}

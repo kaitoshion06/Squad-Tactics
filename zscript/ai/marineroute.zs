@@ -285,8 +285,6 @@ class SquadRouteHandler:EventHandler{
 
 	//sector under a spot of patch p (a patch with lines through it can hold several)
 	Sector SecIn(int p,vector2 v){if(pflag[p]&PF_EDGE)return level.PointInSector(v);return level.sectors[psec[p]];}
-	//centre to centre (tests)
-	int WalkC(int p,int n){return Walk(p,n,(px[p],py[p]),(px[n],py[n]));}
 	//can a marine walk from spot a in patch p to spot b in patch n: link flags, -1 = no
 	//far: a long straight walk (cells all along it, start sector by point); rad = wall clearance
 	transient array<int> wcell,cstamp;transient int cst,dynline; //dynline: first moving line the last Walk crossed (-1 none)

@@ -850,7 +850,7 @@ mixin class SquadQuickReact{
 	//every half second that grows the longer the aim stays on it. Not BFG/Vulcanette (chainsaw has no SquadQuickReact)
 	int squadaimt,squadaimlast,squadaimroll,squaddodgecd; //tics aimed at this spell, last aimed (level.time), next roll, no dodge till
 	double squaddodgeskill;bool squaddodgerolled,squadaimfirst;
-	double SquadDodgeCv(string n,bool roll=false){ //menu pair n0..n1: chances sit at this marine's own spot, distance/time rolled per dodge
+		double SquadDodgeCv(string n,bool roll=false){ //menu pair n0..n1: chances sit at this marine's own spot, distance/time rolled per dodge
 		double a=CVar.FindCVar(n.."0").GetFloat(),b=CVar.FindCVar(n.."1").GetFloat();
 		return roll?frandom(min(a,b),max(a,b)):a+(b-a)*squaddodgeskill;
 	}
@@ -1390,6 +1390,30 @@ class SquadRushHandler:EventHandler{
 	}
 	SquadFaceGuard faceguard; //recreated each map (thinkers die on map change)
 	array<HDMobBase> aimees; //marines that can dodge the player's aim (SquadAimedAt)
+	//map change: the arrays only hold pointers into the old map. WorldUnloaded drops them; WorldLoaded (map things spawned
+	//before it) registers what is in the new map now and starts the per-map state over
+	void ClearMap(){
+		aimees.clear();frags.clear();fragguy.clear();fragat.clear();fragcx.clear();fragcy.clear();fragcz.clear();derps.clear();derprush.clear();derpfireat.clear();barrels.clear();herps.clear();shots.clear();
+		exdown.clear();exby.clear();exseen.clear();exlock.clear();herphit.clear();herphitat.clear();fademark.clear();fadeat.clear();
+		panicn[0]=panicn[1]=0;panicat[0]=panicat[1]=0;shotscan=0;faceguard=null;
+		for(int i=0;i<MAXPLAYERS;i++){lastkit[i]=null;lastgren[i]=null;lastpin[i]=false;lastdown[i]=false;lastflesh[i]=0;}
+	}
+	override void WorldUnloaded(WorldEvent e){ClearMap();}
+	override void WorldLoaded(WorldEvent e){
+		ClearMap();
+		let ai=ThinkerIterator.Create("HDMobBase");HDMobBase am;
+		while(am=HDMobBase(ai.Next()))if(am.SquadTough())aimees.push(am);
+		let bi=ThinkerIterator.Create("HDBarrel");HDBarrel bb;
+		while(bb=HDBarrel(bi.Next()))barrels.push(bb);
+		for(int k=0;k<2;k++){
+			let fi=ThinkerIterator.Create(k?"HDFragGrenadeRoller":"HDFragGrenade");Actor fg;
+			while(fg=Actor(fi.Next())){vector3 fc=FragCentre(fg);frags.push(fg);fragguy.push(null);fragat.push(0);fragcx.push(fc.x);fragcy.push(fc.y);fragcz.push(fc.z);}
+		}
+		let di=ThinkerIterator.Create("DERPBot");DERPBot dp;
+		while(dp=DERPBot(di.Next())){derps.push(dp);derprush.push(null);derpfireat.push(0);}
+		let hi=ThinkerIterator.Create("HERPBot");HERPBot hp;
+		while(hp=HERPBot(hi.Next()))herps.push(hp);
+	}
 	void AimScan(){
 		if(sqai_dodgerange<=0)return;
 		for(int i=aimees.size()-1;i>=0;i--)if(!aimees[i]||aimees[i].health<1)aimees.delete(i);

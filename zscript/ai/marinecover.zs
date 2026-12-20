@@ -2179,12 +2179,11 @@ mixin class SquadCover{
 		if(health<1||SquadZed()||HDMobBase.SquadIsDown(self))return;
 		squadblaststop=false;
 		actor th=SquadBlastThreat();
-		if(!th){SquadBlastCancel();return;}
-		SquadRwEnd(SRW_COVER);
-		if(squadfb)SquadFbStop(4);
+		if(!th){SquadBlastCancel(4);return;}
+		bool again=squadbev!=0;
+		SquadStopPlans(false); //the same plans a frag run stops (tripwire, door buster, frag/smoke wind-ups, holds) plus smoke walk and hunt
 		squadwndstate=0;squadpanicrun=false;
 		squadholdtil=-1;squadrushtil=0;squadboomat=0;
-		SquadCrStop();SquadFlStop();SquadRgStop(0);squadtc=0;
 		squadbev=level.time;squadbevend=level.time+15*TICRATE;squadbevprog=level.time;squadbevbest=SquadBlastSep(th);
 		squadbevlast=pos;squadbevsafe=0;squadbevnext=level.time;
 		squadbevhas=false;squadbevgoal=(0,0);squadbevgoalz=0;
@@ -2228,33 +2227,30 @@ mixin class SquadCover{
 				if(r==3){let w=SquadRwAgain();r=w?1:-1;}
 				if(r==2){
 					SquadRwEnd(SRW_COVER);squadbevhas=false;
-					vel.xy=(0,0);
-					super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);
-					squadwndknown=lasttargetpos;
-					return true;
+					return SquadBlastChase(flags|CHF_DONTMOVE,speedmult,true);
 				}
 				if(r<0){SquadRwEnd(SRW_COVER);squadbevhas=false;squadbevnext=level.time+TICRATE;}
-				else{
-					super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);
-					squadwndknown=lasttargetpos;
-					return true;
-				}
+				else return SquadBlastChase(flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);
 			}else{
 				squadcover=squadbevgoal;
 				int r=SquadRunTo(flags,speedmult);
 				if(r==2){
-					squadbevhas=false;vel.xy=(0,0);
-					super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);
-					squadwndknown=lasttargetpos;
-					return true;
+					squadbevhas=false;
+					return SquadBlastChase(flags|CHF_DONTMOVE,speedmult,true);
 				}
 				if(r==1)return true;
 				squadbevhas=false;squadbevnext=level.time+TICRATE;
 			}
 		}
-		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,speedmult*1.7);
-		squadwndknown=lasttargetpos;
+		SquadBlastChase(flags|CHF_FLEE,speedmult*1.7);
 		SquadPushAway(th);
+		return true;
+	}
+	//one chase call of the evacuation (route walk, covered run, hold or straight flee); hold: stand still this tic
+	bool SquadBlastChase(int flags,double speedmult,bool hold=false){
+		if(hold)vel.xy=(0,0);
+		super.A_HDChase("squadnomelee",null,flags,speedmult);
+		squadwndknown=lasttargetpos;
 		return true;
 	}
 }

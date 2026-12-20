@@ -167,7 +167,6 @@ class SniperMarine:HDOperator{
 				f.angle=spawnangle;f.bambush=bambush;f.bdormant=bdormant;f.special=special;for(int k=0;k<5;k++)f.args[k]=args[k];
 				f.ChangeTid(tid);f.spawnpoint=spawnpoint;f.spawnangle=spawnangle;f.spawnflags=spawnflags;
 			}
-			bool wascg=sncg;
 			sncg=a is "VulcanetteZombie"||a is "UndeadRifleman";
 			bambush=a.bambush;bdormant=a.bdormant;special=a.special;for(int k=0;k<5;k++)args[k]=a.args[k];
 			ChangeTid(a.tid);spawnpoint=moved?pos:a.spawnpoint;spawnangle=a.spawnangle;spawnflags=a.spawnflags;
