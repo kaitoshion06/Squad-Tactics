@@ -870,7 +870,7 @@ class SquadSmokeHandler:EventHandler{
 			for(int k=0;k<q.size();k++){
 				let a=ms[q[k]];
 				if(a.SquadHas("SquadSmokeGrenadeAmmo")>0){has=true;break;}
-				if(!a.squadnadecarrier)continue;
+				if(!a.squadnadecarrier||a is "VulcanetteMarine")continue; //Vulcanette marines carry no smoke
 				any.push(a);if(a is "SMGMarine")smg.push(a);
 			}
 			if(has||!any.size())continue;

@@ -38,14 +38,14 @@ mixin class SquadNades{
 		return true;
 	}
 	//camping grenades: sqai_campfragchance in 10 marines (never Chainsaw/BFG) carry grenades. One roll picks what: a smoke
-	//grenade (sqai_smokecarry, SMG sqai_smokecarrysmg), else a tear gas grenade (sqai_gascarry, Shotgun sqai_gascarrysg,
-	//SMG sqai_gascarrysmg; Adaptive Tactics camping: up to x sqai_adcampgas, taken from the frag share), else frags.
-	//Smoke + gas past 10 = gas gets what is left
+	//grenade (sqai_smokecarry, SMG sqai_smokecarrysmg; never VulcanetteMarine: no smoke for them), else a tear gas grenade
+	//(sqai_gascarry, Shotgun sqai_gascarrysg, SMG sqai_gascarrysmg; Adaptive Tactics camping: up to x sqai_adcampgas,
+	//taken from the frag share), else frags. Smoke + gas past 10 = gas gets what is left
 	void SquadStockFrags(){
 		if(!SquadAI.Roll(sqai_campfragchance))return;
 		squadnadecarrier=true; //smoke group rule picks from these (smoke.zs SmokeGroups)
 		bool smg=self is "SMGMarine";
-		double sm=sqai_smoke?(smg?sqai_smokecarrysmg:sqai_smokecarry):0;
+		double sm=sqai_smoke&&!(self is "VulcanetteMarine")?(smg?sqai_smokecarrysmg:sqai_smokecarry):0;
 		double gs=sqai_gas&&sqai_gasmarines?(self is "ShotgunMarine"?sqai_gascarrysg:smg?sqai_gascarrysmg:sqai_gascarry)*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampgas)):0;
 		sm=clamp(sm,0,10);gs=clamp(gs,0,10-sm);
 		double r=frandom(0,10);

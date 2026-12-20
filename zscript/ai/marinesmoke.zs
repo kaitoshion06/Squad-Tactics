@@ -23,6 +23,7 @@ mixin class SquadSmokeUse{
 	}
 	//may it throw now: carries one, hands free, feet on the ground, not on a ladder
 	bool SquadSmokeOK(bool sniper=false){
+		if(self is "VulcanetteMarine")return false; //no smoke for Vulcanette marines, even if one is put in their hands
 		if((self is "SniperMarine")!=sniper||level.time<squadsmokenext)return false; //snipers only throw when you close in (SquadSmokeSniper)
 		return sqai_smoke&&(sniper||sqai_smokeuse)&&health>0&&!SquadZed()&&!squadsmokeat&&!squadsmokepop&&!squadnadeat&&!squadheld&&!squadkami&&!squadnadekickg
 			&&!squadgapfly&&!SquadLadBusy()&&pos.z<=floorz+2&&!InStateSequence(curstate,ResolveState("squadgrab"))&&!InStateSequence(curstate,ResolveState("squadnadekick"))
@@ -63,7 +64,10 @@ mixin class SquadSmokeUse{
 			return true;
 		}
 		if(self is "SniperMarine"){if(level.time>=squadsnsmkchk){squadsnsmkchk=level.time+5;return SquadSmokeSniper();}return false;}
-		if(missilestate&&level.time>=squadsmokecvchk){squadsmokecvchk=level.time+10;if(SquadSmokeCover())return true;}
+		if(missilestate&&level.time>=squadsmokecvchk){
+			if(SquadSmokeShotFirst(missilestate))return true; //don't cover a teammate while its own first shot is ready
+			squadsmokecvchk=level.time+10;if(SquadSmokeCover())return true;
+		}
 		return false;
 	}
 	void SquadSmokeRushGo(string why){
