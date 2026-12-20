@@ -75,7 +75,6 @@ FIELDS = [
     ("squadsmokeat", "stamp", "winds up a smoke grenade"),
     ("squadsmokenext", "stamp", "sniper smoke cooldown starts (next can after it)"),
     ("squadsmokedfor", "stamp", "a teammate throws smoke to cover its flight"),
-    ("squadsmokepop", "stamp", "waits for its smoke to pop, then rushes"),
     ("squadsmkwalk", "state", "walks through smoke after you", {0: "stopped", 1: "morale roll", 2: "you are wounded"}),
     ("squadsmkwalkend", "state", "smoke walk ended", {1: "sees you", 2: "at your last spot", 3: "time up (20 s)", 4: "interrupted"}),
     ("squadsmkshy", "flag", "won't step into the smoke (shaken/broken)"),

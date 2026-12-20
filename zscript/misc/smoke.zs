@@ -170,8 +170,8 @@ class SquadSmokeGrenade:HDFragGrenade{
 			if(!gr)return;
 			gr.target=self.target;gr.master=self.master;
 			gr.fuze=self.fuze;
-			gr.vel=self.keeprolling;
-			gr.keeprolling=self.keeprolling;
+			if(!(gr is "SquadGasRoller")){gr.vel=(0,0,0);gr.keeprolling=(0,0,0);} //a smoke can settles where it lands: its screen is planned, not rolled
+			else{gr.vel=self.keeprolling;gr.keeprolling=self.keeprolling;}
 			gr.A_StartSound("misc/fragknock",CHAN_BODY);
 			if(gr is "SquadGasRoller"){HDMobAI.Frighten(gr,512);SquadGas.Unscare(gr);}
 		}stop;
@@ -806,6 +806,39 @@ class SquadSmoke play{
 		if(!h)return false;
 		for(int i=0;i<h.clouds.size();i++)if(h.clouds[i]&&!h.clouds[i].gas&&h.clouds[i].Holds(p))return true;
 		return false;
+	}
+	//A side-effect-free look at the same plume a smoke can at at will make, age seconds after it pops. Used to place a
+	//screen before throwing it; the real cloud (doors, water, the actual landing) is still checked when it exists.
+	static bool ForecastBlocks(vector3 a,vector3 b,vector3 at,double age){
+		if(!sqai_smoke||age<=0)return false;
+		double m=HDCONST_ONEMETRE;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));if(!h)return false;
+		sector sec=level.PointInSector(at.xy);
+		bool outside=TexMan.GetName(sec.GetTexture(Sector.ceiling)).MakeUpper()=="F_SKY1";
+		double len=max(4.,sqai_smokesize)*m,wide=1;
+		if(!outside){len*=0.4;wide=1.6;}
+		double r0=2*m*wide,r1=(2*m+len*.08)*wide,hmax=2.5*m,speed=len/double(SquadSmokeCloud.DRIFT);
+		int ag=int(age*TICRATE),emit=int(max(1.,sqai_smokesecs)*TICRATE);
+		double front=min(len,speed*ag),back=ag>emit?speed*(ag-emit):-r0*.5;
+		if(front<=back)return false;
+		vector2 wdir=Actor.AngleToVector(h.windang),side=(wdir.y,-wdir.x);
+		double grow=min(1.,.3+.7*ag/double(SquadSmokeCloud.GROW));
+		vector3 d=level.Vec3Diff(a,b);double total=d.length();if(total<1)return false;
+		double step=.5*m;int n=max(1,int(ceil(total/step))),inside=0;
+		for(int i=0;i<n;i++){
+			vector3 p=a+d*((i+.5)/n);
+			if(!SquadSmokeCloud.Passes(at.xy,p.xy))continue;
+			vector3 o=level.Vec3Diff(at,p);
+			double u=o.xy dot wdir,sd=o.xy dot side,z=o.z;
+			if(u<back||u>front)continue;
+			double r=r0+(r1-r0)*clamp(u/len,0.,1.);if(u<r0)r*=grow;
+			double hh=min(hmax,r*.8);if(r<1||hh<1)continue;
+			if(sd*sd/(r*r)+(z-hh)*(z-hh)/(hh*hh)<=1){
+				inside+=step*(1.-.5*clamp(u/len,0.,1.));
+				if(inside>=1.5*m)return true;
+			}
+		}
+		return inside>=1.5*m;
 	}
 	//you wounded (marines walk through smoke after you, sqai_smokehunt): an open bleeding wound or under half health
 	static bool Wounded(Actor p){return p&&p.health>0&&(HDBleedingWound.findbiggest(p)||p.health<p.SpawnHealth()/2);}

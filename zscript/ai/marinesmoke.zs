@@ -1,21 +1,32 @@
 // Squad Tactics marines and smoke (mixed in next to SquadNades): throwing their smoke grenade (while fleeing, to cover a
 // fleeing teammate, before a rush) and what every marine does when smoke hides you from it (walk through, explosives, bursts)
+class SquadSmokePlan{
+	HDMobBase owner,mover; //the thrower and who is meant to move under the screen
+	actor threat; //the sight the screen must block
+	int why,start,giveup,holduntil;
+	vector3 from,to,spot;
+	SquadSmokeCloud cloud;
+	bool moving,holding,covered; //covered: this plan's cloud has hidden the mover at least once
+}
 extend class HDMobBase{
 	int squadsmokedfor; //needy side: the flight a teammate already threw smoke for (SquadSmokeFlight)
 	virtual int SquadSmokeFlight(){return 0;} //fleeing now: its flight's start (level.time), else 0
 	virtual bool SquadSmokeSeen(){return false;} //its foe has it in view (players: on screen), smoke counted
+	virtual vector3 SquadSmokeLeg(){return (0,0,0);} //current escape leg (xy, z = found flag)
+	SquadSmokePlan squadsmokeplan; //screen this marine is throwing or is meant to use
+	SquadSmokeCloud squadsmokefriendly; //a friendly screen this marine helped make: do not react to it as an unknown cloud
 }
 mixin class SquadSmokeUse{
 	int squadsmokeat; //wind-up ends (level.time), 0 = none
 	int squadsmokewhy; //1 fleeing, 2 covering a fleeing teammate, 3 before a rush
-	vector3 squadsmokespot,squadsmokebank;double squadsmokeang; //where it lands, bank wall point ((0,0,0) = straight), arc angle
+	vector3 squadsmokespot;double squadsmokeang; //where it lands, arc angle
 	actor squadsmokeshown; //the can in its hand
-	int squadsmokepop,squadsmokerushlen; //rush: waits for the pop till then, then rushes this long (tics)
 	int squadsmokeflt; //level.time its current flight started
 	int squadsmokecvchk,squadsmokecvf;actor squadsmokecvm; //covering side: next scan; teammate + flight it last rolled for
 	int squadsmokethrew; //level.time a smoke can left its hand (AI log)
 	int squadsmokenext; //sniper: no smoke before this (level.time), sqai_snsmokecd after each throw
 	int squadsnsmkchk,squadsnsmkt;vector3 squadsnsmkp,squadsnsmkprev; //sniper: next check; your position (and the one before) sampled once a second
+	int squadsmokeintenttil,squadsmokeintentnext;actor squadsmokeintentth; //flee smoke waiting for a concrete escape leg
 	override int SquadSmokeFlight(){return health>0&&(squadwndstate==1||squadwndstate==6||squadfb)?max(1,squadsmokeflt):0;} //6: wounded, still running to build distance
 	override bool SquadSmokeSeen(){
 		if(!bfriendly)return SquadPlayerWatches();
@@ -25,16 +36,122 @@ mixin class SquadSmokeUse{
 	bool SquadSmokeOK(bool sniper=false){
 		if(self is "VulcanetteMarine")return false; //no smoke for Vulcanette marines, even if one is put in their hands
 		if((self is "SniperMarine")!=sniper||level.time<squadsmokenext)return false; //snipers only throw when you close in (SquadSmokeSniper)
-		return sqai_smoke&&(sniper||sqai_smokeuse)&&health>0&&!SquadZed()&&!squadsmokeat&&!squadsmokepop&&!squadnadeat&&!squadheld&&!squadkami&&!squadnadekickg
+		return sqai_smoke&&(sniper||sqai_smokeuse)&&health>0&&!SquadZed()&&!squadsmokeat&&!squadsmokeplan&&!squadnadeat&&!squadheld&&!squadkami&&!squadnadekickg
 			&&!squadgapfly&&!SquadLadBusy()&&pos.z<=floorz+2&&!InStateSequence(curstate,ResolveState("squadgrab"))&&!InStateSequence(curstate,ResolveState("squadnadekick"))
 			&&SquadHas("SquadSmokeGrenadeAmmo")>0;
 	}
 	static const string SQSMWHY[]={"","while fleeing","to cover a fleeing teammate","before a rush","as you close in on it"};
-	//winds up a throw at xy (floor height there) on a clear arc (bank throws allowed); false = no arc
+	override vector3 SquadSmokeLeg(){ //where the current flight is actually taking it
+		actor th=squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target;
+		double now=th?level.Vec2Diff(pos.xy,th.pos.xy).length():0;
+		let w=SquadRwOf(SRW_COVER);
+		if(w)return (0,0,0); //a routed leg bends: this straight-line screen forecast cannot place smoke for it usefully
+		if(squadhascover&&(!th||level.Vec2Diff(squadcover,th.pos.xy).length()>now+HDCONST_ONEMETRE))return (squadcover,1);
+		if(th){
+			vector2 dv=level.Vec2Diff(pos.xy,th.pos.xy);double d=dv.length();
+			if(d>.01)return (pos.xy-dv.unit()*max(24*HDCONST_ONEMETRE,min(28*HDCONST_ONEMETRE,d)),1); //straight away, as the plain flee does
+		}
+		return (0,0,0);
+	}
+	SquadSmokeCloud SquadSmokePlanCloud(HDMobBase who,int start){
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));if(!h||!who)return null;
+		SquadSmokeCloud got=null;
+		for(int i=0;i<h.clouds.size();i++){
+			SquadSmokeCloud c=h.clouds[i];
+			if(!c||c.gas||!c.can||c.can.target!=who||c.age>level.time-start)continue; //made after this plan's throw, not an older screen
+			if(!got||c.age<got.age)got=c;
+		}
+		return got;
+	}
+	bool SquadSmokePlanCloudLive(SquadSmokeCloud c){
+		if(!c)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		if(h)for(int i=0;i<h.clouds.size();i++)if(h.clouds[i]==c)return true;
+		return false;
+	}
+	void SquadSmokePlanDrop(string why){
+		let sp=squadsmokeplan;if(!sp)return;
+		HDMobBase u=sp.mover,o=sp.owner;
+		SquadAILog.Mob(self,String.Format("smoke screen %s ends: %s",SQSMWHY[sp.why],why));
+		if(u&&u.squadsmokeplan==sp)u.squadsmokeplan=null;
+		if(o&&o.squadsmokeplan==sp)o.squadsmokeplan=null;
+		squadsmokeplan=null;
+		if(u&&u==HDMobBase(self)&&(sp.why==3||sp.why==4)){squadhascover=false;squadcovert=0;}
+	}
+	bool SquadSmokeKnown(){
+		if(!squadsmokefriendly)return false;
+		if(SquadSmokePlanCloudLive(squadsmokefriendly))return true;
+		squadsmokefriendly=null;return false;
+	}
+	//where the can is when its two-second fuze runs out: at the aimed spot after landing, or still in the air on a
+	//longer throw (it then drops straight down there). The planner forecasts the plume there, not at the far aim point.
+	vector2 SquadSmokePopPoint(vector2 xy,vector3 at,double ang){
+		vector3 lv=SquadLobAt(at,ang);if(lv==(0,0,0))return xy;
+		double g=GetDefaultByType("HDFragGrenade").gravity*level.gravity*0.00125;if(g<=0)return xy;
+		double z0=pos.z+height-6,dz=z0-at.z-4,vz=lv.z;
+		double disc=max(0.,vz*vz+2*g*dz),tl=(vz+sqrt(disc))/g;
+		return tl<=70?xy:pos.xy+lv.xy*70;
+	}
+	//A throw is only worth starting if its plume will hide the exposed part of the mover's next leg while they cross it.
+	//wait: the mover stays put until the real cloud covers them, then moves under it. Otherwise they keep moving now:
+	//delay is the windup + flight + fuze before the plume starts, and only a covered suffix of the exposed leg counts.
+	bool SquadSmokePlanLeg(HDMobBase mover,actor threat,int why,int windup,int delay,bool wait,vector2 dest){
+		if(!mover||!threat||threat.health<1||mover.squadsmokeplan||self!=mover&&squadsmokeplan)return false;
+		double m=HDCONST_ONEMETRE;vector2 a=mover.pos.xy,dv=level.Vec2Diff(a,dest);double pathd=dv.length();
+		if(pathd<2*m){SquadAILog.Mob(self,"no smoke screen: the next leg is under 2 m");return false;}
+		double v=max(mover.speed*0.29,1.)*TICRATE;
+		vector3 eye=SquadEyeOf(threat);vector2 toward=level.Vec2Diff(dest,eye.xy);double reach=toward.length()-2*m;
+		if(reach<2*m){SquadAILog.Mob(self,String.Format("no smoke screen: the threat is too close to the next leg (%d,%d)",int(dest.x),int(dest.y)));return false;}
+		toward=toward.unit();
+		array<double> sxx,syy,sz;array<int> sg;
+		for(int i=1;i<=8;i++){
+			double f=i/8.;
+			vector2 p=a+dv*f;
+			double z=level.PointInSector(p).floorplane.ZAtPoint(p)+mover.height*0.5;
+			if(SquadLineFrom(eye,(p,z),mover)!=0)continue; //already shielded by geometry: smoke is not needed for this step
+			double ag=wait?8.*TICRATE+(pathd*f)/v*TICRATE:(pathd*f)/v*TICRATE-delay;
+			if(ag<=0)continue;
+			sxx.push(p.x);syy.push(p.y);sz.push(z);sg.push(int(ag));
+		}
+		if(!sxx.size()){SquadAILog.Mob(self,"no smoke screen: the next leg is already hidden or the cloud would arrive too late");return false;}
+		vector2 best=(0,0);int bestscore=-1,bestany=0,canct=0;double bestoff=1e9;
+		for(int row=0;row<3;row++){
+			vector2 base=row==0?dest:row==1?(a+dest)*.5:a;
+			for(int i=1;i<=6;i++){
+				double off=2.*i*m;if(off>reach)break;
+				vector2 xy=base+toward*off;
+				if(level.Vec2Diff(xy,eye.xy).length()<2*m)continue;
+				if((why==1||why==2)&&level.Vec2Diff(a,xy) dot dv>0)continue; //never put an escape screen ahead of the runner: drop it between the runner and the threat
+				if(why==2){double dt=level.Vec2Diff(xy,pos.xy).length();if(dt<4*m||dt>30*m)continue;}
+				vector3 at=(xy,level.PointInSector(xy).floorplane.ZAtPoint(xy));
+				if(!SquadArcClear(at))continue; //no bank throws: not predictable through the long-roll model
+				canct++;
+				vector2 popxy=SquadSmokePopPoint(xy,at,squadlobang);
+				vector3 plume=(popxy,level.PointInSector(popxy).floorplane.ZAtPoint(popxy));
+				int score=0;bool begun=false,ok=true;
+				for(int j=0;j<sxx.size();j++){
+					bool hit=SquadSmoke.ForecastBlocks(eye,(sxx[j],syy[j],sz[j]),plume,sg[j]/double(TICRATE));
+					if(wait){if(!hit){ok=false;break;}score++;}
+					else if(hit){begun=true;score++;}else if(begun){ok=false;break;}
+				}
+				if(score>bestany)bestany=score;
+				if(ok&&score>0&&(score>bestscore||score==bestscore&&off<bestoff)){best=xy;bestscore=score;bestoff=off;}
+			}
+		}
+		if(bestscore<0){SquadAILog.Mob(self,String.Format("no smoke screen: no throwable landing covered this leg (%d samples, %d throws, best %d)",sxx.size(),canct,bestany));return false;}
+		if(!SquadSmokeAim(best,why,windup))return false;
+		let sp=new("SquadSmokePlan");
+		sp.owner=HDMobBase(self);sp.mover=mover;sp.threat=threat;sp.why=why;sp.start=level.time;sp.giveup=level.time+20*TICRATE;
+		sp.from=mover.pos;sp.to=(dest,mover.pos.z);sp.spot=squadsmokespot;
+		mover.squadsmokeplan=sp;HDMobBase(self).squadsmokeplan=sp;squadsmokeintentth=null;
+		SquadAILog.Mob(self,String.Format("smoke plan %s for %s: lands %.1f m ahead, %d exposed steps to cover, %s",SQSMWHY[why],SquadAILog.Name(mover),level.Vec2Diff(best,mover.pos.xy).length()/m,bestscore,wait?"waits for the cloud":"moves on the cloud's clock"));
+		return true;
+	}
+	//winds up a throw at xy (floor height there) on a clear arc; false = no arc
 	bool SquadSmokeAim(vector2 xy,int why,int tics){
 		vector3 spot=(xy,level.PointInSector(xy).floorplane.ZAtPoint(xy));
-		if(!SquadArcClear(spot,true)){SquadAILog.Mob(self,String.Format("wanted smoke %s, no arc to %d,%d,%d",SQSMWHY[why],int(spot.x),int(spot.y),int(spot.z)));return false;}
-		squadsmokespot=spot;squadsmokeang=squadlobang;squadsmokebank=squadbankfor==spot?squadbankaim:(0,0,0);
+		if(!SquadArcClear(spot)){SquadAILog.Mob(self,String.Format("wanted smoke %s, no arc to %d,%d,%d",SQSMWHY[why],int(spot.x),int(spot.y),int(spot.z)));return false;}
+		squadsmokespot=spot;squadsmokeang=squadlobang;
 		squadsmokeat=level.time+tics;squadsmokewhy=why;
 		SquadShowSmoke(true,tics+5);
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
@@ -47,22 +164,98 @@ mixin class SquadSmokeUse{
 		if(f){f.master=self;f.follow=true;f.endtic=level.time+tics;}
 		squadsmokeshown=f;
 	}
-	//every chase tic (before wounds/fall back): the wind-up, the rush's wait for the pop, the covering scan. true = it acted this tic
-	bool SquadSmokeStep(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
-		if(squadsmokeat)return SquadSmokeWind();
-		if(squadsmokepop){
-			bool seen=target&&target.health>0&&checksight(target)&&!SquadSmoke.Blocks(self,target);
-			if(!target||target.health<1||seen||level.time>=squadsmokepop){
-				bool go=!seen&&target&&target.health>0&&level.time>=squadsmokepop;
-				squadsmokepop=0;
-				if(go)SquadSmokeRushGo("smoke is up: rushes");else squadsmokerushlen=0;
-				return false;
-			}
+	//A pending first-sight quick shot goes before smoke: called where smoke would act, so the shot is tried
+	//first and SquadReactFirst starts the attack itself (true = it took this tic, hold or attack).
+	bool SquadSmokeShotFirst(statelabel missilestate){
+		if(!missilestate||squadforcehp)return false;
+		return SquadReactFirst(missilestate);
+	}
+	//The committed screen's own ticks. Escape screens ride the existing flee movement and only verify that the real
+	//cloud covers it. Rush and sniper screens wait at a safe spot, then walk only while the real cloud still covers.
+	bool SquadSmokePlanStep(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		let sp=squadsmokeplan;if(!sp)return false;
+		HDMobBase mover=sp.mover,owner=sp.owner;
+		if(HDMobBase(self)!=mover){
+			if(!mover||mover.health<1||mover.squadsmokeplan!=sp)squadsmokeplan=null;
+			return false;
+		}
+		if(!sp.cloud){
+			if(level.time>sp.giveup){SquadSmokePlanDrop("no cloud appeared");return false;}
+			if(!owner||owner.health<1){SquadSmokePlanDrop("thrower died");return false;}
+			SquadSmokeCloud c=SquadSmokePlanCloud(owner,sp.start);
+			if(!c)return false;
+			sp.cloud=c;sp.giveup=level.time+16*TICRATE;
+			owner.squadsmokefriendly=c;mover.squadsmokefriendly=c;
+		}
+		if(!SquadSmokePlanCloudLive(sp.cloud)){SquadSmokePlanDrop("cloud gone");return false;}
+		actor th=sp.threat;
+		if(!th||th.health<1){SquadSmokePlanDrop("threat gone");return false;}
+		double m=HDCONST_ONEMETRE;
+		vector3 eye=SquadEyeOf(th),body=pos+(0,0,height*0.5);
+		bool cov=sp.cloud.Through(eye,level.Vec3Diff(eye,body),1.5*m)>=1.5*m;
+		if(sp.why==1||sp.why==2){
+			if(!SquadSmokeFlight()){SquadSmokePlanDrop(sp.covered?"the screen covered the flight":"arrived before the screen covered it");return false;}
+			if(cov)sp.covered=true;
+			else if(sp.covered){SquadSmokePlanDrop("the screen stopped covering the flight");return false;}
+			else if(sp.cloud.age>sp.cloud.emit){SquadSmokePlanDrop("the screen never covered the flight");return false;}
+			return false;
+		}
+		if(sp.why!=3&&sp.why!=4){SquadSmokePlanDrop("unknown use");return false;}
+		if(!cov){
+			if(sp.moving){SquadSmokePlanDrop("the screen stopped covering the move");return false;}
+			if(level.time>sp.giveup){SquadSmokePlanDrop("the screen never covered the start");return false;}
 			state before=curstate;
 			super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
 			SquadHoldPose(before);
 			return true;
 		}
+		sp.covered=true;sp.moving=true;
+		double dist=level.Vec2Diff(pos.xy,sp.to.xy).length();
+		if(sp.holding||sp.why==3&&dist<=radius+2*m){
+			if(!sp.holding){sp.holding=true;sp.holduntil=level.time+4*TICRATE;sp.moving=false;}
+			if(level.time>sp.holduntil){SquadSmokePlanDrop("held under the screen");return false;}
+			state before=curstate;
+			super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
+			SquadHoldPose(before);
+			return true;
+		}
+		if(sp.why==4&&dist<=radius+2*m){SquadSmokePlanDrop("reached the new sniper position");return false;}
+		squadcover=sp.to.xy;squadhascover=true;squadcovert=0;
+		int r=SquadRunTo(flags,speedmult,meleestate,true);
+		if(r==0){SquadSmokePlanDrop("the covered route was blocked");return false;}
+		if(r==2){
+			if(sp.why==4){SquadSmokePlanDrop("reached the new sniper position");return false;}
+			sp.holding=true;sp.holduntil=level.time+4*TICRATE;sp.moving=false;
+			state before=curstate;
+			super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
+			SquadHoldPose(before);
+			return true;
+		}
+		return true;
+	}
+	//every chase tic (before wounds/fall back): the wind-up, the active screen plan, the covering scan. true = it acted this tic
+	bool SquadSmokeStep(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(squadsmokeat){
+			//the shot is possible now: drop the wind-up (the can goes back in the pocket) and shoot. The pre-rush
+			//smoke and the sniper's own toss keep their plan.
+			if(squadsmokewhy!=3&&squadsmokewhy!=4&&SquadSmokeShotFirst(missilestate)){
+				squadsmokeat=0;SquadShowSmoke(false);
+				SquadSmokePlanDrop("first shot takes priority");
+				SquadAILog.Mob(self,"smoke wind-up dropped: first shot takes priority");
+				return true;
+			}
+			return SquadSmokeWind();
+		}
+		if(squadsmokeintentth&&!squadsmokeplan){
+			HDMobBase th=HDMobBase(squadsmokeintentth);
+			vector3 leg=SquadSmokeLeg();
+			if(level.time>squadsmokeintenttil||!SquadSmokeFlight()||!th||th.health<1){squadsmokeintentth=null;squadsmokeintenttil=0;}
+			else if(level.time>=squadsmokeintentnext){
+				squadsmokeintentnext=level.time+10;
+				if(leg.z&&SquadSmokePlanLeg(HDMobBase(self),th,1,10,70,false,leg.xy))squadsmokeintentth=null;
+			}
+		}
+		if(squadsmokeplan&&!squadsmokeat&&SquadSmokePlanStep(meleestate,missilestate,flags,speedmult))return true;
 		if(self is "SniperMarine"){if(level.time>=squadsnsmkchk){squadsnsmkchk=level.time+5;return SquadSmokeSniper();}return false;}
 		if(missilestate&&level.time>=squadsmokecvchk){
 			if(SquadSmokeShotFirst(missilestate))return true; //don't cover a teammate while its own first shot is ready
@@ -70,81 +263,101 @@ mixin class SquadSmokeUse{
 		}
 		return false;
 	}
-	void SquadSmokeRushGo(string why){
-		if(squadsmokerushlen<=0)return;
-		squadrushtil=level.time+squadsmokerushlen;squadsmokerushlen=0;
-		if(squadholdtil>0)squadholdtil=-1;
-		SquadAILog.Mob(self,why);
-	}
 	bool SquadSmokeWind(){
 		if(health<1||level.time>squadsmokeat+35){ //the chase stopped running (reload, a long pain): the can goes back in the pocket
 			squadsmokeat=0;SquadShowSmoke(false);
-			if(squadsmokewhy==3)SquadSmokeRushGo("smoke wind-up dropped: rushes without it");
+			SquadSmokePlanDrop("wind-up stopped");
 			return false;
 		}
 		if(level.time<squadsmokeat){
 			frame=4;
-			vector3 fc=squadsmokebank!=(0,0,0)?squadsmokebank:squadsmokespot;
-			angle+=clamp(deltaangle(angle,VectorAngle(fc.x-pos.x,fc.y-pos.y)),-20,20);
+			angle+=clamp(deltaangle(angle,VectorAngle(squadsmokespot.x-pos.x,squadsmokespot.y-pos.y)),-20,20);
 			return true;
 		}
 		squadsmokeat=0;SquadShowSmoke(false);
 		bool ok=SquadSmokeThrow();
-		if(squadsmokewhy!=3)return false;
-		if(ok){squadsmokepop=level.time+72;return true;} //pops 2 s after the throw: waits, then rushes
-		SquadSmokeRushGo("smoke throw failed: rushes without it");
+		if(!ok)SquadSmokePlanDrop("throw failed");
 		return false;
 	}
+	//the can leaves the hand: one spent, spoon off, sniper cooldown restarts, msg AI-logged. False = no can left
+	bool SquadSmokeSpend(string msg){
+		if(SquadTakeRounds("SquadSmokeGrenadeAmmo",1)<1)return false;
+		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
+		squadsmokethrew=level.time;
+		if(self is "SniperMarine")squadsmokenext=level.time+int(sqai_snsmokecd*TICRATE);
+		SquadAILog.Mob(self,msg);
+		return true;
+	}
 	bool SquadSmokeThrow(){
-		vector3 spot=squadsmokespot,bank=squadsmokebank;
-		if(bank!=(0,0,0))spot=bank;
+		vector3 spot=squadsmokespot;
 		vector3 aimed=spot;
-		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(bank!=(0,0,0)?0.25:0.5); //not a perfect throw
+		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*0.5; //not a perfect throw
 		vector3 lv=SquadLobAt(spot,squadsmokeang);
 		if(lv==(0,0,0)){spot=aimed;lv=SquadLobAt(spot,squadsmokeang);}
 		if(lv==(0,0,0))lv=SquadLob(spot);
-		if(lv==(0,0,0)||SquadTakeRounds("SquadSmokeGrenadeAmmo",1)<1)return false;
+		if(lv==(0,0,0))return false;
 		angle=VectorAngle(lv.x,lv.y);
-		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
+		if(!SquadSmokeSpend(String.Format("throws smoke %s, lands %d,%d,%d",SQSMWHY[squadsmokewhy],int(squadsmokespot.x),int(squadsmokespot.y),int(squadsmokespot.z))))return false;
 		A_StartSound("weapons/fragpinout",CHAN_WEAPON,CHANF_OVERLAP,attenuation:0.5);
 		let gg=spawn("SquadSmokeGrenade",pos+(0,0,height-6),ALLOW_REPLACE);
 		if(!gg)return false;
 		gg.target=self;gg.angle=angle;gg.vel=lv; //no cooking: the can pops 2 s after the throw (SquadSmokeGrenade)
-		squadsmokethrew=level.time;
-		if(self is "SniperMarine")squadsmokenext=level.time+int(sqai_snsmokecd*TICRATE);
-		SquadAILog.Mob(self,String.Format("throws smoke %s%s, lands %d,%d,%d",SQSMWHY[squadsmokewhy],bank!=(0,0,0)?" (bank throw)":"",int(squadsmokespot.x),int(squadsmokespot.y),int(squadsmokespot.z)));
 		return true;
 	}
 	//hurt mid wind-up: the can drops at its feet, spoon off, still pops (SquadNadeHurt)
 	void SquadSmokeHurt(){
 		if(!squadsmokeat)return;
-		squadsmokeat=0;squadsmokerushlen=0;
+		squadsmokeat=0;
+		SquadSmokePlanDrop("hurt mid-throw");
 		vector3 at=squadsmokeshown?squadsmokeshown.pos:pos+(0,0,height*0.6);
 		SquadShowSmoke(false);
-		if(SquadTakeRounds("SquadSmokeGrenadeAmmo",1)<1)return;
-		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
+		if(!SquadSmokeSpend("hurt mid smoke throw: drops the can at its feet"))return;
 		let r=SquadSmokeRoller(spawn("SquadSmokeRoller",at,ALLOW_REPLACE));
 		if(r){r.target=self;r.fuze=SquadSmokeGrenades.FUZE_START;r.tinted=true;r.colmode=1;r.vel=vel;}
-		squadsmokethrew=level.time;
-		if(self is "SniperMarine")squadsmokenext=level.time+int(sqai_snsmokecd*TICRATE);
-		SquadAILog.Mob(self,"hurt mid smoke throw: drops the can at its feet");
+	}
+	bool SquadSmokeRushSpot(){
+		double m=HDCONST_ONEMETRE;vector2 dv=level.Vec2Diff(pos.xy,lasttargetpos.xy);double d=dv.length();
+		if(d<6*m)return false;
+		vector2 unit=dv.unit();double adv=min(12*m,max(3*m,d*.35));adv=min(adv,d-3*m);
+		if(adv<2*m)return false;
+		for(int i=0;i<3;i++){
+			double f=i==0?1.:i==1?.7:.45;vector2 q=pos.xy+unit*adv*f;
+			if(!SquadStepOk(q)||!SquadStepOk((pos.xy+q)*.5))continue;
+			if(SquadSmokePlanLeg(HDMobBase(self),target,3,20,0,true,q))return true;
+		}
+		return false;
+	}
+	bool SquadSmokeSniperSpot(){
+		double m=HDCONST_ONEMETRE;vector2 away=level.Vec2Diff(target.pos.xy,pos.xy);
+		away=away.length()>.01?away.unit():-AngleToVector(angle);
+		double a0=atan2(away.y,away.x);
+		for(int di=0;di<3;di++){
+			double off=di==0?10*m:di==1?6*m:4*m;
+			for(int ai=0;ai<5;ai++){
+				int si=ai==0?0:(ai%2?1:-1);double as=si*((ai+1)/2)*30;
+				vector2 q=pos.xy+AngleToVector(a0+as*3.141592653589793/180.)*off;
+				if(level.Vec2Diff(q,target.pos.xy).length()<distance2d(target)+2*m)continue;
+				if(!SquadStepOk(q)||!SquadStepOk((pos.xy+q)*.5))continue;
+				if(SquadSmokePlanLeg(HDMobBase(self),target,4,10,0,true,q))return true;
+			}
+		}
+		return false;
 	}
 	//0. sniper marines: only this one. It sees you within sqai_snsmokerange m, coming toward it (you moved 0.5 m+ closer to where
-	//it stands now over the last 1-2 s: its own steps don't count):
-	//a quick toss between you (4 m out, or a third of the way if shorter, at least 2.5 m); sqai_snsmokecd before the second can
+	//it stands now over the last 1-2 s: its own steps don't count): a screen for a move to another shooting spot,
+	//sqai_snsmokecd before the second can. It does not throw if there is nowhere to relocate to.
 	bool SquadSmokeSniper(){
 		if(!sqai_snsmoke||!SquadFoe(target)||target.health<1)return false;
 		double m=HDCONST_ONEMETRE,d=Distance2D(target);
 		if(level.time>=squadsnsmkt+TICRATE){squadsnsmkprev=squadsnsmkt?squadsnsmkp:target.pos;squadsnsmkp=target.pos;squadsnsmkt=level.time;}
 		double was=level.Vec2Diff(pos.xy,squadsnsmkprev.xy).length();
 		if(d>=sqai_snsmokerange*m||d>was-0.5*m||!checksight(target)||SquadSmoke.Blocks(self,target)||!SquadSmokeOK(true))return false;
-		vector2 dv=level.Vec2Diff(pos.xy,target.pos.xy);dv=dv.length()>0.01?dv.unit():AngleToVector(angle); //you on its spot: toss the way it faces
-		if(!SquadSmokeAim(pos.xy+dv*max(2.5*m,min(4*m,d/3)),4,10))return false;
-		SquadAILog.Mob(self,String.Format("sniper: you closed in to %.1f m (%.1f m a moment before): smoke, %d left after it",d/m,was/m,SquadHas("SquadSmokeGrenadeAmmo")-1));
+		if(!SquadSmokeSniperSpot()){SquadAILog.Mob(self,"no smoke as you close in: no useful relocation spot");return false;}
+		SquadAILog.Mob(self,String.Format("sniper: you closed in to %.1f m (%.1f m a moment before): smoke for a move, %d left after it",d/m,was/m,SquadHas("SquadSmokeGrenadeAmmo")-1));
 		return true;
 	}
 	//1. a flight starts (wounded flee, panic, morale fall back): th sees it now and is sqai_smokemin m+ away = sqai_smokeflee in 10
-	//a quick toss toward th (4 m, or a third of the way if shorter, at least 2.5 m), then the run goes on
+	//the screen must cover the exposed part of its chosen escape while it actually passes it; no chosen leg yet = wait for one
 	void SquadSmokeFlee(actor th){
 		squadsmokeflt=level.time;
 		if(!SquadSmokeOK()||!SquadFoe(th)||th.health<1)return;
@@ -152,11 +365,14 @@ mixin class SquadSmokeUse{
 		string skip=d<sqai_smokemin*m?String.Format("%.1f m from it (under %.0f m)",d/m,sqai_smokemin):!th.CheckSight(self)?"it can't see the marine":SquadSmoke.Blocks(th,self)?"smoke already hides it":"";
 		if(skip==""&&!SquadAI.Roll(sqai_smokeflee))skip=String.Format("rolled no (%.1f in 10)",sqai_smokeflee);
 		if(skip!=""){SquadAILog.Mob(self,"no smoke while fleeing: "..skip);return;}
-		vector2 dv=level.Vec2Diff(pos.xy,th.pos.xy);dv=dv.length()>0.01?dv.unit():AngleToVector(angle);
-		SquadSmokeAim(pos.xy+dv*max(2.5*m,min(4*m,d/3)),1,10);
+		vector3 leg=SquadSmokeLeg();
+		if(!(leg.z&&SquadSmokePlanLeg(HDMobBase(self),th,1,10,70,false,leg.xy))){
+			squadsmokeintentth=th;squadsmokeintenttil=level.time+3*TICRATE;squadsmokeintentnext=level.time+10;
+			SquadAILog.Mob(self,"no smoke while fleeing yet: waiting for a concrete escape leg");
+		}
 	}
 	//2. a teammate in reach of its covering fire flees in your view: sqai_smokecover in 10 once per teammate per flight,
-	//3 m in front of it toward you (never within 2 m of you), 4-30 m from the thrower; one smoke per flight
+	//the screen covers its actual escape leg while it passes, 4-30 m from the thrower, one smoke per flight
 	bool SquadSmokeCover(){
 		if(sqai_cfrange<=0||squadwndstate||squadfb||squadrushtil||squadfl||!SquadFoe(target)||target.health<1||!SquadSmokeOK())return false;
 		double m=HDCONST_ONEMETRE,r=sqai_cfrange*m;
@@ -168,23 +384,21 @@ mixin class SquadSmokeUse{
 			int f=mm.SquadSmokeFlight();
 			if(!f||mm.squadsmokedfor==f||squadsmokecvm==mm&&squadsmokecvf==f)continue;
 			if(mm.target!=target||!mm.SquadSmokeSeen()||!checksight(mm))continue;
+			if(mm.squadsmokeplan)continue;
+			vector3 leg=mm.SquadSmokeLeg();
+			if(!leg.z)continue;
 			squadsmokecvm=mm;squadsmokecvf=f; //one roll per teammate per flight
 			string who=SquadAILog.Name(mm);
 			if(!SquadAI.Roll(sqai_smokecover)){SquadAILog.Mob(self,String.Format("no smoke for fleeing teammate %s: rolled no (%.1f in 10)",who,sqai_smokecover));continue;}
-			vector2 dv=level.Vec2Diff(target.pos.xy,mm.pos.xy);double d=dv.length();
-			if(d<3*m){SquadAILog.Mob(self,"no smoke for fleeing teammate "..who..": it is within 3 m of you");continue;}
-			vector2 xy=mm.pos.xy-dv.unit()*min(3*m,d-2*m);
-			double dt=level.Vec2Diff(pos.xy,xy).length();
-			if(dt<4*m||dt>30*m){SquadAILog.Mob(self,String.Format("no smoke for fleeing teammate %s: spot %.1f m away (needs 4-30 m)",who,dt/m));continue;}
-			if(!SquadSmokeAim(xy,2,20))continue;
+			if(!SquadSmokePlanLeg(mm,target,2,20,20+70,false,leg.xy)){SquadAILog.Mob(self,"no smoke for fleeing teammate "..who..": no useful screen for its leg");continue;}
 			mm.squadsmokedfor=f;
 			SquadAILog.Mob(self,"smoke for fleeing teammate "..SquadAILog.Name(mm));
 			return true;
 		}
 		return false;
 	}
-	//3. a rush starts (after a hit, Second Flesh heard): your last spot 10 m+ away = sqai_smokerush in 10: smoke 5 m in front of
-	//that spot, waits for the pop, then the rush runs its full time. One smoke per rushed spot for 10 s (teammates rushing it too)
+	//3. a rush starts (after a hit, Second Flesh heard): your last spot 10 m+ away = sqai_smokerush in 10: a screen for a
+	//bounded advance to a covered holding spot toward it, where it then fights. One smoke per rushed spot for 10 s.
 	void SquadSmokeRush(){
 		if(!squadrushtil||squadbustrushtil==squadrushtil||!SquadFoe(target)||target.health<1||!SquadSmokeOK())return;
 		double m=HDCONST_ONEMETRE;
@@ -193,9 +407,8 @@ mixin class SquadSmokeUse{
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		if(h&&h.RushSmoked(lasttargetpos)){SquadAILog.Mob(self,"no smoke before its rush: a teammate already smoked that spot");return;}
 		if(!SquadAI.Roll(sqai_smokerush)){SquadAILog.Mob(self,String.Format("no smoke before its rush: rolled no (%.1f in 10)",sqai_smokerush));return;}
-		int len=squadrushtil-level.time;
-		if(!SquadSmokeAim(lasttargetpos.xy+level.Vec2Diff(lasttargetpos.xy,pos.xy).unit()*5*m,3,20))return;
-		squadsmokerushlen=len;squadrushtil=0;
+		if(!SquadSmokeRushSpot()){SquadAILog.Mob(self,"no smoke before its rush: no useful covered advance");return;}
+		squadrushtil=0;
 		if(h)h.RushMark(lasttargetpos);
 	}
 
@@ -212,6 +425,7 @@ mixin class SquadSmokeUse{
 	void SquadSmkWalkStop(int why){if(squadsmkwalk){squadsmkwalk=0;squadsmkwalkend=why;}}
 	bool SquadSmokeFace(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
 		if(target&&targetinsight){squadsmksaw=level.time;if(SquadSmoke.Wounded(target))squadsmkwsaw=level.time;}
+		if(SquadSmokeKnown()&&target&&!targetinsight&&SquadSmoke.Blocks(self,target))return false; //our own screen: not a mystery cloud to charge or bomb
 		if(!squadsmkwalk&&!SquadSmoke.Any())return false;
 		if(SquadZed()||!SquadFoe(target)||target.health<1||squadwndstate||squadfb){SquadSmkWalkStop(4);return false;}
 		double m=HDCONST_ONEMETRE;
@@ -288,6 +502,7 @@ mixin class SquadSmokeUse{
 	//shaken/broken (not fleeing, not hunting you wounded): its next step would be into a cloud = holds where it is
 	bool SquadSmokeShy(){
 		squadsmkshy=false;
+		if(SquadSmokeKnown())return false; //our own screen: never hold back from using it
 		if(squadsmkwalk||squadwndstate||squadfb||!SquadSmoke.Any()||SquadMood()<2)return false;
 		double m=HDCONST_ONEMETRE;
 		if(SquadSmoke.InCloud(pos+(0,0,m)))return false; //already inside: let it walk out
