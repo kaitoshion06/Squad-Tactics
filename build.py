@@ -1431,10 +1431,11 @@ PUSH_BLAST = [("extend class HDActor{", '#include "zscript/squad_pushresist.zs"\
                "\t\t\tif(!tiers)continue;\n"
                "\t\t\tif(sqai_blastboner&&BoneDrone(it)&&(blastdamage>0||fragradius>0)&&dist<=sqai_blastbonerm*HDCONST_ONEMETRE)BoneDrone(it).squadsetoff=true;\n")]
 # Real detonations feed the marine evacuation handler. Its hook surrounds HD's common blast loop, so weapons, barrels,
-# monsters and other content all count once; launch fire and a burning pool explicitly opt out before calling A_HDBlast.
+# monsters and other content all count once; calls with no concussive or frag effect are only fire/push effects, and
+# launch fire and a burning pool explicitly opt out before calling A_HDBlast.
 BLAST_REACT = [
     ("\t\t//get the biggest radius\n\t\tdouble bigradius=max(",
-     "\t\t//get the biggest radius\n\t\tSquadBlastHandler.Begin(caller); //Squad Tactics\n\t\tdouble bigradius=max("),
+     "\t\t//get the biggest radius\n\t\tSquadBlastHandler.Begin(caller,blastdamage,fragradius); //Squad Tactics\n\t\tdouble bigradius=max("),
     ("\t\tif(caller)caller.addz(-callerhalfheight);\n\t}\n}",
      "\t\tSquadBlastHandler.End(); //Squad Tactics\n\t\tif(caller)caller.addz(-callerhalfheight);\n\t}\n}"),
 ]
@@ -1447,6 +1448,14 @@ BLAST_SKIP_BARREL = [
      "\t\t\tif(!random(0,4)){\n\t\t\t\tSquadBlastHandler.Skip(); //Squad Tactics: a burning pool, not a detonation\n\t\t\t\tA_HDBlast(\n\t\t\t\t\trandom(12,128),random(2,4),64,\"Balefire\"\n\t\t\t\t);\n\t\t\t}"),
     ("\tdeath:\n\t\tFIR7 A 0{\n\t\t\tA_HDBlast(\n\t\t\t\timmolateradius:stamina+4,",
      "\tdeath:\n\t\tFIR7 A 0{\n\t\t\tSquadBlastHandler.Skip(); //Squad Tactics: a fire pool going out, not a detonation\n\t\t\tA_HDBlast(\n\t\t\t\timmolateradius:stamina+4,"),
+    ("\t\t\tA_HDBlast(\n\t\t\t\timmolateradius:24,",
+     "\t\t\tSquadBlastHandler.Skip(); //Squad Tactics: a flame splash, not a detonation\n\t\t\tA_HDBlast(\n\t\t\t\timmolateradius:24,"),
+]
+# Scattershot's impact puff (BeamSpotFlash) also calls A_HDBlast for its small electrical spark. Only the beam's
+# Detonator explosion (BeamSpot.A_BeamSpotBoom) is a real detonation and counts.
+BLAST_SKIP_THUNDER = [
+    ("\t\tA_HDBlast(\n\t\t\tn*2,random(1,n),n,\"electrical\",",
+     "\t\tSquadBlastHandler.Skip(); //Squad Tactics: scattershot impact spark, not a detonation\n\t\tA_HDBlast(\n\t\t\tn*2,random(1,n),n,\"electrical\","),
 ]
 PUSH_ARMOUR = [("victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage;", "victim.vel+=(victim.pos-puffpos).unit()*0.01*originaldamage*SquadPushResist.Mult(victim);"),
                ("hitactor.vel+=vu*0.001*hitheight*mass;", "hitactor.vel+=vu*0.001*hitheight*mass*SquadPushResist.Mult(hitactor);")]

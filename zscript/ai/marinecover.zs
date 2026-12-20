@@ -2141,7 +2141,8 @@ mixin class SquadCover{
 		if(SquadBlastFind(th,squadbevneed)){squadbevhas=true;return;}
 		if(d+HDCONST_ONEMETRE<squadbevneed&&SquadBlastFind(th,d+HDCONST_ONEMETRE)){squadbevhas=true;return;}
 	}
-	void SquadBlastCancel(){
+	void SquadBlastCancel(int why=0){
+		if(squadbev)SquadAILog.Mob(self,String.Format("blast evacuation: %s",why==1?"done: hidden and 15 m farther":why==2?"gave up: 15 s time up":why==3?"gave up: no progress for 3 s":why==4?"stopped: no threat":why==5?"stopped: revived":"stopped"));
 		SquadRwEnd(SRW_COVER);
 		squadbev=0;squadbevhas=false;squadbevsafe=0;
 	}
@@ -2159,33 +2160,32 @@ mixin class SquadCover{
 		squadbevlast=pos;squadbevsafe=0;squadbevnext=level.time;
 		squadbevhas=false;squadbevgoal=(0,0);squadbevgoalz=0;
 		squadbevneed=SquadBlastSep(th)+15*HDCONST_ONEMETRE;
+		SquadAILog.Mob(self,String.Format("blast evacuation: %s, %.1f m from the threat, needs %.1f m%s",squadblastwhy==2?"saw a teammate killed in view":squadblastwhy==1?"close to the blast":"from a blast",(squadbevneed-15*HDCONST_ONEMETRE)/HDCONST_ONEMETRE,squadbevneed/HDCONST_ONEMETRE,again?" again":""));
 		bool busy=squadgapfly||SquadLadBusy()||squadwph;
 		for(int i=0;i<SQUADNOKICK.size()&&!busy;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))busy=true;
 		if(!busy)setstatelabel("see");
 	}
 	bool SquadBlastRun(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
-		if(squadblaststop){squadblaststop=false;if(squadbev)SquadBlastCancel();}
+		if(squadblaststop){squadblaststop=false;if(squadbev)SquadBlastCancel(5);}
 		if(!squadbev)return false;
 		if(squadfleefrag)return false; //a live frag's immediate flight stays first; this resumes after it
 		actor th=SquadBlastThreat();
-		if(!th){SquadBlastCancel();return false;}
+		if(!th){SquadBlastCancel(4);return false;}
 		double d=SquadBlastSep(th);
 		if(d>=squadbevneed&&SquadBlastHidden(th,pos.xy,pos.z)){
 			squadbevprog=level.time;
 			if(!squadbevsafe)squadbevsafe=level.time;
-			if(level.time-squadbevsafe>=TICRATE){SquadBlastCancel();return false;}
-			SquadRwEnd(SRW_COVER);squadbevhas=false;vel.xy=(0,0);
-			super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);
-			squadwndknown=lasttargetpos;
-			return true;
+			if(level.time-squadbevsafe>=TICRATE){SquadBlastCancel(1);return false;}
+			SquadRwEnd(SRW_COVER);squadbevhas=false;
+			return SquadBlastChase(flags|CHF_DONTMOVE,speedmult,true);
 		}
 		squadbevsafe=0;
-		if(level.time>squadbevend){SquadBlastCancel();return false;}
+		if(level.time>squadbevend){SquadBlastCancel(2);return false;}
 		vector3 dv=level.Vec3Diff(pos,squadbevlast);
 		if(d>squadbevbest+0.5*HDCONST_ONEMETRE){squadbevbest=d;squadbevprog=level.time;}
 		else if(dv.xy.length()>HDCONST_ONEMETRE&&d>=squadbevbest-HDCONST_ONEMETRE)squadbevprog=level.time; //rounding a corner at the same distance is still trying
 		squadbevlast=pos;
-		if(level.time-squadbevprog>=3*TICRATE){SquadBlastCancel();return false;}
+		if(level.time-squadbevprog>=3*TICRATE){SquadBlastCancel(3);return false;}
 		if(squadbevhas&&level.time>=squadbevcheck){
 			squadbevcheck=level.time+TICRATE;
 			if(!SquadBlastHidden(th,squadbevgoal,squadbevgoalz)){

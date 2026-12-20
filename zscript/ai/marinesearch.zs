@@ -282,7 +282,7 @@ mixin class SquadSearch{
 		double lo=b==0?sqai_srchhi0:b==2?sqai_srchlow0:sqai_srch0,hi=b==0?sqai_srchhi1:b==2?sqai_srchlow1:sqai_srch1;
 		return int((min(lo,hi)+squadsrf*abs(hi-lo))*TICRATE);
 	}
-	bool SquadSrBusy(){return squadwndstate||squadzerkend||squadsupon||squadlone||squadfl||squadfpon||squadrg||squadrushtil||squadtc||SquadExecuting()||SquadHelpTarget()!=null;}
+	bool SquadSrBusy(){return squadwndstate||squadzerkend||squadsupon||squadlone||squadfl||squadfpon||squadrg||squadrushtil||squadtc||squadbev||SquadExecuting()||SquadHelpTarget()!=null;}
 	bool SquadSrFoe(){return target&&SquadIsPlayer(target)&&target.health>0&&SquadFoe(target);}
 	bool SquadSrOther(){return target&&target!=self&&!SquadIsPlayer(target)&&target.health>0&&target.bshootable&&IsHostile(target);} //fighting another enemy (a DERP, an ally)
 	//ready to search: no idea where you are (no sight, hearing or report since its last known spot was checked empty), nothing else to do
