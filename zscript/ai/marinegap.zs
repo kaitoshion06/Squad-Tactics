@@ -229,8 +229,8 @@ mixin class SquadGap{ //every marine class mixes this in
 		double prev=floorz;
 		for(double s=8;s<l;s+=8){
 			vector2 p=pos.xy+u*s;
-			double fz=SquadFloorAt(p);
-			if(abs(fz-prev)>maxstepheight||SquadCeilAt(p)-fz<height)return false;
+			double fz=SquadLadder.FloorAt(p,prev,height);
+			if(abs(fz-prev)>maxstepheight||SquadLadder.CeilAt(p,fz,height)-fz<height)return false;
 			prev=fz;
 		}
 		let tr=new("SquadWalkTracer");tr.monok=bnoblockmonst;
@@ -385,8 +385,8 @@ mixin class SquadGap{ //every marine class mixes this in
 		for(int i=0;i<5;i++){ //corners round the square, then the middle
 			vector2 c=i<4?p+f*(i<2?1:-1)+s*(i==0||i==3?1:-1):p;
 			if(!level.IsPointInLevel((c,z+1)))return false;
-			double fz=SquadFloorAt(c);
-			if(abs(fz-z)>maxstepheight||SquadCeilAt(c)<z+height)return false;
+			double fz=SquadLadder.FloorAt(c,z,height);
+			if(abs(fz-z)>maxstepheight||SquadLadder.CeilAt(c,z,height)<z+height)return false;
 			if(i<4){int j=(i+1)%4;if(!SquadWalkTracer.Clear(c,p+f*(j<2?1:-1)+s*(j==0||j==3?1:-1),z+maxstepheight+2,0,bnoblockmonst))return false;}
 		}
 		return true;
@@ -451,22 +451,22 @@ mixin class SquadGap{ //every marine class mixes this in
 			for(double s=8;s<=40*m;s+=8){
 				vector2 p=hp+d*s;
 				if(!level.IsPointInLevel((p,pz)))break;
-				double fz=SquadFloorAt(p);
-				if(fz>pz+maxstepheight)break; //wall
+				double fz=SquadLadder.FloorAt(p,pz,height);
+				if(SquadLadder.CeilAt(p,pz,height)<pz+height||fz>pz+maxstepheight)break; //wall, or a 3D floor in the way
 				if(fz<pz-maxstepheight){edge=s;break;}
 			}
 			if(edge<0)continue;
 			double lo=edge-8,hi=edge;
-			for(int i=0;i<4;i++){double md=(lo+hi)*0.5;if(SquadFloorAt(hp+d*md)<pz-maxstepheight)hi=md;else lo=md;}
+			for(int i=0;i<4;i++){double md=(lo+hi)*0.5;if(SquadLadder.FloorAt(hp+d*md,pz,height)<pz-maxstepheight)hi=md;else lo=md;}
 			vector2 e=hp+d*hi,foot=e+d*(radius+2),top=hp+d*(lo-radius-4);
-			double lz=SquadFloorAt(foot),tz=SquadFloorAt(top);
-			if(abs(lz-gz)>maxstepheight||abs(SquadFloorAt(e+d)-lz)>8||abs(tz-pz)>maxstepheight||tz-lz>16*m)continue;
-			if(SquadCeilAt(foot)<tz+height+4||SquadCeilAt(top)<tz+height+4)continue; //room to climb and stand
+			double lz=SquadLadder.FloorAt(foot,gz,height),tz=SquadLadder.FloorAt(top,pz,height);
+			if(abs(lz-gz)>maxstepheight||abs(SquadLadder.FloorAt(e+d,lz,height)-lz)>8||abs(tz-pz)>maxstepheight||tz-lz>16*m)continue;
+			if(SquadLadder.CeilAt(foot,lz,height)<tz+height+4||SquadLadder.CeilAt(top,tz,height)<tz+height+4)continue; //room to climb and stand (3D floors included)
 			if(tz-lz<=maxstepheight)continue; //the ladder itself must climb more than a step (each end may sit a step off its level)
 			if(level.PointInSector(foot).floordata||level.PointInSector(top).floordata)continue; //a lift/floor moving right now
 			bool wall=true; //one drop from top to foot: stairs and slopes have floors in between
 			vector2 tf=level.Vec2Diff(top,foot);double tl=tf.length();
-			for(double s=4;s<tl;s+=4){double fz=SquadFloorAt(top+tf/tl*s);if(abs(fz-tz)>2&&abs(fz-lz)>2){wall=false;break;}}
+			for(double s=4;s<tl;s+=4){double fz=SquadLadder.FloorAt(top+tf/tl*s,pz,height);if(abs(fz-tz)>2&&abs(fz-lz)>2){wall=false;break;}}
 			if(!wall)continue;
 			if(!SquadLadStand(top,tz,d)||!SquadLadStand(foot,lz,d))continue; //it can stand on both ends (room, no wall or fence where it steps off)
 			if(!SquadWalkTracer.Clear(top,foot,tz+maxstepheight+2,radius-2,bnoblockmonst))continue; //no impassable line (railing, fence) on the edge it climbs over
@@ -844,6 +844,28 @@ class SquadLadder:Actor{
 		name n=a.GetClassName();
 		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine"||n=="SniperMarine"||HDMobBase(a)&&HDMobBase(a).squadally;
 	}
+	//The floor / ceiling a body with its feet at z (height h) has at p, solid 3D floors included (the engine's own CheckPosition test).
+	//The route map and the plain sector planes know only the main floor: a 3D floor slab flush with its top or blocking a climb is missed by them.
+	static double FloorAt(vector2 p,double z,double h){
+		let sc=level.PointInSector(p);double f=sc.floorplane.ZAtPoint(p);
+		for(int i=0;i<sc.Get3DFloorCount();i++){
+			let ff=sc.Get3DFloor(i);
+			if((ff.flags&(F3DFloor.FF_EXISTS|F3DFloor.FF_SOLID))!=(F3DFloor.FF_EXISTS|F3DFloor.FF_SOLID))continue;
+			double b=ff.bottom.ZAtPoint(p),t=ff.top.ZAtPoint(p),mid=(b+t)*0.5;
+			if(t>f&&abs(z-mid)<abs(z+h-mid))f=t;
+		}
+		return f;
+	}
+	static double CeilAt(vector2 p,double z,double h){
+		let sc=level.PointInSector(p);double c=sc.ceilingplane.ZAtPoint(p);
+		for(int i=0;i<sc.Get3DFloorCount();i++){
+			let ff=sc.Get3DFloor(i);
+			if((ff.flags&(F3DFloor.FF_EXISTS|F3DFloor.FF_SOLID))!=(F3DFloor.FF_EXISTS|F3DFloor.FF_SOLID))continue;
+			double b=ff.bottom.ZAtPoint(p),t=ff.top.ZAtPoint(p),mid=(b+t)*0.5;
+			if(b<c&&abs(z-mid)>=abs(z+h-mid))c=b;
+		}
+		return c;
+	}
 	//the same walking-only platform pair (canonical: either direction)
 	bool OnPair(int ga,int gb){
 		if(!grouped||grpFoot<0||grpTop<0||ga<0||gb<0)return false;
@@ -897,7 +919,7 @@ class SquadLadder:Actor{
 		for(int i=0;i<pieces.size();i++)if(pieces[i])pieces[i].Destroy();
 		super.OnDestroy();
 	}
-	bool Drifted(vector3 p){return abs(level.PointInSector(p.xy).floorplane.ZAtPoint(p.xy)-p.z)>4;}
+	bool Drifted(vector3 p){return abs(SquadLadder.FloorAt(p.xy,p.z,1)-p.z)>4;}
 	override void Tick(){
 		if(Drifted(foot)||Drifted(top)){A_StartSound("misc/ladder",CHAN_AUTO);Destroy();return;} //a lift moved an end: it falls, climbers drop off, users go back to normal AI
 		if(claimant&&claimant.health<1){SquadAILog.Mob(claimant,"ladder claim released: died");claimant=null;}
@@ -982,7 +1004,7 @@ class SquadLadderClimb:Thinker{
 		vector2 inw=Actor.AngleToVector(lad.angle)*(down?1:-1),side=(inw.y,-inw.x);
 		for(int i=0;i<8;i++){
 			vector2 p=en.xy+side*OX[i]*mob.radius*2.2+inw*OY[i]*mob.radius*2.2;
-			if(abs(level.PointInSector(p).floorplane.ZAtPoint(p)-en.z)>mob.maxstepheight)continue;
+			if(abs(SquadLadder.FloorAt(p,en.z,mob.height)-en.z)>mob.maxstepheight||SquadLadder.CeilAt(p,en.z,mob.height)<en.z+mob.height)continue;
 			if(i&&!SquadWalkTracer.Clear(en.xy,p,en.z+mob.maxstepheight+2,0,mob.bnoblockmonst))continue; //never past a wall or railing from the ladder's end
 			mob.SetOrigin((p,en.z),true);
 			if(mob.TestMobjLocation()){Done();return;}
