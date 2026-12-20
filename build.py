@@ -1294,8 +1294,10 @@ BLUR = [('\t\ttag "$TAG_BLURSPHERE";\n', '\t\ttag "$TAG_BLURSPHERE";\n\t\thdpick
 INSULATED = [("class GarrisonArmour:HDArmour replaces GreenArmor{\n",
               '#include "zscript/squad_insulated.zs"\nclass GarrisonArmour:HDArmour replaces GreenArmor{\n')]
 # Downed player (marinecover.zs SquadDownWind/SquadDownShot, sqai_downaim): a longer wind-up, then bullets on the body
-DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tA_SetTics(lag);\n"),
-            ("\t\tif(!inaccuracy)return;\n", "\t\tif(!inaccuracy||SquadExecuting())return; //Squad Tactics: finishing you off, no throw-off (quickreact.zs)\n")]
+DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tSquadHunterAim.Begin(self); //Squad Tactics: clear the Hunter aim diagnostic\n\t\tA_SetTics(lag);\n"),
+            ("\t\tif(!inaccuracy)return;\n", "\t\tif(!inaccuracy||SquadExecuting())return; //Squad Tactics: finishing you off, no throw-off (quickreact.zs)\n\t\tdouble sqhpit=pitch,sqhangle=angle;\n"),
+            ("\t\t\tA_ThrowOffAim(iii);\n", "\t\t\tA_ThrowOffAim(SquadHunterAim.Cap(self,iii)); //Squad Tactics: less Hunter throw-off up close (shotgunmarine.zs)\n"),
+            ("\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n", "\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n\t\tSquadAILog.AimThrown(self,inaccuracy,sqhpit-pitch,deltaangle(sqhangle,angle)); //Squad Tactics: AI log aim error\n")]
 TINT = "0:255=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"  # garrison sprite's median shade -> A35912 (163,89,18)
 TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite itself, tinted
 THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
@@ -1430,6 +1432,14 @@ MID_SHOT = [("\t\t);\n\t\tif(hdm&&flt.hittype!=Trace_HitNone", "\t\t);\n\t\tSqua
 GUN_POS = [("\t\tif(hdm)return (0,0,hdm.gunheight);\n", "\t\tif(hdm)return hdm.SquadGunPos(); //Squad Tactics: gun side (marinecover.zs)\n")]
 GUN_BULLET = [("\t\t\t}else{\n\t\t\t\tbbb.angle+=caller.angle;\n\t\t\t\tbbb.pitch+=caller.pitch;\n\t\t\t}\n",
                "\t\t\t}else{\n\t\t\t\tbbb.angle+=caller.angle;\n\t\t\t\tbbb.pitch+=caller.pitch;\n\t\t\t\tSquadMuzzle.Aim(caller,bbb); //Squad Tactics: from the gun's side, same aim point (marinecover.zs)\n\t\t\t}\n")]
+# Hunter pellet diagnostics (ailog.py SquadAILog.PelletFired/HitActor/HitWorld, sqai_log only): number every real HDB_00
+# pellet and log its first contact. Calls only read state and write the logger's own fields on the shooter/bullet.
+SHOT_HITS = [("\t\t\tbbb.A_ChangeVelocity(forward,side,updown,CVF_RELATIVE);\n\t\t}while(amount>0);",
+              "\t\t\tbbb.A_ChangeVelocity(forward,side,updown,CVF_RELATIVE);\n\t\t\tSquadAILog.PelletFired(bbb,amount+1); //Squad Tactics: AI log Hunter pellets\n\t\t}while(amount>0);"),
+             ("\t){\n\t\tdouble pen=penetration();\n\t\t//TODO: MATERIALS AFFECTING PENETRATION AMOUNT",
+              "\t){\n\t\tSquadAILog.PelletHitWorld(self,hitline,hitpart,pos); //Squad Tactics: AI log Hunter pellet geometry miss\n\t\tdouble pen=penetration();\n\t\t//TODO: MATERIALS AFFECTING PENETRATION AMOUNT"),
+             ("\tvirtual void onhitactor(actor hitactor,vector3 hitpos,vector3 vu,int flags=0){\n",
+              "\tvirtual void onhitactor(actor hitactor,vector3 hitpos,vector3 vu,int flags=0){\n\t\tSquadAILog.PelletHitActor(self,hitactor,hitpos); //Squad Tactics: AI log Hunter pellet actor hit\n")]
 GUN_OPSHOT = [("\t\tactor mmm=spawn(missiletype,(pos.xy,pos.z+gunheight),ALLOW_REPLACE);\n\t\tmmm.target=self;\n\t\tmmm.angle=angle;\n\t\tmmm.pitch=pitch;\n",
                "\t\tactor mmm=spawn(missiletype,pos+SquadGunPos(),ALLOW_REPLACE); //Squad Tactics: gun side (marinecover.zs)\n\t\tmmm.target=self;\n\t\tmmm.angle=angle;\n\t\tmmm.pitch=pitch;\n\t\tSquadMuzzle.Aim(self,mmm);\n\t\tif(mmm&&HDMobBase(self))HDMobBase(self).SquadShotMade(); //Squad Tactics: AI log: projectile fired (ailog.py)\n")]
 GUN_THUNDER = [("\t\tvector3 shootpos=(0,0,zoffset);\n",
@@ -1995,6 +2005,7 @@ AI_MENU = [
         ("sqai_urgecone", 30.0, 0, 90, 5, "Looking its way within (degrees)"),
         ("sqai_urgenear", 17.0, 0, 50, 1, "Full chance up to (m) away"),
         ("sqai_urgefar", 20.0, 0, 100, 5, "Farther: waits 1x longer per (m), 0 = off"),
+        ("sqai_hunternear", 40.0, 5.0, 100.0, 5.0, "Hunter aim error within 10 m (%)"),
     ]),
     ("Ambush on hearing you", [
         ("sqai_holddark", 2.0, 0, 10, 0.1, "Chance to hold still, dark room (in 10)"),
@@ -3235,6 +3246,7 @@ _TIPS = {
     "sqai_urgecone": "How close your view has to point at the marine to count as looking its way. Counted across, plus the width of its body.",
     "sqai_urgenear": "Within this distance the fire urge runs at full speed.",
     "sqai_urgefar": "Past the full-chance distance, every this many metres adds one more times the wait, so far marines wait longer.",
+    "sqai_hunternear": "A Hunter marine's random thrown-off aim after settling, when you are closer than 10 m, as a percentage of the old error. 100 = unchanged; lower is tighter. Range and target lead are unchanged.",
     # Ambush on hearing you
     "sqai_holddark": "A marine that hears you but can't see you may hold still and wait in ambush. Chance when it stands in a dark room.",
     "sqai_holdlit": "Chance to wait in ambush when it stands in a lit room.",

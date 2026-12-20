@@ -31,6 +31,11 @@ extend class ZombieShotgunner{
 		return squadsg==3?3:random(4,7);
 	}
 	int lastinginjury,squadsaves; double squadinj; //shotgun marine limp + aim shake like HD's operators (ShotgunMarine only)
+	//AI log (sqai_log): the last A_StartAim throw applied and the Hunter pellet numbering for the diagnostics
+	int squadhaimat,squadhseq,squadhthrowat; double squadhup,squadhright,squadhbound;
+	void SquadHAimBegin(){squadhthrowat=0;squadhup=0;squadhright=0;squadhbound=0;}
+	void SquadHAimThrown(double bound,double up,double right){squadhbound=bound;squadhup=up;squadhright=right;squadhthrowat=level.time;}
+	int SquadHNext(){return ++squadhseq;}
 	//Hunter marine after a shot (build.py SHOTGUN_MARINE): what the ZM66 marine does after a burst (HD's A_CheckKeepShooting):
 	//you in view = back to chasing; else 60% fires again at your last spot; Slayer and HD's shotgunners keep HD's flow
 	void SquadAfterShot(){
@@ -38,6 +43,28 @@ extend class ZombieShotgunner{
 		if(threat||CheckTargetInSight()||!target||gunloaded<1||frandom(0,1)>=0.6)setstatelabel("see");
 		else setstatelabel("shoot");
 	}
+}
+//Close-range Hunter aim (build.py DOWN_AIM): HD's A_StartAim leaves more of its 13-degree throw-off at close range because
+//a big, near target needs fewer settling tics. Keep the same settling and random lead, but scale the residual throw alone.
+//sqai_hunternear is a percentage of the old error (100 = HD/Squad Tactics before); no change at 10 m or farther.
+class SquadHunterAim play{
+	static void Begin(actor a){
+		let h=ZombieShotgunner(a);
+		if(!h||!(h is "ShotgunMarine")||h.squadsg<1||h.squadsg>3)return;
+		h.SquadHAimBegin();
+	}
+	static double Cap(actor a,double bound){
+		let h=ZombieShotgunner(a);
+		if(!h||!(h is "ShotgunMarine")||h.squadsg<1||h.squadsg>3||h.lasttargetdist>=10*HDCONST_ONEMETRE)return bound;
+		return bound*SquadLatComp.Hunternear(h.target)/100.;
+	}
+}
+extend class HDBulletActor{ //handler diagnostics only; set while sqai_log is on
+	actor squadhshooter,squadhgoal; int squadhid; bool squadhactorhit,squadhdamagehit,squadhworldhit;
+	void SquadHPellet(actor shooter,actor goal,int id){squadhshooter=shooter;squadhgoal=goal;squadhid=id;}
+	bool SquadHMarkDamage(){if(squadhdamagehit)return false;squadhdamagehit=true;return true;}
+	bool SquadHMarkOther(){if(squadhactorhit)return false;squadhactorhit=true;return true;}
+	bool SquadHMarkWorld(){if(squadhworldhit)return false;squadhworldhit=true;return true;}
 }
 class ShotgunMarine:ZombieShotgunner{ //(summon)
 	default{maxdropoffheight 64; //HD wall climb limit (CheckClimb reads the default)

@@ -150,6 +150,48 @@ FIELDS = [
     ("=(VulcanetteZombie(m)?VulcanetteZombie(m).squadvlong:0)", "flag", "longer burst at range"),
 ]
 
+# Hunter pellets: one header per trigger pull (remaining projectiles in this FireBullet call, range, settle error) and
+# one first-contact line per pellet. Read only: counts are the logger's own fields on the marine/bullet.
+SHOTLOG = r'''
+	//sqai_log only: record the random aim throw A_StartAim applied to a Hunter marine
+	static void AimThrown(Actor a,double bound,double up,double right){
+		if(!LogOn())return;
+		let h=ZombieShotgunner(a);
+		if(!h||!(h is "ShotgunMarine")||h.squadsg<1||h.squadsg>3)return;
+		h.SquadHAimThrown(bound,up,right);
+	}
+	//each real HDB_00 pellet: number it, remember its shooter and mark; the first pellet of a pull writes the shot header
+	static void PelletFired(HDBulletActor b,int total){
+		if(!b||!LogOn())return;
+		let h=ZombieShotgunner(b.target);
+		if(!h||!(h is "ShotgunMarine")||h.squadsg<1||h.squadsg>3||b.GetClassName()!="HDB_00")return;
+		if(h.squadhaimat!=level.time){
+			h.squadhaimat=level.time;
+			string s=String.Format("hunter shot: %d pellets, %.1f m",total,h.lasttargetdist/HDCONST_ONEMETRE);
+			if(h.squadhthrowat)s=s..String.Format("; aim off up %.2f right %.2f deg (max %.1f), fired %d tics after settle",h.squadhup,h.squadhright,h.squadhbound,level.time-h.squadhthrowat);
+			else s=s.."; aim off: no settle throw";
+			Mob(h,s);
+		}
+		b.SquadHPellet(h,h.target,h.SquadHNext());
+	}
+	static void PelletHitActor(HDBulletActor b,Actor hit,vector3 hitpos){
+		if(!b||!b.squadhshooter||!LogOn()||hit==b.squadhgoal||!b.SquadHMarkOther())return;
+		Mob(b.squadhshooter,String.Format("hunter pellet #%d struck %s",b.squadhid,Name(hit)));
+	}
+	//first damage packet from this pellet on its intended target = one wounding hit for the hit-rate count
+	static void PelletDamaged(HDBulletActor b,Actor hit,int dmg){
+		if(!b||!b.squadhshooter||!LogOn()||hit!=b.squadhgoal||!b.SquadHMarkDamage())return;
+		Mob(b.squadhshooter,String.Format("hunter pellet #%d hit you for %d",b.squadhid,dmg));
+	}
+	static void PelletHitWorld(HDBulletActor b,line hitline,int part,vector3 hitpos){
+		if(!b||!b.squadhshooter||!LogOn()||!b.SquadHMarkWorld())return;
+		let g=b.squadhgoal;
+		double d=g?level.Vec3Diff(hitpos,g.pos+(0,0,g.height*0.5)).length()/HDCONST_ONEMETRE:-1.;
+		Mob(b.squadhshooter,String.Format("hunter pellet #%d struck %s, %.2f m from you",b.squadhid,
+			hitline?"wall":part==SECPART_Ceiling?"ceiling":"floor",d));
+	}
+'''
+
 
 def scan(root):
     """Marine classes {name: their Squad mixins} and where each field lives {field: mixin or 'all'} (extend class HDMobBase/HDHumanoid = every marine)."""
@@ -272,6 +314,7 @@ class SquadAILog:StaticEventHandler{{
 		if(on&&mar.find(e.thing)<mar.size())Say(e.thing,String.Format("DIED (by %s, %s)",Who(e.inflictor&&e.inflictor.target?e.inflictor.target:e.inflictor),e.thing.damagetypereceived));
 	}}
 	override void WorldThingDamaged(WorldEvent e){{
+		if(on&&e.Inflictor&&e.Inflictor is "HDBulletActor")PelletDamaged(HDBulletActor(e.Inflictor),e.Thing,e.Damage);
 		if(on&&e.thing&&e.thing.player&&e.DamageSource&&mar.find(e.DamageSource)<mar.size())Say(e.DamageSource,String.Format("hit you for %d (%s)",e.Damage,e.DamageType));
 	}}
 	override void WorldTick(){{
@@ -300,5 +343,6 @@ class SquadAILog:StaticEventHandler{{
 		static const string lab[]={{{",".join(f'"{f[2]}"' for f in acts)}}};
 		Say(a,n?lab[i].." "..Who(n):lab[i].." ended");
 	}}
+{SHOTLOG}
 }}
 '''
