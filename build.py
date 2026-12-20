@@ -778,9 +778,10 @@ SCAV_FIELDS = """
 			}
 		}
 	}
-	void SquadDropGun(){
+	void SquadDropGun(bool dropgun=true){
 		if(!squadgun)return;
-		let w=DropNewWeapon(squadgun);
+		HDWeapon w=null;
+		if(dropgun)w=DropNewWeapon(squadgun);
 		if(w){
 			for(int i=0;i<HDWEP_STATUSSLOTS;i++)w.weaponstatus[i]=squadws[i];
 			SquadSetRounds(w,squadtype,squadmag);
@@ -796,7 +797,7 @@ SCAV_FIELDS = """
 		squadspare.clear();
 		squadgun=null;
 	}
-	override void SquadDeathDrop(){SquadDropGun();}
+	override void SquadDeathDrop(){SquadDropGun(!SquadLadder.IsMarine(self)||squadtype!=SHG_PISTOL||SquadAI.Roll(3));}
 	override void SquadRaise(){
 		if(
 			sqai_scavenge
@@ -980,8 +981,14 @@ OPERATOR = [
     ("\t\tout statelabel missilestate\n\t){\n",
      "\t\tout statelabel missilestate\n\t){\n\t\tif(squadraised)return super.CanDoMissile(targsight,targdist,missilestate);\n"),
     # raised, it goes back for its main gun, not the pistol dropped after it (rocket launcher: not usable, pistol stays)
-    ("\t\t\t//drop the pistol\n\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n",
-     "\t\t\t//drop the pistol\n\t\t\tlet squadmain=squadlost;\n\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n"
+    # our pistol carriers drop it 3 in 10 on death: SquadDeathPistolDrop() wraps HD's whole HDPistol block (statuses included)
+    ("\t\t\t//drop the pistol\n\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n\t\t\tdropped.vel=vel+(frandom(-1,1),frandom(-1,1),2);\n"
+     "\t\t\tif(pistolloaded){\n\t\t\t\tdropped.weaponstatus[PISS_MAG]=pistolloaded-1;\n\t\t\t\tdropped.weaponstatus[PISS_CHAMBER]=2;\n"
+     "\t\t\t}else{\n\t\t\t\tdropped.weaponstatus[PISS_MAG]=0;\n\t\t\t\tdropped.weaponstatus[PISS_CHAMBER]=0;\n\t\t\t}\n",
+     "\t\t\t//drop the pistol\n\t\t\tlet squadmain=squadlost;\n\t\t\tif(SquadDeathPistolDrop()){\n"
+     "\t\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n\t\t\t\tdropped.vel=vel+(frandom(-1,1),frandom(-1,1),2);\n"
+     "\t\t\t\tif(pistolloaded){\n\t\t\t\t\tdropped.weaponstatus[PISS_MAG]=pistolloaded-1;\n\t\t\t\t\tdropped.weaponstatus[PISS_CHAMBER]=2;\n"
+     "\t\t\t\t}else{\n\t\t\t\t\tdropped.weaponstatus[PISS_MAG]=0;\n\t\t\t\t\tdropped.weaponstatus[PISS_CHAMBER]=0;\n\t\t\t\t}\n\t\t\t}\n"
      "\t\t\tif(SquadGunType(squadmain))squadlost=squadmain;\n"),
 ]
 # Thunderbuster marine (thunder.zs, packed as zscript/squad_thunder.zs): HDMW_THUNDER = 5, gunloaded = battery charge
@@ -1077,6 +1084,8 @@ VULC_MARINE = [
     ('HDBulletActor.FireBullet(self,"HDB_426",spread:2,',
      'HDBulletActor.FireBullet(self,"HDB_426",spread:2+((self is "VulcanetteMarine"&&target)?max(0,distance3d(target)-HDCONST_ONEMETRE*20)/(HDCONST_ONEMETRE*10):0),'
      ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
+    # our Vulcanette marine carries no pistol: keep HD's random handgun drop for HD's own zombiemen only
+    ("\t\t\tDropNewItem(\"HDHandgunRandomDrop\");\n", "\t\t\tif(!SquadLadder.IsMarine(self))DropNewItem(\"HDHandgunRandomDrop\"); //Squad Tactics\n"),
 ]
 GAS_CHASE = [("\t\tif(onground)CheckFootstepSound();\n",  # tear gas: monsters walk out of it, never into it (misc/teargas.zs)
               "\t\tif(onground)CheckFootstepSound();\n\t\tint sqgas=SquadGas.Chase(self,speedmult);if(sqgas>1)return;if(sqgas)flags|=CHF_DONTMOVE; //Squad Tactics: tear gas (teargas.zs)\n"
@@ -1142,6 +1151,8 @@ SHOTGUN_MARINE = [
     ("\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=random(0,12);\n\t\t\t\t\twp.weaponstatus[SLAYS_CHOKE1]",
      "\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=squadsg?SquadTakeRounds(\"HDShellAmmo\",12):random(0,12); //Squad Tactics: marine: saddle = shells left in its pockets, max 12\n\t\t\t\t\twp.weaponstatus[SLAYS_CHOKE1]"),
     ("class DeadJackboot:DeadZombieShotgunner{", '#include "zscript/squad_shotgunmarine.zs"\nclass DeadJackboot:DeadZombieShotgunner{'),
+    # our Shotgun / ShellShade marines carry no pistol: keep HD's random handgun drop for HD's own shotgunners only
+    ("\t\t\tDropNewItem(\"HDHandgunRandomDrop\");\n", "\t\t\tif(!SquadLadder.IsMarine(self))DropNewItem(\"HDHandgunRandomDrop\"); //Squad Tactics\n"),
 ]
 
 JACKBOOT_LOOK = [("\t\t\tsprite=GetSpriteIndex(\"PLAYA1\");\n",
@@ -1797,8 +1808,8 @@ AMMO_MOB = [
 		}
 """, "\t\tif(slot>=0)squadmag=max(SquadTakeMag(squadammo,squadcap),0); //out of the pockets, any ammo kind\n"
      "\t\telse squadmag+=SquadTakeRounds(squadammo,squadcap-squadmag);\n"),
-    ("\toverride void SquadDeathDrop(){SquadDropGun();}\n",
-     "\toverride void SquadDeathDrop(){\n\t\tSquadDropGun();\n\t\tSquadDropPicked();\n\t}\n"),
+    ("\toverride void SquadDeathDrop(){SquadDropGun(!SquadLadder.IsMarine(self)||squadtype!=SHG_PISTOL||SquadAI.Roll(3));}\n",
+     "\toverride void SquadDeathDrop(){\n\t\tSquadDropGun(!SquadLadder.IsMarine(self)||squadtype!=SHG_PISTOL||SquadAI.Roll(3));\n\t\tSquadDropPicked();\n\t}\n"),
     ("\t\t\t\t&&(!squadgun||SquadDry()||squadkind!=squadorig)\n", ""),  # idle: any gun collects ammo up to the cap
     ("\t\t#### A 0 A_JumpIf(squadkind!=squadorig&&squadspare.size()<1,\"squaddry\");\n",
      "\t\t#### A 0 A_JumpIf(SquadHas(squadammo)<1,\"squaddry\");\n"),

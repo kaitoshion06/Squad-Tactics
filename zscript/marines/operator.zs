@@ -39,6 +39,11 @@ extend class HDOperator{
 	}
 	virtual bool SquadRocketPick(double d){return false;} //rocket launcher pick in CanDoMissile (build.py), SquadRocketRules classes
 	bool SquadRL(){return !squadraised&&abs(wep)==HDMW_ROCKET&&(self is "RocketMarine"||squadally);} //rocket marine range rules: our rocket marine + allied rocket launcher operators
+	//Squad Tactics pistol carriers: 3 in 10 on death (build.py OPERATOR hook at HD's HDPistol drop). Not a death = HD's drop as before.
+	bool SquadDeathPistolDrop(){
+		if(health>0||!SquadLadder.IsMarine(self))return true;
+		return SquadAI.Roll(3);
+	}
 	SpriteID squadspr[10]; //0 PLAY, Allied Marines 1 fists, 2 pistol, 3 ZM66/SMG, 4 Hunter, 5 rocket, 6 Slayer, 7 Thunder Buster, 8 BFG, 9 boss rifle
 	bool squadnogl; //ZM66/SMG marine without a grenade launcher
 	bool squadsmggl; //SMG marine with the launcher: carries the GL SMG instead of a Blooper
