@@ -78,6 +78,7 @@ extend class HDOperator{
 		static const int SCAVSET[]={1,2,3,3,3,4,6}; //SHG_*: raised scavenger's held gun
 		int w=wep;
 		if(w>0&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))w=0; //HD fires the pistol with the main gun still picked when it is empty
+		if(w<0&&abs(w)==HDMW_ZM66&&SquadJammed())w=-w; //ZM66 jammed: HD picks the pistol sprite (negative wep), but the gun is still in hand
 		sprite=squadspr[squadzerkend?1:squadraised?SCAVSET[squadgun?squadtype:SHG_NONE]:WEPSET[clamp(w,0,7)]];
 		if(frame<=22&&SquadBarePose())sprite=squadspr[1]; //down, dead or being raised: weaponless set
 	}
@@ -163,8 +164,10 @@ extend class HDOperator{
 	override bool SquadAllDry(){
 		return gunloaded<1&&(SquadNoMain()||SquadHas(SquadMainAmmo())<1)&&pistolloaded<1&&SquadHas("HD9mMag15")<1;
 	}
-	bool ReloadNow(double dist){return ReloadNowHD(dist)&&SquadCanReload();} //HD's renamed ReloadNowHD
-	bool LeaveToReload(double dist){return LeaveToReloadHD(dist)&&SquadCanReload();}
+	//a ZM66 jam is cleared by HD's unjam state itself (its own roll every 10 tics): HD's ReloadNow would jump to reload -> reloadmag every few tics and click in a loop, so no reload start while jammed or unjamming
+	bool SquadJammed(){return jammed||InStateSequence(curstate,ResolveState("unjam"));}
+	bool ReloadNow(double dist){return !SquadJammed()&&ReloadNowHD(dist)&&SquadCanReload();} //HD's renamed ReloadNowHD
+	bool LeaveToReload(double dist){return !SquadJammed()&&LeaveToReloadHD(dist)&&SquadCanReload();}
 	//in A_HDChase before HD's reload: a gun dry with nothing for it in the pockets = go look for its ammo
 	//(target out of view, or every gun dry). True = resupply started, the chase call ends there
 	bool SquadResupply(bool canmelee){
