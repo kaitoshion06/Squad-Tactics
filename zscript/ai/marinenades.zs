@@ -1,5 +1,5 @@
 // Squad Tactics marine grenades: frag kamikaze, camping grenades, lobs, throwing the player's frags back (mixed in by SquadQuickReact)
-extend class HDMobBase{virtual void SquadNadeHurt(){}} //hurt (not bleeding), from SquadRushHandler.WorldThingDamaged
+extend class HDMobBase{virtual void SquadNadeHurt(){} virtual void SquadNadeKickTick(){}} //hurt (not bleeding), from SquadRushHandler.WorldThingDamaged; per-tic kick-state check
 mixin class SquadNades{
 	//grenade kamikaze: holding a frag, under 25% health, the player within 12 m and in sight = 15% roll every 4 s.
 	//A win: 0.6 s still in the throw pose (pocket rustle), then pin + spoon + Thunder's kamikaze cry (SquadKamiFrag)
@@ -455,6 +455,11 @@ mixin class SquadNades{
 		if(InStateSequence(curstate,ResolveState("squadgrab")))return 0;
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going
 		if(left*frandom(sqai_fuzeguess0,sqai_fuzeguess1)<need)return 1;
+		if(squadfleefrag==g){ //got the roll for it: stops running from it and goes for it (a whiff or cut-short run flees again, SquadNadeTick/SquadNadeKick)
+			SquadAILog.Mob(self,"frag flee: ends, goes to throw it back");
+			if(squadfrgrt)SquadRwEnd(SRW_COVER);
+			squadfleefrag=null;squadfrgclean=false;squadfrghas=false;squadfrgrt=false;squadfrgnext=0;
+		}
 		squadderpgo=g;squadderpgotil=level.time+left; //SquadDerpRunAt does the run
 		squadkickwant=SquadAI.Roll(SquadLatComp.Nadekick(g.target));
 		if(squadholdtil>0)squadholdtil=-1;
@@ -469,7 +474,7 @@ mixin class SquadNades{
 			return squadheld;
 		}
 		if(!g||g.bnointeraction||health<1||!squadderpgo){
-			if(g&&!g.bnointeraction&&health>0)SquadFragFlee(g); //run cut short with the frag still live: runs from it
+			if(g&&!g.bnointeraction&&health>0){squadderpgo=null;SquadFragFlee(g);} //run cut short with the frag still live: runs from it
 			squadderpgo=null;return false;
 		}
 		squadderpgo=g; //landed: the handler swapped in HD's roller
@@ -560,6 +565,8 @@ mixin class SquadNades{
 		fg.target=self;fg.angle=angle;fg.vel=lv;fg.fuze=squadheldfuze;
 	}
 	actor squadnadekickg; //frag on the ground it winds up to kick
+	//the kick state was cut short (pain, another state label): the frag is live again for the scan and smoke is allowed
+	override void SquadNadeKickTick(){if(squadnadekickg&&!InStateSequence(curstate,ResolveState("squadnadekick")))squadnadekickg=null;}
 	//realistic kick at a 400 g frag on the floor (about a football's weight): clean = rests sqai_nadekickd0-1 m toward the thrower,
 	//scuffed = as far as the shortest clean kick to 4 m more, 30-80 deg off line; whiff = foot misses it
 	void SquadNadeKick(){

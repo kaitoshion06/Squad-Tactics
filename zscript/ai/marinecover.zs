@@ -308,16 +308,13 @@ mixin class SquadCover{
 		let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
 		int left=140-(a?a.fuze:b?b.fuze:140);
 		if(SquadRunTics(run)+TICRATE/2>left)return false;
-		//where it blows: here or rolled out along its path (HD's ground friction ~0.9 a tic = ~10x its speed; in the air: speed x fall time first), walls stop it
-		double v=g.vel.xy.length(),d=v*10;
-		if(a&&g.pos.z>g.floorz){double gr=max(g.GetGravity(),0.1);d+=v*(g.vel.z+sqrt(max(0,g.vel.z*g.vel.z+2*gr*(g.pos.z-g.floorz))))/gr;}
-		d=min(d,v*left);
-		if(d>8){FLineTraceData t;if(g.LineTrace(VectorAngle(g.vel.x,g.vel.y),d,0,TRF_THRUACTORS,1,data:t))d=max(0,t.Distance-4);}
-		vector2 dir=v>0?g.vel.xy/v:(0,0);
+		//where it blows: here or rolled out along its path (SquadRushHandler.FragCentre, walls stop it)
+		vector3 c=SquadRushHandler.FragCentre(g);
+		double rolled=level.Vec2Diff(g.pos.xy,c.xy).length();
 		for(int i=0;i<3;i++){ //now, halfway, stop
-			vector2 bxy=g.pos.xy+dir*d*i*0.5;
+			vector2 bxy=i==0?g.pos.xy:i==1?(g.pos.xy+c.xy)*0.5:c.xy;
 			if(SquadBlastReaches((bxy,i?getzat(bxy.x,bxy.y,0,GZF_ABSOLUTEPOS)+1:g.pos.z+g.height*0.5),spot))return false;
-			if(d<=8)break;
+			if(rolled<=8)break;
 		}
 		return true;
 	}

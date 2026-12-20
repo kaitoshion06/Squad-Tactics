@@ -149,6 +149,7 @@ class ChainsawMarine:HDHumanoid{
 		if(squadfumbled)SawBare(); //saw knocked out of its hands (SquadFumble): bare-handed from now on
 		SquadSelfishShove();
 		if(SquadGapJump())return; //gap jump (marinegap.zs)
+		if(SawFragFlee())return; //a live frag near it: runs from it first, everything else waits
 		if(SawFetchStep())return; //its dropped saw lies within 5 m: walk over and pick it up
 		if(SawDerpRun())return; //an enemy DERP closer than you when it spotted it: run over and kick it
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
@@ -182,6 +183,52 @@ class ChainsawMarine:HDHumanoid{
 		}
 		if(SquadRouteChase(1,0,!SquadLadBusy())){A_HDChase(missilestate:null,flags:CHF_DONTMOVE);return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		A_HDChase(missilestate:null);
+	}
+	//live frag near (SquadRushHandler.FragScan): runs straight away from its blast centre (40/80/120 deg round corners, else HD's flee)
+	//till it blows or it is past 512+2 m; a gap jump, leap or kick finishes first
+	actor sawfleefrag;
+	override actor SquadFragFleeing(){return sawfleefrag;}
+	override void SquadFragScan(){
+		if(health<1||squadgapfly)return;
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		if(!h)return;
+		let best=h.NearestFrag(pos,radius);
+		if(best)SquadFragFlee(best);
+	}
+	override void SquadFragFlee(actor g){
+		if(!g||g.bnointeraction||health<1||sawfleefrag==g)return;
+		if(sawfleefrag&&sawfleefrag.pos==g.pos){sawfleefrag=g;return;} //HD swapped the flying frag for its roller at the same spot
+		if(squadgapfly||InStateSequence(curstate,ResolveState("leap"))||InStateSequence(curstate,ResolveState("fly"))||InStateSequence(curstate,ResolveState("land"))||InStateSequence(curstate,ResolveState("sawkick")))return; //jump or kick finishes first
+		sawfleefrag=g;threat=null;sawderp=null;
+		SquadAILog.Mob(self,String.Format("frag flee: %.1f m from a frag, runs",level.Vec3Diff(pos,SquadRushHandler.FragCentre(g)).length()/HDCONST_ONEMETRE));
+		setstatelabel("see");
+	}
+	bool SawFragFlee(){
+		let g=sawfleefrag;
+		if(!g)return false;
+		if(health<1){sawfleefrag=null;return false;}
+		vector3 c=SquadRushHandler.FragCentre(g);
+		bool live=!g.bnointeraction&&(g is "HDFragGrenade"||g is "HDFragGrenadeRoller");
+		if(live){int f=g is "HDFragGrenade"?HDFragGrenade(g).fuze:HDFragGrenadeRoller(g).fuze;if(f>=140)live=false;}
+		if(!live||level.Vec3Diff(pos,c).length()>512+HDCONST_ONEMETRE*2){
+			sawfleefrag=null;
+			SquadAILog.Mob(self,"frag flee: ends, clear of the frag");
+			return false;
+		}
+		vector2 to=level.Vec2Diff(c.xy,pos.xy);double l=to.length();
+		to=l>0?to/l:AngleToVector(angle);
+		for(int k=0;k<=3;k++)for(int sg=-1;sg<=1;sg+=2){
+			if(k==0&&sg>0)break; //k = 0: straight away
+			double a=VectorAngle(to.x,to.y)+(k?sg*k*40:0);
+			vector2 v=AngleToVector(a,1);
+			if(!CheckMove(pos.xy+v*(radius+8)))continue;
+			if(k&&level.Vec2Diff(c.xy,pos.xy+v*(radius+8)).length()<=l)continue; //detours must gain distance
+			angle=a;
+			if(TryMove(pos.xy+AngleToVector(a,speed),false)){CheckFootStepSound();threat=null;return true;}
+		}
+		A_HDChase("squadnomelee",null,CHF_FLEE); //cornered: HD's flee from the target
+		threat=null;
+		return true;
 	}
 	//jump up after its target (1 step to sqai_sawjump m higher, within 20 m): picks a ledge edge toward it with room to land, walks to the
 	//take-off spot in front of it, then jumps (no re-checks; only something in the way mid-air stops it). Walk fails = spot banned 60 s (SquadLadReach)

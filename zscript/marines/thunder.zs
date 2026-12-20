@@ -80,6 +80,7 @@ class ThunderMarine:HDOperator{
 	bool SquadPistolOK(){return !tbkamikaze&&(pistolloaded>0||SquadHas("HD9mMag15")>0);}
 	//pistol spent (or won the kamikaze roll) and the target within 6 m (sqai_tbkamirange after the roll): detonator at it, own blast or not
 	bool SquadKamikaze(){return target&&distance3d(target)<(tbkamikaze?sqai_tbkamirange:6)*HDCONST_ONEMETRE&&!SquadPistolOK();}
+	override bool SquadFragExempt(){return tbkamikaze;} //kamikaze: keeps charging through frags
 	void SquadPistolOut(){
 		tbpistol=true;
 		tbpistoltil=level.time+105;
@@ -109,6 +110,7 @@ class ThunderMarine:HDOperator{
 		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
 		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
+		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
 		SquadSelfishShove(); //berserk Thunder: teammates in its way get shoved aside (marinecover.zs)
 		if(SquadZerk(!!missilestate,flags))return; //last stand berserk (marinecover.zs)
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)

@@ -360,6 +360,7 @@ class SniperMarine:HDOperator{
 		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb
 		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
+		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall (marinegap.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		bool insight=false;
