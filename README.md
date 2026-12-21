@@ -3,25 +3,26 @@ Version 5.0.2, for Hideous Destructor 5.0
 
 Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideous_Destructor) with the goal of adding complex and fun behaviors to enemies.
 
+## Enemy marines behave as tactically and demonically-possessed combatants!
+
+<small>I highly recommend you try the new "Reality" difficulty. Marines track you with their fire as you move, settle their aim on you based on distance, react faster and turn faster, close to how a real player would.</small>
+
+<small>Other difficulties use Hideous Destructor's base numbers for operators, which are comparatively sluggish.</small>
+
 ---
 
-## New, never-before-seen behaviors for enemy marines!
-
-### Flanks, Ambushes and Teamwork
+## Flanks, Ambushes and Teamwork
 - They coordinate flanking and pincer maneuvers with each other
 - They react fast when they first see you & might rush you if they score a direct hit
 - A marine that shoots at you tells nearby allies where you are
 - They patch up downed teammates and stim them back on their feet
 - When they run from you, they shut the door behind them, and may set traps
-- A real explosion nearby, or seeing one kill a teammate, sends them running away from you and into cover
 - When they hear you coming, they may hide still with their gun up instead of looking for you
 
 ### Real-time Pathfinding
 - Marines know the map's layout and properly find their way around walls
 - They use doors, lifts, teleporters, switches, ladders and jumps to reach you
 - They take turns at lifts, teleporters and narrow doors
-- One marine uses a ladder at a time, and they only head for a landing that has room for them
-- They stay out of burning barrels and other harmful lingering fire while it can still hurt, and go around it
 - They form search parties to find you, track fresh blood and take note of warm dead bodies
 - Wounded or reloading marines run for cover around corners
 - Two marines may come at you from different sides at the same time
@@ -40,18 +41,19 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Bold marines get aggressive: more rushes, more flanks, more hosing you down
 - Shaken marines turn careful: they fall back, regroup into small groups, cover each other's moves and fire in bursts from cover
 - Morale changes how they fight, and low morale doesn't necessarily mean easier kills
+- Marines will be extra cautious around players wielding heavy weapons, spread out in groups and avoid advancing needlessly
 
 ### Unique Behaviors
 - Marines can set up tripwires near doors and narrow corridors, and avoid or jump over tripwires when possible
 - Marines can breach-frag-clear with doorbusters and frags or tear gas
 - Some like to stand there and hose you down on full auto
 - Wounded marines flee, find cover, use stims and heal from a safe distance
+- They can hear certain actions from the player and act accordingly
 - If marines know you carry the Thunder Buster, Vulcanette or BFG, your footsteps warn them before they see you. While you present it they hold covered firing positions and split up, but still send one marine on a flank, rush or hunt while the rest cover; they may also frag you if you keep pushing. After you clearly put it away for a moment they return to normal aggression
 - May flush you out with nades if you stay in one area too long
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
 - Hurt marines might try to KAMIKAZE with grenades or otherwise!
 - Some go out with a stim or a berserk before rushing you down
-- A chainsaw marine raised without its saw gets up bare-handed and only picks the saw back up if it lies close
 
 ### Scavenging and Self-Defense
 - They carry a limited amount of ammo, and search for new weapons and ammo when dry
@@ -85,7 +87,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Thunderbuster marines prefer Detonator mode for when you're far away and swap to Scattershot when you're close
 - Rocketeer marines wield a Rocket Launcher and favor Rocket mode, only using Grenade mode for specific conditions
 - Vulcanette marines are like regular Chaingunners, but not as dumb
-- Chainsaw marines are selfish maniacs that can quickly close the distance
+- Chainsaw marines are selfish maniacs that can quickly close the distance. Raised without their chainsaw they get up bare-handed, punching as hard as a berserk marine, and only go back for the saw if it lies within 5 m
 - BFG marines laugh maniacally to themselves and hardly hesitate to sacrifice their own to take you down
 - Sniper marines keep their distance, settle a red laser on you for a careful Boss rifle shot, and hip-fire when you get close
 
@@ -100,6 +102,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Overrun makes every natural spawn able to become a marine, piles on heavy and special marines with generous limits, raises the kamikaze chance and ramps Adaptive Tactics fastest
 - All Marines is Standard with the marine minimum to 100%. Almost every enemy possible becomes a marine
 - Save your own presets: type a name and pick "Save current settings as a preset". You can have up to 8 unique presets.
+- Presets change marine behavior, kit, spawns and Adaptive Tactics only. Your weapons, goggles, items, robots, personal colors and logging are left alone
 - High-ping help: "High-ping help: my ping (ms)" at the top of Squad Tactics AI (0-500). Each player sets their own ping; marines use the setting of the player they are targeting for reaction and aim times. It works on top of any preset; the raised values show in gold on their pages
 
 ---
@@ -110,11 +113,11 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Super Shorty double-barrel that's much lighter and faster than the Slayer but more inaccurate and unwieldy
 - Smoke grenades: they pop 2 seconds after the spoon and the cloud blows downwind until a wall or shut door stops it. Monsters can't see you through it, thermal goggles can, and lasers glow in it. Marines may blindly fire at it
 - Marines carry smoke too: to hide a retreat, cover a fleeing teammate, mask a rush or walk through it once it hides you from them. Snipers always carry smoke and throw it when you close in
-- Tear gas grenades: the cloud makes anyone breathing it cough, shoot wide and see less far. Humans avoid it, demons only see and aim a little worse, while robots, skeletons, Lost Souls and ghosts aren't affected. In it your view goes blurry and you cough (monsters hear it); heavy doses wobble your aim and take your stamina. The radsuit protects you, and a stim clears its effects sooner
+- Tear gas grenades: the cloud makes anyone breathing it cough, shoot wide and see less far. Monsters avoid it, but big ones don't care. Robots, skeletons, Lost Souls and ghosts aren't affected. In it your view goes blurry and you cough (monsters hear it); heavy doses wobble your aim and take your stamina. The radsuit protects you, and a stim clears its effects sooner
 - Marines carry tear gas too: they throw it at you when you camp, or toss a can through a door and shut it hoping to box you in
 - Laser sights: use one with a gun in hand to mount it. It stays with the gun; toggle it with its key, or hold Use and press Mag Manager to take it off
 - The laser beam and dot follow your gun's real line of fire, glow in smoke and are completely customizable
-- A thermal mode for the light amp goggles: hold Zoom and Use to toggle. Fire, living enemies, barrels, batteries and anything with a battery in it glow. Invisible enemies show up, everything else turns dim and cold, and the battery drains faster. Entirely customizable including a realistic mode.
+- A thermal mode for the light amp goggles: hold Zoom and Use to toggle. Fire, living enemies, barrels, batteries and anything with a battery in it glow. Invisible enemies show up, everything else goes dark, and the battery drains faster. Entirely customizable including a realistic mode.
 
 ---
 
