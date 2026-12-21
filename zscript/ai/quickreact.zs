@@ -3,6 +3,7 @@
 // The weapon/range choice stays the marine's own missile code (pistol up close etc.).
 #include "zscript/squad_latcomp.zs"
 #include "zscript/squad_moblatency.zs"
+#include "zscript/squad_mobledge.zs"
 #include "zscript/squad_presetdata.zs"
 #include "zscript/squad_presets.zs"
 #include "zscript/squad_marineblast.zs"
