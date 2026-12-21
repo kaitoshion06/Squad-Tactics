@@ -486,7 +486,7 @@ class SquadSmokeCloud:Thinker{
 		if(!pf)return;
 		pf.cloud=self;live++;
 		if(tint.a){pf.A_SetRenderStyle(0,STYLE_TranslucentStencil);pf.SetShade(tint);} //coloured smoke: the puff's shape filled with it
-		pf.u=frandom(-0.4,0.6)*r0;pf.f=frandom(-0.75,0.75);pf.g=frandom(0.15,0.8);
+		pf.u=frandom(-0.4,0.6)*r0;pf.f=frandom(-0.75,0.75);pf.g=frandom(0.,0.75); //from the ground up, so legs are covered too
 		pf.k=frandom(0.8,1.2);pf.sk=frandom(1.,1.4);
 		pf.SetOrigin(Spot(pf.u,pf.f,pf.g),false);
 		double s=Rad(pf.u)*pf.sk/128.;
