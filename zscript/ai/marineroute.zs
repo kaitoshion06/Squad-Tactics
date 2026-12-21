@@ -1198,11 +1198,16 @@ class SquadRouteQ play{
 	int key,sec; //sec: the lift (rides), else -1
 	array<SquadRouteWalker> w;array<Actor> mo;array<int> st,seen,ga;array<double> bz,ax,ay,sx,sy; //ga: when it was picked for a trip
 	//st: 0 waiting, 1 in the boarding group (its spot sx/sy), 2 rode it (listed till its body is off the lift, walker or not)
-	double z,pz,gz;int gat,aboardat,stillat; //stillat: the lift stood at its riders' end since then //lift floor now / last tic; the group boards at height gz, formed at gat; its first rider stood on its spot at aboardat
+	double z,pz,gz;bool idlip;int gat,aboardat,stillat,idleat; //stillat: the lift stood at its riders' end since then //lift floor now / last tic; the group boards at height gz, formed at gat; its first rider stood on its spot at aboardat
 	Actor lastmo;vector2 arrive; //teleporter: the last marine it sent and where it came out
 	int Find(SquadRouteWalker k){for(int i=0;i<w.size();i++)if(w[i]==k)return i;return -1;}
 	int Join(SquadRouteWalker k,double z0=0,vector2 aim=(0,0)){
 		int i=Find(k);
+		if(i<0)for(int j=w.size()-1;j>=0;j--){ //a fresh walk of a marine already in line (it changed plans) takes over its place: never a second entry
+			if(mo[j]!=k.mo||st[j]==2)continue; //a rider still on it: Update
+			if(i<0&&(!st[j]||abs(bz[j]-z0)<=SquadRouteHandler.RT_STEP)){w[j]=k;i=j;}
+			else{Del(j);if(i>j)i--;}
+		}
 		if(i<0){i=w.size();w.push(k);mo.push(k.mo);st.push(0);ga.push(0);bz.push(z0);ax.push(aim.x);ay.push(aim.y);sx.push(0);sy.push(0);seen.push(level.time);}
 		seen[i]=level.time;if(!st[i]){bz[i]=z0;ax[i]=aim.x;ay[i]=aim.y;}
 		return i;
@@ -1222,7 +1227,7 @@ class SquadRouteQ play{
 	int Owner(){for(int i=0;i<st.size();i++)if(st[i]==1&&level.time-seen[i]<=2)return i;return -1;} //group member that sends the lift (first in line still walking its route)
 	bool AllAboard(){for(int i=0;i<st.size();i++)if(st[i]==1&&(mo[i].pos.xy-(sx[i],sy[i])).length()>10)return false;return true;}
 	//nobody in line stands half on it: a body over its edge gets lifted under the ceiling beside it and the lift bounces back
-	bool NoLip(){for(int i=0;i<mo.size();i++)if(st[i]!=2&&Lip(mo[i]))return false;return true;}
+	bool NoLip(){if(idlip)return false;for(int i=0;i<mo.size();i++)if(st[i]!=2&&Lip(mo[i]))return false;return true;}
 	bool Lip(Actor m){ //part of its body over the lift's edge
 		if(!On(m))return false;
 		Sector s=level.sectors[sec];vector2 p=m.pos.xy;double r=m.radius;
@@ -1264,6 +1269,52 @@ class SquadRouteQ play{
 			if(n>bn){bn=n;best=c;}
 		}
 		Place(s,best,x0,y0,x1,y1);
+		Spread();
+	}
+	//the group's spots evenly over the whole lift floor (one: its middle) instead of packed along the edge they use it from; keeps the packing if they wouldn't fit so
+	void Spread(){
+		Sector s=level.sectors[sec];double rad=0;array<int> g;array<double> cx,cy,gx,gy;
+		for(int i=0;i<st.size();i++)if(st[i]==1){g.push(i);gx.push(sx[i]);gy.push(sy[i]);rad=max(rad,mo[i].radius);}
+		if(!g.size())return;
+		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,r=rad+6;
+		for(int i=0;i<s.lines.size();i++)for(int k=0;k<2;k++){vector2 v=k?s.lines[i].v2.p:s.lines[i].v1.p;x0=min(x0,v.x);y0=min(y0,v.y);x1=max(x1,v.x);y1=max(y1,v.y);}
+		double sp=max(4,max(x1-x0,y1-y0)/32);
+		for(double x=x0+r;x<=x1-r;x+=sp)for(double y=y0+r;y<=y1-r;y+=sp)if(Fits(s,(x,y),r)&&!Taken(s,(x,y),rad)){cx.push(x);cy.push(y);}
+		if(!cx.size())return;
+		for(int t=0;t<8;t++){ //each spot to the middle of the floor nearest to it
+			array<double> ax2,ay2;array<int> n;
+			for(int k=0;k<g.size();k++){ax2.push(0);ay2.push(0);n.push(0);}
+			for(int c=0;c<cx.size();c++){
+				int bk=0;double bd=1e18;
+				for(int k=0;k<g.size();k++){double d=(cx[c]-gx[k],cy[c]-gy[k]).length();if(d<bd){bd=d;bk=k;}}
+				ax2[bk]+=cx[c];ay2[bk]+=cy[c];n[bk]++;
+			}
+			for(int k=0;k<g.size();k++)if(n[k]){gx[k]=ax2[k]/n[k];gy[k]=ay2[k]/n[k];}
+		}
+		for(int k=0;k<g.size();k++){
+			int bc=-1;double bd=1e18;
+			for(int c=0;c<cx.size();c++){
+				double d=(cx[c]-gx[k],cy[c]-gy[k]).length();if(d>=bd)continue;
+				bool ok=true;for(int j=0;j<k&&ok;j++)ok=(cx[c]-gx[j],cy[c]-gy[j]).length()>=mo[g[k]].radius+mo[g[j]].radius+8;
+				if(ok){bd=d;bc=c;}
+			}
+			if(bc<0)return;
+			gx[k]=cx[bc];gy[k]=cy[bc];
+		}
+		for(int k=0;k<g.size();k++){sx[g[k]]=gx[k];sy[g[k]]=gy[k];}
+	}
+	static bool Fits(Sector s,vector2 c,double r){ //a body of radius r wholly on s
+		if(level.PointInSector(c)!=s)return false;
+		for(int q=0;q<8;q++)if(level.PointInSector(c+Actor.AngleToVector(q*45,q%2?r*1.42:r))!=s)return false;
+		return true;
+	}
+	bool Taken(Sector s,vector2 c,double rad){ //a marine standing on it that isn't in line (fights, idles) has that spot
+		for(Actor a=s.thinglist;a;a=a.snext)if(a.bsolid&&a.health>0&&a.bismonster&&mo.find(a)>=mo.size()&&(c-a.pos.xy).length()<rad+a.radius+4)return true;
+		return false;
+	}
+	void ToLine(int i,vector2 at){ //its spot is too far from the line that sends the lift: the nearest free one to that line
+		st[i]=0;bool ok;vector2 v;[ok,v]=Spot(level.sectors[sec],at,mo[i].radius);st[i]=1;
+		if(ok){sx[i]=v.x;sy[i]=v.y;}
 	}
 	int Place(Sector s,int c,double x0,double y0,double x1,double y1){ //c 0: each one's own aim (the entrance or the line it uses), 1-4: a corner
 		int n=0;
@@ -1285,9 +1336,7 @@ class SquadRouteQ play{
 			bool fit=true;
 			for(int j=0;j<st.size()&&fit;j++)if(st[j]==1&&(c-(sx[j],sy[j])).length()<rad+mo[j].radius+8)fit=false;
 			for(int j=0;j<vx.size()&&fit;j++)if((c-(vx[j],vy[j])).length()<rad*2+8)fit=false;
-			if(fit)fit=level.PointInSector(c)==s;
-			for(int q=0;q<8&&fit;q++)fit=level.PointInSector(c+Actor.AngleToVector(q*45,q%2?r*1.42:r))==s;
-			if(fit){ok=true;best=c;bd=d;}
+			if(fit&&Fits(s,c,r)&&!Taken(s,c,rad)){ok=true;best=c;bd=d;}
 		}
 		return ok,best;
 	}
@@ -1296,10 +1345,14 @@ class SquadRouteQ play{
 			let m=mo[i];
 			if(Gone(m)){Del(i);continue;}
 			if(st[i]==2){if(!On(m))Del(i);continue;}
-			if(level.time-seen[i]>TICRATE&&!(st[i]==1&&On(m)))Del(i);
+			if(level.time-seen[i]>TICRATE&&(st[i]!=1||!On(m)||!w[i]||level.time-seen[i]>TICRATE*3))Del(i); //on its spot but its walk ended, or left alone for 3 s: its place is free
 		}
 		if(sec<0)return;
 		pz=z;z=level.sectors[sec].CenterFloor();
+		if(z==pz)for(int i=w.size()-1;i>=0;i--){ //a rider of the last trip that wants to ride on from this height: back in line, not in its own way
+			if(st[i]!=2)continue;
+			for(int j=0;j<w.size();j++)if(j!=i&&mo[j]==mo[i]&&!st[j]&&abs(bz[j]-z)<=SquadRouteHandler.RT_STEP){Del(i);break;}
+		}
 		if(Group()){
 			if(abs(z-gz)>2)for(int i=0;i<st.size();i++){ //the lift left: whoever is on it rides (even on its edge: it gets lifted anyway), the rest of the group waits for the next trip
 				if(st[i]==2)continue;
@@ -1309,12 +1362,13 @@ class SquadRouteQ play{
 			for(int i=0;i<st.size();i++)if(st[i]==2){st[i]=1;ga[i]=level.time;sx[i]=mo[i].pos.x;sy[i]=mo[i].pos.y;gat=level.time;aboardat=0;}
 			for(int i=0;i<st.size();i++)if(st[i]==1&&Lip(mo[i])){st[i]=0;bool ok;vector2 v;[ok,v]=Spot(level.sectors[sec],mo[i].pos.xy,mo[i].radius);st[i]=1;if(ok){sx[i]=v.x;sy[i]=v.y;}} //one over its edge (it bounced off the ceiling beside it): fully onto it
 		}
-		int ng=0;for(int i=0;i<st.size();i++)if(st[i]==1)ng++;
+		bool late=false;int ng=0;for(int i=0;i<st.size();i++)if(st[i]==1)ng++;
 		if(Group()&&z==pz&&abs(z-gz)<=2)for(int i=0;i<st.size()&&ng<cap;i++){ //one arriving while the group's lift still waits (one that comes back up by itself: the one that pressed it far away) gets on too if there is room
 			if(st[i]||!w[i]||level.time-seen[i]>2||abs(bz[i]-z)>SquadRouteHandler.RT_STEP)continue;
 			bool ok;vector2 v;[ok,v]=Spot(level.sectors[sec],On(mo[i])?mo[i].pos.xy:(ax[i],ay[i]),mo[i].radius);
-			if(ok){st[i]=1;ga[i]=level.time;sx[i]=v.x;sy[i]=v.y;ng++;}
+			if(ok){st[i]=1;ga[i]=level.time;sx[i]=v.x;sy[i]=v.y;ng++;late=true;}
 		}
+		if(late)Spread();
 		if(z==pz)for(int i=0;i<st.size();i++){ //anyone in line half over its edge where it stands (2 s after getting its spot, if it has one) is moved off, walking or not (its own walk may sit idle while it fights)
 			if(st[i]==2||abs(z-bz[i])>SquadRouteHandler.RT_STEP||st[i]==1&&level.time-ga[i]<=TICRATE*2||!Lip(mo[i]))continue;
 			st[i]=0;StepOff(i);
@@ -1324,9 +1378,25 @@ class SquadRouteQ play{
 			if(!stillat)stillat=level.time;
 			else if(level.time-stillat>TICRATE)for(int i=0;i<st.size();i++)if(st[i]==2&&On(mo[i]))StepOff(i);
 		}else stillat=0;
+		//marines standing about on it without being in line (their walk ended there) while others need it: eased off it after a second
+		array<Actor> idl;idlip=false;
+		if((wait||Group())&&z==pz){
+			Sector ls=level.sectors[sec];double rr=0;
+			for(int i=0;i<ls.lines.size();i++)rr=max(rr,(ls.lines[i].v1.p-ls.centerspot).length());
+			let it=BlockThingsIterator.CreateFromPos(ls.centerspot.x,ls.centerspot.y,z-8,64,rr+32,false);
+			while(it.Next()){ //by body, not centre: one half over the edge is what makes it bounce
+				let b=HDMobBase(it.thing);
+				if(!b||b.squadrwping<1||Gone(b)||b.vel.length()>=1||abs(b.pos.z-z)>SquadRouteHandler.RT_STEP||mo.find(b)<mo.size()||idl.find(b)<idl.size()||!On(b))continue;
+				idl.push(b);if(Lip(b))idlip=true;
+			}
+		}
+		if(!idl.size())idleat=0;
+		else if(!idleat)idleat=level.time;
+		else if(level.time-idleat>TICRATE)for(int i=0;i<idl.size();i++)Ease(idl[i]);
 	}
-	void StepOff(int i){
-		let m=mo[i];vector2 d=(0,0);Sector s=level.sectors[sec];double bd=1e9;
+	void StepOff(int i){Ease(mo[i]);}
+	void Ease(Actor m){
+		vector2 d=(0,0);Sector s=level.sectors[sec];double bd=1e9;
 		for(int j=0;j<s.lines.size();j++){ //to the nearest edge with floor at the lift's height beyond it (its exit, not the drop)
 			let l=s.lines[j];Sector o=l.frontsector==s?l.backsector:l.frontsector;if(!o)continue;
 			vector2 c=SquadRouteHandler.Closest(m.pos.xy,l.v1.p,l.v2.p);
@@ -1400,7 +1470,7 @@ class SquadRouteWalker:Thinker{
 	bool nopress;int qwait; //waiting its turn in a queue this tic (no pressing, no door timeouts); tics in a row spent so
 	int offlift; //lift sector+1 it rode: never steps back onto it while others are queued for it or on it
 	int ridebeg; //got a place in a lift group at (a lift that never gets there, say bounced back by someone half under a low ceiling: gives up after 45 s)
-	transient SquadRoute rdrt;transient array<int> rda,rdb,rds;transient array<double> rdz0,rdz1,rdax,rday,rdex,rdey;transient array<bool> rdone,rdset; //lift rides on route rdrt
+	transient SquadRoute rdrt;transient array<int> rda,rdb,rds;transient array<double> rdz0,rdz1,rdax,rday,rdex,rdey;transient array<bool> rdone,rdset,rdst; //lift rides on route rdrt
 	static SquadRouteWalker Go(HDMobBase mo,vector2 to,double mult=1,bool face=true,bool climb=false){
 		let w=new("SquadRouteWalker");
 		w.mo=mo;w.goal=to;w.mult=mult;w.face=face;w.climb=climb;
@@ -1509,8 +1579,17 @@ class SquadRouteWalker:Thinker{
 	}
 	//lift rides on the route: runs of waypoints on a lift whose ends differ in height by more than a step
 	void Rides(SquadRouteHandler h){
-		rdrt=rt;ridebeg=0;rda.clear();rdb.clear();rds.clear();rdex.clear();rdey.clear();rdz0.clear();rdz1.clear();rdax.clear();rday.clear();rdone.clear();rdset.clear();
+		rdrt=rt;ridebeg=0;rda.clear();rdb.clear();rds.clear();rdex.clear();rdey.clear();rdz0.clear();rdz1.clear();rdax.clear();rday.clear();rdone.clear();rdset.clear();rdst.clear();
 		int n=rt.wx.size();
+		Sector on=level.PointInSector(mo.pos.xy);bool st0=false; //planned while standing on a lift: the ride starts right here, its own spot goes in as the first waypoint
+		if(n&&h.Moves(on)&&h.IsLift(on)&&!wi&&!(rt.wflag[0]&(SquadRouteHandler.LK_JUMP|SquadRouteHandler.LK_TELE))){
+			if(level.PointInSector((rt.wx[0],rt.wy[0]))==on)st0=true;
+			else if(rt.wcross[0]>=0&&(level.lines[rt.wcross[0]].frontsector==on||level.lines[rt.wcross[0]].backsector==on)&&!h.LineOpen(rt.wcross[0],mo.pos.xy)
+				&&abs(EdgeZ(on,rt.wcross[0],(rt.wx[0],rt.wy[0]))-on.CenterFloor())>SquadRouteHandler.RT_STEP){
+				rt.wx.Insert(0,mo.pos.x);rt.wy.Insert(0,mo.pos.y);rt.wflag.Insert(0,0);rt.wcross.Insert(0,-1);rt.wuse.Insert(0,-1);rt.wjump.Insert(0,-1);
+				n++;st0=true;
+			}
+		}
 		for(int i=0;i<n;i++){
 			Sector s=level.PointInSector((rt.wx[i],rt.wy[i]));
 			if(!h.Moves(s)||!h.IsLift(s))continue;
@@ -1520,7 +1599,7 @@ class SquadRouteWalker:Thinker{
 			if(abs(z1-z0)>SquadRouteHandler.RT_STEP){
 				int u=rt.wuse[b+1];if(u<0&&rt.wcross[b+1]>=0)u=h.FindTrig(rt.wcross[b+1],(rt.wx[b],rt.wy[b]));
 				vector2 aim=(rt.wx[i],rt.wy[i]);if(u>=0&&SquadRouteHandler.RideTrig(level.lines[u],s))aim=(level.lines[u].v1.p+level.lines[u].v2.p)*0.5; //the one that sends it stands by its line
-				rda.push(i);rdb.push(b);rds.push(s.Index());rdz0.push(z0);rdz1.push(z1);rdax.push(aim.x);rday.push(aim.y);rdex.push(rt.wx[i]);rdey.push(rt.wy[i]);rdone.push(false);rdset.push(false);
+				rda.push(i);rdb.push(b);rds.push(s.Index());rdz0.push(z0);rdz1.push(z1);rdax.push(aim.x);rday.push(aim.y);rdex.push(rt.wx[i]);rdey.push(rt.wy[i]);rdone.push(false);rdset.push(false);rdst.push(!i&&st0);
 			}
 			i=b;
 		}
@@ -1566,6 +1645,14 @@ class SquadRouteWalker:Thinker{
 		int r=-1;for(int k=0;k<rda.size();k++)if(!rdone[k]&&wi>=rda[k]&&wi<=rdb[k]+1){r=k;break;}
 		if(r<0)return 0;
 		Sector ls=level.sectors[rds[r]];
+		if(rdst[r]){ //already on it when it planned this: boards at whatever height the lift stands
+			let q1=h.Q(rds[r]+SquadRouteHandler.QK_RIDE,false);int i1=q1?q1.Find(self):-1;
+			if(i1<0||q1.st[i1]!=2){
+				if(!SquadRouteQ.BodyOn(ls,mo.pos.xy,mo.radius)){if(q1)q1.Leave(self);Replan();if(++replans>3)Fail(11);return 1;} //got off it (eased or pushed): a new way from there
+				rdz0[r]=ls.CenterFloor();
+				if(abs(rdz0[r]-rdz1[r])<=SquadRouteHandler.RT_STEP){if(q1)q1.Leave(self);rdone[r]=true;ridebeg=0;offlift=rds[r]+1;wi=rdb[r]+1;return 0;} //it stands where the route goes on
+			}
+		}
 		if(wi<=rda[r]&&(mo.pos.xy-(rt.wx[rda[r]],rt.wy[rda[r]])).length()>192&&!SquadRouteQ.BodyOn(ls,mo.pos.xy,mo.radius+16)){ //joins the line once it gets there (5 m)
 			let q0=h.Q(rds[r]+SquadRouteHandler.QK_RIDE,false);if(!q0||q0.Find(self)<0)return 0;
 		}
@@ -1625,7 +1712,10 @@ class SquadRouteWalker:Thinker{
 					int li=rt.wcross[e],u=rt.wuse[e];
 					if(u>=0&&(h.Banned(u)||!SquadRouteHandler.TrigKind(level.lines[u])))u=-1;
 					if(u<0&&li>=0)u=h.FindTrig(li,mo.pos.xy);
-					if(u>=0&&InReach(u,96-mo.radius)){SquadRouteHandler.Press(mo,u);opened++;}
+					if(u>=0){
+						if(InReach(u,96-mo.radius)){SquadRouteHandler.Press(mo,u);opened++;}
+						else{let l=level.lines[u];q.ToLine(i,SquadRouteHandler.Closest(mo.pos.xy,l.v1.p,l.v2.p));} //a big lift: over to its line first
+					}
 				}
 			}
 			if(++doorwait>TICRATE*20){doorwait=0;q.Leave(self);Replan();if(++replans>3)Fail(11);return 1;}
@@ -1694,6 +1784,7 @@ class SquadRouteWalker:Thinker{
 		if(nopress){if(++qwait>TICRATE*90){Fail(14);return;}}else qwait=0;
 		nopress=false;
 		if(trip&&tripkey>=0){let q=h.Q(tripkey);q.Join(self);if(!q.Head(self)){trip=false;goal=maingoal;Replan();return;}} //someone else took over that switch: back to waiting at the door
+		if(rdrt!=rt)Rides(h);
 		int n=rt.wx.size();
 		vector2 to;double l;
 		while(true){
