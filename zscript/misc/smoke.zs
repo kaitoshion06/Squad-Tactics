@@ -524,7 +524,7 @@ class SquadSmokeCloud:Thinker{
 		for(int i=0;i<n;i++){
 			double t=t0+(t1-t0)*(i+0.5)/n,u=u0+du*t;
 			if(Inside(u,s0+ds*t,z0+dz*t)){
-				sum+=Thick(u)*(gas?0.25:1); //tear gas: 6 m of it hides what 1.5 m of smoke does
+				sum+=Thick(u)*(gas?0.5:1); //tear gas: 3 m of it hides what 1.5 m of smoke does
 				if(need>0&&sum*seg/n>=need)break;
 			}
 		}
