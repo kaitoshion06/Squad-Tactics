@@ -2,7 +2,7 @@
 // it stays on that gun through drops, spares and the backpack: two bits in HD's add-on status slot (HDWEP_MODFLAGS),
 // which HD copies with every other slot. Keys: squad_laser (on/off), squad_laseroff (take it off, back to inventory);
 // Use + Mag Manager also takes it off with no bind (no HD gun uses that pair; listed in the hold-Use help).
-// Beam along the gun's real bullet line (gunangle/gunpitch from the gun position), dot where it lands; drawn with
+// Beam along the line the gun on screen points (SquadLaserDot.Draw), dot where it lands; drawn with
 // the sniper marine's beam pieces (SquadSnBeam). Marines that see the dot or a nearby part of the beam learn where
 // you are (sqai_laserseen). Found: mounted on a killed sniper marine's rifle (sqai_lasersniper), next to map weapons
 // (sqai_laserweapon), next to map ammo boxes (sqai_laserammo), HD's random backpack contents. Guns lying in the world with one show it built in (SquadLaserMark:
@@ -144,10 +144,12 @@ class SquadLaserDot:Actor{
 	}
 	SquadSmokeSpans smk; //where the beam crosses smoke (drawing only)
 	vector3 olds,olde;bool hadown; //own view beam: last tic's start and end (particles slide from there to this tic's)
+	vector3 olddot;bool haddot; //last tic's dot (its particles slide from there to this tic's, like the beam)
 	const OWNFWD=16.; //own view beam start: ahead of the eye (past HD's scope camera at the gun position, 13 units out)
-	const OWNDOWN=9.; //and below the eye: under the scope camera (7 below), so scopes see the beam come from below; hidden behind the gun sprite
+	const OWNDOWN=10.8; //and below the eye, in the stretched view's units (9 map units looking level): under the scope camera (7 below), so scopes see the beam come from below; hidden behind the gun sprite
 	default{+nointeraction +noblockmap +notonautomap radius 1;height 1;}
 	void Off(){
+		haddot=false;hadown=false;
 		for(int i=0;i<beam.size();i++)if(beam[i])beam[i].destroy();
 		beam.clear();
 		if(lit){A_RemoveLight('sqlaser');lit=false;}
@@ -159,38 +161,93 @@ class SquadLaserDot:Actor{
 		super.Tick();
 		if(pl&&!bdestroyed)Draw(pl);
 	}
-	//gun position + aim of the player, as HD's bullets use them (HDBulletActor.FireBullet)
-	//reload poses: guns whose first-person frame turns the gun away from the aim (Hunter tube loading: upright;
+	//reload poses: guns whose first-person frame turns the gun away from the aim (Hunter tube loading: upright, laser on the pump beside the hand; Thunder Buster switching fire mode: swung up and rolled, laser under the barrel = its left side; revolver with the cylinder open: turned on its side, pointing a little up;
 	//Slayer, Doom art: B swung up closing, D broken open with the muzzles toward you, C/E lowered out of view;
 	//L/M are Freedoom-only frames).
 	//Per frame (sprite name + frame letter): the laser's spot on the 320x200 screen with the weapon at offset (0,32),
 	//and where the muzzle points as (right, up, forward) in the gun's aim frame. Frames not listed point along the aim.
-	const POSES=12;
-	static const string POSEKEY[]={"SHTGB","SHTGG","SHTGC","SHTGH","SHTGD","SHTGI","SH2GB","SH2GC","SH2GD","SH2GE","SH2GL","SH2GM"};
-	static const double POSESX[]={102,107,52,52,45,45,195,240,190,240,95,95};
-	static const double POSESY[]={77,78,50,50,70,70,150,215,170,215,160,160};
-	static const double POSEDR[]={-0.15,-0.15,-0.03,-0.03,-0.2,-0.2,0.35,0.15,0.15,0.15,-0.4,-0.4};
-	static const double POSEDU[]={1,1,1,1,1,1,1,-1,-1,-1,-1,-1};
-	static const double POSEDF[]={0.35,0.35,0.3,0.3,0.3,0.3,0.3,-0.3,-0.3,-0.3,0.1,0.1};
+	const POSES=16;
+	static const string POSEKEY[]={"SHTGB","SHTGG","SHTGC","SHTGH","SHTGD","SHTGI","SH2GB","SH2GC","SH2GD","SH2GE","SH2GL","SH2GM","THBGB","REVGE","REVGF","REVGG"};
+	static const double POSESX[]={122,122,71,71,74,74,199,240,204,200,95,95,160,183,191,192};
+	static const double POSESY[]={116,116,85,85,105,105,171,215,189,189,160,160,120,165,179,180};
+	static const double POSEDR[]={-0.15,-0.15,-0.156,-0.156,-0.32,-0.32,0.49,1.1,1.1,1.1,-0.4,-0.4,0,0.159,0.21,0.216};
+	static const double POSEDU[]={1,1,1,1,1,1,1,-1,-1,-1,-1,-1,1,0.215,0.215,0.215};
+	static const double POSEDF[]={0.35,0.35,0.3,0.3,0.3,0.3,0.3,-0.3,-0.3,-0.3,0.1,0.1,0.3,1,1,1};
+	int lastpose;Weapon posegun;
 	int PoseOf(HDPlayerPawn p){
 		let psp=p.player?p.player.FindPSprite(PSP_WEAPON):null;
 		if(!psp||!psp.CurState)return -1;
-		string k=String.Format("%s%c",TexMan.GetName(psp.CurState.GetSpriteTexture(0,0,(0,0),psp.Sprite,psp.Frame)).Left(4),65+psp.Frame);
-		for(int i=0;i<POSES;i++)if(POSEKEY[i]==k)return i;
-		return -1;
+		string sn=TexMan.GetName(psp.CurState.GetSpriteTexture(0,0,(0,0),psp.Sprite,psp.Frame)).Left(4);
+		if(sn=="TNT1"&&lastpose>=0&&p.player.readyweapon==posegun)return lastpose; //Slayer below the view while the shells go in: still broken open
+		if(sn=="SSHG")sn="SH2G"; //Super Shorty: the Slayer's frames
+		string k=String.Format("%s%c",sn,65+psp.Frame);
+		lastpose=-1;posegun=p.player.readyweapon;
+		for(int i=0;i<POSES;i++)if(POSEKEY[i]==k){lastpose=i;break;}
+		return lastpose;
+	}
+	//the view's forward, right and up as the engine draws them: it stretches the world's heights by level.pixelstretch (1.2)
+	//before turning it to the view, gun sprites aren't part of that. Vectors in this stretched space: Flat() makes them world
+	//vectors, Tall() the other way. Leaning rolls the view but not the gun sprite, so screen right and up turn with it
+	static double TallPitch(double pt){return atan2(sin(pt)*level.pixelstretch,cos(pt));}
+	static vector3 Flat(vector3 v){return (v.x,v.y,v.z/level.pixelstretch);}
+	static vector3 Tall(vector3 v){return (v.x,v.y,v.z*level.pixelstretch);}
+	static vector3, vector3, vector3 ViewAxes(HDPlayerPawn p){
+		double va=p.angle,vp=SquadLaserDot.TallPitch(p.pitch);
+		vector3 f=(cos(vp)*cos(va),cos(vp)*sin(va),-sin(vp)),r=(sin(va),-cos(va),0),up=(sin(vp)*cos(va),sin(vp)*sin(va),cos(vp));
+		return f,r*cos(p.roll)-up*sin(p.roll),r*sin(p.roll)+up*cos(p.roll);
+	}
+	//320x200 screen units per unit of tangent
+	static double ViewScale(HDPlayerPawn p){return 160./tan(clamp(p.player.fov,1.,179.)*0.5);}
+	//where the gun drawn on screen points, not HD's gunangle/gunpitch: those miss the current tic's turn, and HD shifts the sprite
+	//(crossbob) further than the aim's true projection, so on fast swings a laser along them leaves the barrel.
+	//The sprite never moves up: aim above the view centre uses the real angle. Animations that slide the sprite (side saddles,
+	//grenade loading, magazine changes: the states' offsets) take the laser along; raising and lowering the gun doesn't.
+	vector2 GunShift(HDPlayerPawn p,PSprite psp){
+		let w=HDWeapon(p.player.readyweapon);
+		if(!psp||!w||!w.bdoneswitching)return (p.crossbob.x,max(0.,p.crossbob.y));
+		return (psp.x,max(0.,psp.y-32));
+	}
+	static double UpAim(HDPlayerPawn p){return tan(clamp(SquadLaserDot.TallPitch(p.pitch+min(0.,p.crossbob.y)*p.player.fov/200.)-SquadLaserDot.TallPitch(p.pitch),-80.,0.));}
+	vector3 oeye,ovf,ovr,ovu;double oupaim; //own view: last tic's eye, view axes and aim above the centre
+	//where a point fixed to the gun on screen starts this tic: last tic's view, jump = the sprite's start offset minus its end one.
+	//A new sprite frame shows at once, so the laser takes its new pose at once too
+	vector3 OnGunBefore(vector3 q,vector3 eye,vector3 vf,vector3 vr,vector3 vu,vector2 jump,double vs){
+		vector3 e=Tall(q-eye);
+		double z=e dot vf;
+		return oeye+Flat(ovf*z+ovr*((e dot vr)+z*jump.x/vs)+ovu*((e dot vu)-z*jump.y*1.2/vs));
+	}
+	//from the eye to the posed laser's spot on the gun sprite (plus the weapon's offset), projected at OWNFWD
+	static vector3 PoseSpot(int pose,PSprite psp,vector3 vf,vector3 vr,vector3 vu,double vs){
+		double sx=SquadLaserDot.POSESX[pose]-160+psp.x,sy=SquadLaserDot.POSESY[pose]-100+psp.y-32;
+		return SquadLaserDot.Flat(vf*OWNFWD+vr*(sx*OWNFWD/vs)-vu*(sy*1.2*OWNFWD/vs));
 	}
 	void Draw(HDPlayerPawn p){
-		double a=p.gunangle,pt=p.gunpitch;
+		vector3 vf,vr,vu;[vf,vr,vu]=ViewAxes(p);
+		double vs=ViewScale(p);
 		int pose=PoseOf(p);
+		let psp=p.player.FindPSprite(PSP_WEAPON);
+		vector2 gs=GunShift(p,psp);
+		if(pose>=0)gs=(p.crossbob.x,max(0.,p.crossbob.y)); //posed: the pose has its own direction and start
+		double dy=gs.y*1.2/vs+UpAim(p);
+		vector3 ta=(vf+vr*(gs.x/vs)-vu*dy).unit();
+		vector3 aim=Flat(ta);aim=aim.unit();
+		double a=atan2(aim.y,aim.x),pt=-asin(clamp(aim.z,-1,1));
+		vector3 gp=p.gunpos-HDMath.RotateVec3D((HDCONST_GUNPOSOFFSET,0,-1.5),p.gunangle,p.gunpitch)+aim*HDCONST_GUNPOSOFFSET-Flat(vu)*1.5;
 		if(pose>=0){ //posed: aim turned by the pose's muzzle direction
-			vector3 f=(cos(pt)*cos(a),cos(pt)*sin(a),-sin(pt)),r=(sin(a),-cos(a),0),up=(sin(pt)*cos(a),sin(pt)*sin(a),cos(pt));
-			vector3 dv=(f*POSEDF[pose]+r*POSEDR[pose]+up*POSEDU[pose]).unit();
+			double fs=160./vs; //poses are set for a 90 degree view: same line on screen at any field of view, like the gun sprite
+			vector3 dv=Flat(ta*POSEDF[pose]+(vr*POSEDR[pose]+vu*POSEDU[pose])*fs);dv=dv.unit();
 			a=atan2(dv.y,dv.x);pt=-asin(clamp(dv.z,-1,1));
 		}
-		vector2 gx=p.gunpos.xy;
 		FLineTraceData t;
-		p.LineTrace(a,16384,pt,0,p.gunpos.z,gx dot (cos(a),sin(a)),gx dot (sin(a),-cos(a)),data:t);
-		vector3 g=p.pos+p.gunpos;
+		if(pose>=0){ //posed: traced from the laser's own spot on the gun, so the beam runs exactly along the pose's direction; not when a wall is in between
+			vector3 ep=level.Vec3Diff(p.pos,SquadSnBeam.CamEye(p,true));
+			vector3 dq=PoseSpot(pose,psp,vf,vr,vu,vs);
+			p.LineTrace(atan2(dq.y,dq.x),dq.length(),-asin(clamp(dq.z/dq.length(),-1,1)),0,ep.z,ep.xy dot (cos(atan2(dq.y,dq.x)),sin(atan2(dq.y,dq.x))),ep.xy dot (sin(atan2(dq.y,dq.x)),-cos(atan2(dq.y,dq.x))),data:t);
+			if(t.HitType==TRACE_HitNone)gp=ep+dq;
+		}
+		vector2 gx=gp.xy;
+		p.LineTrace(a,16384,pt,0,gp.z,gx dot (cos(a),sin(a)),gx dot (sin(a),-cos(a)),data:t);
+		vector3 g=p.pos+gp;
 		vector3 d=level.Vec3Diff(g,t.HitLocation);
 		double l=d.length();
 		bool sky=HDF.linetracehitsky(t);
@@ -266,27 +323,36 @@ class SquadLaserDot:Actor{
 		if(own&&boost>0){
 			//start follows the gun sprite on screen: HD shifts it by crossbob (UpdateCrossbob: aim offset in degrees x 320/fov,
 			//only ever down), which isn't the 3D projection of the aim, so the point is put where that screen offset lands
-			double va=p.angle,vp=p.pitch;
-			double vf=160./tan(clamp(p.player.fov,1.,179.)*0.5); //320x200 screen units per unit of tangent
-			vector3 f=(cos(vp)*cos(va),cos(vp)*sin(va),-sin(vp)),r=(sin(va),-cos(va),0),up=(sin(vp)*cos(va),sin(vp)*sin(va),cos(vp));
-			vector3 s=eye+f*OWNFWD+r*(p.crossbob.x*OWNFWD/vf)-up*(OWNDOWN+max(0.,p.crossbob.y)*OWNFWD/vf);
+			vector3 s=eye+Flat(vf*OWNFWD+vr*(gs.x*OWNFWD/vs)-vu*(OWNDOWN+gs.y*1.2*OWNFWD/vs));
 			if(pose>=0){ //posed: from the laser's spot on the gun sprite (plus the weapon's offset), projected at OWNFWD
-				let psp=p.player.FindPSprite(PSP_WEAPON);
-				double sx=POSESX[pose]-160+psp.x,sy=POSESY[pose]-100+psp.y-32;
-				s=eye+f*OWNFWD+r*(sx*OWNFWD/vf)-up*(sy*1.2*OWNFWD/vf);
+				s=eye+PoseSpot(pose,psp,vf,vr,vu,vs);
 			}
-			OwnBeam(s,t.HitLocation-u*1.5,boost,cb,eye);
+			vector3 e=t.HitLocation-u*1.5;
+			if(psp&&hadown){
+				let w=HDWeapon(p.player.readyweapon);
+				vector2 jump=(psp.oldx-psp.x,w&&w.bdoneswitching?max(0.,psp.oldy-32)-max(0.,psp.y-32):0);
+				olds=OnGunBefore(s,eye,vf,vr,vu,jump,vs);
+				jump.y+=(oupaim-UpAim(p))*vs/1.2;
+				olde=OnGunBefore(e,eye,vf,vr,vu,jump,vs);
+				olddot=olde;haddot=true;
+			}
+			oeye=eye;ovf=vf;ovr=vr;ovu=vu;oupaim=UpAim(p);
+			OwnBeam(s,e,boost,cb,eye);
 		}else hadown=false;
-		if(sky||hide){if(lit){A_RemoveLight('sqlaser');lit=false;}return;}
+		if(sky||hide){haddot=false;if(lit){A_RemoveLight('sqlaser');lit=false;}return;}
 		//dot's light on walls/floor: viewer's own choice per laser kind (sqai_laserlight / sqai_laserotherlight), drawing only
 		if(!CVar.GetCVar(own?'sqai_laserlight':'sqai_laserotherlight',players[consoleplayer]).GetBool()){if(lit){A_RemoveLight('sqlaser');lit=false;}}
 		else if(!lit||litcol!=cg){A_AttachLight('sqlaser',DynamicLight.PointLight,cg,4,4);lit=true;litcol=cg;}
-		if(boost<=0)return;
+		if(boost<=0){haddot=false;return;}
 		double da=min(1.,boost);
-		vector3 o=u*2.5; //particles just off the surface, back toward the gun
-		A_SpawnParticle(cc,SPF_FULLBRIGHT,2,1,0,o.x,o.y,o.z,startalphaf:da);
-		A_SpawnParticle(cg,SPF_FULLBRIGHT,2,2,0,o.x,o.y,o.z,startalphaf:0.3*da);
-		A_SpawnParticle(co,SPF_FULLBRIGHT,2,3.5,0,o.x,o.y,o.z,startalphaf:0.1*da);
+		//particles just off the surface, back toward the gun; one tic long and moving, so the dot keeps up with the gun on turns
+		vector3 nd=t.HitLocation-u*1.5;
+		if(!haddot)olddot=nd;
+		vector3 o=olddot-pos,v=nd-olddot;
+		olddot=nd;haddot=true;
+		A_SpawnParticle(cc,SPF_FULLBRIGHT,1,1,0,o.x,o.y,o.z,v.x,v.y,v.z,startalphaf:da);
+		A_SpawnParticle(cg,SPF_FULLBRIGHT,1,2,0,o.x,o.y,o.z,v.x,v.y,v.z,startalphaf:0.4*da);
+		A_SpawnParticle(co,SPF_FULLBRIGHT,1,3.5,0,o.x,o.y,o.z,v.x,v.y,v.z,startalphaf:0.145*da);
 	}
 	//the owner's own view: a line of small round glowing particles (0.5 units) from just ahead of the eye to the dot, packed
 	//tight near the eye and spread out with distance; each moves from last tic's beam to this tic's so it stays smooth when turning
