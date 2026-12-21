@@ -2869,7 +2869,7 @@ AI_MENU = [
         ("sqai_smokesize", 25.0, 8, 40, 1, "Smoke wall length downwind (m)"),
         "Tear gas grenades",
         ("sqai_gas", True, "Tear gas grenades (item, gas cloud)"),
-        ("sqai_gasfind", 1.0, 0, 10, 0.5, "Frags found as tear gas (in 10)"),
+        ("sqai_gasfind", 2.0, 0, 10, 0.5, "Frags found as tear gas (in 10)"),
         ("sqai_gassecs", 30.0, 10, 90, 5, "Tear gas can hisses for (s)"),
         ("sqai_gassize", 15.0, 6, 30, 1, "Tear gas cloud length downwind (m)"),
         ("sqai_gasrate", 25.0, 5, 100, 5, "Gas dose breathed per second at the can"),
@@ -3189,7 +3189,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 9
+DEFAULTS_VERSION = 10
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3291,6 +3291,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_gasdropn': (15.0,),
     'sqai_smgsmokedropn1': (15.0,),
     'sqai_smokedropn': (15.0,),
+}, 10: {
+    'sqai_gasfind': (1.0,),
 }}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
 USER_DEFAULTS_VERSION = 1
@@ -3869,7 +3871,7 @@ _TIPS = {
     "sqai_smokefind": "Chance each frag placed in the map is a smoke grenade instead. Dropped frags never change.",
     "sqai_smokesecs": "How long the can puffs smoke. Then the last of it drifts off downwind.",
     "sqai_gas": "Tear gas grenades: thrown like frags (slot 0), the can hisses a cloud. Breathing it makes eyes stream and makes you and monsters cough. Marines, zombies and demons shoot wide and see less far. All but demons bigger than an imp walk out of it and won't walk into it. Robots, skeletons, Lost Souls, ghosts, the Cyberdemon and the Spider Mastermind aren't affected. HD's radsuit protects you. Off = none found, clouds do nothing.",
-    "sqai_gasfind": "Chance each frag placed in the map is a tear gas grenade instead (rolled after the smoke grenade roll). Dropped frags never change.",
+    "sqai_gasfind": "Chance each frag placed in the map is a tear gas grenade instead. Shares one roll with the smoke row above: 2 and 2 leave 6 in 10 as frags. Dropped frags never change.",
     "sqai_gassecs": "How long the can hisses gas. Then the cloud drifts off downwind. Indoors the last of it hangs around twice as long.",
     "sqai_gassize": "The gas drifts downwind into a cloud this long, thickest at the can. Thinner than smoke: you see through a few metres of it.",
     "sqai_gasrate": "How fast a dose builds up while you breathe it right at the can (100 = worst). Thinner gas downwind builds it slower. Light under 25, heavy over 60.",

@@ -917,7 +917,9 @@ class SquadSmokeHandler:EventHandler{
 		if(!t||born>1)return;
 		let inv=Inventory(t);
 		if(inv&&inv.owner)return;
-		name to=sqai_smoke&&SquadAI.Roll(sqai_smokefind)?'SquadSmokeGrenadeAmmo':sqai_gas&&SquadAI.Roll(sqai_gasfind)?'SquadGasGrenadeAmmo':'';
+		//one roll for both, so each setting is its real share of the map's frags (over 10 together: smoke first)
+		double sm=sqai_smoke?sqai_smokefind:0,gs=sqai_gas?sqai_gasfind:0,r=frandom(0,10);
+		name to=r<sm?'SquadSmokeGrenadeAmmo':r<sm+gs?'SquadGasGrenadeAmmo':'';
 		if(to=='')return;
 		let s=Actor.Spawn(to,t.pos,ALLOW_REPLACE);
 		if(!s)return;
