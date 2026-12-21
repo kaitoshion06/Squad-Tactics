@@ -115,6 +115,7 @@ mixin class SquadDerp{
 	int squadderpgotil;
 	override actor SquadDerpRushing(){return squadderpgo;}
 	override void SquadDerpRush(actor d){
+		squadpingo=0; //sent at something else: no longer the pin rush (SquadHeardNade sets it after this)
 		squadderpgo=d;squadderpgotil=level.time+int(sqai_derprushtime*TICRATE);
 		if(squadholdtil>0)squadholdtil=-1;
 		if(!target||target.health<1)target=d; //idle: HD's chase drops a targetless mob back to spawn

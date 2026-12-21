@@ -61,7 +61,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - If you go down and it's safe, they walk up and finish you off
 - They may shove you away to get some distance... or just say fuck it
 - They try to throw your nades back, or kick them back... often unsuccessfully
-- If they hear a pin they either rush you or flee, based on distance
+- If they hear a pin they either rush you or flee, based on distance, morale and luck
 - They shoot right away if they see a grenade in your hand
 - They kick DERPs and rush them when outta their view, and even like to play football
 - They listen and avoid HERPs, and prefer to use explosives against them

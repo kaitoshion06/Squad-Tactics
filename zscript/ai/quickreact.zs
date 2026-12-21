@@ -265,15 +265,25 @@ mixin class SquadQuickReact{
 	bool squadfrghas,squadfrgrt; //walking route to a clear spot / that route is this marine's SRW_COVER walk
 	int squadfrgnext;
 	override actor SquadFragFleeing(){return squadfleefrag;}
+	int squadpingo; //a pin rush under way (level.time it ends): it never runs from a live frag; one near it by then keeps this up till the frag is gone
+	bool squadpingosaw;
 	override void SquadFragScan(){ //every tic: runs from the nearest frag whose blast can reach it (12 m around where it will blow)
 		if(SquadZed()||health<1||bNOFEAR||squadzerkend||squadheld||squadkami!=null||SquadFragExempt()||HDMobBase.SquadIsDown(self))return;
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(!h)return;
+		if(level.time<squadpingo){ //decided to rush you over your pin: sees it through
+			if(h.NearestFrag(pos,radius)){
+				squadpingo=max(squadpingo,level.time+2);
+				if(!squadpingosaw){squadpingosaw=true;SquadAILog.Mob(self,"pin rush: frag near, does not run from it");}
+			}
+			if(SquadNadeScared())threat=null; //HD's Frighten
+			return;
+		}
 		let best=h.NearestFrag(pos,radius,squadderpgo,squadnadekickg); //the throw-back/kick pick for it is exempt
 		if(best)SquadFragFlee(best);
 	}
 	override void SquadFragFlee(actor g){
-		if(!g||g.bnointeraction||bNOFEAR||SquadZed()||health<1||squadheld||squadzerkend||squadkami!=null||SquadFragExempt())return;
+		if(!g||g.bnointeraction||bNOFEAR||SquadZed()||health<1||squadheld||squadzerkend||squadkami!=null||SquadFragExempt()||level.time<squadpingo)return;
 		if(squadfleefrag==g)return;
 		if(squadfleefrag&&squadfleefrag.pos==g.pos){squadfleefrag=g;return;} //HD swapped the flying frag for its roller at the same spot (SquadRushHandler.WorldThingSpawned)
 		if(g==squadnadekickg&&InStateSequence(curstate,ResolveState("squadnadekick")))return; //winding up to kick it: back to normal after (a whiff clears squadnadekickg first)
@@ -282,7 +292,7 @@ mixin class SquadQuickReact{
 		squadfleefrag=g;squadfrgclean=true;squadfrghas=false;squadfrgrt=false;squadfrgnext=0;
 		SquadAILog.Mob(self,String.Format("frag flee: %.1f m from a frag, runs",level.Vec3Diff(pos,SquadRushHandler.FragCentre(g)).length()/HDCONST_ONEMETRE));
 		threat=null;squadholdtil=-1;squadrushtil=0;
-		if(squadderpgo)squadderpgo=null; //a DERP kick, a pin rush or another frag's run gives way
+		if(squadderpgo)squadderpgo=null; //a DERP kick or another frag's run gives way
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
 		setstatelabel("see");
 	}
@@ -396,12 +406,14 @@ mixin class SquadQuickReact{
 	}
 	override void SquadHeardNade(actor p,bool thrown){
 		if(SquadZed()||squadzerkend||health<1||squadheld||(squadderpgo&&!SquadRushee(squadderpgo)))return; //busy with a DERP or a frag
+		if(squadfleefrag)return; //running from a live frag: another pin changes nothing (no rush kept for after)
 		lastheard=p;
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
 		squadholdtil=-1;squadrushtil=0;squadboomat=0;
-		if(!squadselfish&&(thrown||bNOFEAR||distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE)){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);return;}
+		//near enough: rolls once per pin (chance by morale, sqai_mrpinrush0/2/3), lost = runs away; fearless ones always rush, one already rushing keeps at it
+		if(!squadselfish&&(thrown||bNOFEAR||level.time<squadpingo||distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")))){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);squadpingo=squadderpgotil;squadpingosaw=false;return;}
 		if(bNOFEAR)return; //fearless: rushes at any range, never runs from a pin
 		squadpinfleetil=level.time+140;
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first

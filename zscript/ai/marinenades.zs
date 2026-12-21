@@ -460,6 +460,7 @@ mixin class SquadNades{
 			if(squadfrgrt)SquadRwEnd(SRW_COVER);
 			squadfleefrag=null;squadfrgclean=false;squadfrghas=false;squadfrgrt=false;squadfrgnext=0;
 		}
+		squadpingo=0; //goes for the frag instead of you
 		squadderpgo=g;squadderpgotil=level.time+left; //SquadDerpRunAt does the run
 		squadkickwant=SquadAI.Roll(SquadLatComp.Nadekick(g.target));
 		if(squadholdtil>0)squadholdtil=-1;
