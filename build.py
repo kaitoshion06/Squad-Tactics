@@ -3729,7 +3729,7 @@ _TIPS = {
     "sqai_sawleaprange": "Only while you are within this distance.",
     "sqai_sawjump": "Highest ledge a chainsaw marine jumps up onto while chasing you. 0 = off.",
     "sqai_shadesphere": "Chance a ShellShade marine drops its Blur Sphere when it dies.",
-    "sqai_snlock": "A sniper marine's laser sight settles on you, stays on you this long, then it fires. Break its line of sight for half a second to make it start over.",
+    "sqai_snlock": "A sniper marine's laser sight settles on you, stays on you this long, then it fires. Shorter closer in: 0.6 s under 15 m, 1.35 s at 30 m, 1.6 s at 100 m or more (at the default; this setting scales all three). Break its line of sight for half a second to make it start over.",
     "sqai_snclose": "Closer than this a sniper marine fires its rifle from the hip: its laser swings onto you and it shoots in about a third of a second instead of holding the aim. 0 = always takes the full aim.",
     "sqai_sndist": "A sniper marine placed at map start closer than this to you becomes another marine of the mix instead.",
     "sqai_snview": "A sniper marine placed at map start needs open ground this far across one unbroken wedge (width below), else it becomes another marine of the mix.",

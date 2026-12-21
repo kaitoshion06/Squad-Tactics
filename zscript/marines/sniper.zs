@@ -1,7 +1,7 @@
 // Squad Tactics: sniper marine (summon SniperMarine). HD's operator code runs it (wep HDMW_BOSS, gunloaded = rounds in the boss rifle, 10);
 // build.py hooks the weapon mode, reload dispatch, sprite (Allied Marines AL17) and translation (black).
 // Laser sight: while aiming, a red beam from the rifle to where it points and a dot where it lands. It settles on the target,
-// stays on it sqai_snlock s, fires one 7.76 round and works the bolt. Within sqai_snclose m: quick hip shots, laser still on
+// stays on it sqai_snlock s (scaled by distance: 0.6 s under 15 m, 1.35 s at 30 m, 1.6 s at 100 m or more), fires one 7.76 round and works the bolt. Within sqai_snclose m: quick hip shots, laser still on
 // (it shows where the shot goes, spread included).
 // Holds its spot while it sees the target (no rush, flank, covering fire, firing positions).
 // Map start: closer than sqai_sndist m to a player, or no open wedge (every line in sqai_snarc degrees side by side reaches sqai_snview m) = another marine of the mix.
@@ -292,6 +292,16 @@ class SniperMarine:HDOperator{
 		snlaser=true;
 		angle=snang;
 	}
+	//seconds the laser is held on you before the shot: closer is shorter, sqai_snlock scales the curve
+	double SnLockTime(){
+		double d=target?distance3d(target)/HDCONST_ONEMETRE:100;
+		double base;
+		if(d<=15)base=0.6;
+		else if(d<=30)base=0.6+(1.35-0.6)*(d-15)/15;
+		else if(d<=100)base=1.35+(1.6-1.35)*(d-30)/70;
+		else base=1.6;
+		return SquadLatComp.Snlock(target)*(base/1.5);
+	}
 	void SnTick(){
 		if(!target||target.health<1){snlaser=false;setstatelabel("see");return;}
 		if(!checksight(target)){
@@ -307,7 +317,7 @@ class SniperMarine:HDOperator{
 		else{snang+=da*0.12+clamp(da,-0.15,0.15);snpitch+=dp*0.12+clamp(dp,-0.1,0.1);} //settles on in about half a second
 		if(!snlocked&&abs(deltaangle(snang,w.x))<0.4&&abs(w.y-snpitch)<0.4){snlocked=true;snlocktics=0;}
 		angle=snang;
-		if(snlocked&&++snlocktics>=int(SquadLatComp.Snlock(target)*TICRATE))setstatelabel("snipefire");
+		if(snlocked&&++snlocktics>=int(SnLockTime()*TICRATE))setstatelabel("snipefire");
 	}
 	//close: swings the laser onto the target fast (up to turn degrees a tic), with the hip-shot spread already in it
 	double snhipa,snhipp; //hip-shot spread, picked when the swing starts
