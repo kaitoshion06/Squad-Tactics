@@ -968,8 +968,9 @@ mixin class SquadQuickChase{
 		return best;
 	}
 	//Route-map spots in walking order, up to 30 m. The patch centre and a ring around it are tried because most
-	//centres overlap a wall or a packed teammate. A spot must widen the nearest-teammate gap by 0.75 m or more
-	//and must not raise the blast bundle; a lower bundle wins, then the wider gap. A clear gun line is preferred
+	//centres overlap a wall or a packed teammate. A spot must widen the nearest-teammate gap by 0.75 m or more,
+	//must not raise the blast bundle and must not be closer to you than the marine already stands; a lower bundle
+	//wins, then the wider gap. A clear gun line is preferred
 	//but not required: in a packed room nearly every line to you passes through a teammate. The old seeker checked
 	//only 160 patch centres with a clear line, which in the real map left 0-2 candidates for a whole bunch.
 	bool SquadHeavyPickSpot(actor pl){
@@ -1017,7 +1018,7 @@ mixin class SquadQuickChase{
 						//view happens to cut the predicted blast count. A lower count with a smaller gap is just
 						//a different firing angle from the same bunch (seen in real logs as 0.8 -> 0.7 m).
 						if(gap<curgap+mingain)continue;
-						if(n==cur&&dpl<curpl)continue; //a move that does not lower the blast count must not close in on you
+						if(dpl<curpl)continue; //a separated spot must never get closer to you than the marine already stands, even when it lowers the blast count
 						if(n<bestn||n==bestn&&(gap>bestgap||gap==bestgap&&lineok&&!bestline)){bestn=n;bestgap=gap;bestv=v;bestline=lineok;got=true;}
 					}
 				}
