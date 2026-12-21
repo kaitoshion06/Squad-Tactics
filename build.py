@@ -2455,8 +2455,8 @@ AI_MENU = [
         ("sqai_fragdropn2", 25, 0, 50, 1, "Drops two frags on death (1 in N, 0 never)"),
         ("sqai_smokecarry", 2.0, 0, 10, 0.5, "Carries 1 smoke grenade instead (in 10)"),
         ("sqai_smokecarrysmg", 6.0, 0, 10, 0.5, "SMG marine carries smoke instead (in 10)"),
-        ("sqai_smokedropn", 15, 0, 50, 1, "Smoke carrier drops it on death (1 in N)"),
-        ("sqai_smgsmokedropn1", 15, 0, 50, 1, "SMG carrier drops one on death (1 in N)"),
+        ("sqai_smokedropn", 10, 0, 50, 1, "Smoke carrier drops it on death (1 in N)"),
+        ("sqai_smgsmokedropn1", 10, 0, 50, 1, "SMG carrier drops one on death (1 in N)"),
         ("sqai_smgsmokedropn2", 0, 0, 50, 1, "SMG carrier drops two on death (1 in N)"),
         ("sqai_smokegroup", 3, 0, 10, 1, "Group this big always has smoke (0 off)"),
         ("sqai_smokegroupr", 15.0, 5, 40, 1, "Group: each within (m) of another"),
@@ -2464,7 +2464,7 @@ AI_MENU = [
         ("sqai_gascarry", 2.0, 0, 10, 0.5, "Carries 1 tear gas grenade instead (in 10)"),
         ("sqai_gascarrysg", 6.0, 0, 10, 0.5, "Shotgun marine carries tear gas (in 10)"),
         ("sqai_gascarrysmg", 2.0, 0, 10, 0.5, "SMG marine carries tear gas (in 10)"),
-        ("sqai_gasdropn", 15, 0, 50, 1, "Tear gas carrier drops it on death (1 in N)"),
+        ("sqai_gasdropn", 10, 0, 50, 1, "Tear gas carrier drops it on death (1 in N)"),
         "Using smoke",
         ("sqai_smokeuse", True, "Marines throw their smoke grenades"),
         ("sqai_smokeflee", 7.0, 0, 10, 0.5, "Smoke while fleeing (in 10)"),
@@ -3189,7 +3189,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 8
+DEFAULTS_VERSION = 9
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3287,6 +3287,10 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_wndrun': (5.0,),
 }, 8: {
     'sqai_qrnormal': (0.0,),
+}, 9: {
+    'sqai_gasdropn': (15.0,),
+    'sqai_smgsmokedropn1': (15.0,),
+    'sqai_smokedropn': (15.0,),
 }}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
 USER_DEFAULTS_VERSION = 1
