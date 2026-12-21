@@ -1051,6 +1051,8 @@ OPERATOR += [
      "\t\t#### E 0 SquadHosePause(gunloaded>0); //Squad Tactics: hose\n\t\t#### E 0 SquadHoseFire(gunloaded>0,\"shootzm66\");\n\t\t#### E 0 A_CheckKeepShooting(\"pullzm66\");\n"),
     ("\t\t#### E 0 A_CheckKeepShooting(\"firesmg\");\n",
      "\t\t#### E 0 SquadHosePause(gunloaded>0); //Squad Tactics: hose\n\t\t#### E 0 SquadHoseFire(gunloaded>0,\"shootsmg\");\n\t\t#### E 0 A_CheckKeepShooting(\"firesmg\");\n"),
+    ("\t\t#### ABCD 3 A_TurnToAim(40,shootstate:\"aiming\");\n",
+     "\t\t#### ABCD 3 A_TurnToAim(SquadAimTurn(40),shootstate:\"aiming\"); //Squad Tactics: our marines swing round faster (Reality difficulty)\n"),
 ]
 # SMG marine = its own hostile class SMGMarine (Infiltrator subclass): 1 in 4 has the grenade launcher (half of those as the GL SMG, no Blooper); 3 in 10 fire 3-round bursts (squadzmfire 2), rest HD's own SMG operator fire
 OPERATOR += [
@@ -1078,9 +1080,8 @@ VULC_MARINE = [
     ("\t\tburstcount--;\n\t\tchambers--;\n", "\t\tburstcount--;squadvshots++; //Squad Tactics\n\t\tchambers--;\n"),
     ("\t\t\tburstcount=random(3,5);\n", "\t\t\tburstcount=SquadVulcBurst(); //Squad Tactics: Vulcanette marine burst length\n"),
     ("}class VulcanetteZombie:HDHumanoid{\n", '}\n#include "zscript/squad_vulcmarine.zs"\nclass VulcanetteZombie:HDHumanoid{\n'),
-    ("\t\t\tA_StartAim(rate:0.92,maxtics:random(20,30));\n\t\t}\n\t\t//fallthrough to shoot\n",
-     "\t\t\tA_StartAim(rate:0.92,maxtics:random(20,30));\n\t\t}\n"
-     "\t\tCPOS E 0 A_SetTics((self is \"VulcanetteMarine\")?11:0); //Squad Tactics: Vulcanette marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
+    ("\t\tCPOS ABCD 5 A_TurnToAim(30,shootstate:\"aim\");\n",
+     "\t\tCPOS ABCD 5 A_TurnToAim(SquadAimTurn(30),shootstate:\"aim\"); //Squad Tactics: our marines swing round faster (Reality difficulty)\n"),
     ('HDBulletActor.FireBullet(self,"HDB_426",spread:2,',
      'HDBulletActor.FireBullet(self,"HDB_426",spread:2+((self is "VulcanetteMarine"&&target)?max(0,distance3d(target)-HDCONST_ONEMETRE*20)/(HDCONST_ONEMETRE*10):0),'
      ' //Squad Tactics: Vulcanette marine: +1 spread per 10 m past 20 m\n\t\t\t'),
@@ -1123,6 +1124,8 @@ SHOTGUN_MARINE = [
      "\t\t#### E 1 A_SetTics(squadsg?2:random(3,8)); //Squad Tactics: Hunter marine: ZM66 marine's 2-tic wait\n\t\t#### E 0 SquadAfterShot();\n\t\t#### E 0 A_Jump(127,\"see\");\n\t\tgoto roam;\n"),
     ("\t\t#### A 0 A_Jump(116,\"roam\",\"roam\",\"roam\",\"roam2\",\"roam2\");\n",
      "\t\t#### A 0 A_JumpIf(squadsg>0&&squadsg<4&&targetinsight,\"see\"); //Squad Tactics: Hunter marine keeps chasing while it sees you, like the ZM66 marine\n\t\t#### A 0 A_Jump(116,\"roam\",\"roam\",\"roam\",\"roam2\",\"roam2\");\n"),
+    ("\t\t#### ABCD 3 A_TurnToAim(40,shootstate:\"aiming\");\n",
+     "\t\t#### ABCD 3 A_TurnToAim(SquadAimTurn(40),shootstate:\"aiming\"); //Squad Tactics: our marines swing round faster (Reality difficulty)\n"),
     ("\t\t#### E 1 A_StartAim(rate:0.94,maxtics:random(3,40),leadtype:SAL_LEAD_RANDOM,inaccuracy:13);\n",
      "\t\t#### E 1{ //Squad Tactics: Hunter marine aims as long as the ZM66 marine\n\t\t\tif(squadsg>0&&squadsg<4)A_StartAim(rate:0.88,mintics:random(0,timesdied),leadtype:SAL_LEAD_RANDOM,inaccuracy:13);\n\t\t\telse A_StartAim(rate:0.94,maxtics:random(3,40),leadtype:SAL_LEAD_RANDOM,inaccuracy:13);\n\t\t}\n"),
     ("\t\t\tif(wep==-1)setstatelabel(\"shootzm66\");\n",
@@ -1294,10 +1297,10 @@ BLUR = [('\t\ttag "$TAG_BLURSPHERE";\n', '\t\ttag "$TAG_BLURSPHERE";\n\t\thdpick
 INSULATED = [("class GarrisonArmour:HDArmour replaces GreenArmor{\n",
               '#include "zscript/squad_insulated.zs"\nclass GarrisonArmour:HDArmour replaces GreenArmor{\n')]
 # Downed player (marinecover.zs SquadDownWind/SquadDownShot, sqai_downaim): a longer wind-up, then bullets on the body
-DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tSquadHunterAim.Begin(self); //Squad Tactics: clear the Hunter aim diagnostic\n\t\tA_SetTics(lag);\n"),
+DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadAimLag(lag,rate,maxtics); //Squad Tactics: aim settle scales with distance for our marines (quickreact.zs)\n\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tSquadHunterAim.Begin(self); //Squad Tactics: clear the Hunter aim diagnostic\n\t\tSquadAimTrackStart(lag); //Squad Tactics: gun tracks the target while the aim settles (sqai_aimtrack, quickreact.zs)\n\t\tA_SetTics(lag);\n"),
             ("\t\tif(!inaccuracy)return;\n", "\t\tif(!inaccuracy||SquadExecuting())return; //Squad Tactics: finishing you off, no throw-off (quickreact.zs)\n\t\tdouble sqhpit=pitch,sqhangle=angle;\n"),
             ("\t\t\tA_ThrowOffAim(iii);\n", "\t\t\tA_ThrowOffAim(SquadHunterAim.Cap(self,iii)); //Squad Tactics: less Hunter throw-off up close (shotgunmarine.zs)\n"),
-            ("\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n", "\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n\t\tSquadAILog.AimThrown(self,inaccuracy,sqhpit-pitch,deltaangle(sqhangle,angle)); //Squad Tactics: AI log aim error\n")]
+            ("\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n", "\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n\t\tsquadaimoffp=sqhpit-pitch;squadaimoffa=deltaangle(sqhangle,angle); //Squad Tactics: throw-off kept while the gun tracks (quickreact.zs)\n\t\tSquadAILog.AimThrown(self,inaccuracy,sqhpit-pitch,deltaangle(sqhangle,angle)); //Squad Tactics: AI log aim error\n")]
 TINT = "0:255=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"  # garrison sprite's median shade -> A35912 (163,89,18)
 TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite itself, tinted
 THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
@@ -1542,14 +1545,35 @@ THERMAL_PALS = "IGBNSRK"  # thermal colours (sqai_thermpal): iron, gray, blue, g
 THERMAL_ANIMDEFS = "".join(f"cameratexture SQT{v}{p}_{k} {w} {h}\n" for k, w, h in THERMAL_SCOPES.values() for v in "CRSD" for p in THERMAL_PALS)
 THERMAL_CAMGLDEFS = "".join(f'HardwareShader Texture SQT{v}{p}_{k}{{\n\tShader "shaders/squadthermcam{v.lower()}{p.lower()}.fp"\n}}\n' for k, w, h in THERMAL_SCOPES.values() for v in "CRSD" for p in THERMAL_PALS)
 
+# Reality difficulty: a new skill between Hideous (hard) and b e a u t i f u l (nightmare).
+# Our MAPINFO lump (loaded after HD's mapinfo.txt) clears HD's skills and re-adds them with Reality in between.
+# Inserting it shifts nightmare from skill 4 to 5, so HD's two skill-number checks follow.
+def reality_skills(hd, root):
+    """HD's skill list from its mapinfo.txt, with Reality inserted between hard and nightmare."""
+    src = hd.read(root + "mapinfo.txt").decode("utf8").replace("\r\n", "\n")
+    a = src.find("clearskills\n")
+    b = src.find('include "castingcall.txt"')
+    if a < 0 or b < a:
+        sys.exit("HD mapinfo.txt changed: no clearskills..castingcall skill list")
+    blk = src[a:b].rstrip("\n") + "\n"
+    seam = 'skill hard{\n\tSpawnFilter=Hard\n\tName="$SKILL_HARD"\n\tKey="u"\n}\nskill nightmare{'
+    if blk.count(seam) != 1:
+        sys.exit("HD mapinfo.txt changed: hard/nightmare skill block not found as expected (Reality patch)")
+    return blk.replace(seam, 'skill hard{\n\tSpawnFilter=Hard\n\tName="$SKILL_HARD"\n\tKey="u"\n}\n'
+                            'skill reality{ //Squad Tactics: the Reality difficulty\n\tSpawnFilter=Hard\n\tName="Reality"\n\tKey="r"\n}\nskill nightmare{')
+REALITY_MOB = [("bool fastmonsters=skill==4||sv_fastmonsters;",
+                "bool fastmonsters=skill==5||sv_fastmonsters; //Squad Tactics: nightmare moved to skill 5, Reality is 4")]
+REALITY_BOSS = [("int maxhp=skill+2;",
+                 "int maxhp=(skill==5?4:skill)+2; //Squad Tactics: nightmare moved to skill 5, Reality is 4")]
 PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+           "zscript/mob_bossbrain.zs": REALITY_BOSS,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + GAS_CHASE + MOB_LATENCY, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + GAS_CHASE + MOB_LATENCY + REALITY_MOB, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
@@ -2007,6 +2031,14 @@ AI_MENU_USER = {"sqai_laserothers", "sqai_lasercolor", "sqai_laserothercol", "sq
                 "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
+    ("Reality settings", [
+        "Used only on the Reality difficulty",
+        ("sqai_realqr", 0.0, 0, 10, 0.5, "Chance to skip the quick first shot (in 10)"),
+        ("sqai_realaimnear", 0.2, 0, 1.5, 0.05, "Aim settle: time up close (s)"),
+        ("sqai_realaimfar", 1.0, 0.1, 2.0, 0.05, "Aim settle: time at 40 m (s)"),
+        ("sqai_aimtrack", True, "Guns track you while aiming"),
+        ("sqai_realturn", True, "Marines turn faster"),
+    ]),
     ("First sight", [
         "Reacting to you",
         ("sqai_sight0", 0.25, 0, 3, 0.05, "Reaction time, shortest (s)"),
@@ -3146,7 +3178,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 6
+DEFAULTS_VERSION = 8
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3242,6 +3274,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_bloodstaym': (60.0,),
 }, 6: {
     'sqai_wndrun': (5.0,),
+}, 8: {
+    'sqai_qrnormal': (0.0,),
 }}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
 USER_DEFAULTS_VERSION = 1
@@ -3275,7 +3309,12 @@ _TIPS = {
     "sqai_wake": "Marines that have not noticed you yet, including ones the map sets to ambush (deaf), wake up and join in when your bullets land close to them or when they see a teammate fighting or getting killed nearby. Off = they only wake the usual way (ambush ones only on seeing you).",
     "sqai_wakebullet": "A sleeping marine wakes when one of your bullets passes or lands this close to it.",
     "sqai_wakeseen": "A sleeping marine wakes when a teammate this close and in its line of sight is fighting or gets killed.",
-    "sqai_qrnormal": "Most marines snap off a quick first shot when they spot you. This is the chance one skips it and fights normally.",
+    "sqai_qrnormal": "Most marines snap off a quick first shot when they spot you. This is the chance one skips it and fights normally. Not used on the Reality difficulty (see Reality settings).",
+    "sqai_realqr": "Only on the Reality difficulty. Most marines snap off a quick first shot when they spot you. This is the chance one skips it and fights normally. 0 = every marine opens with the quick shot.",
+    "sqai_realaimnear": "Only on the Reality difficulty. How long a marine takes to steady its aim before firing at you when you are 2 m away or closer.",
+    "sqai_realaimfar": "Only on the Reality difficulty. How long a marine takes to steady its aim before firing at you when you are 40 m away or farther. In between, the time scales with distance.",
+    "sqai_aimtrack": "Only on the Reality difficulty. While a marine is steadying its aim before it fires, the gun keeps pointing at you as you move, instead of where you stood when it began aiming. Off = it aims at where you were when it started aiming.",
+    "sqai_realturn": "Only on the Reality difficulty. Marines swing round to face you and to their aim point faster. Off = the same turn speed as the other difficulties.",
     "sqai_nadeshoot": "When it sees a grenade in your hand it fires at once, skipping its reaction time, cover and flanking.",
     "sqai_urge": "A marine that sees you but holds its fire gets a rising chance to shoot every half second, and fires for sure after this long. 0 = off.",
     "sqai_urgelook": "Same, but used while you look toward it, so it fires sooner.",
@@ -4136,7 +4175,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)

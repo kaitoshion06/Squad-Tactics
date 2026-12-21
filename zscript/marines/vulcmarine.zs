@@ -1,5 +1,5 @@
 // Squad Tactics: Vulcanette marine (summon VulcanetteMarine). HD's Chaingunner AI/gun/drops, Allied Marines ALY6 (minigun marine) art, red suit.
-// build.py hooks in mob_zomvulc.zs / mob_ai.zs: +300 ms aim, 4 spare mags, never sprints, spread grows past 20 m.
+// build.py hooks in mob_zomvulc.zs / mob_ai.zs: faster aim turn (SquadAimTurn), aim settle from distance (SquadAimLag), 4 spare mags, never sprints, spread grows past 20 m.
 //burst end check (build.py VULC_MARINE hook in A_VulcZombieShot): HD's own rule unless overridden
 extend class VulcanetteZombie{
 	int squadvshots; //rounds fired this burst

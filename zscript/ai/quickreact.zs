@@ -9,6 +9,7 @@
 extend class HDMobBase{
 	bool squadally; //allied bot with the marine AI (allies.zs)
 	static bool SquadIsPlayer(actor t){return t&&(t.player||t is "BotBot");} //a player or HD's bot for a player slot
+	static bool SquadIsReality(){return skill==4;} //the Reality difficulty (build.py reality_skills: skill 4, below Hideous, above b e a u t i f u l)
 	//the side it fights: hostile marines fight players (and their bots), allied ones (friendly) hostile monsters
 	bool SquadFoe(actor t){return t&&(bfriendly?!t.player&&t.bismonster&&t.bshootable&&!t.bfriendly:SquadIsPlayer(t));}
 	bool SquadRushee(actor t){return SquadFoe(t)&&!(t is "DERPBot");} //run-at target that isn't a DERP or a frag
@@ -38,6 +39,35 @@ virtual void SquadHuntWatch(){} //per-tic hurt/hit sight record for the hurt-pla
 virtual bool SquadHuntCanJoin(actor pl){return false;} //may be recruited into a hurt-player hunt group (marinebust.zs)
 virtual bool SquadLofHeld(){return false;}
 	virtual bool SquadFightsYou(actor pl){return false;} //after pl and fighting (not fleeing, healing, falling back or downed): a fleeing teammate leaves the shooting to it (marinecover.zs)
+	// aim settle (A_StartAim, DOWN_AIM hook): only changed on the Reality difficulty for our marines; every other
+	// difficulty keeps HD's own timing (the old flat wait: 30 tics = 0.86 s for operators, Hunter a random 3-40 tics).
+	// Reality: the settle time runs from sqai_realaimnear at 2 m to sqai_realaimfar at 40 m, log scale with distance
+	// (seconds, minimum 2 tics). HD's own monsters and operators are never touched.
+	int SquadAimLag(int lag,double rate,int maxtics){
+		if(!SquadLadder.IsMarine(self)||!SquadIsReality()||!target||maxtics<1)return lag;
+		double dm=clamp(max(1.,lasttargetdist)/HDCONST_ONEMETRE,0.5,1e6);
+		double f=clamp(log(dm/2)/log(20),0,1); //0 at 2 m, 1 at 40 m and beyond
+		int n=int((sqai_realaimnear+(sqai_realaimfar-sqai_realaimnear)*f)*TICRATE+0.5);
+		return max(n,2);
+	}
+	// turn to the aim point in the attack state (missile: A_TurnToAim, once per 3 tics for operators/Hunter, 5 for Vulcanette):
+	// on Reality our marines swing round 3x further each call (operators/Hunter 40 deg a tic, Vulcanette 24 deg a tic)
+	double SquadAimTurn(double maxturn){
+		if(!SquadLadder.IsMarine(self)||!SquadIsReality()||!sqai_realturn)return maxturn;
+		return max(maxturn,120.);
+	}
+	// gun tracks the target while the aim settles (Reality only, sqai_aimtrack, A_StartAim hook): the throw-off HD applied is kept as an offset
+	// from the live target direction; SquadAimTrack turns the marine each tic of the settle state
+	int squadaimtracktil; //safety end (level.time) for the tracker of the current settle, 0 = none
+	double squadaimoffa,squadaimoffp; //throw-off angle (right) and pitch (up) degrees, set in A_ThrowOffAim
+	void SquadAimTrackStart(int lagtics){
+		squadaimoffa=0;squadaimoffp=0;squadaimtracktil=0;
+		if(!SquadLadder.IsMarine(self)||!SquadIsReality()||!sqai_aimtrack||!target||lagtics<1)return;
+		squadaimtracktil=level.time+lagtics+16; //+16: Thunder's detonator adds 10 tics after A_StartAim; the state change ends it first
+		SquadAimTrack t=new("SquadAimTrack");
+		t.m=self;t.tgt=target;t.endtic=squadaimtracktil;t.st=curstate;
+		t.ChangeStatNum(Thinker.STAT_ACTORMOVER);
+	}
 }
 mixin class SquadQuickReact{
 	int squadqr; //0 not rolled yet, 1 attacks first, 2 normal AI (rolled so, or already attacked)
@@ -601,7 +631,7 @@ mixin class SquadQuickReact{
 		target=best;lasttargetpos=best.pos;
 	}
 	bool SquadQuick(){ //still on its first attack
-		if(!squadqr)squadqr=SquadAI.Roll(SquadLatComp.Qrnormal(target))?2:1;
+		if(!squadqr)squadqr=SquadAI.Roll(SquadIsReality()?sqai_realqr:SquadLatComp.Qrnormal(target))?2:1; //Reality has its own skip chance (Reality settings)
 		if(!squadreact)squadreact=SquadAI.Secs(SquadLatComp.Sight0(target),SquadLatComp.Sight1(target))+SquadExtraAim(); //+ the menu extra aim time for Vulcanette/Rocket marines (default 0)
 		return squadqr==1&&!squadraised;
 	}
@@ -650,7 +680,7 @@ mixin class SquadQuickReact{
 		)return false;
 		if(!squadspotted)squadspotted=level.time;
 		if(level.time-squadspotted<squadreact){ //reacting: hold and turn to the player
-			A_Face(target,20,0);
+			A_Face(target,(SquadIsReality()&&sqai_realturn)?40:20,0); //Reality: 40 deg a tic (about-face in 0.13 s); other difficulties 20
 			return true;
 		}
 		lasttargetpos=target.pos;
@@ -896,6 +926,20 @@ class SquadDodge:Thinker{ //holds the dodge speed for its tics, then brakes
 		if(m&&m.health>0&&left>0&&m.pos.z<=m.floorz+1){m.vel.xy=v;left--;return;}
 		if(m)m.vel.xy*=0.3;
 		Destroy();
+	}
+}
+//keeps a marine's gun on its target while the aim settles (Reality only, A_StartAim hook, sqai_aimtrack): HD freezes the aim at the spot the
+//target stood on when settling began. Turns toward the target's live position each tic, keeping HD's throw-off as an offset.
+//Ends at the first state change after the settle (shoot) or the safety tic; ticks after every actor (STAT_ACTORMOVER)
+class SquadAimTrack:Thinker{
+	HDMobBase m;actor tgt;int endtic;state st;
+	override void Tick(){
+		if(!HDMobBase.SquadIsReality()||!sqai_aimtrack||!m||m.health<1||!tgt||tgt.health<1||level.time>=endtic||m.curstate!=st||m.target!=tgt||m.squadaimtracktil!=endtic){Destroy();return;}
+		if(!m.checksight(tgt)||SquadSmoke.Blocks(m,tgt))return; //lost sight mid-aim (or smoke): keep the current aim
+		double ta=HDMath.AngleTo(m.pos.xy,tgt.pos.xy);
+		double tp=clamp(HDMath.PitchTo((m.pos.xy,m.pos.z+m.gunheight),(tgt.pos.xy,tgt.pos.z+tgt.height*0.7))-m.squadaimoffp,-90,90);
+		m.angle+=clamp(Actor.deltaangle(m.angle,ta+m.squadaimoffa),-40,40);
+		m.pitch+=clamp(tp-m.pitch,-40,40);
 	}
 }
 //in a fight, a marine the player looks at never shows its back (side views are fine); SquadBusyMove runs may. Ticks after every actor
