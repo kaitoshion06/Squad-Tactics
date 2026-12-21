@@ -350,12 +350,12 @@ class ChainsawMarine:HDHumanoid{
 		super.SquadRaise();
 		if(sawdropped||sawless)SawBare();
 	}
-	//its dropped saw (squadlost) is only fetched again while it lies within 5 m; farther off, taken or unreachable it is left alone.
+	//its dropped saw (squadlost) is only fetched again while it lies within 5 m; farther off, taken, unreachable or without a charged battery it is left alone.
 	//true = walking to it this tic (the caller skips the rest of its chase)
 	bool SawFetchStep(){
 		if(!sawless)return false;
 		let g=HDWeapon(squadlost);
-		if(!g||g.owner||g==sawgaveup){sawseek=null;return false;}
+		if(!g||g.owner||g==sawgaveup||g.weaponstatus[CSAWS_BATTERY]<1){sawseek=null;return false;} //no battery in it or a drained one: useless, left alone
 		if(distance3d(g)>5*HDCONST_ONEMETRE){sawseek=null;return false;}
 		if(distance2d(g)<radius+g.radius+12&&abs(g.pos.z-pos.z)<height){
 			g.Destroy();sawseek=null;sawless=false;sawdropped=false;squadlost=null;squadskinspr=0;sawtics=0;
