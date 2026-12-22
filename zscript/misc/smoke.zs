@@ -875,7 +875,7 @@ class SquadSmokeHandler:EventHandler{
 		let t=e.thing;
 		if(!t||!sqai_smoke&&!sqai_gas)return;
 		name cls=t.GetClassName();
-		if(cls!='HDFragGrenadeAmmo'&&cls!='FragP')return;
+		if(cls!='HDFragGrenadeAmmo'&&cls!='FragP'&&cls!='HDFragGrenadePickup')return; //the last = HD's box of six: itself one frag, spawns five FragP
 		frags.push(t);fragtic.push(level.maptime);
 	}
 	override void WorldTick(){
