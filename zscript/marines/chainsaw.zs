@@ -95,7 +95,7 @@ class ChainsawMarine:HDHumanoid{
 	override int DamageMobj(actor inflictor,actor source,int damage,name mod,int flags,double angle){
 		int hp=health;
 		int r=super.DamageMobj(inflictor,source,damage,mod,flags,angle);
-		if(!sawmain||!source||source==sawmain||source==self||health<1||hp<=health||!ValidTarget(source,false))return r;
+		if(!sawmain||!source||source==sawmain||source==self||health<1||hp<=health||mod=="bleedout"||mod=="invisiblebleedout"||!ValidTarget(source,false))return r;
 		int i=sawhitby.find(source);
 		if(i>=sawhitby.size()){sawhitby.push(source);sawhit.push(0);}
 		sawhit[i]+=hp-health;

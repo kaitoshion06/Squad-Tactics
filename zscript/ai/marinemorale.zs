@@ -141,8 +141,9 @@ class SquadMoraleHandler:EventHandler{
 		let src=e.DamageSource;
 		if(!src||!e.Thing||src==e.Thing)return;
 		let m=HDMobBase(e.Thing);
-		if(m)BulletHit(m);
-		if(e.Damage<1||e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout")return;
+		bool bled=e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout";
+		if(m&&!bled)BulletHit(m);
+		if(e.Damage<1||bled)return;
 		if(e.Thing.player)return; //hits on you: PlayerHit
 		if(src.player&&e.Thing.bismonster&&!e.Thing.bfriendly&&e.Thing.health>0)Fought(e.Thing);
 		let a=HDMobBase(src);

@@ -294,6 +294,7 @@ class SquadAdaptHandler:EventHandler{
 		if(!src)return;
 		bool bot=(src is "DERPBot"||src is "HERPBot")&&src.bfriendly;
 		if(!(src.player||bot)||!t.bISMONSTER||t.bFRIENDLY)return;
+		if(t.health>0&&(e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout"))return; //bleeding has no weapon: only the kill counts
 		if(t.health<1)a.lvkills++;
 		double d=min(e.Damage,100);
 		a.lvdmg+=d;

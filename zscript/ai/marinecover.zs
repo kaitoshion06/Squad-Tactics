@@ -24,7 +24,7 @@ mixin class SquadCover{
 	vector3 squadwndknown; //lasttargetpos last tic, to spot a hearing that moved it closer (moves under 8 units = HD's search drift)
 	int squadwndtil; //flee give-up / next step time (level.time)
 	int squadwndseen; //fleeing: last tic the player saw it
-	int squadwndhp; //health last tic: a drop = hit by anything (HD's bleeding doesn't lower monster health)
+	int squadwndhp,squadwndbl; //health and blood loss last look: a health drop beyond the blood lost = hit by anything
 	int squadwndnext; //next wound roll allowed (level.time)
 	bool squadwndquiet; //backing off for a quiet heal: no stim after
 	actor squadwndfrom; //what hurt it (newest wound's hostile source, else its target): flees out of its sight
@@ -593,12 +593,12 @@ mixin class SquadCover{
 	}
 	//tics to run a distance. shortcut: 4.6 units/tic measured on a ZM66 marine (speed 16), scaled by speed; measure others if timing looks off
 	int SquadRunTics(double dist){return int(dist/max(speed*0.29,1.));}
-	//HD's monster bleeding: every 32 tics each open wound adds its width to bloodloss and closes by its regenrate; dead at maxbloodloss (else spawn health)
+	//HD's monster bleeding: every 32 tics each open wound adds its width to bloodloss and closes by its regenrate; HD main takes it from health, HD's release kills at maxbloodloss (else spawn health)
 	bool SquadBleedsOut(int tics){
 		array<double> dep,wid;double rr=1;
 		let it=ThinkerIterator.Create("HDBleedingWound");HDBleedingWound w;
 		while(w=HDBleedingWound(it.Next()))if(w.bleeder==self&&w.depth>0){dep.push(w.depth);wid.push(w.width);rr=w.regenrate;}
-		int hp=(maxbloodloss>0?maxbloodloss:spawnhealth())-bloodloss;
+		int hp=SQHD_BLEEDHP?health:(maxbloodloss>0?maxbloodloss:spawnhealth())-bloodloss;
 		int rg=squadwndregen?int(sqai_stimtime*TICRATE)-squadwndregen.age:0; //a working stim puts 8 blood a second back
 		for(int t=0;t<tics;t+=32){
 			for(int i=0;i<dep.size();i++)if(dep[i]>0){hp-=int(wid[i]);dep[i]-=rr;}
@@ -859,7 +859,7 @@ mixin class SquadCover{
 		}
 		if(SquadZed()||health<1)return false;
 		bool seen=SquadWndNotice();
-		bool hit=health<squadwndhp;squadwndhp=health;
+		bool hit=health<squadwndhp-(SQHD_BLEEDHP?max(0,bloodloss-squadwndbl):0);squadwndhp=health;squadwndbl=bloodloss; //bleeding is no new hit
 		if(!squadwndstate)squadpanicrun=false;
 		if(SquadRwOf(SRW_COVER)&&(squadcrfor==1||squadcrfor==3?squadwndstate!=1:squadcrfor==4?squadwndstate!=6:!InStateSequence(curstate,ResolveState("squadreloadrun"))))SquadCrStop(); //its flee, back-off or reload run ended
 		if(!sqai_wounded&&!squadpanicrun){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
@@ -2542,7 +2542,7 @@ class SquadZerkTimer:Thinker{
 		else if(mob.health<1){mob.squadzerkend=0;mob.bnopain=mob.default.bnopain;mob.squadselfish=mob is "ShellShadeMarine";Destroy();}
 		else if(level.time>=mob.squadzerkend){
 			int blood=mob.maxbloodloss>0?mob.maxbloodloss:mob.spawnhealth();
-			mob.DamageMobj(null,null,max(1,blood-mob.bloodloss)+1,"bleedout",DMG_FORCED|DMG_NO_ARMOR|DMG_THRUSTLESS); //HD's bleed-out death, no last-second incap
+			mob.DamageMobj(null,null,max(mob.health,blood-mob.bloodloss)+1,"bleedout",DMG_FORCED|DMG_NO_ARMOR|DMG_THRUSTLESS); //HD's bleed-out death, no last-second incap
 		}else{
 			mob.bfrightened=false;mob.threat=null;mob.stunned=0;
 			static const statelabel ZERKOK[]={"see","squadzerk","squadzerkinj","falldown","standup"}; //anything else (aim, fire, reload, shove) = gun code: back to the run

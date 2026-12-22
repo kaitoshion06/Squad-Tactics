@@ -4302,7 +4302,8 @@ def main():
             out.write(os.path.join(here, "sounds", f"sqbfglf{i}.ogg"), f"sounds/sqbfglf{i}.ogg")
         out.writestr("LANGUAGE", LANGUAGE)
         out.writestr("zscript/squad_presetdata.zs", ai_preset_lump())  # generated: built-in presets + preset-owned cvars
-        out.writestr("zscript/squad_latcomp.zs", latcomp_lump())  # generated: high-ping help, read on top of any preset
+        bleedhp = "if(bloodloss<blhlth)return 1;" not in hd.read(root + "zscript/mob_damage.zs").decode("utf8")  # HD main: bleeding lowers monster health; HD's release: kills at a blood loss limit
+        out.writestr("zscript/squad_latcomp.zs", latcomp_lump() + f"\nconst SQHD_BLEEDHP={int(bleedhp)}; // 1: bleeding lowers monster health\n")  # generated: high-ping help, read on top of any preset
         lumps = ai_menu_lumps()
         for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), lumps):  # marine AI menu
             out.writestr(lump, text)

@@ -1602,7 +1602,8 @@ class SquadRushHandler:EventHandler{
 	}
 	array<actor> herphit;array<int> herphitat; //things a HERP hit + when (SquadHerpHide's 3.25 s give-up)
 	override void WorldThingDamaged(WorldEvent e){
-		if(HERPBot(e.DamageSource)&&e.Thing){
+		bool bled=e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout"; //a bleeding tick is no new hit
+		if(HERPBot(e.DamageSource)&&e.Thing&&(!bled||e.Thing.health<1)){
 			int i=herphit.find(e.Thing);
 			if(i<herphit.size())herphitat[i]=level.time;
 			else{
@@ -1610,14 +1611,14 @@ class SquadRushHandler:EventHandler{
 				herphit.push(e.Thing);herphitat.push(level.time);
 			}
 		}
-		if(HDMobBase.SquadIsPlayer(e.DamageSource)&&HDMobBase(e.Thing))HDMobBase(e.Thing).SquadShotAt(); //hurt by the player = shot at
-		if(HDMobBase(e.Thing)&&e.Damage>0&&e.DamageType!="bleedout"&&e.DamageType!="invisiblebleedout")HDMobBase(e.Thing).SquadNadeHurt(); //hurt mid-throw = drops the frag
-		if(HDMobBase(e.Thing)&&e.Damage>0&&e.DamageSource!=e.Thing&&e.DamageType!="bleedout"&&e.DamageType!="invisiblebleedout")HDMobBase(e.Thing).SquadLadHurt(); //shot on a ladder = falls off
+		if(!bled&&HDMobBase.SquadIsPlayer(e.DamageSource)&&HDMobBase(e.Thing))HDMobBase(e.Thing).SquadShotAt(); //hurt by the player = shot at
+		if(HDMobBase(e.Thing)&&e.Damage>0&&!bled)HDMobBase(e.Thing).SquadNadeHurt(); //hurt mid-throw = drops the frag
+		if(HDMobBase(e.Thing)&&e.Damage>0&&e.DamageSource!=e.Thing&&!bled)HDMobBase(e.Thing).SquadLadHurt(); //shot on a ladder = falls off
 		let m=HDMobBase(e.DamageSource);
 		if(m&&HDMobBase.SquadIsPlayer(e.Thing)&&e.Inflictor!=m&&!(e.Inflictor is "HDBulletActor"))m.SquadHitPlayer(e.Thing,true);
 		let am=HDMobBase(e.Thing); //allies: hurt by a foe = shot at; hitting a foe (any way) = the hit rush
-		if(am&&am.bfriendly&&am.SquadFoe(e.DamageSource))am.SquadShotAt();
-		if(m&&m.bfriendly&&m.SquadFoe(e.Thing))m.SquadHitPlayer(e.Thing,e.Inflictor!=m&&(!(e.Inflictor is "HDBulletActor")||e.Inflictor is "HDB_frag"));
+		if(!bled&&am&&am.bfriendly&&am.SquadFoe(e.DamageSource))am.SquadShotAt();
+		if(!bled&&m&&m.bfriendly&&m.SquadFoe(e.Thing))m.SquadHitPlayer(e.Thing,e.Inflictor!=m&&(!(e.Inflictor is "HDBulletActor")||e.Inflictor is "HDB_frag"));
 	}
 	//the player's medikit Second Flesh count drops = a use (all four HD paths: patch self/other, burns self/other)
 	HDWeapon lastkit[MAXPLAYERS];

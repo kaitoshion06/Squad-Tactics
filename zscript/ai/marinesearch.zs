@@ -217,7 +217,7 @@ class SquadSearchHandler:EventHandler{
 	}
 	override void WorldThingDamaged(WorldEvent e){
 		let m=HDMobBase(e.Thing);
-		if(m&&e.DamageSource&&HDMobBase.SquadIsPlayer(e.DamageSource)&&m.health>0)m.SquadSrHit(e.DamageSource);
+		if(m&&e.DamageSource&&HDMobBase.SquadIsPlayer(e.DamageSource)&&m.health>0&&e.DamageType!="bleedout"&&e.DamageType!="invisiblebleedout")m.SquadSrHit(e.DamageSource);
 	}
 }
 
