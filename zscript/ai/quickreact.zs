@@ -1396,6 +1396,7 @@ mixin class SquadQuickChase{
 		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
 		if(squadwph){super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);return;} //setting a tripwire (marinewire.zs): it moves itself
 		if(SquadGas.Chase(self,speedmult)>1)return; //tear gas: walking out of it / stumbling out blinded (misc/teargas.zs)
+		if(missilestate&&SquadWndMustHeal()&&SquadWounded(flags,speedmult))return; //about to bleed to death: only a frag, gas or the player in sight stops its healing
 		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
 		SquadMoodYell(); //shaken/broken morale tell (marinecover.zs)
 		SquadSeeMates(); //teammates in view, for regroup (marinecover.zs)
@@ -1649,6 +1650,12 @@ class SquadRushHandler:EventHandler{
 		let d=HDMobBase(e.Thing);
 		if(!d||!d.SquadTough())return; //shortcut: a raised zombie marine's death counts too, add a check if that ever matters
 		int s=d.bfriendly;
+		double hr=sqai_healdeath*HDCONST_ONEMETRE;
+		if(hr>0)for(int i=0;i<aimees.size();i++){ //before the panic roll: a healing one backs off instead
+			let m=aimees[i];if(!m||m==d||m.health<1||m.bfriendly!=d.bfriendly)continue;
+			bool saw=m.checksight(d)&&!SquadSmoke.Blocks(m,d);double dd=m.distance3d(d);
+			if(saw||dd<=5*HDCONST_ONEMETRE)m.SquadSawDeath(saw&&dd<=hr);
+		}
 		if(level.time-panicat[s]>sqai_panicwin*TICRATE)panicn[s]=0;
 		panicn[s]++;panicat[s]=level.time;
 		if(sqai_mrfb||sqai_mryell){ //marines that see a teammate die close by: fall back roll (shaken/broken morale, SquadFallBack)
@@ -1827,6 +1834,14 @@ class SquadRushHandler:EventHandler{
 		int i=s.Index();
 		return h&&i<h.fademark.size()&&level.time-h.fadeat[i]<sqai_soundfade*TICRATE?h.fademark[i]:null;
 	}
+	//a noise of a's reached this sector since that time (SoundFade stamps them every 4 tics; no stamps with the fading off)
+	static bool SoundSince(sector s,actor a,int since){
+		if(sqai_soundfade<=0)return false;
+		if(s.soundtarget)return s.soundtarget==a;
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
+		int i=s.Index();
+		return h&&i<h.fademark.size()&&h.fademark[i]==a&&h.fadeat[i]>=since;
+	}
 	//the engine's own sound reach: A_AlertMonsters marks lastheard within r of pm (15 m for a shout); every other lastheard and
 	//sector sound mark is put back after. The ones who heard pm are left in alertheard.
 	//(SquadRushHandler.Heard, HDPlayerPawn.SquadPlayerStep)
@@ -1946,7 +1961,7 @@ extend class HDMobBase{
 	virtual int SquadWildShot(bool check){return 0;} //one wild shot: tics to the next, -1 fired but no more, 0 can't (check: only whether it can)
 	void SquadWildShell(){A_SpawnItemEx("HDSpentShell",cos(pitch)*8,0,height-7-sin(pitch)*8,vel.x+cos(pitch)*cos(angle-random(86,90))*6,vel.y+cos(pitch)*sin(angle-random(86,90))*6,vel.z+sin(pitch)*random(5,7),0,SXF_ABSOLUTEMOMENTUM|SXF_NOCHECKPOSITION|SXF_TRANSFERPITCH);}
 }
-extend class HDMobBase{virtual void SquadFbWant(){}virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}virtual void SquadFragScan(){}virtual bool SquadFragExempt(){return false;}virtual void SquadFragHeavyDrop(){}virtual void SquadHeavyDrop(string why){}} //marines only (SquadQuickReact)
+extend class HDMobBase{virtual void SquadFbWant(){}virtual void SquadSawDeath(bool danger){}virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}virtual void SquadFragScan(){}virtual bool SquadFragExempt(){return false;}virtual void SquadFragHeavyDrop(){}virtual void SquadHeavyDrop(string why){}} //marines only (SquadQuickReact)
 //The decision list's per-marine exceptions (SquadChaseBody). A marine lists the steps it leaves out in SquadSkips and adds what
 //only its own gun does in the SquadOwn* calls; everything else is shared, so a new step reaches every marine
 extend class HDMobBase{

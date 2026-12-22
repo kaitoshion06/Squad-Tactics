@@ -2343,12 +2343,11 @@ AI_MENU = [
         ("sqai_wild1", 0.8, 0.1, 3, 0.1, "Fires wildly for, longest (s)"),
         ("sqai_wildarc", 40.0, 0, 120, 5, "Gun swings up to (degrees)"),
         "Healing",
-        ("sqai_wndwait0", 20.0, 0, 120, 1, "Heals after not seeing/hearing you, shortest (s)"),
-        ("sqai_wndwait1", 30.0, 0, 120, 1, "Heals after not seeing/hearing you, longest (s)"),
+        ("sqai_wndwait", 5.0, 0, 120, 1, "Heals after losing you if he didn't run (s)"),
         ("sqai_quiethp", 5.0, 0, 10, 0.5, "Closed wounds: heals below (tenths of health)"),
-        ("sqai_quietfar", 18.0, 0, 60, 1, "Backs off out of sight first within (m)"),
-        ("sqai_healhear", 12.0, 0, 60, 1, "Stops healing on hearing you within (m)"),
-        ("sqai_healambush", 5.0, 0, 10, 0.5, "Then waits in ambush (in 10)"),
+        ("sqai_quietfar", 12.0, 0, 60, 1, "Backs off out of sight first within (m)"),
+        ("sqai_healhear", 13.0, 0, 60, 1, "Moves away on hearing you within (m)"),
+        ("sqai_healdeath", 10.0, 0, 60, 1, "Moves away on seeing a teammate die in (m)"),
         ("sqai_stims", 2, 0, 10, 1, "Stims carried"),
         ("sqai_stimheal", 8.0, 0, 50, 1, "Stim heals per second"),
         ("sqai_stimtime", 20.0, 0, 120, 1, "Stim heals for (s)"),
@@ -3279,7 +3278,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 16
+DEFAULTS_VERSION = 17
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3396,6 +3395,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_engcap': (5,),
 }, 16: {
     'sqai_vulcflinch': (3.3203125,),
+}, 17: {
+    'sqai_quietfar': (18.0,),
+    'sqai_healhear': (12.0,),
 }}
 # Steps that also copy a setting into the ones split from it.
 DEFAULT_COPIES = {12: SPAWN_SPLIT}
@@ -3666,11 +3668,11 @@ _TIPS = {
     "sqai_wndnearhp": "5 = below half health. Used when you are close.",
     "sqai_wndstim": "Chance a badly hurt marine stims and keeps fighting when you are close.",
     "sqai_wndfearstim": "Fearless marines only, at any distance.",
-    "sqai_wndwait0 sqai_wndwait1": "How long it has to go without seeing you or hearing you come closer. It stims if it would bleed out first.",
+    "sqai_wndwait": "How long it has to go without seeing you or hearing you come closer. One that ran heals as soon as it is there. Also how long a healing pause lasts. It stims if it would bleed out first.",
     "sqai_quiethp": "A wound that stopped bleeding is only treated below this health. 5 = half.",
     "sqai_quietfar": "If you are closer than this, it moves away out of your sight before healing.",
-    "sqai_healhear": "How close it has to hear you to stop.",
-    "sqai_healambush": "Chance it waits in ambush after you interrupt its healing.",
+    "sqai_healhear": "It stops healing, moves farther away out of your sight and goes on there. Stays only if it would bleed to death on the way. 0 = off.",
+    "sqai_healdeath": "Same as hearing you. Farther deaths in view, or unseen within 5 m, only make it pause. 0 = off.",
     "sqai_stims": "Each marine carries this many.",
     "sqai_stimheal": "Health per second.",
     "sqai_stimtime": "How long one stim heals.",
