@@ -2023,6 +2023,9 @@ BROKEN = []  # every patch that no longer fits HD, listed together at the end of
 # --release only: spots where HD's latest release still has older text than HD main (the patches are written against main).
 # Each (main text, release text) pair is swapped in both sides of every patch on that file. Empty these when HD releases again.
 RELEASE_TEXT = {
+    # HD's release opens the scope in both modes and reads the mode inside that block
+    "zscript/wep_thunderbuster.zs": [("\t\tif(\n\t\t\t!alt\n\t\t\t&&scopeview\n\t\t){\n", "\t\tif(scopeview){\n\t\t\tbool alt=hdw.weaponstatus[0]&TBF_ALT;\n"),
+                                     ("\t\tint sqrange=alt?", "\t\tbool alt=hdw.weaponstatus[0]&TBF_ALT;\n\t\tint sqrange=alt?")],
     "zscript/derp.zs": [("\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n", "\t\tif(flags&LOF_NOJUMP&&target")],
     "zscript/mob_operator.zs": [("gunmax=randompick(6,1,1,1,1);", "gunmax=6;"),
                                 ("\t\t\t\tpistolloaded<15\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n", "\t\t\t\tpistolloaded<1\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n"),
