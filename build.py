@@ -2627,7 +2627,7 @@ AI_MENU = [
         # chainsaw.zs, vulcmarine.zs (0.12); flinch given as the class painchance
         ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.7), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.7),
         ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
-        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 85, 1.2, 0.7),
+        ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 84.48, 1.2, 0.7),
         ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
         ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7), ("sn", "Sniper marine", (100, 130), 120, 1.2, 0.7))
         for r in (name,
@@ -3276,7 +3276,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 15
+DEFAULTS_VERSION = 16
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3391,6 +3391,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_engsetup': (3.0,),
 }, 15: {
     'sqai_engcap': (5,),
+}, 16: {
+    'sqai_vulcflinch': (3.3203125,),
 }}
 # Steps that also copy a setting into the ones split from it.
 DEFAULT_COPIES = {12: SPAWN_SPLIT}

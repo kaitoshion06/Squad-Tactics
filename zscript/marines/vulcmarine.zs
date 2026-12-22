@@ -23,7 +23,7 @@ class VulcanetteMarine:VulcanetteZombie{
 		//$Title "Vulcanette Marine"
 		//$Sprite "ALY6A1"
 		health 130; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
-		painchance 85;
+		painchance 84;
 	}
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; //attack first on sight (quickreact.zs)
 	SpriteID squadcpos,squadaly6,squadvbrs,squadaly1;bool squadvdown;
