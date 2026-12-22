@@ -42,13 +42,17 @@ virtual bool SquadLofHeld(){return false;}
 	virtual bool SquadFightsYou(actor pl){return false;} //after pl and fighting (not fleeing, healing, falling back or downed): a fleeing teammate leaves the shooting to it (marinecover.zs)
 	// aim settle (A_StartAim, DOWN_AIM hook): only changed on the Reality difficulty for our marines; every other
 	// difficulty keeps HD's own timing (the old flat wait: 30 tics = 0.86 s for operators, Hunter a random 3-40 tics).
-	// Reality: the settle time runs from sqai_realaimnear at 2 m to sqai_realaimfar at 40 m, log scale with distance
+	// Reality: the settle time runs from sqai_realaimnear at 2 m to sqai_realaimfar at 40 m, log scale with distance,
+	// then linear to sqai_realaim100 at 100 m and sqai_realaim200 at 200 m and beyond
 	// (seconds, minimum 2 tics). HD's own monsters and operators are never touched.
 	int SquadAimLag(int lag,double rate,int maxtics){
 		if(!SquadLadder.IsMarine(self)||!SquadIsReality()||!target||maxtics<1)return lag;
 		double dm=clamp(max(1.,lasttargetdist)/HDCONST_ONEMETRE,0.5,1e6);
 		double f=clamp(log(dm/2)/log(20),0,1); //0 at 2 m, 1 at 40 m and beyond
-		int n=int((sqai_realaimnear+(sqai_realaimfar-sqai_realaimnear)*f)*TICRATE+0.5);
+		double s=sqai_realaimnear+(sqai_realaimfar-sqai_realaimnear)*f;
+		if(dm>100)s=sqai_realaim100+(sqai_realaim200-sqai_realaim100)*min((dm-100)/100,1);
+		else if(dm>40)s=sqai_realaimfar+(sqai_realaim100-sqai_realaimfar)*(dm-40)/60;
+		int n=int(s*TICRATE+0.5);
 		return max(n,2);
 	}
 	// turn to the aim point in the attack state (missile: A_TurnToAim, once per 3 tics for operators/Hunter, 5 for Vulcanette):
