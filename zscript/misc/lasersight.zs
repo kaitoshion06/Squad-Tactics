@@ -522,6 +522,47 @@ class SquadLaserHandler:EventHandler{
 		let b=HDBlurSphere(p.FindInventory("HDBlurSphere"));
 		return b&&(b.worn||b.intensity>=25);
 	}
+	//sqai_laserreload off (each player's own setting): no laser from the start of a reload or unload until the gun is ready again.
+	//Also side saddles, loading the chamber by hand, the revolver's open cylinder and the Thunder Buster's fire mode switch
+	static const string RELOADSEQ[]={"reload","altreload","unload","reloadstart","unloadstart","startreload","reload1","reload2","reload3",
+		"reloadempty","insertbatteries","loadcommon","loadhand","loadhandloop","loadone","loadhandnext","loadclip","loadwholeclip","reloaddone",
+		"unloadloop","unloaddone","loadchamber","unloadchamber","reloadend","reloadss","reloadssrestart","reloadssloop1","reloadssend","unloadss",
+		"unloadssloop1","unloadssend","reloadstarthand","reloadfast","reloadpocket","reloadashell","rackreload","rackloadone","rackreloadend","rackunload",
+		"unloadtube","unloadloopend","unloadend","reloadnopocket","cannibalize","unload2","nomagreload","altreloadend","loadheatintoemptychamber",
+		"removeheatfromchamber","loadrocketintoemptychamber","unmag","dropmag","pocketmag","magout","loadmag","unloadmag","loadmagclean","loadmagdirty",
+		"reallyloadmagdirty","unloadgrenade","loadgrenade","greloadend","altreloaddone","cellreload","cellunload","lowertoopen","uncell","cellout","loadcell",
+		"unchamber","unmagpick","unmagshunt","unmag1","unmag2","mag2out","openforrepair","readytorepair","tryfix0","tryfix1","tryfix2","tryfix3","openslow"};
+	static const string RELOADOVER[]={"ready","readyend","nope","reloadendend"}; //back in hand
+	static const string RELOADFIRE[]={"fire","hold","shoot","shootgun"}; //fired straight out of a reload
+	bool reloading[MAXPLAYERS];State reloadst[MAXPLAYERS];HDWeapon reloadgun[MAXPLAYERS];
+	static bool InSeq(HDWeapon w,State st,string lb){
+		State s=w.FindStateByString(lb);
+		return s&&w.InStateSequence(st,s);
+	}
+	bool ReloadOff(int i,HDPlayerPawn p,HDWeapon w){
+		if(CVar.GetCVar('sqai_laserreload',p.player).GetBool()){reloading[i]=false;reloadst[i]=null;return false;}
+		let psp=p.player.FindPSprite(PSP_WEAPON);
+		State st=psp?psp.CurState:null;
+		if(w!=reloadgun[i]){reloading[i]=false;reloadst[i]=null;reloadgun[i]=w;}
+		if(st&&st!=reloadst[i]){
+			reloadst[i]=st;
+			reloading[i]=ReloadStep(w,st,reloading[i]);
+		}
+		let rv=HDRevolver(w);
+		return reloading[i]||(rv&&rv.cylinderopen);
+	}
+	//was = already reloading: steps shared with other moves (working the bolt or slide after a new magazine) don't change it
+	static bool ReloadStep(HDWeapon w,State st,bool was){
+		for(int k=0;k<SquadLaserHandler.RELOADOVER.size();k++)if(InSeq(w,st,SquadLaserHandler.RELOADOVER[k]))return false;
+		if(InSeq(w,st,"chamber_manual"))return was;
+		if(w is "ThunderBuster"&&InSeq(w,st,"firemode"))return true;
+		for(int k=0;k<SquadLaserHandler.RELOADSEQ.size();k++){
+			if(k==1&&w is "HDHandgun")continue; //pistols: that key swaps hands
+			if(InSeq(w,st,SquadLaserHandler.RELOADSEQ[k]))return true;
+		}
+		for(int k=0;k<SquadLaserHandler.RELOADFIRE.size();k++)if(InSeq(w,st,SquadLaserHandler.RELOADFIRE[k]))return false;
+		return was;
+	}
 	override void WorldTick(){
 		TakeOffCombo();
 		if(mapguns.size()&&level.maptime>=2){
@@ -549,7 +590,7 @@ class SquadLaserHandler:EventHandler{
 			let w=p&&p.player?HDWeapon(p.player.readyweapon):null;
 			if(w&&SquadLaserSight.Has(w))SquadLaserSight.SetCol(w,SquadLaserSight.PlayerCol(p.player)); //floor lens colour once dropped
 			bool on=sqai_laser&&p&&p.health>0&&w&&(w.weaponstatus[HDWEP_MODFLAGS]&(SquadLaserSight.MOUNTED|SquadLaserSight.LIT))==(SquadLaserSight.MOUNTED|SquadLaserSight.LIT)
-				&&w.bdoneswitching&&!Blurred(p); //only once the gun is raised to its ready pose; off the moment it starts lowering (a swap mid-reload waits for the reload)
+				&&w.bdoneswitching&&!Blurred(p)&&!ReloadOff(i,p,w); //only once the gun is raised to its ready pose; off the moment it starts lowering (a swap mid-reload waits for the reload)
 			if(!on){if(dots[i]){dots[i].destroy();dots[i]=null;}continue;}
 			if(!dots[i])dots[i]=SquadLaserDot(Actor.Spawn("SquadLaserDot",p.pos+p.gunpos));
 			dots[i].pl=p;

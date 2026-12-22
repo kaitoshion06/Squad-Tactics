@@ -2033,7 +2033,7 @@ LASER_COLS = [("Red", b"\xff\x20\x20"), ("Green", b"\x30\xff\x30"), ("Blue", b"\
 # Rows in AI_MENU_USER become per-player cvars, each player sets their own: personal taste only, never game rules.
 # Code still running for other players (thermal goggles on every PC, weapon pick tracking) must read the owner's value
 # (CVar.GetCVar(name, owner.player)); screen-only code reads the viewer's (players[consoleplayer]). All others are server cvars.
-AI_MENU_USER = {"sqai_laserothers", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
+AI_MENU_USER = {"sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
                 "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
@@ -2864,6 +2864,7 @@ AI_MENU = [
         ("sqai_lasercolor", 0, [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Laser sight colour"),
         ("sqai_lasercustom", "#ff2020", "Custom laser colour"),
         ("sqai_laserlight", True, "Your laser dot lights up walls"),
+        ("sqai_laserreload", True, "Laser stays on while reloading"),
         "Smoke grenades",
         ("sqai_smoke", True, "Smoke grenades (item, clouds block sight)"),
         ("sqai_smokecustom", "#ffffff", "Custom smoke colour"),
@@ -3862,6 +3863,7 @@ _TIPS = {
     "sqai_pushkept": "Knockback you still take at 1500 bulk or more. Full knockback up to 600 bulk. 10 = always full.",
     "sqai_bfgnomove": "The BFG ball flies straight where you aim, whether you stand or run. Off = your movement adds to it.",
     "sqai_laser": "A laser sight item: use it with a gun in hand to mount it on that gun for good. Keys under Squad Tactics in Controls turn it on/off and take it off. Off = no beams, no new laser sights.",
+    "sqai_laserreload": "Off = your laser goes out until the gun is ready again.",
     "sqai_lasercolor": "Colour of your own laser: beam, dot and glow. Rainbow cycles through every colour. Other players see it in this colour unless they picked one colour for everyone.",
     "sqai_laserothercol": "Co-op: Their own colour = each player's laser in the colour they picked. Any other choice = every other player's laser in that colour, on your screen only.",
     "sqai_laserlight": "The coloured light your laser dot casts on walls, floors and whoever it lands on. Off = the dot and beam still show, without the light. Your screen only.",
