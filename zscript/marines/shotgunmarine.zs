@@ -151,7 +151,7 @@ class ShellShadeMarine:ShotgunMarine{ //(summon)
 	override void postbeginplay(){super.postbeginplay();bshadow=true;}
 	override void deathdrop(){ //HD's ShellShade: its Blur Sphere drops (HD 3 in 4, menu sqai_shadesphere)
 		super.deathdrop();
-		A_SetRenderStyle(1,STYLE_Normal);
+		A_SetRenderStyle(1,STYLE_Normal);bspecialfiredamage=false;
 		if(bshadow){
 			if(SquadAI.Roll(sqai_shadesphere))A_DropItem("HDBlurSphere");
 			bshadow=false;
