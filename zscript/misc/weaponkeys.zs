@@ -55,13 +55,18 @@ class SquadWeaponKeysMenu:OptionMenu{
 }
 
 //weapon keys page reset (build.py MENUDEF has no row for it here: this is added after the weapon rows).
-//sqai_reset_weaponkeys resets sqai_pickslots; the key binds go back to unbound (they have no default).
+//resets sqai_pickslots (same as sqai_reset_weaponkeys); the key binds go back to unbound (they have no default).
 class OptionMenuItemSquadKeysReset:OptionMenuItemSafeCommand{
 	override bool MenuEvent(int mkey,bool fromcontroller){
 		if(mkey==Menu.MKEY_MBYes){
 			array<class<Weapon> > ws;
 			SquadWeaponKeys.List(ws);
 			for(int i=0;i<ws.size();i++)Bindings.UnbindACommand("use "..ws[i].GetClassName());
+			//the engine drops a subclass's command while the yes/no box is still open: reset the page's setting here
+			let cv=CVar.GetCVar("sqai_pickslots",players[consoleplayer]);
+			if(cv)cv.ResetToDefault();
+			Menu.MenuSound("menu/choose");
+			return true;
 		}
 		return Super.MenuEvent(mkey,fromcontroller);
 	}
