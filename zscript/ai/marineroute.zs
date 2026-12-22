@@ -674,23 +674,6 @@ class SquadRouteHandler:EventHandler{
 		}
 		return got;
 	}
-	void HPush(int p,double f){
-		hp.push(p);hf.push(f);int i=hp.size()-1;
-		while(i>0){int u=(i-1)/2;if(hf[u]<=hf[i])break;int tp=hp[u];hp[u]=hp[i];hp[i]=tp;double tf=hf[u];hf[u]=hf[i];hf[i]=tf;i=u;}
-	}
-	int HPop(){
-		int top=hp[0],last=hp.size()-1;
-		hp[0]=hp[last];hf[0]=hf[last];hp.Delete(last);hf.Delete(last);
-		int i=0,n=hp.size();
-		while(true){
-			int l=i*2+1,r=l+1,m=i;
-			if(l<n&&hf[l]<hf[m])m=l;
-			if(r<n&&hf[r]<hf[m])m=r;
-			if(m==i)break;
-			int tp=hp[m];hp[m]=hp[i];hp[i]=tp;double tf=hf[m];hf[m]=hf[i];hf[i]=tf;i=m;
-		}
-		return top;
-	}
 	//a jump/ladder waits on this answer (SquadWalkWay): searched right away, up to half a millisecond, if no other search is under way
 	void Now(SquadRoute r){
 		if(cur||!queue.size()||queue[0]!=r)return;
@@ -724,7 +707,7 @@ class SquadRouteHandler:EventHandler{
 		if(sg.size()!=np){sg.resize(np);spar.resize(np);sst.resize(np);sclo.resize(np);svia.resize(np);for(int i=0;i<np;i++){sst[i]=0;sclo[i]=0;}sid=0;}
 		sid++;sgoal=g;hp.clear();hf.clear();
 		WireLoad(r);ZapLoad(r);
-		sst[s]=sid;sg[s]=0;spar[s]=-1;svia[s]=-1;HPush(s,0);
+		sst[s]=sid;sg[s]=0;spar[s]=-1;svia[s]=-1;HeapPush(hp,hf,s,0);
 		return true;
 	}
 	double Hx(int p,SquadRoute r){double h=(px[p]-r.to.x,py[p]-r.to.y).length()*1.1;return r.darkdisc>0?h*(1.-r.darkdisc/100.):h;} //a little greedy: faster, routes a bit less than shortest (dark flank routes: scaled with their discount so A* stays admissible)
@@ -734,7 +717,7 @@ class SquadRouteHandler:EventHandler{
 		int k=0;
 		while(hp.size()){
 			if(k++&&Over())return; //checked every step: one step can cost milliseconds on big maps (door/switch checks)
-			int p=HPop();
+			int p=HeapPop(hp,hf);
 			if(sclo[p]==sid)continue;
 			sclo[p]=sid;r.nexp++;
 			if(p==sgoal){Build(r,p);cur=null;return;}
@@ -753,13 +736,13 @@ class SquadRouteHandler:EventHandler{
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
 				if(f&LK_DROP)c+=32;
 				double ng=sg[p]+c;
-				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=-1;HPush(n,ng+Hx(n,r));}
+				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=-1;HeapPush(hp,hf,n,ng+Hx(n,r));}
 			}
 			if(pflag[p]&PF_TELE)for(int t=0;t<tlfrom.size();t++){ //teleporters from here: walk to the line, come out at the destination
 				if(tlfrom[t]!=p||!TeleLive(tlline[t]))continue;
 				int n=tlto[t];if(sclo[n]==sid)continue;
 				double ng=sg[p]+(tlx[t]-px[p],tly[t]-py[p]).length()+64;
-				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=t;HPush(n,ng+Hx(n,r));}
+				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=t;HeapPush(hp,hf,n,ng+Hx(n,r));}
 			}
 			if(r.jm&&pflag[p]&PF_JUMP)for(int j=jhead[p];j>=0;j=jnext[j]){ //jumps, ladders, climbs from here: walk to the take-off spot, the move, on from where it lands
 				int n=jto[j];if(sclo[n]==sid)continue;
@@ -767,7 +750,7 @@ class SquadRouteHandler:EventHandler{
 				vector2 a=(jax[j],jay[j]);
 				if(edge&&Walk(p,p,ein,a)<0)continue;
 				double ng=sg[p]+(a.x-px[p],a.y-py[p]).length()+c;
-				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=-2-j;HPush(n,ng+Hx(n,r));}
+				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=-2-j;HeapPush(hp,hf,n,ng+Hx(n,r));}
 			}
 		}
 		r.state=3;r.why=3;cur=null;
