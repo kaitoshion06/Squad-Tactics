@@ -115,7 +115,7 @@ class SniperMarine:HDOperator{
 		int steps=max(1,int(ceil(d.length()/16)));
 		for(int i=1;i<=steps;i++){
 			vector2 nx=from.xy+d*(double(i)/steps);
-			if(!CheckMove(nx,PCM_NOACTORS))return false;
+			if(!SquadCheckWalls(nx))return false;
 			SetOrigin((nx,pos.z),false);FindFloorCeiling();SetZ(floorz);
 		}
 		return ceilingz-floorz>=height&&TestMobjLocation();

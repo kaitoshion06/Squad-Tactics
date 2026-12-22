@@ -50,7 +50,7 @@ mixin class SquadCover{
 	//route/walk step from the current (setxyz) spot, no drop past step height: CheckMove only catches straddling a ledge, a near-body-width step can land wholly in a pit
 	bool SquadStepOk(vector2 np,int fl=PCM_DROPOFF|PCM_NOACTORS){
 		vector2 mid=(pos.xy+np)*0.5;
-		return checkmove(np,fl)&&min(getzat(np.x,np.y,0,GZF_ABSOLUTEPOS),getzat(mid.x,mid.y,0,GZF_ABSOLUTEPOS))>=pos.z-maxstepheight;
+		return (fl&PCM_NOACTORS?SquadCheckWalls(np,PCM_DROPOFF):checkmove(np,fl))&&min(getzat(np.x,np.y,0,GZF_ABSOLUTEPOS),getzat(mid.x,mid.y,0,GZF_ABSOLUTEPOS))>=pos.z-maxstepheight;
 	}
 	bool SquadFindCover(actor threat=null,double range=0,bool closer=false,actor also=null,double farther=0,bool team=false){ //farther: at least that much farther from the threat than now; team: within sqai_mrfbteam m of a teammate //threat: the player (target) by default, or a HERP (its own view cone); closer: spots nearer the player allowed (not within 4 m); also: hidden from this one too
 		squadhascover=false;

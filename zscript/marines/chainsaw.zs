@@ -309,12 +309,12 @@ class ChainsawMarine:HDHumanoid{
 			FCheckPosition tm;
 			SetZ(top+2);
 			for(double s=radius+4;s>=2;s-=2){
-				if(CheckMove(e-d*s,PCM_NOACTORS,tm)&&abs(tm.floorz-top)<=8){land=s;cz=min(cz,tm.ceilingz);break;}
+				if(SquadCheckWalls(e-d*s,0,tm)&&abs(tm.floorz-top)<=8){land=s;cz=min(cz,tm.ceilingz);break;}
 			}
 			bool clear=land>=0;
 			vector2 lp=e-d*land;
 			double pl=level.Vec2Diff(foot,lp).length();
-			for(double s=4;clear&&s<pl;s+=4){clear=CheckMove(foot-d*s,PCM_NOACTORS,tm);cz=min(cz,tm.ceilingz);}
+			for(double s=4;clear&&s<pl;s+=4){clear=SquadCheckWalls(foot-d*s,0,tm);cz=min(cz,tm.ceilingz);}
 			SetZ(z1);
 			double apex=min(top+20,cz-height-1); //arc under the lowest ceiling on the way (low alcove: its head would hit and it drops back)
 			if(!clear||apex<top+4||!SquadLadReach(foot))continue;

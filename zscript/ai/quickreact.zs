@@ -30,6 +30,13 @@ extend class HDMobBase{
 	//down, dead or being raised: Doomguy-body marines show the weaponless set there (ALY1), no gun in hand
 	bool SquadBarePose(){return health<1||SquadDownPose()||InStateSequence(curstate,ResolveState("raise"))||InStateSequence(curstate,ResolveState("ungib"))||InStateSequence(curstate,ResolveState("raisezombie"));}
 	actor squadaimby;int squadaimtic; //player whose aim was last on it + when (AimScan, any target)
+	//CheckMove past other actors, walls always checked: with PCM_NOACTORS an actor in the way makes the engine skip the wall check
+	bool SquadCheckWalls(vector2 np,int fl=0,FCheckPosition tm=null){
+		bool was=bTHRUACTORS;bTHRUACTORS=true;
+		bool ok=CheckMove(np,fl,tm);
+		bTHRUACTORS=was;
+		return ok;
+	}
 	virtual void SquadUnderFire(actor pl,actor dp){} //a player's crosshair on it (+ a DERP shooting it, else null), every tic: marinederp.zs
 	virtual void SquadDerpScan(){} //enemy DERPs around: pick between you and them (0.5 s), marinederp.zs
 	virtual void SquadBarrelScan(){} //a barrel near you: shoot it first (quickreact.zs)
