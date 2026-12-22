@@ -31,13 +31,13 @@ class SniperMarine:HDOperator{
 	int snopen; //widest open wedge found at the spawn check (degrees)
 	double snlong; //longest line
 	double sndist; //distance to the nearest player at the spawn check
-	bool sncg; //came from a Chaingunner spawn
+	int snmix; //which spawn's marine mix it came from (SquadMarineCapHandler.MixPick)
 	override void beginplay(){
 		super.beginplay();
 		if(sqai_smoke&&sqai_snsmoke){SquadPocket("SquadSmokeGrenadeAmmo",2,true);squadsmokecarrier=true;} //2 smokes, no frags (marinesmoke.zs SquadSmokeSniper)
 		else SquadStockFrags();
 		snchecked=level.maptime>3; //summoned / spawned mid-map: stays where it is
-		let h=SquadMarineCapHandler(EventHandler.Find("SquadMarineCapHandler"));if(h){sncg=h.sncg;h.sncg=false;}
+		let h=SquadMarineCapHandler(EventHandler.Find("SquadMarineCapHandler"));if(h){snmix=h.snmix;h.snmix=0;}
 	}
 	override void Tick(){
 		if(!snchecked&&getage()>=1&&!isfrozen()){
@@ -106,7 +106,7 @@ class SniperMarine:HDOperator{
 		return dist>=sqai_sndist*m&&nop>0&&open>=sqai_snarc;
 	}
 	string SnWhy(){
-		return String.Format("%.1f m from you (needs %.0f), widest open wedge %d degrees at %.0f m+ (needs %.0f, longest line %.1f m), from a %s spawn",sndist/HDCONST_ONEMETRE,double(sqai_sndist),snopen,double(sqai_snview),double(sqai_snarc),snlong/HDCONST_ONEMETRE,sncg?"Chaingunner":"Zombieman/Shotgun Guy");
+		return String.Format("%.1f m from you (needs %.0f), widest open wedge %d degrees at %.0f m+ (needs %.0f, longest line %.1f m), from a %s spawn",sndist/HDCONST_ONEMETRE,double(sqai_sndist),snopen,double(sqai_snview),double(sqai_snarc),snlong/HDCONST_ONEMETRE,snmix==1?"Chaingunner":snmix==4?"Shotgun Guy":snmix==5?"Imp":"Zombieman");
 	}
 	//walks (checks only, no line specials) from 'from' to 'to' in short steps: step height and drop limits like a real walk
 	bool SnWalk(vector3 from,vector2 to){
@@ -168,7 +168,7 @@ class SniperMarine:HDOperator{
 				f.angle=spawnangle;f.bambush=bambush;f.bdormant=bdormant;f.special=special;for(int k=0;k<5;k++)f.args[k]=args[k];
 				f.ChangeTid(tid);f.spawnpoint=spawnpoint;f.spawnangle=spawnangle;f.spawnflags=spawnflags;
 			}
-			sncg=a is "VulcanetteZombie"||a is "UndeadRifleman";
+			snmix=SquadMarineCapHandler.MixOf(a);
 			bambush=a.bambush;bdormant=a.bdormant;special=a.special;for(int k=0;k<5;k++)args[k]=a.args[k];
 			ChangeTid(a.tid);spawnpoint=moved?pos:a.spawnpoint;spawnangle=a.spawnangle;spawnflags=a.spawnflags;
 			string an=a.GetClassName();
@@ -180,8 +180,8 @@ class SniperMarine:HDOperator{
 		return false;
 	}
 	name SnMixPick(){
-		name n=sncg?SquadMarineCapHandler.CgPick(false,false):SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder);
-		if(n=='')n=sncg?'VulcanetteMarine':'ZM66Marine';
+		name n=SquadMarineCapHandler.MixPick(snmix,false,false);
+		if(n=='')n=snmix==1?'VulcanetteMarine':'ZM66Marine';
 		return n;
 	}
 	void SnFallback(string s,string why){

@@ -2722,12 +2722,16 @@ AI_MENU = [
     ("Spawning", [
         # natural rolls (bfgmarine.zs Marine()): each map monster of these kinds, chance to spawn as a marine instead
         "Natural spawns: chance a monster spawns as a marine",
-        ("sqai_spzombie", 1.7, 0, 10, 0.1, "Zombieman / Shotgun Guy (in 10)"),
+        ("sqai_spzombie", 1.7, 0, 10, 0.1, "Zombieman (in 10)"),
+        ("sqai_spshotgun", 1.7, 0, 10, 0.1, "Shotgun Guy (in 10)"),
         ("sqai_spimp", 1.8, 0, 10, 0.1, "Imp (in 10)"),
         ("sqai_spchain", 2.0, 0, 10, 0.1, "Chaingunner (in 10)"),
-        ("sqai_sppinky", 0.5, 0, 10, 0.1, "Pinky / Spectre (in 10)"),
+        ("sqai_sppinky", 0.5, 0, 10, 0.1, "Pinky (in 10)"),
+        ("sqai_spspectre", 0.5, 0, 10, 0.1, "Spectre (in 10)"),
         ("sqai_spknight", 0.4, 0, 10, 0.1, "Hell Knight (in 10)"),
-        ("sqai_spbig", 0.5, 0, 10, 0.1, "Arachnotron / Mancubus / Baron (in 10)"),
+        ("sqai_sparach", 0.5, 0, 10, 0.1, "Arachnotron (in 10)"),
+        ("sqai_spmanc", 0.5, 0, 10, 0.1, "Mancubus (in 10)"),
+        ("sqai_spbig", 0.5, 0, 10, 0.1, "Baron of Hell (in 10)"),
         ("sqai_spvile", 0.8, 0, 10, 0.1, "Arch-Vile (in 10)"),
         "Marine mix: Zombieman, Shotgun Guy and Imp spawns",
         ("sqai_mixzm66", 7, 0, 30, 1, "Rifle (ZM66) marine, weight"),
@@ -2737,6 +2741,22 @@ AI_MENU = [
         ("sqai_mixrocket", 1, 0, 30, 1, "Rocket marine, weight"),
         ("sqai_mixthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
         ("sqai_mixsniper", 1, 0, 30, 1, "Sniper marine, weight"),
+        "Marine mix: Shotgun Guy spawns",
+        ("sqai_sgmixzm66", 7, 0, 30, 1, "Rifle (ZM66) marine, weight"),
+        ("sqai_sgmixsmg", 7, 0, 30, 1, "SMG marine, weight"),
+        ("sqai_sgmixsg", 7, 0, 30, 1, "Shotgun marine, weight"),
+        ("sqai_sgmixvulc", 3, 0, 30, 1, "Vulcanette marine, weight"),
+        ("sqai_sgmixrocket", 1, 0, 30, 1, "Rocket marine, weight"),
+        ("sqai_sgmixthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
+        ("sqai_sgmixsniper", 1, 0, 30, 1, "Sniper marine, weight"),
+        "Marine mix: Imp spawns",
+        ("sqai_impmixzm66", 7, 0, 30, 1, "Rifle (ZM66) marine, weight"),
+        ("sqai_impmixsmg", 7, 0, 30, 1, "SMG marine, weight"),
+        ("sqai_impmixsg", 7, 0, 30, 1, "Shotgun marine, weight"),
+        ("sqai_impmixvulc", 3, 0, 30, 1, "Vulcanette marine, weight"),
+        ("sqai_impmixrocket", 1, 0, 30, 1, "Rocket marine, weight"),
+        ("sqai_impmixthunder", 1, 0, 30, 1, "Thunder Buster marine, weight"),
+        ("sqai_impmixsniper", 1, 0, 30, 1, "Sniper marine, weight"),
         "Marine mix: Chaingunner spawns",
         ("sqai_cgall", False, "Any marine type can replace Chaingunners"),
         ("sqai_cgvulc", 8, 0, 30, 1, "Vulcanette marine, weight"),
@@ -3034,6 +3054,14 @@ PRESETS = [
 ]
 
 
+# Spawning sliders that used to share one: new cvar -> the one it was split from. Built-in presets, settings
+# saved before the split (DEFAULT_COPIES) and older saved presets (presets.zs) all give the new one the shared value.
+SPAWN_SPLIT = {"sqai_spshotgun": "sqai_spzombie", "sqai_spspectre": "sqai_sppinky", "sqai_sparach": "sqai_spbig", "sqai_spmanc": "sqai_spbig",
+               **{f"sqai_{p}{k}": f"sqai_mix{k}" for p in ("sgmix", "impmix") for k in ("zm66", "smg", "sg", "vulc", "rocket", "thunder", "sniper")}}
+for _, _ov, _ in PRESETS:
+    _ov.update({n: _ov[o] for n, o in SPAWN_SPLIT.items() if o in _ov})
+
+
 def preset_managed():
     """AI_MENU rows a preset owns: marine behaviour, kit, spawns and Adaptive Tactics (not 'Everything else')."""
     rows = []
@@ -3071,7 +3099,7 @@ def preset_value_text(row, v):
 
 
 def preset_data(overrides):
-    """Canonical 'v1|name=value;...' snapshot text for a built-in preset's overrides."""
+    """Canonical 'v2|name=value;...' snapshot text for a built-in preset's overrides."""
     rows = preset_managed()
     byname = {r[0]: r for r in rows}
     assert set(overrides) <= set(byname), f"preset cvar(s) missing from AI_MENU: {sorted(set(overrides) - set(byname))}"
@@ -3081,7 +3109,7 @@ def preset_data(overrides):
         if n in overrides:
             assert r[1] != overrides[n], f"{n}: override equals its default"
             out.append(f"{n}={preset_value_text(r, overrides[n])}")
-    return "v1|" + ";".join(out)
+    return "v2|" + ";".join(out)
 
 
 def ai_preset_lump():
@@ -3096,6 +3124,8 @@ def ai_preset_lump():
            f"\tstatic int Chunks(){{return {PRESET_CHUNKS};}}",
            "\tstatic const string CVARS[]={"]
     out += [f"\t\t{zs(r[0])}" + ("," if i < len(rows) - 1 else "") for i, r in enumerate(rows)]
+    for arr, names in (("SPLIT_NEW", list(SPAWN_SPLIT)), ("SPLIT_OLD", list(SPAWN_SPLIT.values()))):
+        out += ["\t};", f"\tstatic const string {arr}[]={{"] + [f"\t\t{zs(n)}" + ("," if i < len(names) - 1 else "") for i, n in enumerate(names)]
     out += ["\t};", "\tstatic const string BUILTIN_NAMES[]={" ]
     out += [f"\t\t{zs(name)}" + ("," if i < len(PRESETS) - 1 else "") for i, (name, _, _) in enumerate(PRESETS)]
     out += ["\t};", "\tstatic const string BUILTIN_TIPS[]={" ]
@@ -3193,7 +3223,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 11
+DEFAULTS_VERSION = 12
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3299,7 +3329,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_gasfind': (1.0,),
 }, 11: {
     'sqai_snlock': (1.5,),
-}}
+}, 12: {}}
+# Steps that also copy a setting into the ones split from it.
+DEFAULT_COPIES = {12: SPAWN_SPLIT}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
 USER_DEFAULTS_VERSION = 1
 USER_DEFAULT_MIGRATIONS = {1: {
@@ -3771,14 +3803,14 @@ _TIPS = {
     "sqai_capsniper": "Most sniper marines on a map for every enemy count below (rounded), same count as the BFG and chainsaw limits. 15 per 100 = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
     "sqai_snarc": "How wide that open wedge must be. Every line inside it has to reach the open view distance. 0 = a single open line is enough.",
     # Spawning
-    "sqai_spzombie": "Chance each Zombieman and Shotgun Guy on a map spawns as a marine instead.",
+    "sqai_spzombie sqai_spshotgun": "Chance each one on a map spawns as a marine instead.",
     "sqai_spimp": "Chance each Imp on a map spawns as a marine instead.",
     "sqai_spchain": "Chance each Chaingunner on a map spawns as a marine instead. Which type comes from the Chaingunner mix below.",
-    "sqai_sppinky": "Chance each Pinky and Spectre on a map spawns as a chainsaw marine instead.",
+    "sqai_sppinky sqai_spspectre": "Chance each one on a map spawns as a chainsaw marine instead.",
     "sqai_spknight": "Chance each Hell Knight on a map spawns as a chainsaw marine instead.",
-    "sqai_spbig": "Chance each Arachnotron, Mancubus and Baron on a map spawns as a BFG marine instead.",
+    "sqai_sparach sqai_spmanc sqai_spbig": "Chance each one on a map spawns as a BFG marine instead.",
     "sqai_spvile": "Chance each Arch-Vile on a map spawns as a BFG marine instead.",
-    "sqai_mixzm66 sqai_mixsmg sqai_mixsg sqai_mixvulc sqai_mixrocket sqai_mixthunder sqai_mixsniper sqai_cgvulc sqai_cgrocket sqai_cgthunder sqai_cgsniper":
+    "sqai_mixzm66 sqai_mixsmg sqai_mixsg sqai_mixvulc sqai_mixrocket sqai_mixthunder sqai_mixsniper sqai_sgmixzm66 sqai_sgmixsmg sqai_sgmixsg sqai_sgmixvulc sqai_sgmixrocket sqai_sgmixthunder sqai_sgmixsniper sqai_impmixzm66 sqai_impmixsmg sqai_impmixsg sqai_impmixvulc sqai_impmixrocket sqai_impmixthunder sqai_impmixsniper sqai_cgvulc sqai_cgrocket sqai_cgthunder sqai_cgsniper":
         "How often this marine type is picked. Its share is its weight divided by all the weights in this section. 0 = never.",
     "sqai_cgall": "On: Chaingunner spawns pick from every marine type, using the sliders shown below instead of the usual Vulcanette, Rocket, Thunder Buster and Sniper mix. Chainsaw and BFG marines still keep their per-map limits (over the limit the Chaingunner stays).",
     "sqai_cgazm66 sqai_cgasmg sqai_cgasg sqai_cgavulc sqai_cgarocket sqai_cgathunder sqai_cgasniper sqai_cgasaw sqai_cgabfg":
@@ -4084,6 +4116,9 @@ def ai_defaults_lump():
                     out.append(f'\t\t{{ let cv=CVar.FindCVar("{n}"); if(cv&&abs(cv.GetFloat()-{float(old)!r})<0.0001)cv.SetInt({int(now)}); }}')
                 else:
                     out.append(f'\t\t{{ let cv=CVar.FindCVar("{n}"); if(cv&&abs(cv.GetFloat()-{float(old)!r})<0.0001)cv.SetFloat({float(now)!r}); }}')
+        for n, src in DEFAULT_COPIES.get(ver, {}).items():
+            assert rows[n] == rows[src], n
+            out.append(f'\t\t{{ let cv=CVar.FindCVar("{n}"),o=CVar.FindCVar("{src}"); if(cv&&o)cv.SetFloat(o.GetFloat()); }}')
         out.append("\t}")
     for ver in sorted(USER_DEFAULT_MIGRATIONS):
         out.append(f"\tvoid MoveUser{ver}(){{")

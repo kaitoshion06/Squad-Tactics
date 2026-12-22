@@ -17,9 +17,26 @@ class SquadPresets {
 			if(part.IsEmpty())break;
 			s=s..part;
 		}
+		return s.Left(3)=="v1|"?Upgrade(s):s;
+	}
+	// v1 presets are from before some spawning sliders were split: each new one takes the shared one's value.
+	static string Upgrade(string data){
+		array<string> toks,names;
+		data.Mid(3).Split(toks,";");
+		for(int i=0;i<toks.Size();i++)names.Push(toks[i].Left(max(0,toks[i].IndexOf("="))));
+		string s="v2|";bool first=true;
+		for(int i=0;i<SquadPresetData.CVARS.Size();i++){
+			string n=SquadPresetData.CVARS[i],src=n;
+			for(int j=0;j<SquadPresetData.SPLIT_NEW.Size();j++)if(SquadPresetData.SPLIT_NEW[j]==n)src=SquadPresetData.SPLIT_OLD[j];
+			int k=names.Find(src);
+			if(k>=names.Size())continue;
+			if(!first)s=s..";";
+			first=false;
+			s=s..n..toks[k].Mid(toks[k].IndexOf("="));
+		}
 		return s;
 	}
-	static bool SlotOk(int slot){return SlotName(slot)!=""&&SlotData(slot).Left(3)=="v1|";}
+	static bool SlotOk(int slot){return SlotName(slot)!=""&&SlotData(slot).Left(3)=="v2|";}
 	static int IndexOf(string n){
 		for(int i=0;i<SquadPresetData.CVARS.Size();i++)if(SquadPresetData.CVARS[i]==n)return i;
 		return -1;
@@ -30,9 +47,9 @@ class SquadPresets {
 			if(cv&&abs(cv.GetFloat()-cv.GetDefaultFloat())>=0.0000005)cv.ResetToDefault(); //only changed ones: every write is a net command, all rows in one tic overflow the engine's buffer
 		}
 	}
-	// "v1|name=value;name=value..." for the owned cvars that are not at their defaults, in AI_MENU order.
+	// "v2|name=value;name=value..." for the owned cvars that are not at their defaults, in AI_MENU order.
 	static string Snapshot(){
-		string s="v1|";bool first=true;
+		string s="v2|";bool first=true;
 		for(int i=0;i<SquadPresetData.CVARS.Size();i++){
 			string n=SquadPresetData.CVARS[i];
 			let cv=CVar.FindCVar(n);
@@ -50,7 +67,7 @@ class SquadPresets {
 	}
 	// Reset the owned cvars to defaults, then apply the values in the snapshot. Unknown names are ignored.
 	static bool ApplyData(string data){
-		if(data.Left(3)!="v1|")return false;
+		if(data.Left(3)!="v2|")return false;
 		ResetAll();
 		string body=data.Mid(3);
 		if(body.IsEmpty())return true;

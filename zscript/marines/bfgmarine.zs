@@ -286,7 +286,7 @@ class SquadMarineCapHandler:EventHandler{
 	int snkept; //snipers that passed the map-start spot check (sniper.zs), counts toward SnCap
 	array<actor> snbad; //map-start monsters already found to have no sniper spot (hand-offs skip them)
 	static int SnCap(){int per=max(1,sqai_capper);return sqai_capsniper>0?(level.total_monsters*(sqai_capsniper+SquadAdapt.SnCapAdd())+per/2)/per:0;} //Adaptive Tactics long range raises it, 0 (off) stays off
-	bool sncg; //last sniper picked came from a Chaingunner spawn (its failed spot check falls back to that mix)
+	int snmix; //mix the last picked sniper came from (MixPick; its failed spot check falls back to that mix)
 	bool loaded;
 	array<actor> marines;
 	array<class<actor> > originclass;
@@ -327,16 +327,28 @@ class SquadMarineCapHandler:EventHandler{
 		if(sqai_cgall)return SquadAdapt.Pick(sqai_cgazm66,sqai_cgasmg,sqai_cgasg,sqai_cgavulc,sqai_cgarocket,sqai_cgathunder,sn?sqai_cgasniper:0,big?sqai_cgasaw:0,big?sqai_cgabfg:0);
 		return SquadAdapt.Pick(0,0,0,sqai_cgvulc,sqai_cgrocket,sqai_cgthunder,sn?sqai_cgsniper:0);
 	}
-	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (Zombieman mix and Chaingunner mix: weights on the same page)
+	//marine kind from a spawn's own mix (Spawning menu weights, adapt.zs nudges these): 0 Zombieman, 1 Chaingunner, 4 Shotgun Guy, 5 Imp
+	static name MixPick(int mix,bool sn=true,bool big=true){
+		if(mix==1)return CgPick(sn,big);
+		if(mix==4)return SquadAdapt.Pick(sqai_sgmixzm66,sqai_sgmixsmg,sqai_sgmixsg,sqai_sgmixvulc,sqai_sgmixrocket,sqai_sgmixthunder,sn?sqai_sgmixsniper:0);
+		if(mix==5)return SquadAdapt.Pick(sqai_impmixzm66,sqai_impmixsmg,sqai_impmixsg,sqai_impmixvulc,sqai_impmixrocket,sqai_impmixthunder,sn?sqai_impmixsniper:0);
+		return SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder,sn?sqai_mixsniper:0);
+	}
+	static int MixOf(actor a){return (a is "VulcanetteZombie"||a is "UndeadRifleman")?1:(a is "ZombieShotgunner")?4:0;}
+	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (each mix's weights are on the same page)
 	static class<actor> Marine(name r,bool force=false){
-		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG
+		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG, 4 Shotgun Guy, 5 Imp
 		switch(r){
-			case 'ZombieMan':case 'ShotgunGuy':c=sqai_spzombie;break;
-			case 'DoomImp':c=sqai_spimp;break;
+			case 'ZombieMan':c=sqai_spzombie;break;
+			case 'ShotgunGuy':c=sqai_spshotgun;mix=4;break;
+			case 'DoomImp':c=sqai_spimp;mix=5;break;
 			case 'ChaingunGuy':c=sqai_spchain;mix=1;break;
-			case 'Demon':case 'Spectre':case 'StealthDemon':c=sqai_sppinky;mix=2;break; //Demon: 7% of Ninja Pirates, 5% of Babuins at 0.5
+			case 'Spectre':c=sqai_spspectre;mix=2;break;
+			case 'Demon':case 'StealthDemon':c=sqai_sppinky;mix=2;break; //Demon: 7% of Ninja Pirates, 5% of Babuins at 0.5
 			case 'HellKnight':c=sqai_spknight;mix=2;break;
-			case 'Arachnotron':case 'Fatso':case 'BaronOfHell':c=sqai_spbig;mix=3;break;
+			case 'Arachnotron':c=sqai_sparach;mix=3;break;
+			case 'Fatso':c=sqai_spmanc;mix=3;break;
+			case 'BaronOfHell':c=sqai_spbig;mix=3;break;
 			case 'ArchVile':c=sqai_spvile;mix=3;break;
 			default:return null;
 		}
@@ -344,14 +356,13 @@ class SquadMarineCapHandler:EventHandler{
 		name n;
 		if(mix==2)n='ChainsawMarine';
 		else if(mix==3)n='BFGMarine';
-		else if(mix==1)n=CgPick(); //Spawning menu weights (adapt.zs nudges these)
-		else n=SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder,sqai_mixsniper); //sniper: map-start spot check in sniper.zs
+		else n=MixPick(mix); //sniper: map-start spot check in sniper.zs
 		if(n=='')return null; //every weight 0: no marine
 		if(n=='SniperMarine'&&level.maptime>3){ //later spawns: living snipers already at the limit = pick again without one
 			int ns=0;let it=ThinkerIterator.Create("SniperMarine");actor s;while(s=actor(it.Next()))if(s.health>0)ns++;
-			if(ns>=SnCap()){n=mix==1?CgPick(false):SquadAdapt.Pick(sqai_mixzm66,sqai_mixsmg,sqai_mixsg,sqai_mixvulc,sqai_mixrocket,sqai_mixthunder);if(n=='')return null;}
+			if(ns>=SnCap()){n=MixPick(mix,false);if(n=='')return null;}
 		}
-		if(n=='SniperMarine'){let h=SquadMarineCapHandler(EventHandler.Find("SquadMarineCapHandler"));if(h)h.sncg=mix==1;} //spawned right after this pick
+		if(n=='SniperMarine'){let h=SquadMarineCapHandler(EventHandler.Find("SquadMarineCapHandler"));if(h)h.snmix=mix;} //spawned right after this pick
 		class<actor> cls=n;
 		return cls;
 	}
@@ -414,7 +425,7 @@ class SquadMarineCapHandler:EventHandler{
 			int i=random(0,(m?mar.size():zom.size())-1);
 			a=m?mar[i]:zom[i];
 			if(m)mar.delete(i);else zom.delete(i);
-			sncg=a is "VulcanetteZombie"||a is "UndeadRifleman"||a is "VulcanetteMarine"||a is "RocketMarine"||a is "ThunderMarine";
+			snmix=(a is "VulcanetteMarine"||a is "RocketMarine"||a is "ThunderMarine")?1:MixOf(a);
 			string an=a.GetClassName();
 			let s=SniperMarine(Swap(a,"SniperMarine",NO_REPLACE));
 			if(!s)continue;
