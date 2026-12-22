@@ -314,9 +314,10 @@ mixin class SquadCover{
 	}
 	bool SquadNadeSafe(actor g){
 		vector2 spot;double run;
-		if(squadtc){spot=squadtcspot;run=squadtc==1&&squadtchasvia?level.Vec2Diff(pos.xy,squadtcvia).length()+level.Vec2Diff(squadtcvia,spot).length():level.Vec2Diff(pos.xy,spot).length();}
+		if(squadwndstate>=2&&squadwndstate<=5){spot=pos.xy;run=0;} //treating itself where it stands, maybe away from its cover spot
 		else if(squadwndstate==1&&squadhascover){spot=squadcover;run=level.Vec2Diff(pos.xy,spot).length();}
-		else if(squadwndstate==2||squadwndstate==5){spot=pos.xy;run=0;} //healing where it stands
+		else if(squadwndstate)return false;
+		else if(squadtc){spot=squadtcspot;run=squadtc==1&&squadtchasvia?level.Vec2Diff(pos.xy,squadtcvia).length()+level.Vec2Diff(squadtcvia,spot).length():level.Vec2Diff(pos.xy,spot).length();}
 		else return false;
 		let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
 		int left=140-(a?a.fuze:b?b.fuze:140);
@@ -616,6 +617,14 @@ mixin class SquadCover{
 	void SquadWndHeal(int st){squadwndstate=st;squadwnddanger=false;squadwndrestil=0;squadwnddire=SquadWndTooBad();}
 	bool SquadWndTooBad(){return SquadBleedsOut(SquadRunTics(max(sqai_wndaway0,sqai_wndaway1)*HDCONST_ONEMETRE)+TICRATE*3);} //bleeds to death before the longest back-off is over
 	bool SquadWndMustHeal(){return (squadwndstate==2||squadwndstate==5)&&squadwnddire;}
+	//stopped to save its own life: a pin rush or a frag throw-back it was on is off, so it runs from the frag like anyone else
+	void SquadWndCallOff(){
+		bool frag=squadderpgo&&(squadderpgo is "HDFragGrenade"||squadderpgo is "HDFragGrenadeRoller");
+		if(squadheld||!frag&&level.time>=squadpingo)return;
+		if(frag||squadderpgo&&SquadRushee(squadderpgo))squadderpgo=null;
+		squadpingo=0;
+		SquadAILog.Mob(self,frag?"bleeding to death: gives up the throw-back":"bleeding to death: gives up the pin rush");
+	}
 	void SquadWndDone(){squadwndstate=0;squadwndquiet=squadwnddanger=false;}
 	//out of sight, no farther to go: heals here. Ran from danger = first waits here till it is quiet
 	void SquadWndHoldOff(){
@@ -634,6 +643,12 @@ mixin class SquadCover{
 		squadwndbackt=level.time+SquadWndBackTics();SquadWndProgReset(target);
 		SquadDropPlans(DRP_FLEE,"wounded");
 	}
+	//every wound closed and no stim to come: only the last dose's time is left
+	bool SquadWndTreated(){
+		if(squadwndstate!=5&&!squadwndquiet&&!squadpanicrun||HDBleedingWound.findbiggest(self,HDBW_FINDPATCHED))return false;
+		let op=HDOperator(self);let sg=ShotgunMarine(self);
+		return (op?op.lastinginjury:sg?sg.lastinginjury:0)<1;
+	}
 	//healing cut short: farther away, out of sight, and on with it there
 	void SquadWndUnsafe(string why){
 		if(level.time<squadwndnofar){squadwndheard=level.time;SquadWndRest(why);return;}
@@ -644,6 +659,7 @@ mixin class SquadCover{
 	}
 	override void SquadSawDeath(bool danger){ //danger = seen close by: backs off, else only a pause
 		if(squadwndstate!=2&&squadwndstate!=5||SquadWndMustHeal())return;
+		if(SquadWndTreated()){SquadWndDone();return;}
 		if(danger)SquadWndUnsafe("saw a teammate die");
 		else{squadwndheard=level.time;SquadWndRest("a teammate died");}
 	}
@@ -899,8 +915,10 @@ mixin class SquadCover{
 		if(SquadZed()||health<1)return false;
 		bool seen=SquadWndNotice();
 		bool hit=health<squadwndhp-(SQHD_BLEEDHP?max(0,bloodloss-squadwndbl):0);squadwndhp=health;squadwndbl=bloodloss; //bleeding is no new hit
-		if(!squadwndstate)squadpanicrun=false;
+		if(SquadSkips(SKP_WOUNDS)&&(squadwndstate||squadpanicrun)){SquadWndDone();squadpanicrun=false;}
+		if(!squadwndstate)squadpanicrun=squadwnddanger=false; //also when something else cut its wound care short
 		if(SquadRwOf(SRW_COVER)&&(squadcrfor==1||squadcrfor==3?squadwndstate!=1:squadcrfor==4?squadwndstate!=6:!InStateSequence(curstate,ResolveState("squadreloadrun"))))SquadCrStop(); //its flee, back-off or reload run ended
+		if(SquadSkips(SKP_WOUNDS))return false; //past caring
 		if(!sqai_wounded&&!squadpanicrun){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
 		if(hit&&(squadwndstate==2||squadwndstate==5)&&!SquadWndMustHeal())SquadWndDone(); //hurt mid-heal: decides again
 		if(SquadWndBleedCheck(seen))return true;
@@ -1041,6 +1059,7 @@ mixin class SquadCover{
 	}
 	bool SquadWndSeal(bool seen){ //one Second Flesh per wound, about 1.4 s each, until none is left
 		if(seen&&!SquadSmoke.Blocks(target,self)){SquadWndDone();return false;} //player in sight: fights
+		if(squadwndnear&&SquadWndTreated()){SquadWndDone();return false;} //nothing left to heal: back to the fight
 		if(squadwndnear&&!squadwnddire){SquadWndUnsafe(String.Format("heard you at %.0f m",(target?distance3d(target):0)/HDCONST_ONEMETRE));return true;}
 		if(level.time<squadwndrestil){
 			if(level.time>=squadwndbleedchk){squadwndbleedchk=level.time+TICRATE;squadwnddire=SquadWndTooBad();if(squadwnddire)squadwndrestil=0;} //bleeding too much to wait
@@ -1427,7 +1446,7 @@ mixin class SquadCover{
 		if(SquadFbOk()){SquadFbStart(th,4);return;} //shaken/broken: falls back to cover shooting, no flight
 		squadpanicrun=true;
 		if(!SquadFleeCover(th))squadhascover=false; //none within 3 s (straight or round corners): runs straight away
-		squadwndfrom=th;squadpanicrun=true;squadwndstate=1;squadwndquiet=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;SquadWndProgReset(th);
+		squadwndfrom=th;squadpanicrun=true;squadwndstate=1;squadwndquiet=squadwnddanger=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+SquadAI.Secs(sqai_wndfleet0,sqai_wndfleet1);squadwndseen=level.time;squadcovert=0;SquadWndProgReset(th);
 		SquadDropPlans(DRP_FLEE,"panics");
 		SquadSmokeFlee(th); //may toss smoke behind it (marinesmoke.zs)
 	}

@@ -451,7 +451,7 @@ mixin class SquadNades{
 	actor squadheldby; //who threw it (credit if it goes off on him)
 	bool squadkickwant; //rolled at the start of the run: kicks it instead of picking it up
 	override int SquadNadeGo(actor g,int left){ //0 busy, 1 judged no time, 2 going
-		if(SquadZed()||squadzerkend||(squadderpgo&&!SquadRushee(squadderpgo))||squadheld||squadkami)return 0; //a player rush gives way to a throw-back
+		if(SquadZed()||squadzerkend||(squadderpgo&&!SquadRushee(squadderpgo))||squadheld||squadkami||SquadWndMustHeal())return 0; //a player rush gives way to a throw-back; bleeding to death: not now
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return 0;
 		if(InStateSequence(curstate,ResolveState("squadgrab")))return 0;
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going

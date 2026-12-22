@@ -105,8 +105,8 @@ class ThunderMarine:HDOperator{
 	//exceptions to the shared decision list (quickreact.zs SquadChaseBody)
 	override bool SquadSkips(int step){
 		switch(step){
-		case SKP_PINFLEE:case SKP_BLASTRUN:case SKP_STANCE:case SKP_LOF:case SKP_FALLBACK:case SKP_COVERFIRE:case SKP_FIREPOS:case SKP_FLANK:case SKP_REGROUP:case SKP_CAMPNADE:
-			if(tbkamikaze)return true; //kamikaze: keeps charging
+		case SKP_PINFLEE:case SKP_BLASTRUN:case SKP_STANCE:case SKP_LOF:case SKP_FALLBACK:case SKP_COVERFIRE:case SKP_FIREPOS:case SKP_FLANK:case SKP_REGROUP:case SKP_CAMPNADE:case SKP_WOUNDS:
+			if(tbkamikaze)return true; //kamikaze: keeps charging, whatever its wounds
 			break;
 		}
 		switch(step){

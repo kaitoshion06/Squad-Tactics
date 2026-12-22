@@ -302,6 +302,7 @@ mixin class SquadQuickReact{
 	int squadpingo; //a pin rush under way (level.time it ends): it never runs from a live frag; one near it by then keeps this up till the frag is gone
 	bool squadpingosaw;
 	override void SquadFragScan(){ //every tic: runs from the nearest frag whose blast can reach it (12 m around where it will blow)
+		if(SquadWndMustHeal())SquadWndCallOff();
 		if(SquadZed()||health<1||bNOFEAR||squadzerkend||squadheld||squadkami!=null||SquadFragExempt()||HDMobBase.SquadIsDown(self))return;
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(!h)return;
@@ -490,9 +491,10 @@ mixin class SquadQuickReact{
 		squadholdtil=-1;squadrushtil=0;squadboomat=0;
 		//near enough: rolls once per pin (chance by morale, sqai_mrpinrush0/2/3), lost = runs away; fearless ones always rush, one already rushing keeps at it
 		bool near=distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE,sure=thrown||bNOFEAR||level.time<squadpingo;
-		bool go=!squadselfish&&(sure||near&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")));
+		bool dying=SquadWndMustHeal(); //heals first
+		bool go=!squadselfish&&!dying&&(sure||near&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")));
 		if(SquadAILog.LogOn()&&!(go&&level.time<squadpingo))SquadAILog.Every(self,"pin",near?2:15,String.Format("your pin at %.0f m: %s",distance3d(p)/HDCONST_ONEMETRE,
-			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):squadselfish?"runs (never rushes a pin)":!near?"too far to rush, runs"
+			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):dying?"no rush (bleeding to death)":squadselfish?"runs (never rushes a pin)":!near?"too far to rush, runs"
 			:String.Format("%s (%.1f in 10, %s morale)",go?"rushes you":"rolled no rush, runs",SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush"),SquadAILog.MoodName(SquadMood()))));
 		if(go){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);squadpingo=squadderpgotil;squadpingosaw=false;return;}
 		if(bNOFEAR)return; //fearless: rushes at any range, never runs from a pin
@@ -1968,7 +1970,7 @@ extend class HDMobBase{
 	enum SquadDropRank{DRP_HEAL,DRP_FALLBACK,DRP_FLEE,DRP_BLAST,DRP_FRAG,DRP_ALL} //SquadDropPlans, lowest first (DRP_ALL: berserk, grenade kamikaze)
 	enum SquadSkipSteps{
 		SKP_ZERK,SKP_KAMIFRAG,SKP_SMOKE,SKP_NADESHOOT,SKP_PINFLEE,SKP_BLASTRUN,SKP_EXEC,SKP_STANCE,SKP_LOF,SKP_HELP,SKP_DERPFIGHT,SKP_PUNCH,SKP_HERPBOOM,
-		SKP_URGE,SKP_FALLBACK,SKP_SMOKEFACE,SKP_COVERFIRE,SKP_FIREPOS,SKP_FLANK,SKP_REGROUP,SKP_CAMPNADE,SKP_RUSH,SKP_SMOKESHY,
+		SKP_URGE,SKP_FALLBACK,SKP_SMOKEFACE,SKP_COVERFIRE,SKP_FIREPOS,SKP_FLANK,SKP_REGROUP,SKP_CAMPNADE,SKP_RUSH,SKP_SMOKESHY,SKP_WOUNDS,
 		SKP_SCAVENGING //out of ammo or raised: only the plans outside the "free" blocks
 	}
 	enum SquadOwnModes{SOWN_HOLD=1,SOWN_BACK=2,SOWN_FLEE=4} //stays on its spot; backs off facing you (BFG); backs off with HD's flee (Thunder, pistol out)
