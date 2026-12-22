@@ -1093,6 +1093,8 @@ GAS_CHASE = [("\t\tif(onground)CheckFootstepSound();\n",  # tear gas: monsters w
               "\t\tint sqhz=SquadMonHaz(speedmult);if(sqhz>1)return;if(sqhz)flags|=CHF_DONTMOVE; //Squad Tactics: other monsters keep off marine door busters and tripwires they know (marinebust.zs)\n")]
 DARK_LOOK = [("\t\t\t\t\t&&checksight(other)\n",  # darkness: noticing a player in the first place (misc/darkness.zs)
               "\t\t\t\t\t&&checksight(other)&&!SquadDarkHandler.Hides(self,other)&&!SquadSmoke.Screens(self,other) //Squad Tactics: darkness (darkness.zs), smoke and tear gas (smoke.zs)\n")]
+HEAR_FRESH = [("\t\t\tif(newtarget==lastheard)lastheard=null;\n",  # hearing a target starts HD's out-of-sight count over: past its limit a marine forgot the target on its next step and alerted again at every footstep
+               "\t\t\tif(newtarget==lastheard){lastheard=null;if(SquadLadder.IsMarine(self))bouncecount=0;} //Squad Tactics: a marine that hears you again doesn't forget you at once\n")]
 SMOKE_LOOK = [("\t\tbool newtargetinsight=checksight(newtarget);\n",  # smoke + tear gas: a new target behind smoke isn't seen (misc/smoke.zs)
                "\t\tbool newtargetinsight=checksight(newtarget)&&!SquadSmoke.Screens(self,newtarget); //Squad Tactics: smoke and tear gas (smoke.zs)\n")]
 SMOKE_SIGHT = [("\t\t;\n\t\tif(targetinsight){\n\t\t\tlasttargetpos=target.pos;\n",
@@ -1587,7 +1589,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + HEAR_FRESH + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
