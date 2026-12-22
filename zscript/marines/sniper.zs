@@ -22,6 +22,7 @@ class SniperMarine:HDOperator{
 	bool snlocked; //laser has settled on the target
 	int snlocktics; //tics held on the target
 	int snlost; //tics the target has been out of view while aiming
+	vector3 snspot; //where it aims: the target, or where it last glimpsed a blurred one
 	int snnext; //no new aim before then
 	int snshotat; //last shot, aimed or hip (tests)
 	int snaimat,snhipat; //last aimed / hip shot (AI log)
@@ -191,7 +192,7 @@ class SniperMarine:HDOperator{
 	}
 	//angle + pitch from eye height to the target's chest
 	vector2 SnWant(){
-		vector3 d=level.Vec3Diff(pos+(0,0,gunheight),target.pos+(0,0,target.height*0.6));
+		vector3 d=level.Vec3Diff(pos+(0,0,gunheight),snspot+(0,0,target.height*0.6));
 		return (VectorAngle(d.x,d.y),-VectorAngle(d.xy.length(),d.z));
 	}
 	bool SnCanSnipe(){
@@ -284,6 +285,7 @@ class SniperMarine:HDOperator{
 	}
 	void SnStart(){
 		if(!target||target.health<1){setstatelabel("see");return;}
+		snspot=SquadBlurred(target)?lasttargetpos:target.pos;
 		if(sqai_snclose>0&&distance3d(target)<sqai_snclose*HDCONST_ONEMETRE){setstatelabel("snipehip");return;}
 		vector2 w=SnWant();
 		snang=w.x+frandom(3,6)*randompick(-1,1); //starts off the target, drifts on
@@ -304,12 +306,12 @@ class SniperMarine:HDOperator{
 	}
 	void SnTick(){
 		if(!target||target.health<1){snlaser=false;setstatelabel("see");return;}
-		if(!checksight(target)){
+		if(!SquadSeesBlurred(target)){
 			if(++snlost>17){snlaser=false;setstatelabel("see");} //out of view 0.5 s: lock starts over
 			return;
 		}
 		snlost=0;
-		lasttargetpos=target.pos;
+		lasttargetpos=snspot=target.pos;
 		if(sqai_snclose>0&&distance3d(target)<sqai_snclose*HDCONST_ONEMETRE){setstatelabel("snipehip");return;}
 		vector2 w=SnWant();
 		double da=deltaangle(snang,w.x),dp=w.y-snpitch;
@@ -330,6 +332,7 @@ class SniperMarine:HDOperator{
 	}
 	void SnHipAim(double turn){
 		if(!target)return;
+		if(!SquadBlurred(target)||SquadSeesBlurred(target))snspot=target.pos; //blurred: swings to the last glimpse only
 		vector2 w=SnWant();
 		snang+=clamp(deltaangle(snang,w.x+snhipa),-turn,turn);
 		snpitch+=clamp(w.y+snhipp-snpitch,-turn,turn);
@@ -382,7 +385,7 @@ class SniperMarine:HDOperator{
 			if(SquadLadderStep(SquadHolding()))return; //marine ladder (marinegap.zs)
 			if(SquadTacReload())return; //quiet moment: tops the rifle up (marinecover.zs)
 		if(SquadReactFirst(missilestate))return; //first sight hold
-		insight=target&&target.health>0&&checksight(target);
+		insight=target&&target.health>0&&SquadSeesBlurred(target);
 		if(!insight&&SquadHurtHunt(speedmult,false)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
 		if(!insight&&missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //only while it can't see you: never leaves a firing spot
 			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways first (quickreact.zs)

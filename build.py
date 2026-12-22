@@ -3865,7 +3865,7 @@ _TIPS = {
     "sqai_laserothercustom": "Co-op: the colour every other player's laser is drawn in when Other players' laser colour is set to Custom. Your screen only.",
     "sqai_smokecustom": "Colour of your smoke when the smoke grenade's firemode pick is on Custom.",
     "sqai_laserothers": "Co-op: draws other players' laser beams, dots and glow. Off = you only see your own laser; marines still notice everyone's.",
-    "sqai_laserseen": "Marines that see your laser dot (up to 50 m) or the beam close by (15 m) learn where you are; sleeping ones wake up.",
+    "sqai_laserseen": "Marines that see your laser dot (up to 50 m) or the beam close by (15 m) learn where you are; sleeping ones wake up. A Blur Sphere in use hides it from them.",
     "sqai_lasersniper": "Chance a killed sniper marine's dropped rifle still has its laser sight on it.",
     "sqai_smoke": "Smoke grenades: thrown like frags (slot 0), the can puffs a grey cloud. Monsters can't see you through it or inside it, they still hear you. Thermal goggles see through it. Off = no smoke grenades found, clouds block nothing.",
     "sqai_smokefind": "Chance each frag placed in the map is a smoke grenade instead. Dropped frags never change.",

@@ -571,8 +571,9 @@ class SquadLaserHandler:EventHandler{
 			if(cv)cv.Clear(0,0,4,4,Color(255,(rgb>>16)&255,(rgb>>8)&255,rgb&255));
 		}
 	}
-	//marines that see the dot (within 50 m, in front of them) or a beam piece within 15 m learn your spot
+	//marines that see the dot (within 50 m, in front of them) or a beam piece within 15 m learn your spot; a working Blur Sphere hides both from them
 	void Seen(HDPlayerPawn p,SquadLaserDot d){
+		if(p.bshadow)return;
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(!h)return;
 		for(int i=0;i<h.aimees.size();i++){

@@ -70,6 +70,21 @@ virtual bool SquadLofHeld(){return false;}
 		t.ChangeStatNum(Thinker.STAT_ACTORMOVER);
 	}
 }
+//sight of someone using a Blur Sphere (or HD's other cloaks): the odds of HD's own CheckTargetInSight, rolled per look. Plain
+//checksight passes 1 in 5 against a fully invisible target and always when it flickers. Not blurred = plain checksight
+extend class HDMobBase{
+	bool SquadBlurred(actor t){return t&&(t.bshadow||t.bspecialfiredamage);}
+	bool SquadSeesBlurred(actor t){
+		if(!SquadBlurred(t))return t&&checksight(t);
+		if(!checksight(t,SF_IGNOREVISIBILITY))return false;
+		double d=level.Vec3Diff(pos,lasttargetpos).length()-t.radius;
+		if(bnoblurgaze||bseeinvisible||(t.bspawnsoundsource&&d<HDCONST_MOBSOUNDRANGE))return true; //noise this close gives it away
+		double off=absangle(angle,AngleTo(t))+d*0.1;
+		if(t.bspecialfiredamage)return !random(0,int(600+off)); //fully invisible
+		if(t.InStateSequence(t.curstate,t.ResolveState("pain")))return true;
+		return !random(0,max(13,int(off)-((255-t.cursector.lightlevel)>>5)));
+	}
+}
 mixin class SquadQuickReact{
 	int squadqr; //0 not rolled yet, 1 attacks first, 2 normal AI (rolled so, or already attacked)
 	int squadforcehp; //health when the first attack was forced, 0 = none yet
@@ -689,7 +704,7 @@ mixin class SquadQuickReact{
 			||!SquadFoe(target)
 			||target.health<1
 			||level.time<TICRATE*5 //HD's map-start grace
-			||!checksight(target)
+			||!SquadSeesBlurred(target)
 		)return false;
 		if(!squadspotted)squadspotted=level.time;
 		if(level.time-squadspotted<squadreact){ //reacting: hold and turn to the player
@@ -709,7 +724,7 @@ mixin class SquadQuickReact{
 	bool SquadNadeShoot(statelabel missilestate){
 		if(!sqai_nadeshoot||!missilestate||SquadNadeScared()||squadfleefrag||squadfumbled||SquadLadBusy()||squadwndstate==3||squadwndstate==4||(squadderpgo&&squadderpgo!=target)||squadraised||!target||!target.player||!SquadFoe(target)||target.health<1||level.time<TICRATE*5)return false; //gun knocked out, ladder trip, stim in hand: those finish first
 		let w=target.player.readyweapon;
-		if(!(w is "HDGrenadeThrower"||(IncapFrag(w)&&IncapFrag(w).weaponstatus[0]&HDIncapWeapon.INCF_PINOUT))||!checksight(target))return false;
+		if(!(w is "HDGrenadeThrower"||(IncapFrag(w)&&IncapFrag(w).weaponstatus[0]&HDIncapWeapon.INCF_PINOUT))||!SquadSeesBlurred(target))return false;
 		lasttargetpos=target.pos;
 		reactiontime=0;
 		threat=null;
@@ -726,7 +741,7 @@ mixin class SquadQuickReact{
 		if(SquadNadeScared())return false;
 		if(!missilestate||SquadLatComp.Urge(target)<=0||squadraised||!SquadFoe(target)||target.health<1||level.time<TICRATE*5)return false;
 		if(squadtacfired!=squadurgeshot){squadurgeshot=squadtacfired;squadurgein=0;} //it fired: count again
-		if(!checksight(target)){if(level.time-squadurgesaw>3*TICRATE)squadurgein=0;return false;} //out of sight 3 s+: a fresh sighting
+		if(!SquadSeesBlurred(target)){if(level.time-squadurgesaw>3*TICRATE)squadurgein=0;return false;} //out of sight 3 s+: a fresh sighting
 		squadurgein+=clamp(level.time-squadurgesaw,0,8); //the chase runs every few tics; cover peeks and short blips keep the count
 		squadurgesaw=level.time;
 		if(level.time<squadurgenext)return false;

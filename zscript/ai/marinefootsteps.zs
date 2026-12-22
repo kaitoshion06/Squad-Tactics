@@ -2,6 +2,7 @@
 // The baseline is the actor speed of a completely healthy player at 800 bulk (default strength, hands free):
 // sprint 2.0 -> 22 m, jog 0.96 -> 12 m, walk 0.36 -> 3 m. HD lowers that speed with wounds, fatigue,
 // encumbrance and gear; the hearing radius follows the current speed and never drops below 16 / 8 / 2 m.
+// A working Blur Sphere halves the final radius, minimums included (SQUAD_FOOT_BLUR).
 // Crouched and stationary steps make no sound. Only hostile Squad marines receive the noise; stock monsters do not.
 const SQUAD_FOOT_SPRINT=22.;
 const SQUAD_FOOT_JOG=12.;
@@ -12,6 +13,7 @@ const SQUAD_FOOT_WALK_MIN=2.;
 const SQUAD_FOOT_SPRINT_BASE=2.;
 const SQUAD_FOOT_JOG_BASE=0.96;
 const SQUAD_FOOT_WALK_BASE=0.36;
+const SQUAD_FOOT_BLUR=0.5;
 const SQUAD_FOOT_JITTER=76.8; // HD's hearing placement: 0.3 * HDCONST_MOBSOUNDRANGE
 const SQUAD_FOOT_AUDIO=1200.; // UZDoom's default sound rolloff cutoff, map units
 extend class HDPlayerPawn{
@@ -20,9 +22,10 @@ extend class HDPlayerPawn{
 		if(abs(vel.x)<2&&abs(vel.y)<2)return 0; // no actual movement, even with a movement key held
 		if(speed<=0)return 0;
 		int gait=runwalksprint;
-		if(gait>0)return HDCONST_ONEMETRE*max(SQUAD_FOOT_SPRINT_MIN,SQUAD_FOOT_SPRINT*speed/SQUAD_FOOT_SPRINT_BASE);
-		if(gait==0)return HDCONST_ONEMETRE*max(SQUAD_FOOT_JOG_MIN,SQUAD_FOOT_JOG*speed/SQUAD_FOOT_JOG_BASE);
-		return HDCONST_ONEMETRE*max(SQUAD_FOOT_WALK_MIN,SQUAD_FOOT_WALK*speed/SQUAD_FOOT_WALK_BASE);
+		double m=HDCONST_ONEMETRE*(bshadow?SQUAD_FOOT_BLUR:1.);
+		if(gait>0)return m*max(SQUAD_FOOT_SPRINT_MIN,SQUAD_FOOT_SPRINT*speed/SQUAD_FOOT_SPRINT_BASE);
+		if(gait==0)return m*max(SQUAD_FOOT_JOG_MIN,SQUAD_FOOT_JOG*speed/SQUAD_FOOT_JOG_BASE);
+		return m*max(SQUAD_FOOT_WALK_MIN,SQUAD_FOOT_WALK*speed/SQUAD_FOOT_WALK_BASE);
 	}
 	double SquadFootAttenuation(){
 		double r=SquadFootRadius();
