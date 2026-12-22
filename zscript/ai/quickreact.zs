@@ -65,6 +65,7 @@ virtual bool SquadLofHeld(){return false;}
 	// from the live target direction; SquadAimTrack turns the marine each tic of the settle state
 	int squadaimtracktil; //safety end (level.time) for the tracker of the current settle, 0 = none
 	double squadaimoffa,squadaimoffp; //throw-off angle (right) and pitch (up) degrees, set in A_ThrowOffAim
+	int squadtcleftwhy; //AI log: why it shoots left-handed: 1 its right-hand gun line is blocked, 2 the wall is on its right
 	void SquadAimTrackStart(int lagtics){
 		squadaimoffa=0;squadaimoffp=0;squadaimtracktil=0;
 		if(!SquadLadder.IsMarine(self)||!SquadIsReality()||!sqai_aimtrack||!target||lagtics<1)return;

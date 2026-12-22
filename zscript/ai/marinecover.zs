@@ -514,12 +514,39 @@ mixin class SquadCover{
 		for(int i=0;i<GSPR.size();i++)if(sprite==GetSpriteIndex(name(GSPR[i])))squadgunpxv=GPX[i];
 	}
 	clearscope double SquadGunSide(bool left=false){return sqai_gunside?(left?-squadgunpxv:squadgunpxv)*scale.x:0;} //one hand's offset, for planning (-1 = left)
-	clearscope double SquadGunPx(){return SquadGunSide(health>0&&squadtc==3&&squadtcpeekleft);} //current pose: the left hand only in a left-hand peek
+	clearscope double SquadGunPx(){return SquadGunSide(SquadLeftHand());} //current pose
 	override double SquadGunRight(){return SquadGunPx();}
 	override vector3 SquadGunPos(){return (angletovector(angle-90,SquadGunRight()),gunheight);}
+	bool squadtcleft;int squadtclefttil; //cover fight with the player in view: left hand, next time it may change hands (level.time)
+	clearscope bool SquadLeftHand(){return sqai_gunside&&health>0&&(squadtc==3?squadtcpeekleft:squadtc>0&&squadtcleft);}
 	override void SquadGunTick(){
 		SquadGunLook();
-		bSPRITEFLIP=sqai_gunside&&health>0&&squadtc==3&&squadtcpeekleft; //sprite mirrored for a left-hand peek
+		if(squadtc==3)squadtcleft=squadtcpeekleft; //a peek picks its own hand; kept while it steps back in your view
+		else if(!squadtc||!sqai_gunside||health<1)squadtcleft=false;
+		else if(level.time>=squadtclefttil&&InStateSequence(curstate,ResolveState("see"))){ //never changes hands while aiming or firing
+			bool l=SquadCoverLeft();
+			squadtclefttil=level.time+(l!=squadtcleft?TICRATE:7);
+			squadtcleft=l;
+		}
+		bSPRITEFLIP=SquadLeftHand(); //sprite mirrored
+	}
+	//in cover with the player in view: left hand if only that gun line is clear, or if the wall it uses is on its right and its left is open
+	bool SquadCoverLeft(){
+		if(!squadgunpxv||!target||!checksight(target))return false;
+		vector3 at=target.pos+(0,0,target.height*0.6),g=pos+(0,0,gunheight);
+		actor sb=squadblocker; //the line checks overwrite it
+		bool rc=SquadLineFrom(g+(SquadGunAt(pos.xy,at,false),0),at,target)!=2,lc=SquadLineFrom(g+(SquadGunAt(pos.xy,at,true),0),at,target)!=2;
+		bool left=rc!=lc?lc:rc&&SquadWallBeside(g,at,1)&&!SquadWallBeside(g,at,-1);
+		squadblocker=sb;
+		squadtcleftwhy=!left?0:rc!=lc?1:2;
+		return left;
+	}
+	//wall within 1 m to its side (1 right, -1 left), or in front of that side within 2 m
+	bool SquadWallBeside(vector3 g,vector3 at,int side){
+		vector2 d=level.Vec2Diff(g.xy,at.xy);if(d==(0,0))return false;
+		d=d.unit();
+		vector3 s=g+((d.y,-d.x)*side*HDCONST_ONEMETRE,0);
+		return SquadLineFrom(g,s)==2||SquadLineFrom(s,s+(d*2*HDCONST_ONEMETRE,0))==2;
 	}
 	//gun offset standing at a spot facing a point (the hand asked for, not the current peek's)
 	clearscope vector2 SquadGunAt(vector2 at,vector3 look,bool left=false){double s=SquadGunSide(left);if(!s)return (0,0);vector2 d=level.Vec2Diff(at,look.xy);return angletovector(VectorAngle(d.x,d.y)-90,s);}
