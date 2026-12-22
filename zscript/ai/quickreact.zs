@@ -212,7 +212,7 @@ mixin class SquadQuickReact{
 		squadqr=1;squadspotted=0;squadforcehp=0;squadreact=SquadAI.Secs(SquadLatComp.Holdsight0(target),SquadLatComp.Holdsight1(target))+SquadExtraAim();
 	}
 	override bool SquadBustJoin(vector3 ltp,double lth){ //a teammate's door buster went off: rush through with it (not mid-rush or mid-flank)
-		if(squadselfish||squadrushtil||squadfl||squadwndstate||SquadZed())return false;
+		if(squadselfish||squadrushtil||squadfl||SquadNoRush()||SquadZed())return false;
 		lasttargetpos=ltp;lasttargetheight=lth;
 		squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);squadbustrushtil=squadrushtil;
 		if(squadholdtil>0)squadholdtil=-1;
@@ -270,6 +270,7 @@ mixin class SquadQuickReact{
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
+		if(SquadNoRush())return; //fleeing: knows where you are, no rush
 		squadholdtil=-1;squadboomat=0;squadhitat=0; //no hold roll, no other plan
 		squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);
 		SquadSmokeRush(); //may smoke first (marinesmoke.zs)
@@ -321,33 +322,49 @@ mixin class SquadQuickReact{
 		if(squadfrgrt)SquadRwEnd(SRW_COVER);
 		squadfleefrag=null;squadfrgclean=false;squadfrghas=false;squadfrgrt=false;squadfrgnext=0;
 	}
-	//other plans that own a walk, a hand item or a stance: stopped for a frag run or a blast evacuation (normal chase resumes after);
-	//a gap jump or ladder leg finishes first. frag: the frag-only parts (the evacuation walk is gone, a DERP run dropped; the
-	//blast evacuation stops the smoke walk and the hurt-player hunt instead)
-	void SquadStopPlans(bool frag){
-		string why=frag?"frag near":"blast near";
+	//Drops the plans that give way to the one starting now (DRP_*, end of this file). Ranks follow the decision list (SquadChaseBody):
+	//a plan only ever drops plans below it, each rank drops what the one before it does and more. Call it after the new plan is set up:
+	//it never touches that plan's own walk, except from DRP_BLAST up (those start theirs later).
+	//A gap jump or ladder leg always finishes first. The hurt-player hunt and a door buster only wait while it is wounded or falling back.
+	void SquadDropPlans(int rank,string why){
+		squadholdtil=-1;squadrushtil=0;squadboomat=0;
+		if(rank==DRP_HEAL)return; //heals on the spot: the rest goes on after
+		squadtc=0;squadtcpeekleft=false;bSPRITEFLIP=false;
+		SquadFlStop();
+		if(squadrg)SquadRgStop(0);
+		if(squadfpon)SquadFpStop(rank==DRP_FLEE?7:10);
+		if(squadhelp&&rank!=DRP_FRAG){SquadHelpWalkEnd(why);squadhelp=null;} //its patient is free for another helper
+		if(rank==DRP_FALLBACK)return;
+		if(squadfb)SquadFbStop(4);
+		if(rank==DRP_FLEE)return;
 		if(squadwph)SquadWireStop(5,why);
 		if(squadbustph&&squadbustph!=10){if(squadbustph==5)SquadBustHideFrag();SquadBustEnd(why);}
 		squadnadekickg=null; //a cut-short kick wind-up is over
-		if(frag)SquadFragHeavyDrop();else SquadHeavyDrop(why);
+		if(rank==DRP_FRAG)SquadFragHeavyDrop();else SquadHeavyDrop(why);
 		if(squadnadeat){squadnadeat=0;SquadShowFrag(false);squadnadecut=level.time;}
 		if(squadsmokeat||squadsmokeplan||squadsmokeintentth){squadsmokeat=0;squadsmokeintentth=null;squadsmokeintenttil=0;SquadShowSmoke(false);SquadSmokePlanDrop(why);}
-		if(squadfb)SquadFbStop(4);
-		SquadCrStop();SquadFlStop();SquadRgStop(0);
-		if(squadfpon)SquadFpStop(10);
+		SquadCrStop();
 		if(squadsrph)SquadSrStop(5);
 		if(squadlofon)SquadLofStop(3);
-		if(!frag){if(squadsmkwalk)SquadSmkWalkStop(4);if(squadhunttil)SquadHuntStop(why,0);}
-		SquadRwEnd();
-		if(frag){
+		if(rank==DRP_FRAG){ //a short run: the smoke walk, the hunt and its patient wait for it
 			if(squadbev){squadbevhas=false;squadbevnext=level.time;} //its blast-evac walk is gone: picks again after
-			if(squadderpgo)squadderpgo=null;
+			squadderpgo=null;
+		}else{
+			if(squadsmkwalk)SquadSmkWalkStop(4);
+			if(squadhunttil)SquadHuntStop(why,0);
 		}
-		squadtc=0;squadtcpeekleft=false;bSPRITEFLIP=false;
+		if(rank==DRP_ALL){
+			squadderpgo=null;squadpinfleetil=0;
+			if(squadbev)SquadBlastCancel();
+			squadwndstate=0;squadpanicrun=false;
+		}
+		SquadRwEnd();
 	}
+	//running for its life or past caring: a rush, which ranks below all of these, can't start now
+	bool SquadNoRush(){return squadfleefrag||squadbev||squadwndstate||squadfb||squadzerkend||squadkami;}
 	void SquadFragClean(){
 		squadfrgclean=false;
-		SquadStopPlans(true);
+		SquadDropPlans(DRP_FRAG,"frag near");
 	}
 	//walking-map spot clear of the blast: the one nearest the release distance (far) that is past it, else the farthest past 13 m,
 	//else one at least a metre farther; never a path passing nearer the frag than the marine is now minus 2 m. True = squadfrggoal set
@@ -1885,6 +1902,7 @@ extend class HDMobBase{virtual void SquadFbWant(){}virtual void SquadPanic(actor
 //The decision list's per-marine exceptions (SquadChaseBody). A marine lists the steps it leaves out in SquadSkips and adds what
 //only its own gun does in the SquadOwn* calls; everything else is shared, so a new step reaches every marine
 extend class HDMobBase{
+	enum SquadDropRank{DRP_HEAL,DRP_FALLBACK,DRP_FLEE,DRP_BLAST,DRP_FRAG,DRP_ALL} //SquadDropPlans, lowest first (DRP_ALL: berserk, grenade kamikaze)
 	enum SquadSkipSteps{
 		SKP_ZERK,SKP_KAMIFRAG,SKP_SMOKE,SKP_NADESHOOT,SKP_PINFLEE,SKP_BLASTRUN,SKP_EXEC,SKP_STANCE,SKP_LOF,SKP_HELP,SKP_DERPFIGHT,SKP_PUNCH,SKP_HERPBOOM,
 		SKP_URGE,SKP_FALLBACK,SKP_SMOKEFACE,SKP_COVERFIRE,SKP_FIREPOS,SKP_FLANK,SKP_REGROUP,SKP_CAMPNADE,SKP_RUSH,SKP_SMOKESHY,

@@ -33,7 +33,7 @@ mixin class SquadNades{
 		squadkami=new("SquadKamiFrag");
 		squadkami.mob=self;squadkami.arm=21;
 		A_StartSound("weapons/pocket",CHAN_WEAPON);
-		squadnadeat=0;squadholdtil=-1;squadrushtil=0;squadderpgo=null; //drop every other plan
+		SquadDropPlans(DRP_ALL,"kamikaze");
 		frame=4;
 		return true;
 	}
