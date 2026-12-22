@@ -843,7 +843,7 @@ class SquadLadder:Actor{
 	static bool IsMarine(actor a){
 		if(!a)return false;
 		name n=a.GetClassName();
-		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine"||n=="SniperMarine"||HDMobBase(a)&&HDMobBase(a).squadally;
+		return n=="ZM66Marine"||n=="SMGMarine"||n=="RocketMarine"||n=="ShotgunMarine"||n=="ShellShadeMarine"||n=="ThunderMarine"||n=="VulcanetteMarine"||n=="BFGMarine"||n=="ChainsawMarine"||n=="SniperMarine"||n=="EngineerMarine"||n=="EngineerHunterMarine"||HDMobBase(a)&&HDMobBase(a).squadally;
 	}
 	//The floor / ceiling a body with its feet at z (height h) has at p, solid 3D floors included (the engine's own CheckPosition test).
 	//The route map and the plain sector planes know only the main floor: a 3D floor slab flush with its top or blocking a climb is missed by them.

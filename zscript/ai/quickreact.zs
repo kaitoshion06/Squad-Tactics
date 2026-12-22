@@ -1372,6 +1372,10 @@ mixin class SquadQuickChase{
 	}
 	//The one decision list of every marine but the chainsaw one, top to bottom: the first plan that acts ends the call.
 	//A marine's exceptions: steps it leaves out (SquadSkips) and its own gun's steps (SquadOwn*), see the end of this file
+	//walk frames and sounds while a route walk moves it (engineer.zs: a subclass can't reach HD's own chase)
+	void SquadWorkChase(int flags,double speedmult){
+		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);squadwndknown=lasttargetpos;
+	}
 	void SquadChaseBody(
 		statelabel meleestate,
 		statelabel missilestate,
@@ -1515,8 +1519,9 @@ class SquadRushHandler:EventHandler{
 		m.A_SetHealth(m.StartHealth);
 		m.PainChance=int(round(CVar.FindCVar(k.."flinch").GetFloat()*25.6));
 		m.bNOFEAR=SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_BOOM,CVar.FindCVar(k.."fearless").GetFloat(),sqai_adboomfear));
-		let aw=m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
 		let ih=SquadInsulatedHandler(EventHandler.Find("SquadInsulatedHandler"));
+		if(m is "EngineerMarine"||m is "EngineerHunterMarine"){let ew=m.givearmour(1,0,0.6);if(ew&&ih)ih.Swapping(ew);return;} //engineers: always insulated armour
+		let aw=m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
 		if(aw&&ih)ih.Want(aw); //Adaptive Tactics: some issued garrison armour becomes insulated
 	}
 	override void WorldThingSpawned(WorldEvent e){

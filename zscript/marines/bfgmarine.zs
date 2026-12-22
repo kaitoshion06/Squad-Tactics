@@ -356,11 +356,12 @@ class SquadMarineCapHandler:EventHandler{
 			}
 		}
 		nearwep=true;
+		if(!e.isreopen)EngiGuns();
 	}
 	bool nearwep;
 	override void WorldTick(){
 		while(pendtic.size()&&level.time-pendtic[0]>2){pending.delete(0);pendcls.delete(0);pendtic.delete(0);} //a replacement that never spawned stops counting
-		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();CellThunder();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
+		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();EngiSpawn();CellThunder();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
 		if(snguarwait&&level.maptime>=5){snguarwait=false;SnGuarantee();} //after every map-start sniper's own spot check (top-up ones check at tic 3)
 	}
 	bool snguarwait;
@@ -378,6 +379,7 @@ class SquadMarineCapHandler:EventHandler{
 			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1)continue;
 			if(a is "SniperMarine"){have++;continue;}
 			bool m=a is "ZM66Marine"||a is "SMGMarine"||a is "ShotgunMarine"||a is "VulcanetteMarine"||a is "RocketMarine"||a is "ThunderMarine";
+			if(a is "EngineerMarine"||a is "EngineerHunterMarine")continue; //stays with his HERP
 			if(!m&&!(a is "ZombieStormtrooper"||a is "UndeadHomeboy"||a is "ZombieShotgunner"||a is "VulcanetteZombie"||a is "UndeadRifleman"))continue;
 			let hm=HDMobBase(a);
 			double d,l,f;int o;

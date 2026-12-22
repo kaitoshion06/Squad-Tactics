@@ -92,9 +92,9 @@ class SquadInsulatedHandler:EventHandler{
 		if(!w||!(w is "GarrisonArmourWorn"))return;
 		double chance=SquadAdapt.Insulant();
 		if(chance<=0||chance<1&&frandom(0,1)>=chance)return;
-		adapting.push(w);
-		adaptat.push(level.time+TICRATE);
+		Swapping(w);
 	}
+	void Swapping(HDArmourWorn w){adapting.push(w);adaptat.push(level.time+TICRATE);}
 	//replace it, keeping the same share of its protection
 	static void Replace(HDArmourWorn w){
 		if(!w||!w.owner||!(w is "GarrisonArmourWorn"))return;

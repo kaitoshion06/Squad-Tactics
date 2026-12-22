@@ -64,7 +64,7 @@ class SquadAdapt:Thinker{
 		"More rifle and Vulcanette marines, and they look for cover farther away",
 		"More sniper marines, and they dodge your aim more, stay in cover longer and flank more",
 		"They throw your grenades back from farther away, carry and throw more frags, more are fearless and rocket marines lob grenades",
-		"More rocket and Thunder marines, explosives and bullets for your robots instead of kicks, and they spot HERPs sooner",
+		"More rocket, Thunder and engineer marines, explosives and bullets for your robots instead of kicks, and they spot HERPs sooner",
 		"They pass your position to each other from farther away",
 		"More rocket, Thunder and shotgun marines",
 		"More of them wear battle armour",
@@ -155,6 +155,9 @@ class SquadAdapt:Thinker{
 	static double SnGuarShare(){return Tier(SA_LONG,sqai_adlongsnguar1,sqai_adlongsnguar2,sqai_adlongsnguar,0);}
 	//extra snipers allowed per sqai_capper enemies when answering long range shots
 	static int SnCapAdd(){return int(Tier(SA_LONG,sqai_adlongsnipercap1,sqai_adlongsnipercap2,sqai_adlongsnipercap,0));}
+	//your robots: chance (in 10) of an engineer beside an enemy HERP (never under the Spawning page's) and beside a map weapon; no engineers at all stays that way
+	static double EngiHerp(){return sqai_engchance<=0?0:max(sqai_engchance,Tier(SA_ROBOT,sqai_adrobotherp1,sqai_adrobotherp2,sqai_adrobotherp,0));}
+	static double EngiGun(){return sqai_engchance<=0?0:Tier(SA_ROBOT,sqai_adrobotgun1,sqai_adrobotgun2,sqai_adrobotgun,0);}
 	static double Mix(int k,double little,double mid,double lot){return Tier(k,little,mid,lot,1);}
 	//explosives: rocket marine launcher shots in grenade mode (in 10), extra frags carried, frag throw chances (x)
 	static double BoomRL(){return Tier(SA_BOOM,sqai_adboomrl1,sqai_adboomrl2,sqai_adboomrl,0);}

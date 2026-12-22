@@ -1161,7 +1161,7 @@ SHOTGUN_MARINE = [
      "\t\t\t\t\tif(squadsg==3)wp.weaponstatus[0]|=HUNTF_CANFULLAUTO;\n\t\t\t\t\telse wp.weaponstatus[0]&=~HUNTF_CANFULLAUTO;\n"),
     ("\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=random(0,12);\n\t\t\t\t\twp.weaponstatus[SLAYS_CHOKE1]",
      "\t\t\t\t\twp.weaponstatus[SHOTS_SIDESADDLE]=squadsg?SquadTakeRounds(\"HDShellAmmo\",12):random(0,12); //Squad Tactics: marine: saddle = shells left in its pockets, max 12\n\t\t\t\t\twp.weaponstatus[SLAYS_CHOKE1]"),
-    ("class DeadJackboot:DeadZombieShotgunner{", '#include "zscript/squad_shotgunmarine.zs"\nclass DeadJackboot:DeadZombieShotgunner{'),
+    ("class DeadJackboot:DeadZombieShotgunner{", '#include "zscript/squad_shotgunmarine.zs"\n#include "zscript/squad_engineer.zs"\nclass DeadJackboot:DeadZombieShotgunner{'),
     # our Shotgun / ShellShade marines carry no pistol: keep HD's random handgun drop for HD's own shotgunners only
     ("\t\t\tDropNewItem(\"HDHandgunRandomDrop\");\n", "\t\t\tif(!SquadLadder.IsMarine(self))DropNewItem(\"HDHandgunRandomDrop\"); //Squad Tactics\n"),
 ]
@@ -1314,8 +1314,9 @@ TRNSLATE = f'SquadInsulated="{TINT}"\n'  # world pickup: the garrison sprite its
 THUNDER = '"112:127=%[0,0,0]:[0.7,1.05,1.45]"'  # Thunderbuster marine: light blue suit; skin ramps = HD's Infiltrator ones
 SILVER = '"112:127=%[0.15,0.15,0.17]:[1.15,1.17,1.25]"'  # BFG marine: silver suit (top was 1.75 = too white)
 PINK = '"112:127=%[0.15,0.03,0.08]:[1.5,0.65,1.05]"'  # BFG marine, 1 in 5: pink suit
+ENGINEER = '"112:127=%[0.165,0.093,0.020]:[1.69,0.92,0.18]"'  # engineer marine: the insulated armour's orange tan, suit only
 OLIVE = '"112:127=%[0,0,0]:[0.24,0.24,0.26]"'  # sniper marine: black suit (HD's dark grey Infiltrator top is 0.5)
-for name, suit in (("Thunderer", THUNDER), ("Silverer", SILVER), ("Pinker", PINK), ("Sniperer", OLIVE)):
+for name, suit in (("Thunderer", THUNDER), ("Silverer", SILVER), ("Pinker", PINK), ("Sniperer", OLIVE), ("Engineer", ENGINEER)):
     TRNSLATE += (f'White{name}={suit}\n'
                  f'Brown{name}={suit},"48:79=61:79","18:21=63:63","213:213=63:63"\n'
                  f'Black{name}={suit},"48:79=66:79","18:21=68:68","213:213=66:66"\n')
@@ -2785,8 +2786,9 @@ AI_MENU = [
         "Most per map",
         ("sqai_capbfg", 15, 0, 1000, 1, "Most BFG marines per enemy count below"),
         ("sqai_capsaw", 15, 0, 1000, 1, "Most chainsaw marines per enemy count below"),
-        ("sqai_capper", 100, 50, 2000, 50, "Enemy count for all three marine limits"),
         ("sqai_capsniper", 15, 0, 100, 1, "Most sniper marines per enemy count below"),
+        ("sqai_engcap", 15, 0, 100, 1, "Most engineer marines per enemy count below"),
+        ("sqai_capper", 100, 50, 2000, 50, "Enemy count for all four marine limits"),
         "Map start",
         ("sqai_topup", 20, 0, 100, 1, "At least this many marines per 100 enemies"),
         ("sqai_nearbfg", 0.5, 0, 10, 0.1, "Near a map BFG: turns marine (in 10)"),
@@ -2798,6 +2800,24 @@ AI_MENU = [
         ("sqai_cellpilerange", 5.0, 1, 30, 1, "Cell pile cells within (m)"),
         ("sqai_cellmax", 2, 0, 10, 1, "Cell pile Thunder marines at most, per area"),
         ("sqai_cellarea", 200.0, 10, 500, 10, "That area is (m)"),
+        "Engineer marines",
+        ("sqai_engchance", 3.0, 0, 10, 0.5, "Engineer beside an enemy HERP (in 10)"),
+        ("sqai_engrepair", True, "Engineers repair their HERPs"),
+        ("sqai_engfix", 3.0, 1, 30, 1, "Full HERP repair takes (s)"),
+        ("sqai_engplace", True, "Engineers put down new HERPs"),
+        ("sqai_engfirst", 0.7, 0, 5, 0.1, "First HERP when he finds you, within (s)"),
+        ("sqai_engreplacelo", 4.0, 1, 120, 1, "Replaces a lost HERP in, fastest (s)"),
+        ("sqai_engreplace", 6.0, 1, 120, 1, "Replaces a lost HERP in, slowest (s)"),
+        ("sqai_engevery", 60.0, 10, 600, 10, "Adds another HERP every (s)"),
+        ("sqai_engaway", 16.0, 0, 100, 1, "Adds one when this far from his HERPs (m)"),
+        ("sqai_engmove", True, "Engineers move idle HERPs closer to you"),
+        ("sqai_engmoveafter", 30.0, 5, 300, 5, "A HERP is idle after (s)"),
+        ("sqai_engmax", 4, 1, 10, 1, "Most HERPs standing per engineer"),
+        ("sqai_engderp", 5.0, 0, 10, 0.5, "Engineers throw a DERP in trouble (in 10)"),
+        ("sqai_engderpmax", 2, 0, 10, 1, "Most working DERPs per engineer"),
+        ("sqai_engderpdrop", 3, 0, 20, 1, "Killed engineer drops a DERP (1 in)"),
+        ("sqai_engsetup", 2.0, 1, 15, 1, "Setting up a HERP takes (s)"),
+        ("sqai_engleash", 15.0, 0, 100, 1, "Stays within this of his HERPs (m)"),
     ]),
     # adapt.zs: each level measures how you play, later levels' marines answer it. Values = at full strength, marine mix = one slider per report level;
     # X() scales multipliers up from 1, Mix() picks the level's slider, Add() adds to chances but leaves 0 (off) off, so the other pages' settings still rule
@@ -2844,6 +2864,13 @@ AI_MENU = [
         ("sqai_adrobotmix1", 1.1, 1, 5, 0.05, "Rocket + Thunder marines, a little (x)"),
         ("sqai_adrobotmix2", 1.15, 1, 5, 0.05, "Rocket + Thunder marines, medium (x)"),
         ("sqai_adrobotmix", 1.2, 1, 5, 0.05, "Rocket + Thunder marines, a lot (x)"),
+        ("sqai_adrobotherp1", 5.0, 0, 10, 0.5, "Engineer beside a HERP, a little (in 10)"),
+        ("sqai_adrobotherp2", 7.0, 0, 10, 0.5, "Engineer beside a HERP, medium (in 10)"),
+        ("sqai_adrobotherp", 9.0, 0, 10, 0.5, "Engineer beside a HERP, a lot (in 10)"),
+        ("sqai_adrobotgun1", 5.0, 0, 10, 0.5, "Engineer by a map weapon, a little (in 10)"),
+        ("sqai_adrobotgun2", 10.0, 0, 10, 0.5, "Engineer by a map weapon, medium (in 10)"),
+        ("sqai_adrobotgun", 10.0, 0, 10, 0.5, "Engineer by a map weapon, a lot (in 10)"),
+        ("sqai_adrobotstart", 15.0, 0, 100, 1, "Not by weapons in view of your start in (m)"),
         ("sqai_adderpboom", 7.0, 0, 10, 0.5, "Explosives at your DERP when it can (in 10)"),
         ("sqai_adderpgun", 7.0, 0, 10, 0.5, "Shoots your DERP, not kicks it (in 10)"),
         ("sqai_adherpsee", 1.5, 1, 3, 0.1, "Spots your HERP from, times as far"),
@@ -3024,7 +3051,7 @@ PRESETS = [
         "sqai_rushchance": 3.0, "sqai_flankchance": 2.0,
         "sqai_topup": 10,
         "sqai_sppinky": 0.3, "sqai_spknight": 0.2, "sqai_spbig": 0.3, "sqai_spvile": 0.4,
-        "sqai_capbfg": 8, "sqai_capsaw": 6, "sqai_capsniper": 8,
+        "sqai_capbfg": 8, "sqai_capsaw": 6, "sqai_capsniper": 8, "sqai_engcap": 8,
         "sqai_campfragchance": 6.0, "sqai_kamichance": 0.5,
         "sqai_adapton": False,
     }, "Slower reactions, fewer rushes, flanks, special marines and grenades. Adaptive Tactics off."),
@@ -3048,7 +3075,7 @@ PRESETS = [
         "sqai_adaptstart": 1, "sqai_adaptmaps": 4,
         "sqai_mixvulc": 4, "sqai_mixrocket": 2, "sqai_mixthunder": 2, "sqai_mixsniper": 2,
         "sqai_cgvulc": 10, "sqai_cgrocket": 2, "sqai_cgthunder": 2, "sqai_cgsniper": 2,
-        "sqai_capbfg": 20, "sqai_capsaw": 20, "sqai_capsniper": 20,
+        "sqai_capbfg": 20, "sqai_capsaw": 20, "sqai_capsniper": 20, "sqai_engcap": 20,
     }, "Faster reactions, more rushes and flanks, more heavy and special marines, marine minimum 40%, faster Adaptive Tactics."),
     ("Overrun", {
         "sqai_topup": 100,
@@ -3057,7 +3084,7 @@ PRESETS = [
         "sqai_mixzm66": 10, "sqai_mixsmg": 10, "sqai_mixsg": 10, "sqai_mixvulc": 10,
         "sqai_mixrocket": 5, "sqai_mixthunder": 5, "sqai_mixsniper": 5,
         "sqai_cgall": True,
-        "sqai_capbfg": 30, "sqai_capsaw": 30, "sqai_capsniper": 30,
+        "sqai_capbfg": 30, "sqai_capsaw": 30, "sqai_capsniper": 30, "sqai_engcap": 30,
         "sqai_adaptstart": 1, "sqai_adaptmaps": 3,
         "sqai_kamichance": 3.0,
     }, "Every natural spawn can be a marine, marine minimum 100%, many heavy and special marines, faster Adaptive Tactics."),
@@ -3234,7 +3261,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 13
+DEFAULTS_VERSION = 15
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3343,6 +3370,12 @@ DEFAULT_MIGRATIONS = {1: {
 }, 12: {}, 13: {
     'sqai_lasersniper': (5.0,),
     'sqai_laserweapon': (1.5,),
+}, 14: {
+    'sqai_engfix': (5.0,),
+    'sqai_engreplace': (10.0,),
+    'sqai_engsetup': (3.0,),
+}, 15: {
+    'sqai_engcap': (5,),
 }}
 # Steps that also copy a setting into the ones split from it.
 DEFAULT_COPIES = {12: SPAWN_SPLIT}
@@ -3830,7 +3863,7 @@ _TIPS = {
         "How often this type is picked compared to the others in this list. 0 = never.",
     "sqai_capbfg": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map.",
     "sqai_capsaw": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map.",
-    "sqai_capper": "The BFG, chainsaw and sniper limits are per this many enemies.",
+    "sqai_capper": "The BFG, chainsaw, sniper and engineer limits are per this many enemies.",
     "sqai_topup": "If a map starts with fewer, random zombies and imps turn into marines. Never on MAP07. 0 = off.",
     "sqai_nearbfg": "Chance a monster near a BFG on the map turns into a BFG marine.",
     "sqai_nearbfgrange": "Distance from the monster to the BFG.",
@@ -3838,6 +3871,24 @@ _TIPS = {
     "sqai_nearsawrange": "Distance from the monster to the chainsaw.",
     "sqai_cellthunder": "Chance a Thunder Buster marine spawns at a pile of cells on the map.",
     "sqai_cellpile": "Smaller piles don't count.",
+    "sqai_engchance": "Chance each enemy HERP on the map has an engineer marine next to it. 0 = no engineers.",
+    "sqai_engcap": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
+    "sqai_engrepair": "They fix damage, reload empty HERPs and switch them back on, while no player sees them.",
+    "sqai_engfix": "For a HERP close to destroyed. Lighter damage takes less.",
+    "sqai_engplace": "They replace destroyed HERPs and add more over time.",
+    "sqai_engfirst": "The first time he sees or hears you, he puts a HERP down aimed right at you before he shoots. Not if he already has one, like the one he spawned next to. 0 = off.",
+    "sqai_engreplacelo": "Counted from when it was destroyed, setting the new one up included. Random between fastest and slowest each time. He does this even while you see him, unless he is busy staying alive.",
+    "sqai_engreplace": "Counted from when it was destroyed, setting the new one up included. Random between fastest and slowest each time.",
+    "sqai_engevery": "Starts once the engineer is alerted. He does this even while you see him, unless he is busy staying alive.",
+    "sqai_engaway": "Pushed or lured this far from his nearest HERP, he sets up another right there. 0 = never.",
+    "sqai_engmove": "He picks one up, carries it to where it can see your last known spot and reloads it on the way.",
+    "sqai_engmoveafter": "It had nothing to shoot for this long and can't see your last known spot.",
+    "sqai_engderp": "Each time he starts running away, goes on the defensive against a heavy weapon or goes to help a downed teammate.",
+    "sqai_engderpmax": "Destroyed, taken and empty ones don't count.",
+    "sqai_engderpdrop": "A working one you can pick up. 3 = one engineer in three. 0 = never. He always drops one broken HERP.",
+    "sqai_engmax": "At this many, the engineer only replaces destroyed ones.",
+    "sqai_engsetup": "Killing or driving off the engineer during this stops it.",
+    "sqai_engleash": "Once he loses sight of you, he goes back to his nearest HERP and holds there. 0 = goes anywhere.",
     "sqai_cellpilerange": "Cells this close together count as one pile.",
     "sqai_cellmax": "The size of an area is set below.",
     "sqai_cellarea": "Used by the limit above.",
@@ -3865,6 +3916,11 @@ _TIPS = {
     "sqai_adboomrl1 sqai_adboomrl2 sqai_adboomrl": "Chance a Rocket marine lobs a grenade that bursts into fragments near you instead of firing a rocket.",
     "sqai_adboomfrags1 sqai_adboomfrags2 sqai_adboomfrags": "Added for each marine that carries frags.",
     "sqai_adboomuse1 sqai_adboomuse2 sqai_adboomuse": "Multiplies the chance to throw a frag at your camping spot and to go kamikaze.",
+    "sqai_adrobotherp1 sqai_adrobotherp2 sqai_adrobotherp":
+        "Replaces the chance on the Spawning page when higher, by how strongly they are answering this tactic. The engineer limit still applies.",
+    "sqai_adrobotgun1 sqai_adrobotgun2 sqai_adrobotgun":
+        "Chance each weapon placed in the map has an engineer marine next to it, by how strongly they are answering this tactic. The engineer limit still applies.",
+    "sqai_adrobotstart": "Map weapons this close to where a player starts get no engineer if that player could see them by turning around. Behind walls they still can. 0 = off.",
     "sqai_adderpboom": "Chance a marine that has explosives uses them on your DERP.",
     "sqai_adderpgun": "Chance a marine shoots your DERP instead of kicking it.",
     "sqai_adherpsee": "How much farther away marines spot your HERP.",
