@@ -651,7 +651,7 @@ class SquadLaserHandler:EventHandler{
 			if(m.SquadAsleep()){m.SquadWake(p,p.pos,"saw your laser");continue;}
 			if(!m.target||m.target.health<1||m.target==p){
 				m.target=p;
-				if(m.SquadTold(p,p.pos))SquadAILog.Mob(m,"saw your laser");
+				if(m.SquadTold(p,p.pos))SquadAILog.Every(m,"laser",10,"saw your laser");
 			}
 		}
 	}

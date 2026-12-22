@@ -178,7 +178,7 @@ extend class SquadRouteWalker{
 			//A route whose destination is in this fire approaches until FireOwnStep stops it at the edge.
 			if(SquadFire.Holds(s,(rt.to.x,rt.to.y,mo.pos.z),mo))return false;
 		}
-		SquadAILog.Mob(mo,String.Format("fire: a burning thing on its route, plans round it (heat %.0f, %s)",Heat.GetAmount(s),s.GetClassName()));
+		SquadAILog.Every(mo,"fireroute",10,String.Format("fire: a burning thing on its route, plans round it (heat %.0f, %s)",Heat.GetAmount(s),s.GetClassName()));
 		return true;
 	}
 	//a fire the route walked round no longer hurts: stop taking the old detour

@@ -375,7 +375,7 @@ class SquadSmokeCloud:Thinker{
 		}
 		if(SquadAILog.LogOn()){
 			if(age==emit)Say(String.Format("can burnt out, the cloud drifts off toward %s",Compass(atan2(wdir.y,wdir.x))));
-			else if(!(age%(TICRATE*5)))Say(String.Format("drifted: front %s, tail %s, %d puffs",Where(Front()),Where(max(0.,Back())),live));
+			else if(!(age%(TICRATE*15)))Say(String.Format("drifted: front %s, tail %s, %d puffs",Where(Front()),Where(max(0.,Back())),live));
 		}
 		if(age==1||!(age&3)){ //drawing only: puffs go almost clear for this PC's thermal view (checked every 4 tics)
 			let mo=players[consoleplayer].mo;

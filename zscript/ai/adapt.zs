@@ -88,7 +88,29 @@ class SquadAdapt:Thinker{
 	//full answer at: 6 in 10 of your damage by shotgun/SMG/pistol rounds, 5 in 10 from afar, 4 in 10 by explosives or robots; 6 in 10 of your
 	//rounds 7.76; BlurFull s blurred with an enemy close and after you, battle armour 7 in 10 of it; Clean: see CleanNeed;
 	//Thunder Buster the same 4 in 10 share and 200 minimum as explosives
+	static const string LOGNAME[]={"close guns","long range","explosives","robots","Blur Sphere","battle armour","7.76","taking little damage","camping","Thunder Buster"};
+	//AI log: what the last map counted and how far each answer moved, in maps of heavy use (sqai_adaptmaps = full)
+	void LogLast(array<double> was){
+		SquadAILog.Log(String.Format("adaptive, last map %s: %.0f damage dealt (close guns %.0f, long range %.0f, explosives %.0f, robots %.0f, Thunder Buster %.0f), %.0f rounds (%.0f of them 7.76), %.0f of %.0f killed, %.0f damage taken, %.0f s fighting (%.0f s camping), %.0f s blurred with enemies close, %.0f s in battle armour",
+			""..lvmap,lvdmg,lv[SA_CLOSE],lv[SA_LONG],lv[SA_BOOM],lv[SA_ROBOT],lv[SA_THUNDER],lvshots,lv[SA_776],lvkills,lvtotal,lvhurt,lvfight,lv[SA_CAMP],lv[SA_BLUR],lv[SA_BATTLE]));
+		string s="";
+		for(int i=0;i<SA_N;i++)if(abs(meter[i]-was[i])>0.001)s=s..String.Format(", %s %.1f -> %.1f",LOGNAME[i],was[i]*sqai_adaptmaps,meter[i]*sqai_adaptmaps);
+		SquadAILog.Log("adaptive, moved (maps of heavy use): "..(s==""?"nothing":s.Mid(2)));
+	}
+	//AI log at map start: the answers in force. Only reads (never Ensure, which can start a new count)
+	static void LogNow(){
+		let h=SquadAdaptHandler(EventHandler.Find("SquadAdaptHandler"));
+		if(!h||!h.a)return;
+		if(!sqai_adapton||sqai_adapt<=0){SquadAILog.Log("adaptive: switched off");return;}
+		string s="";
+		for(int i=0;i<SA_N;i++){
+			double e=h.a.Eff(i)*sqai_adapt/10.;
+			if(e>0)s=s..String.Format(", %s %s (%.1f of %d maps)",SquadAdapt.LOGNAME[i],e<0.4?"a little":e<0.7?"medium":"a lot",h.a.meter[i]*sqai_adaptmaps,int(sqai_adaptmaps));
+		}
+		SquadAILog.Log("adaptive, answers now: "..(s==""?"none":s.Mid(2)));
+	}
 	void Learn(){
+		array<double> was;was.Copy(meter);
 		double rate=1./max(3,sqai_adaptmaps);
 		if(lvdmg>=200){
 			Move(SA_CLOSE,lv[SA_CLOSE]/lvdmg/0.6,rate);
@@ -103,6 +125,7 @@ class SquadAdapt:Thinker{
 		//clean: on a map with 50+ monsters, kill CleanNeed of them: under a third of your max health in damage taken (any source,
 		//healing doesn't undo it) = meter up 1/10, more = down 1/10; fewer kills or monsters = no change
 		if(lvtotal>=50&&lvkills>=ceil(lvtotal*CleanNeed(lvtotal)))meter[SA_CLEAN]=clamp(meter[SA_CLEAN]+(lvhurt<max(lvmaxhp,1)/3.?0.1:-0.1),0,1);
+		if(SquadAILog.LogOn()&&(lvdmg>0||lvtotal>0))LogLast(was);
 		report.clear();
 		if(!sqai_adaptreport||!sqai_adapton||sqai_adapt<=0)return;
 		for(int i=0;i<SA_N;i++){

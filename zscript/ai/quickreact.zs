@@ -65,8 +65,10 @@ virtual bool SquadLofHeld(){return false;}
 	// from the live target direction; SquadAimTrack turns the marine each tic of the settle state
 	int squadaimtracktil; //safety end (level.time) for the tracker of the current settle, 0 = none
 	double squadaimoffa,squadaimoffp; //throw-off angle (right) and pitch (up) degrees, set in A_ThrowOffAim
+	int squadaimat,squadaimlen,squadaimfired,squadaimtook;double squadaimdm; //AI log: aim started, its settle tics and range (m); the shot that ended it and how long it took
 	int squadtcleftwhy; //AI log: why it shoots left-handed: 1 its right-hand gun line is blocked, 2 the wall is on its right
 	void SquadAimTrackStart(int lagtics){
+		if(target&&SquadLadder.IsMarine(self)){squadaimat=level.time;squadaimlen=lagtics;squadaimdm=distance3d(target)/HDCONST_ONEMETRE;}
 		squadaimoffa=0;squadaimoffp=0;squadaimtracktil=0;
 		if(!SquadLadder.IsMarine(self)||!SquadIsReality()||!sqai_aimtrack||!target||lagtics<1)return;
 		squadaimtracktil=level.time+lagtics+16; //+16: Thunder's detonator adds 10 tics after A_StartAim; the state change ends it first
@@ -196,7 +198,7 @@ mixin class SquadQuickReact{
 		if(r==2){SquadHuntStop("at its last spot",TICRATE*2);return false;}
 		if(r==-1){ //the route walker failed (stuck, no way): drop the walk, keep the latch and look again after a short wait
 			int why=squadrw.why;SquadRwEnd(SRW_HUNT);squadhuntnext=level.time+(why>=1&&why<=5?TICRATE*10:TICRATE*3);
-			SquadAILog.Mob(self,String.Format("hurt-door hunt: route gave up (why %d), looks again",why));return false;
+			SquadAILog.Mob(self,String.Format("hurt-door hunt: route gave up (%s), looks again",SquadAILog.RouteWhy(why)));return false;
 		}
 		if(r!=1){
 			squadhuntnext=level.time+TICRATE;
@@ -258,7 +260,10 @@ mixin class SquadQuickReact{
 			}
 		}
 	}
-	override void SquadShotMade(){squadlogshot=level.time;}
+	override void SquadShotMade(){
+		squadlogshot=level.time;
+		if(squadaimat){squadaimfired=level.time;squadaimtook=level.time-squadaimat;squadaimat=0;}
+	}
 	override bool SquadTold(actor p,vector3 spot){
 		if(squadselfish||SquadZed()||!SquadAI.Known(spot))return false;
 		if(!targetinsight){lasttargetpos=spot;squadblurat=level.time;} //HD's chase heads there; cover/wounded count it as hearing the player; fresh for blur frags
@@ -327,7 +332,33 @@ mixin class SquadQuickReact{
 	//a plan only ever drops plans below it, each rank drops what the one before it does and more. Call it after the new plan is set up:
 	//it never touches that plan's own walk, except from DRP_BLAST up (those start theirs later).
 	//A gap jump or ladder leg always finishes first. The hurt-player hunt and a door buster only wait while it is wounded or falling back.
+	string SquadDropList(int rank){ //AI log: what SquadDropPlans(rank) is about to end
+		string d="";int now=level.time;
+		if(squadholdtil>now)d=d..", hold";
+		if(squadrushtil>now)d=d..", rush";
+		if(squadboomat>0)d=d..", explosive follow-up";
+		if(rank!=DRP_HEAL){
+			if(squadtc)d=d..", cover fight";
+			if(squadfl)d=d..", flank";
+			if(squadrg)d=d..", regroup";
+			if(squadfpon)d=d..", firing position";
+			if(squadhelp&&rank!=DRP_FRAG)d=d..", helping a teammate";
+			if(rank!=DRP_FALLBACK){
+				if(squadfb)d=d..", fall back";
+				if(rank!=DRP_FLEE){
+					if(squadwph)d=d..", tripwire";
+					if(squadbustph&&squadbustph!=10)d=d..", door buster";
+					if(squadnadeat)d=d..", frag wind-up";
+					if(squadsmokeat||squadsmokeplan)d=d..", smoke";
+					if(squadsrph)d=d..", search";
+					if(rank!=DRP_FRAG&&squadhunttil)d=d..", hurt-door hunt";
+				}
+			}
+		}
+		return d.Mid(2);
+	}
 	void SquadDropPlans(int rank,string why){
+		if(SquadAILog.LogOn()){string dl=SquadDropList(rank);if(dl!="")SquadAILog.Every(self,"drop"..why,2,String.Format("%s: drops %s",why,dl));}
 		squadholdtil=-1;squadrushtil=0;squadboomat=0;
 		if(rank==DRP_HEAL)return; //heals on the spot: the rest goes on after
 		squadtc=0;squadtcpeekleft=false;bSPRITEFLIP=false;
@@ -451,7 +482,12 @@ mixin class SquadQuickReact{
 		lasttargetpos=p.pos;
 		squadholdtil=-1;squadrushtil=0;squadboomat=0;
 		//near enough: rolls once per pin (chance by morale, sqai_mrpinrush0/2/3), lost = runs away; fearless ones always rush, one already rushing keeps at it
-		if(!squadselfish&&(thrown||bNOFEAR||level.time<squadpingo||distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")))){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);squadpingo=squadderpgotil;squadpingosaw=false;return;}
+		bool near=distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE,sure=thrown||bNOFEAR||level.time<squadpingo;
+		bool go=!squadselfish&&(sure||near&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")));
+		if(SquadAILog.LogOn()&&!(go&&level.time<squadpingo))SquadAILog.Every(self,"pin",near?2:15,String.Format("your pin at %.0f m: %s",distance3d(p)/HDCONST_ONEMETRE,
+			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):squadselfish?"runs (never rushes a pin)":!near?"too far to rush, runs"
+			:String.Format("%s (%.1f in 10, %s morale)",go?"rushes you":"rolled no rush, runs",SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush"),SquadAILog.MoodName(SquadMood()))));
+		if(go){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);squadpingo=squadderpgotil;squadpingosaw=false;return;}
 		if(bNOFEAR)return; //fearless: rushes at any range, never runs from a pin
 		squadpinfleetil=level.time+140;
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
@@ -547,7 +583,7 @@ mixin class SquadQuickReact{
 		if(r==4){SquadExecWalkEnd("you moved");r=0;}
 		if(r==1&&level.time>=squadexend)r=-1;
 		if(r==2){SquadExecWalkEnd("at your spot",TICRATE*2);return false;} //there: the straight sprint from here
-		if(r==-1){int why=squadrw&&squadrw.status<0?squadrw.why:0;SquadExecWalkEnd(String.Format("gave up (why %d)",why),why>=1&&why<=5?TICRATE*10:TICRATE*3);return false;}
+		if(r==-1){int why=squadrw&&squadrw.status<0?squadrw.why:0;SquadExecWalkEnd(String.Format("gave up (%s)",SquadAILog.RouteWhy(why)),why>=1&&why<=5?TICRATE*10:TICRATE*3);return false;}
 		if(r==0){
 			if(level.time<squadexnext)return false;
 			squadexnext=level.time+TICRATE; //looked over once a second
@@ -893,7 +929,7 @@ mixin class SquadQuickReact{
 					if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c+to*radius,pos.z+maxstepheight+2))!=0)continue;
 					if(SquadLineFrom((c+SquadGunAt(c,aim),fz+gunheight),aim,target,0.5*HDCONST_ONEMETRE,bodies)!=0)continue;
 					squadsidespot=c;found=true;
-					SquadAILog.Mob(self,"steps toward its target to clear the gun line");
+					SquadAILog.Every(self,"gunline",5,"steps toward its target to clear the gun line");
 				}
 			}
 			for(int i=0;i<offs.size()&&!found;i++){
@@ -1158,7 +1194,7 @@ mixin class SquadQuickChase{
 		if(!th||th.pending!=self)return false;
 		if(checksight(target)&&level.Vec2Diff(target.pos.xy,squadnadespot.xy).length()<6*HDCONST_ONEMETRE){
 			squadnadeat=0;SquadShowFrag(false);th.pending=null;
-			SquadAILog.Mob(self,"advance frag: aborted, you entered the danger area");
+			SquadAILog.Mob(self,"advance frag: called off, you entered the danger area");
 			return false;
 		}
 		return SquadCampNade();

@@ -2030,7 +2030,7 @@ extend class HDMobBase{
 			to=best;
 		}
 		SquadRwGo(SRW_LEDGE,to);squadwkgz=gz;squadwkfor=why;
-		SquadAILog.Mob(self,String.Format("takes a route to %s",why==1?"a teammate":why==2?"a pickup":"its target"));
+		SquadAILog.Every(self,"ledgeroute"..why,10,String.Format("takes a route to %s",why==1?"a teammate":why==2?"a pickup":"its target"));
 	}
 	//one tic of it: true = walking (the caller does nothing else); there (within 3 m on its floor), gave up or taken over = false
 	bool SquadLedgeStep(){

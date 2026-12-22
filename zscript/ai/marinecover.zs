@@ -444,7 +444,7 @@ mixin class SquadCover{
 		double lo=b==0?sqai_coverforgethi0:b==2?sqai_coverforgetlow0:b==3?sqai_coverforgetbr0:sqai_coverforgetnm0;
 		double hi=b==0?sqai_coverforgethi1:b==2?sqai_coverforgetlow1:b==3?sqai_coverforgetbr1:sqai_coverforgetnm1;
 		int t=int(SquadAI.Secs(lo,hi)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));
-		SquadAILog.Mob(self,String.Format("cover: waits %.1f s after losing you (%s morale)",t/double(TICRATE),b==0?"high":b==2?"shaken":b==3?"broken":"normal"));
+		SquadAILog.Every(self,"coverwait",5,String.Format("cover: waits %.1f s after losing you (%s morale)",t/double(TICRATE),b==0?"high":b==2?"shaken":b==3?"broken":"normal"));
 		return t;
 	}
 	bool SquadTakeCover(statelabel missilestate,int flags,double speedmult){
@@ -766,7 +766,7 @@ mixin class SquadCover{
 		int r=SquadRwStep(SRW_HELP,squadcover,mult);
 		if(r==3){SquadRwAgain();r=1;} //another behaviour had it for a while: a fresh route from here
 		if(r==4){SquadHelpWalkEnd("new spot");r=0;}
-		if(r==-1){SquadHelpWalkEnd(String.Format("gave up (why %d)",squadrw.why));return -1;}
+		if(r==-1){SquadHelpWalkEnd(String.Format("gave up (%s)",SquadAILog.RouteWhy(squadrw.why)));return -1;}
 		if(r==2){SquadHelpWalkEnd("there");r=0;squadhelpck=0;}
 		if(level.time>=squadhelpck){ //a clear straight walk to the spot (no wall, ledge, door or teleporter line on it): the rest on its own legs
 			squadhelpck=level.time+10;
@@ -1119,7 +1119,7 @@ mixin class SquadCover{
 		if(!w)return 0;
 		int r=SquadRwStep(SRW_COVER,w.goal);
 		if(r==3){w=SquadRwAgain();r=1;} //left alone over a second: a fresh route from here
-		if(r<0||level.time>=squadcrend){SquadAILog.Mob(self,String.Format("cover run: gave up (why %d)",w.status<0?w.why:0));SquadCrStop();squadcrnext=level.time+TICRATE*3;squadhascover=false;return 0;}
+		if(r<0||level.time>=squadcrend){SquadAILog.Mob(self,String.Format("cover run: gave up (%s)",SquadAILog.RouteWhy(w.status<0?w.why:0)));SquadCrStop();squadcrnext=level.time+TICRATE*3;squadhascover=false;return 0;}
 		if(r==2){ //the walk ends up to 1.5 m short of the spot: still in view there = the last bit straight on its own legs
 			vector2 g=w.goal;SquadCrStop();squadcrthere=true;squadhascover=true;
 			if(level.Vec2Diff(pos.xy,g).length()>radius&&SquadPlayerSeesMe()){squadcover=g;squadcovert=level.time+TICRATE;return 1;}
@@ -1982,7 +1982,7 @@ mixin class SquadCover{
 		if(squadfl==3){
 			int w=SquadRwStep(SRW_FLANK,squadflspot,clamp(speedmult,0.5,3));
 			if(w==3){SquadRwAgain();w=1;} //another behaviour had it for a while: a fresh route from here
-			if(w<=0){SquadAILog.Mob(self,String.Format("flank: route walk gave up (why %d)",w<0&&squadrw?squadrw.why:0));squadflend=5;SquadFlStop();return false;}
+			if(w<=0){SquadAILog.Mob(self,String.Format("flank: route walk gave up (%s)",SquadAILog.RouteWhy(w<0&&squadrw?squadrw.why:0)));squadflend=5;SquadFlStop();return false;}
 			if(w==2){SquadRwEnd(SRW_FLANK);squadfl=2;} //the walk ends up to a metre short: the last bit straight on its own legs
 			else{
 				super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult); //HD's chase for frames and sounds (no shots, gun up), the walker moves it
@@ -2396,7 +2396,7 @@ extend class HDMobBase{
 	void SquadChStop(int wait,string why=""){
 		let w=SquadRwOf(SRW_CHASE);
 		if(w){
-			if(why!="")SquadAILog.Mob(self,String.Format("chase: %s after %.1f s",why,(level.time-w.began)/double(TICRATE)));
+			if(why!="")SquadAILog.Every(self,"chaseend",5,String.Format("chase: %s after %.1f s",why,(level.time-w.began)/double(TICRATE)));
 			SquadRwEnd(SRW_CHASE);
 		}
 		squadchnext=level.time+wait;squadchledge=false;
@@ -2423,14 +2423,14 @@ extend class HDMobBase{
 		if(r==-1){
 			int why=squadrw.why;
 			if(squadchledge){if(why!=6&&why!=7&&why!=16)squadwkoff=level.time+20*TICRATE;squadledgetil=0;} //no way after all: ladders and jumps as before for 20 s; full/busy is only for now
-			SquadChStop(why>=1&&why<=5?TICRATE*10:TICRATE*3,String.Format("gave up (why %d)",why));return false;} //no way there: don't search again every second
+			SquadChStop(why>=1&&why<=5?TICRATE*10:TICRATE*3,String.Format("gave up (%s)",SquadAILog.RouteWhy(why)));return false;} //no way there: don't search again every second
 		if(r>=3)SquadChStop(0,r==3?"restarts":"new spot"); //another behaviour had it for a while / heard or told of a new spot: look again from here
 		if(r!=1){
 			if(level.time<squadchnext||SquadRwClaimed(SRW_CHASE))return false; //another behaviour's walk under way, even paused (pain frames, a shot): never taken over
 			squadchnext=level.time+TICRATE; //looked over once a second
 			if(!SquadRwPlan(goal))return false; //close, or a straight walk there: HD's own chase
 			SquadRwGo(SRW_CHASE,squadrwto,mult);squadrwspot=goal;squadchgive=level.time+TICRATE*60;squadchledge=ledge;squadchck=level.time+10;
-			SquadAILog.Mob(self,String.Format("chase: route to its target's last spot, %.0f m straight",squadrwd/HDCONST_ONEMETRE));
+			SquadAILog.Every(self,"chase",5,String.Format("chase: route to its target's last spot, %.0f m straight",squadrwd/HDCONST_ONEMETRE));
 		}
 		let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see"); //HD's unseen-target search walks at a third and stops to look round for seconds (no chase calls): the walk would stall and lose its turn at lifts and doors
 		return true;

@@ -57,10 +57,14 @@ extend class HDMobBase{
 		if(level.time<squadmlno)return hold;
 		vector2 to=level.Vec2Diff(pos.xy,squadmlspot);
 		if(squadmltil&&level.time>=squadmltil||(!squadmltil||to.length()<4)&&!SquadMobLedgeSpot()){ //stuck on the way, or no spot clears it
+			SquadAILog.Every(self,"ledge",20,squadmltil?"ledge: stuck on the way to a clear spot":hold?"ledge: no spot clears its gun line, holds fire":"ledge: no spot clears its gun line, goes on with its chase");
 			squadmltil=0;squadmlno=level.time+TICRATE*3;
 			return hold;
 		}
-		if(!squadmltil)squadmltil=level.time+TICRATE*4;
+		if(!squadmltil){
+			squadmltil=level.time+TICRATE*4;
+			SquadAILog.Every(self,"ledgego",10,String.Format("ledge: steps %.1f m to clear its gun line",level.Vec2Diff(pos.xy,squadmlspot).length()/HDCONST_ONEMETRE));
+		}
 		to=level.Vec2Diff(pos.xy,squadmlspot);
 		double l=to.length();
 		if(l>0)vel.xy=to/l*min(vel.xy.length()+speed*speedmult*0.16,l*0.09); //HD's own push per chase call, eased in so it stops at the spot

@@ -305,7 +305,10 @@ class SniperMarine:HDOperator{
 	void SnTick(){
 		if(!target||target.health<1){snlaser=false;setstatelabel("see");return;}
 		if(!SquadSeesBlurred(target)){
-			if(++snlost>17){snlaser=false;setstatelabel("see");} //out of view 0.5 s: lock starts over
+			if(++snlost>17){
+				SquadAILog.Every(self,"snlost",3,String.Format("sniper: lost sight of you %s%s",snlocked?String.Format("%.1f s into the hold",snlocktics/double(TICRATE)):"while lining up",SquadBlurred(target)?" (blurred)":""));
+				snlaser=false;setstatelabel("see");
+			} //out of view 0.5 s: lock starts over
 			return;
 		}
 		snlost=0;
@@ -315,7 +318,7 @@ class SniperMarine:HDOperator{
 		double da=deltaangle(snang,w.x),dp=w.y-snpitch;
 		if(snlocked){snang+=da*0.35;snpitch+=dp*0.35;} //follows a moving target a little behind
 		else{snang+=da*0.12+clamp(da,-0.15,0.15);snpitch+=dp*0.12+clamp(dp,-0.1,0.1);} //settles on in about half a second
-		if(!snlocked&&abs(deltaangle(snang,w.x))<0.4&&abs(w.y-snpitch)<0.4){snlocked=true;snlocktics=0;}
+		if(!snlocked&&abs(deltaangle(snang,w.x))<0.4&&abs(w.y-snpitch)<0.4){snlocked=true;snlocktics=0;SquadAILog.Every(self,"snlock",5,String.Format("sniper: locked on at %.0f m, fires in %.1f s",distance3d(target)/HDCONST_ONEMETRE,SnLockTime()));}
 		angle=snang;
 		if(snlocked&&++snlocktics>=int(SnLockTime()*TICRATE))setstatelabel("snipefire");
 	}
