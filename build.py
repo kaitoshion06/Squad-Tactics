@@ -2878,8 +2878,8 @@ AI_MENU = [
         "Laser sight",
         ("sqai_laser", True, "Laser sights (item, beam, drops)"),
         ("sqai_laserseen", True, "Marines notice your laser"),
-        ("sqai_lasersniper", 5.0, 0, 10, 0.5, "Sniper rifle drop has a laser sight (in 10)"),
-        ("sqai_laserweapon", 1.5, 0, 10, 0.5, "Laser sight next to map weapons (in 10)"),
+        ("sqai_lasersniper", 10.0, 0, 10, 0.5, "Sniper rifle drop has a laser sight (in 10)"),
+        ("sqai_laserweapon", 2.0, 0, 10, 0.5, "Laser sight mounted on map weapons (in 10)"),
         ("sqai_laserammo", 1.5, 0, 10, 0.5, "Laser sight next to ammo boxes (in 10)"),
         ("sqai_lasercolor", 0, [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Laser sight colour"),
         ("sqai_lasercustom", "#ff2020", "Custom laser colour"),
@@ -3223,7 +3223,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 12
+DEFAULTS_VERSION = 13
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3329,7 +3329,10 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_gasfind': (1.0,),
 }, 11: {
     'sqai_snlock': (1.5,),
-}, 12: {}}
+}, 12: {}, 13: {
+    'sqai_lasersniper': (5.0,),
+    'sqai_laserweapon': (1.5,),
+}}
 # Steps that also copy a setting into the ones split from it.
 DEFAULT_COPIES = {12: SPAWN_SPLIT}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
@@ -3923,7 +3926,7 @@ _TIPS = {
     "sqai_gascough": "Monsters within 15 m can hear you cough.",
     "sqai_gasaim": "Extra spread on a monster's shots at a full dose.",
     "sqai_smokesize": "How far the smoke drifts downwind. Shorter and wider indoors or against a wall.",
-    "sqai_laserweapon": "Rolled for each weapon at map start.",
+    "sqai_laserweapon": "Chance a gun found in the map already has a laser sight mounted. Rolled for each gun at map start.",
     "sqai_laserammo": "Rolled for each Ammo Box at map start.",
     "sqai_slayertoggle": "Tap firemode to switch between one and both barrels. Off = hold firemode, like HD.",
     "sqai_shorty": "Rolled for each Slayer on the map.",
