@@ -27,7 +27,7 @@ class SquadPresets {
 	static void ResetAll(){
 		for(int i=0;i<SquadPresetData.CVARS.Size();i++){
 			let cv=CVar.FindCVar(SquadPresetData.CVARS[i]);
-			if(cv)cv.ResetToDefault();
+			if(cv&&abs(cv.GetFloat()-cv.GetDefaultFloat())>=0.0000005)cv.ResetToDefault(); //only changed ones: every write is a net command, all rows in one tic overflow the engine's buffer
 		}
 	}
 	// "v1|name=value;name=value..." for the owned cvars that are not at their defaults, in AI_MENU order.

@@ -4031,7 +4031,8 @@ def ai_menu_lumps():
            'OptionMenu "SquadPresetMenu"{\n\tTitle "Presets"\n\tClass "SquadPresetMenu"\n}\n'
            'OptionMenu "SquadPresetDeleteMenu"{\n\tTitle "Delete a saved preset"\n\tClass "SquadPresetDeleteMenu"\n}\n')
     aliases = [("sqai_reset", names), ("sqai_reset_ai", ai_names), ("sqai_reset_misc", misc_names)] + [(a, ns) for _, a, ns in pages]
-    keyconf = "".join(f'alias {a} "' + ";".join("resetcvar " + n for n in ns) + '"\n' for a, ns in aliases)
+    # every reset is a net command and the engine's buffer holds about 700 per tic (it quits the game past that): batches of 100, a tic apart
+    keyconf = "".join(f'alias {a} "' + ";wait 1;".join(";".join("resetcvar " + n for n in ns[i:i + 100]) for i in range(0, len(ns), 100)) + '"\n' for a, ns in aliases)
     # toggle flips HD's hd_noscope 0 (scope always) <-> 1 (scope only while Zoom held); other values go to 0
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
                 'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n'
