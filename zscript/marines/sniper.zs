@@ -1,7 +1,7 @@
 // Squad Tactics: sniper marine (summon SniperMarine). HD's operator code runs it (wep HDMW_BOSS, gunloaded = rounds in the boss rifle, 10);
 // build.py hooks the weapon mode, reload dispatch, sprite (Allied Marines AL17) and translation (black).
 // Laser sight: while aiming, a red beam from the rifle to where it points and a dot where it lands. It settles on the target,
-// stays on it sqai_snlock s (scaled by distance: 0.6 s under 15 m, 1.35 s at 30 m, 1.6 s at 100 m or more), fires one 7.76 round and works the bolt. Within sqai_snclose m: quick hip shots, laser still on
+// stays on it sqai_snlocknear s (15 m or closer) to sqai_snlock s (100 m or more), fires one 7.76 round and works the bolt. Within sqai_snclose m: quick hip shots, laser still on
 // (it shows where the shot goes, spread included).
 // Holds its spot while it sees the target (no rush, flank, covering fire, firing positions).
 // Map start: closer than sqai_sndist m to a player, or no open wedge (every line in sqai_snarc degrees side by side reaches sqai_snview m) = another marine of the mix.
@@ -294,15 +294,12 @@ class SniperMarine:HDOperator{
 		snlaser=true;
 		angle=snang;
 	}
-	//seconds the laser is held on you before the shot: closer is shorter, sqai_snlock scales the curve
+	//seconds the laser is held on you before the shot: sqai_snlocknear up to 15 m, 3/4 of the way to sqai_snlock at 30 m, all of it at 100 m
 	double SnLockTime(){
 		double d=target?distance3d(target)/HDCONST_ONEMETRE:100;
-		double base;
-		if(d<=15)base=0.6;
-		else if(d<=30)base=0.6+(1.35-0.6)*(d-15)/15;
-		else if(d<=100)base=1.35+(1.6-1.35)*(d-30)/70;
-		else base=1.6;
-		return SquadLatComp.Snlock(target)*(base/1.5);
+		double k=d<=30?0.75*max(0,d-15)/15:0.75+0.25*min(70,d-30)/70;
+		double near=SquadLatComp.Snlocknear(target);
+		return near+(SquadLatComp.Snlock(target)-near)*k;
 	}
 	void SnTick(){
 		if(!target||target.health<1){snlaser=false;setstatelabel("see");return;}

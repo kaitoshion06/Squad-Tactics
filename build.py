@@ -2701,7 +2701,8 @@ AI_MENU = [
         "ShellShade marine",
         ("sqai_shadesphere", 7.5, 0, 10, 0.5, "ShellShade drops its Blur Sphere (in 10)"),
         "Sniper marine",
-        ("sqai_snlock", 1.5, 0.5, 5, 0.1, "Laser held on you before each shot (s)"),
+        ("sqai_snlocknear", 0.6, 0.1, 5, 0.1, "Laser held before a shot: up close (s)"),
+        ("sqai_snlock", 1.6, 0.1, 5, 0.1, "Laser held before a shot: far away (s)"),
         ("sqai_snlight", True, "Sniper laser dot lights up walls"),
         ("sqai_sncolor", 0, [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Sniper laser colour"),
         ("sqai_sncustom", "#ff2020", "Custom sniper laser colour"),
@@ -3119,7 +3120,7 @@ LATCOMP = [
     ("sqai_qrnormal", 5.0), ("sqai_holdsight0", 0.45), ("sqai_holdsight1", 0.50),
     ("sqai_urge", 4.0), ("sqai_urgelook", 2.5),
     # Melee and execution timers
-    ("sqai_sawleap", 2.0), ("sqai_shove", 3.0), ("sqai_snlock", 2.5), ("sqai_downwind", 2.5),
+    ("sqai_sawleap", 2.0), ("sqai_shove", 3.0), ("sqai_snlocknear", 1.0), ("sqai_snlock", 2.7), ("sqai_downwind", 2.5),
     # Frags and camping
     ("sqai_camproll", 4.5), ("sqai_campchance", 1.5),
     ("sqai_campknow0", 6.0), ("sqai_campknow1", 12.0), ("sqai_bustnade", 1.0),
@@ -3191,7 +3192,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 10
+DEFAULTS_VERSION = 11
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3295,6 +3296,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_smokedropn': (15.0,),
 }, 10: {
     'sqai_gasfind': (1.0,),
+}, 11: {
+    'sqai_snlock': (1.5,),
 }}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
 USER_DEFAULTS_VERSION = 1
@@ -3752,7 +3755,8 @@ _TIPS = {
     "sqai_sawleaprange": "Only while you are within this distance.",
     "sqai_sawjump": "Highest ledge a chainsaw marine jumps up onto while chasing you. 0 = off.",
     "sqai_shadesphere": "Chance a ShellShade marine drops its Blur Sphere when it dies.",
-    "sqai_snlock": "A sniper marine's laser sight settles on you, stays on you this long, then it fires. Shorter closer in: 0.6 s under 15 m, 1.35 s at 30 m, 1.6 s at 100 m or more (at the default; this setting scales all three). Break its line of sight for half a second to make it start over.",
+    "sqai_snlocknear": "How long a sniper keeps its laser on you before firing at 15 m or closer. Breaking its line of sight for half a second makes it start over.",
+    "sqai_snlock": "How long a sniper keeps its laser on you before firing at 100 m or farther. Breaking its line of sight for half a second makes it start over.",
     "sqai_snclose": "Closer than this a sniper marine fires its rifle from the hip: its laser swings onto you and it shoots in about a third of a second instead of holding the aim. 0 = always takes the full aim.",
     "sqai_sndist": "A sniper marine placed at map start closer than this to you becomes another marine of the mix instead.",
     "sqai_snview": "A sniper marine placed at map start needs open ground this far across one unbroken wedge (width below), else it becomes another marine of the mix.",
