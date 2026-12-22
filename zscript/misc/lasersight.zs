@@ -517,6 +517,11 @@ class SquadLaserHandler:EventHandler{
 			SquadLaserSight.TakeOff(p,w);
 		}
 	}
+	//a Blur Sphere in use (or still fading out) keeps the laser off; it comes back by itself, the on/off switch isn't touched
+	static bool Blurred(HDPlayerPawn p){
+		let b=HDBlurSphere(p.FindInventory("HDBlurSphere"));
+		return b&&(b.worn||b.intensity>=25);
+	}
 	override void WorldTick(){
 		TakeOffCombo();
 		if(mapguns.size()&&level.maptime>=2){
@@ -544,7 +549,7 @@ class SquadLaserHandler:EventHandler{
 			let w=p&&p.player?HDWeapon(p.player.readyweapon):null;
 			if(w&&SquadLaserSight.Has(w))SquadLaserSight.SetCol(w,SquadLaserSight.PlayerCol(p.player)); //floor lens colour once dropped
 			bool on=sqai_laser&&p&&p.health>0&&w&&(w.weaponstatus[HDWEP_MODFLAGS]&(SquadLaserSight.MOUNTED|SquadLaserSight.LIT))==(SquadLaserSight.MOUNTED|SquadLaserSight.LIT)
-				&&w.bdoneswitching; //only once the gun is raised to its ready pose; off the moment it starts lowering (a swap mid-reload waits for the reload)
+				&&w.bdoneswitching&&!Blurred(p); //only once the gun is raised to its ready pose; off the moment it starts lowering (a swap mid-reload waits for the reload)
 			if(!on){if(dots[i]){dots[i].destroy();dots[i]=null;}continue;}
 			if(!dots[i])dots[i]=SquadLaserDot(Actor.Spawn("SquadLaserDot",p.pos+p.gunpos));
 			dots[i].pl=p;
