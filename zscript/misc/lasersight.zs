@@ -44,7 +44,16 @@ class SquadLaserSight:HDPickup{
 	//line for HD's hold-Use help (hook in HDWeapon.SetHelpText)
 	static string HelpLine(HDWeapon w){
 		if(!Has(w))return "";
-		return "\n"..w.LWPHELP_USE.."+"..w.LWPHELP_USER3.."  Take off laser sight";
+		let h=SquadLaserHandler(EventHandler.Find("SquadLaserHandler"));
+		int own=h&&w.owner&&w.owner.player?h.ownkeys[w.owner.PlayerNumber()]:0;
+		string s="";
+		if(!(own&1))s=s.."\n"..w.LWPHELP_ZOOM.."+"..w.LWPHELP_USER3.."  Laser sight on/off";
+		if(!(own&2))s=s.."\n"..w.LWPHELP_USE.."+"..w.LWPHELP_USER3.."  Take off laser sight";
+		return s;
+	}
+	static void Toggle(HDPlayerPawn p,HDWeapon w){
+		w.weaponstatus[HDWEP_MODFLAGS]^=LIT;
+		p.A_StartSound("weapons/fmswitch",CHAN_AUTO,CHANF_OVERLAP,0.5);
 	}
 	//laser off the gun in hand, back into the pockets
 	static void TakeOff(HDPlayerPawn p,HDWeapon w){
@@ -495,27 +504,36 @@ class SquadLaserHandler:EventHandler{
 		let b=HDAmBox(e.Thing);
 		if(b&&level.maptime<2)mapboxes.push(b);
 	}
-	bool combo[MAXPLAYERS]; //Use + Mag Manager went to the laser: the Mag Manager key stays hidden from the gun till let go
-	//Use + Mag Manager with a laser gun in hand takes the laser off. WorldTick runs before the players' own tic, so the
-	//Mag Manager press is taken out of the input before the gun or HD's mag manager sees it.
-	void TakeOffCombo(){
-		for(int i=0;i<MAXPLAYERS;i++){
-			if(!playeringame[i])continue;
-			let pl=players[i];
-			int bt=pl.cmd.buttons;
-			if(combo[i]){
-				if(bt&BT_USER3){pl.cmd.buttons&=~BT_USER3;pl.oldbuttons&=~BT_USER3;}
-				else combo[i]=false;
-				continue;
-			}
-			if(!(bt&BT_USE)||!(bt&BT_USER3)||(pl.oldbuttons&BT_USER3))continue;
-			let p=HDPlayerPawn(pl.mo);
-			let w=p&&p.health>0?HDWeapon(pl.readyweapon):null;
-			if(!SquadLaserSight.Has(w))continue;
-			combo[i]=true;
-			pl.cmd.buttons&=~BT_USER3;
-			SquadLaserSight.TakeOff(p,w);
+	int ownkeys[MAXPLAYERS]; //actions with a key of their own in Controls, their combo is off: 1 = on/off, 2 = take off
+	//key binds are only known on each player's own machine: sent to everyone when they change
+	override void UiTick(){
+		if(level.maptime%10||!playeringame[consoleplayer])return;
+		int a,b,c,d;
+		[a,b]=Bindings.GetKeysForCommand("squad_laser");
+		[c,d]=Bindings.GetKeysForCommand("squad_laseroff");
+		int own=((a||b)?1:0)|((c||d)?2:0);
+		if(own!=ownkeys[consoleplayer])EventHandler.SendNetworkEvent("sqlaser_ownkeys",own);
+	}
+	bool combo[MAXPLAYERS]; //a combo went to the laser: the Mag Manager key stays hidden from the gun till let go
+	//With a laser gun in hand: Use + Mag Manager takes the laser off, Zoom + Mag Manager switches it on/off. Called before
+	//the player's own think step (HDPlayerPawn.PlayerThink below), which is where the gun reads its keys: a handler's
+	//WorldTick comes after it, too late to keep the mag manager from opening.
+	void LaserCombo(HDPlayerPawn p){
+		let pl=p.player;
+		int i=p.PlayerNumber(),bt=pl.cmd.buttons;
+		if(combo[i]){
+			if(bt&BT_USER3){pl.cmd.buttons&=~BT_USER3;pl.oldbuttons&=~BT_USER3;}
+			else combo[i]=false;
+			return;
 		}
+		if(!(bt&(BT_USE|BT_ZOOM))||!(bt&BT_USER3)||(pl.oldbuttons&BT_USER3))return;
+		let w=p.health>0?HDWeapon(pl.readyweapon):null;
+		if(!SquadLaserSight.Has(w))return;
+		if(ownkeys[i]&((bt&BT_USE)?2:1))return;
+		combo[i]=true;
+		pl.cmd.buttons&=~BT_USER3;
+		if(bt&BT_USE)SquadLaserSight.TakeOff(p,w);
+		else SquadLaserSight.Toggle(p,w);
 	}
 	//a Blur Sphere in use (or still fading out) keeps the laser off; it comes back by itself, the on/off switch isn't touched
 	static bool Blurred(HDPlayerPawn p){
@@ -564,7 +582,6 @@ class SquadLaserHandler:EventHandler{
 		return was;
 	}
 	override void WorldTick(){
-		TakeOffCombo();
 		if(mapguns.size()&&level.maptime>=2){
 			for(int i=0;i<mapguns.size();i++){
 				let w=mapguns[i];
@@ -639,17 +656,34 @@ class SquadLaserHandler:EventHandler{
 		}
 	}
 	override void NetworkProcess(ConsoleEvent e){
+		if(e.Name=="sqlaser_ownkeys"){
+			if(e.Player<0||!playeringame[e.Player])return;
+			ownkeys[e.Player]=e.Args[0];
+			let w=HDWeapon(players[e.Player].readyweapon);
+			if(SquadLaserSight.Has(w))w.SetHelpText();
+			return;
+		}
 		if(e.Name!="sqlaser_toggle"&&e.Name!="sqlaser_remove")return;
 		if(e.Player<0||!playeringame[e.Player])return;
 		let p=HDPlayerPawn(players[e.Player].mo);
 		let w=p&&p.player?HDWeapon(p.player.readyweapon):null;
 		if(!SquadLaserSight.Has(w)){if(p)p.A_Log("No laser sight on this gun.",true);return;}
 		if(e.Name=="sqlaser_toggle"){
-			w.weaponstatus[HDWEP_MODFLAGS]^=SquadLaserSight.LIT;
-			p.A_StartSound("weapons/fmswitch",CHAN_AUTO,CHANF_OVERLAP,0.5);
+			SquadLaserSight.Toggle(p,w);
 			return;
 		}
 		SquadLaserSight.TakeOff(p,w);
+	}
+}
+
+//laser key combos, before the gun reads this tic's keys
+extend class HDPlayerPawn{
+	override void PlayerThink(){
+		if(player&&player.mo==self&&!(player.cheats&CF_PREDICTING)){
+			let h=SquadLaserHandler(EventHandler.Find("SquadLaserHandler"));
+			if(h)h.LaserCombo(self);
+		}
+		super.PlayerThink();
 	}
 }
 

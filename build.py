@@ -3893,7 +3893,7 @@ _TIPS = {
     "sqai_rollfumble": "How often rolling drops your gun. HD's chance is about 1 roll in 4. 0 = never.",
     "sqai_pushkept": "How much knockback you take when carrying 1500 bulk or more. Full knockback up to 600 bulk. 10 = always full.",
     "sqai_bfgnomove": "The ball flies straight where you aim. Off = your movement adds to it.",
-    "sqai_laser": "Use a laser sight with a gun in hand to mount it. The keys to switch it on/off and take it off are under Squad Tactics in Controls. Off = no beams and none to find.",
+    "sqai_laser": "Use a laser sight with a gun in hand to mount it. Zoom + Mag Manager switches it on/off, Use + Mag Manager takes it off. Setting your own key for either one under Squad Tactics in Controls turns off its combo. Off = no beams and none to find.",
     "sqai_lasercolor": "Colour of your own laser. Rainbow cycles through every colour.",
     "sqai_laserothercol": "Their own colour = the one each player picked. Any other choice only changes your screen.",
     "sqai_laserreload": "Off = your laser goes out until the gun is ready again.",
@@ -4068,7 +4068,7 @@ def ai_menu_lumps():
     keyconf += ('alias squad_scope "toggle hd_noscope"\n'
                 'addkeysection "Squad Tactics" "SquadTacticsKeys"\naddmenukey "Toggle scope view" squad_scope\n'
                 'alias squad_laser "netevent sqlaser_toggle"\nalias squad_laseroff "netevent sqlaser_remove"\n'
-                'addmenukey "Laser sight on/off" squad_laser\naddmenukey "Take laser sight off the gun" squad_laseroff\n')
+                'addmenukey "Laser sight on/off (no key = Zoom + Mag Manager)" squad_laser\naddmenukey "Take laser sight off (no key = Use + Mag Manager)" squad_laseroff\n')
     cv.append("server int sqai_defaultsver=0;")  # hidden: default-migration progress, never reset by sqai_reset
     cv.append("user int sqai_pingcomp=0;")  # high-ping help: each player's own ping in ms, not owned by presets (SquadLatComp, generated)
     cv.append("nosave int sqai_userdefaultsver=0;")  # hidden: same for per-player settings, this computer only
