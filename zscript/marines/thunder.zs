@@ -1,7 +1,7 @@
 // Squad Tactics: Thunderbuster marine (summon ThunderMarine). HD's operator code runs it (wep HDMW_THUNDER);
 // build.py hooks the shoot/reload dispatch, ammo, sprite (Allied Marines ALY8) and translation (light blue).
 class ThunderMarine:HDOperator{
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
 	override void beginplay(){super.beginplay();SquadStockFrags();}
 	default{
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
@@ -31,6 +31,7 @@ class ThunderMarine:HDOperator{
 		super.Tick();
 		if(isfrozen())return;
 		if(tbheat>0)tbheat--;
+		if(!tbpistol&&SquadExecuting()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE&&SquadPistolOK())SquadPistolOut(); //finishing off a downed foe: pistol, not its own blast
 		//10% kamikaze roll every 4 s while the player is within 6 m and in sight
 		if(
 			!tbkamikaze
@@ -101,77 +102,51 @@ class ThunderMarine:HDOperator{
 		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
 		return false;
 	}
-	override void A_HDChase(
-		statelabel meleestate,
-		statelabel missilestate,
-		int flags,
-		double speedmult
-	){
-		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
-		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
-		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
-		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
-		SquadSelfishShove(); //berserk Thunder: teammates in its way get shoved aside (marinecover.zs)
-		if(SquadZerk(!!missilestate,flags))return; //last stand berserk (marinecover.zs)
-		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
-		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
-		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
-		bool tbflee=false;
-		if(!squadraised&&meleestate!=NULL){ //not reloading
-			bool close=
-				target
-				&&target.health>0
-				&&distance3d(target)<3.3*HDCONST_ONEMETRE
-				&&checksight(target)
-			;
-			//back to the Thunder Buster 3 s after the swap, once the target is over 3.3 m away (or the pistol is spent)
-			if(
-				tbpistol
-				&&(
-					(!close&&level.time>=tbpistoltil)
-					||!SquadPistolOK()
-				)
-			){tbpistol=false;tbclosesince=0;} //Thunder Buster back out: next time up close backs off again
-			if(close&&SquadPistolOK()){ //within 3.3 m: pistol out, back away for 2.5 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
-				if(!tbpistol)SquadPistolOut();
-				if(!tbclosesince)tbclosesince=level.time;
-				if(level.time-tbclosesince<88){
-					flags|=CHF_FLEE;
-					speedmult=max(speedmult,1.);
-					if(level.time<tbfleefire)missilestate=null; //shots 0.5-1 s apart, running in between
-					tbflee=true;
-				}
-			}
-			//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
-			if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
-			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
-			if(!tbkamikaze&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m (kamikaze ones stay)
-			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (marineherp.zs)
-			if(SquadSmokeStep(meleestate,missilestate,flags,speedmult))return; //smoke grenade (marinesmoke.zs)
-			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
-			if(SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
-			if(SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): detonator at it first (marineherp.zs)
-			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
-			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
-			if(SquadReactFirst(missilestate))return;
-		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now (quickreact.zs)
-		if(missilestate&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you (marinesmoke.zs)
-		if(!tbflee&&SquadHurtHunt(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
-		if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
-			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways (quickreact.zs)
+	//exceptions to the shared decision list (quickreact.zs SquadChaseBody)
+	override bool SquadSkips(int step){
+		switch(step){
+		case SKP_PINFLEE:case SKP_BLASTRUN:case SKP_STANCE:case SKP_LOF:case SKP_FALLBACK:case SKP_COVERFIRE:case SKP_FIREPOS:case SKP_FLANK:case SKP_REGROUP:case SKP_CAMPNADE:
+			if(tbkamikaze)return true; //kamikaze: keeps charging
+			break;
 		}
-		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
-		speedmult=SquadRush(speedmult); //hit the player, lost sight: may rush (quickreact.zs)
-		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
-		if(!tbflee&&SquadSmokeShy())hold=true; //shaken/broken: no step into smoke (marinesmoke.zs)
-		if(!hold&&!tbflee&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //search for you (marinesearch.zs)
-		if(SquadRouteChase(speedmult,flags,!hold&&!tbflee&&squadtc<2&&!SquadLadBusy())){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
-		state before=curstate;
-		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:SquadLeash(flags),speedmult);
-		if(tbflee&&curstate!=before)tbfleefire=level.time+random(18,35); //went to shoot: run 0.5-1 s before the next
-		squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing
-		if(hold)SquadHoldPose(before);
-		else SquadHerpStep(); //no step into a heard HERP's view
+		switch(step){
+		case SKP_KAMIFRAG:case SKP_PUNCH:case SKP_SCAVENGING:return true;
+		}
+		return false;
+	}
+	override int SquadOwnMode(out statelabel meleestate,out statelabel missilestate,out int flags,out double speedmult){
+		int own=0;
+		bool close=
+			target
+			&&target.health>0
+			&&distance3d(target)<3.3*HDCONST_ONEMETRE
+			&&checksight(target)
+		;
+		//back to the Thunder Buster 3 s after the swap, once the target is over 3.3 m away (or the pistol is spent)
+		if(
+			tbpistol
+			&&(
+				(!close&&level.time>=tbpistoltil)
+				||!SquadPistolOK()
+			)
+		){tbpistol=false;tbclosesince=0;} //Thunder Buster back out: next time up close backs off again
+		if(close&&SquadPistolOK()){ //within 3.3 m: pistol out, back away for 2.5 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
+			if(!tbpistol)SquadPistolOut();
+			if(!tbclosesince)tbclosesince=level.time;
+			if(level.time-tbclosesince<88){
+				flags|=CHF_FLEE;
+				speedmult=max(speedmult,1.);
+				if(level.time<tbfleefire)missilestate=null; //shots 0.5-1 s apart, running in between
+				own=SOWN_FLEE;
+			}
+		}
+		//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
+		if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
+		return own;
+	}
+	override void SquadOwnHunt(){SquadReanchor();}
+	override void SquadOwnAfter(int own,state before){
+		if(own&&curstate!=before)tbfleefire=level.time+random(18,35); //went to shoot: run 0.5-1 s before the next
 		//after a shove: no step toward the target (HD's flee can run at it when backed into a wall); sideways/away is fine
 		if(level.time<shovedtil&&target){
 			vector2 to=target.pos.xy-pos.xy;
@@ -182,6 +157,15 @@ class ThunderMarine:HDOperator{
 			}
 		}
 		if(tbpistol&&!squadraised)wep=-abs(wep); //HD's chase re-draws the main gun whenever it has charge
+	}
+	override bool SquadBlindShot(statelabel missilestate){ //scattershot near a teammate or up close, as its aim state picks
+		if(abs(wep)==HDMW_THUNDER){
+			bool near=level.Vec3Diff(pos,lasttargetpos).length()<14*HDCONST_ONEMETRE;
+			tbteamscat=!near&&SquadBlastTeam(lasttargetpos,11*HDCONST_ONEMETRE);
+			tbscatter=near||tbteamscat;
+			tbaimz=lasttargetheight*0.7;
+		}
+		return super.SquadBlindShot(missilestate);
 	}
 	override bool CanDoMissile(
 		bool targsight,

@@ -2,7 +2,7 @@
 // build.py hooks the shoot dispatch, sprite (Allied Marines AL10), translation (white-silver), pistol mags and armour.
 // Keeps 10 m from the target, BFG at any range, pistol only once the BFG is spent, shoves like the Thunderbuster marine (SquadShove, thunder.zs).
 class BFGMarine:HDOperator{
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
 	default{maxdropoffheight 48; //HD wall climb limit (CheckClimb reads the default)
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;
@@ -99,70 +99,36 @@ class BFGMarine:HDOperator{
 		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
 		return false;
 	}
-	override void A_HDChase(
-		statelabel meleestate,
-		statelabel missilestate,
-		int flags,
-		double speedmult
-	){
-		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
-		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
-		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
-		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
-		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s (marinegap.zs)
-		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
-		bool backoff=false;
-		if(!squadraised&&meleestate!=NULL){ //not reloading
-			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
-			if(SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
-			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (marineherp.zs)
-			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
-			if(SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
-			if(SquadBfgCrowd(flags,speedmult))return; //2+ marines in the ball's line: cover instead of shooting
-			if(SquadLadderStep(SquadHolding()))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
-			if(SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
-			if(SquadReactFirst(missilestate))return; //first sight hold beats the own BFG timer
-			if(SquadHurtHunt(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
-			if(missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player (marinecover.zs)
-			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways first, the BFG timer waits (quickreact.zs)
-			//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off
-			if(
-				abs(wep)==HDMW_BFG
-				&&gunloaded>0
-				&&level.time>=bfgnext
-				&&target
-				&&target.health>0
-				&&checksight(target)
-			){
-				lasttargetpos=target.pos;
-				wep=HDMW_BFG;
-				setstatelabel("missile");
-				return;
-			}
-			//keep 10 m from the target (still shooting)
-			backoff=
-				target
-				&&target.health>0
-				&&distance3d(target)<10*HDCONST_ONEMETRE
-				&&checksight(target)
-			;
-			//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
-			if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
+	//exceptions to the shared decision list (quickreact.zs SquadChaseBody)
+	override bool SquadSkips(int step){
+		switch(step){
+		case SKP_URGE:return SquadBfgWaits(); //its next ball isn't due
+		case SKP_ZERK:case SKP_KAMIFRAG:case SKP_SMOKE:case SKP_NADESHOOT:case SKP_EXEC:case SKP_PUNCH:case SKP_HERPBOOM:case SKP_COVERFIRE:case SKP_FLANK:case SKP_CAMPNADE:case SKP_SCAVENGING:return true;
 		}
-		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
-		speedmult=SquadRush(speedmult); //hit the player, lost sight: may rush (quickreact.zs)
-		bool hold=SquadHolding(); //heard the player: stay put (quickreact.zs)
-		if(hold)backoff=false;
-		if(backoff)SquadReanchor();
-		if(!hold&&!backoff&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //search for you (marinesearch.zs)
-		if(SquadRouteChase(speedmult,flags,!hold&&!backoff&&squadtc<2&&!SquadLadBusy())){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
-		state before=curstate;
-		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:backoff?flags:SquadLeash(flags),speedmult);
-		squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing
-		if(hold)SquadHoldPose(before);
+		return false;
+	}
+	bool SquadBfgWaits(){return abs(wep)==HDMW_BFG&&gunloaded>0&&level.time<bfgnext;}
+	override int SquadOwnMode(out statelabel meleestate,out statelabel missilestate,out int flags,out double speedmult){
+		//no punching while any ammo is left (unless cornered, shovepunch): no such state, so HD's chase skips melee but still reads "not reloading"
+		if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee";
+		//keep 10 m from the target (still shooting)
+		return target&&target.health>0&&distance3d(target)<10*HDCONST_ONEMETRE&&checksight(target)?SOWN_BACK:0;
+	}
+	override bool SquadOwnPlan(int flags,double speedmult){return SquadBfgCrowd(flags,speedmult);} //2+ marines in the ball's line: cover instead of shooting
+	//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off
+	override bool SquadOwnShot(out statelabel missilestate,bool early){
+		if(abs(wep)!=HDMW_BFG||gunloaded<1||level.time<bfgnext||!target||target.health<1||!checksight(target))return false;
+		if(early&&!CanDoMissile(true,distance3d(target),missilestate))return false;
+		lasttargetpos=target.pos;
+		wep=HDMW_BFG;
+		setstatelabel("missile");
+		return true;
+	}
+	override void SquadOwnHunt(){SquadReanchor();}
+	override void SquadOwnAfter(int own,state before){
 		//HD's CHF_FLEE only turns away on 1 in 4 of its rare move picks: back straight off instead (walls: HD's own sidestep)
-		if(backoff&&target)SquadPushAway(target,4);
-		//after a shove: no step toward the target; sideways/away is fine
+		if(own&&target)SquadPushAway(target,4);
+		//after a shove: no step toward the target (no room for the ball); sideways/away is fine
 		if(level.time<shovedtil&&target){
 			vector2 to=target.pos.xy-pos.xy;
 			if(to!=(0,0)){
@@ -171,8 +137,8 @@ class BFGMarine:HDOperator{
 				if(c>0)vel.xy-=to*c;
 			}
 		}
-		if(!hold)SquadHerpStep(); //no step into a heard HERP's view (marineherp.zs)
 	}
+	override bool SquadBlindShot(statelabel missilestate){return abs(wep)!=HDMW_BFG||gunloaded<1?super.SquadBlindShot(missilestate):false;} //3-4 balls and no reload: only at someone it sees
 	override void deathdrop(){
 		if(getage()>=35&&!bhasdropped){ //the BFG: charged if a shot is left, else both batteries flat
 			let g=DropNewWeapon("BFG9K");

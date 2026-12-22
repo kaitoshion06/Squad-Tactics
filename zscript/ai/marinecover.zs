@@ -1415,7 +1415,7 @@ mixin class SquadCover{
 			squadcfshot=level.time+int(SquadAI.Secs(sqai_cfgap0,sqai_cfgap1)*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfgap));
 			A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.7);
 			A_ThrowOffAim(3); //spray round the spot
-			if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+			SquadBlindShot(missilestate);
 		}
 		return true;
 	}
@@ -1550,7 +1550,7 @@ mixin class SquadCover{
 		lasttargetpos=pt-(0,0,lasttargetheight*0.67);
 		A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.67);
 		A_ThrowOffAim(2);
-		if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+		SquadBlindShot(missilestate);
 		return true;
 	}
 	//clear gun line to an aim point with HD's TryShoot margin (4 map units each way)
@@ -1626,7 +1626,7 @@ mixin class SquadCover{
 			lasttargetpos=squadfppt-(0,0,lasttargetheight*0.67); //HD's aim (A_FaceLastTargetPos, A_LeadTarget): this point
 			A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.67);
 			A_ThrowOffAim(2);
-			if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+			SquadBlindShot(missilestate);
 			return true;
 		}
 		if(seen)SquadHoldPose(before);
@@ -1852,7 +1852,7 @@ mixin class SquadCover{
 	}
 	//the other half of a pincer: lead picked it, flanks off line pa on the given side; 0 no spot, 1 started, 2 already that far round
 	override int SquadPincerJoin(HDMobBase lead,HDMobBase pin,int side,double pa,bool blind,int next){
-		if(squadfl||SquadHides()||squadbustph||level.time<squadbustrushtil&&squadrushtil||health<1||squadwndstate||SquadZed()||squadselfish||lead.target!=target||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self))return 0;
+		if(SquadSkips(SKP_FLANK)||squadfl||SquadHides()||squadbustph||level.time<squadbustrushtil&&squadrushtil||health<1||squadwndstate||SquadZed()||squadselfish||lead.target!=target||!SquadFoe(target)||target.health<1||HDBleedingWound.findbiggest(self))return 0;
 		if(blind&&!SquadAI.Known(lead.lasttargetpos))return 0; //lead has only HD's "don't know" spot
 		squadflnext=next;squadflblind=blind;
 		if(blind){lasttargetpos=lead.lasttargetpos;lasttargetheight=lead.lasttargetheight;} //told by the lead (shouted, like shared spotting)

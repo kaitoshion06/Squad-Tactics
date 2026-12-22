@@ -462,7 +462,7 @@ mixin class SquadSmokeUse{
 				A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.7);
 				A_ThrowOffAim(3);
 				SquadAILog.Mob(self,"bursts into the smoke at your last spot");
-				if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+				SquadBlindShot(missilestate);
 				return true;
 			}
 		}

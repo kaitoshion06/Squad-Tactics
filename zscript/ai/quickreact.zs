@@ -1318,14 +1318,16 @@ mixin class SquadQuickChase{
 		for(int i=0;i<SQUADSTATENAMES.size();i++){let st=FindStateByString(SQUADSTATENAMES[i]);if(st&&InStateSequence(curstate,st))return "state "..SQUADSTATENAMES[i];}
 		return "state ?";
 	}
+	//The one decision list of every marine but the chainsaw one, top to bottom: the first plan that acts ends the call.
+	//A marine's exceptions: steps it leaves out (SquadSkips) and its own gun's steps (SquadOwn*), see the end of this file
 	void SquadChaseBody(
 		statelabel meleestate,
 		statelabel missilestate,
 		int flags,
 		double speedmult
 	){
-		bNOTARGETSWITCH=target&&target.health>0&&!targetinsight&&(lastheard==target||SquadRushHandler.SoundMark(cursector)==target||checksight(target)); //HD's out-of-sight retarget drops a target its own look picks straight back up (sector sound mark, or in view past its glance): flip every second + a new random last spot each time
-		if(squadgapfly||!SquadHolding()&&!squadfpon&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short into the pit)
+		bNOTARGETSWITCH=target&&target.health>0&&!targetinsight&&(lastheard==target||SquadRushHandler.SoundMark(cursector)==target||checksight(target)); //HD's out-of-sight retarget drops a target its own look picks right back up: circles
+		if(squadgapfly||!SquadHolding()&&!squadfpon&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb (not while holding or at cover): nothing else may steer it (cover/sidestep/ladder steps cut jumps short)
 		SquadDropMate(); //never a teammate as its target (marinecover.zs)
 		SquadNextPlayer();
 		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
@@ -1335,54 +1337,75 @@ mixin class SquadQuickChase{
 		SquadMoodYell(); //shaken/broken morale tell (marinecover.zs)
 		SquadSeeMates(); //teammates in view, for regroup (marinecover.zs)
 		SquadSelfishShove(); //selfish: teammates in its way get shoved aside (marinecover.zs)
-		if(SquadZerk(!!missilestate,flags))return; //last stand berserk: rolling, or running at the player punching (marinecover.zs)
+		if(!SquadSkips(SKP_ZERK)&&SquadZerk(!!missilestate,flags))return; //last stand berserk: rolling, or running at the player punching (marinecover.zs)
 		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
 		let sgm=ShotgunMarine(self);if(sgm)sgm.SquadLimp(); //operators limp in their own chase
-		if(missilestate&&!squadselfish&&SquadFragKami())return; //grenade kamikaze: winding up; the run is SquadDerpRunAt
+		bool act=!!missilestate,free=!SquadSkips(SKP_SCAVENGING)||!squadraised&&meleestate!=NULL; //act: may start plans (not mid-reload); free: not a scavenger that skips them
+		int own=0; //SOWN_*: what its own gun has it doing
+		if(free){
+		if(act&&!squadselfish&&!SquadSkips(SKP_KAMIFRAG)&&SquadFragKami())return; //grenade kamikaze: winding up; the run is SquadDerpRunAt
 		if(SquadHeavyFragWind())return; //heavy advance frag wind-up: finishes the throw, unless you walk into the landing area
 		if(squadnadeat&&SquadCampNade())return; //camping/blur frag wind-up under way: it finishes the throw (only getting hurt stops it, SquadNadeHurt)
-		if(SquadSmokeStep(meleestate,missilestate,flags,speedmult))return; //smoke grenade wind-up, a rush waiting for its smoke, smoke for a fleeing teammate (marinesmoke.zs)
-		if(SquadNadeShoot(missilestate))return; //you hold a grenade in its sight: shoot at once (before the pin rush/flee it heard)
-		if(missilestate&&SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP
-		if(missilestate&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
-		if(SquadBlastRun(meleestate,missilestate,flags,speedmult))return; //real explosions: run far from the player and into cover (marinecover.zs)
-		if(missilestate&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
-		if(missilestate&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
-		if(missilestate&&SquadWounded(flags,speedmult))return;
-		if(missilestate&&(squadhvactive||squadhvmoving||SquadHeavy.InStance(self))&&(SquadReactFirst(missilestate)||SquadFireUrge(missilestate)))return; //first-sight quick shot and the seen-too-long fire urge run before the heavy-weapon hold / spacing walk; the stance carries on after the shot
-		if(SquadHeavyTactics(meleestate,missilestate,flags,speedmult))return; //Thunder/Vulcanette: hold, spread and defend
-		if(SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view: waits out of it (marinecover.zs SquadSupTick)
-		if(missilestate&&!squadselfish&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
+		if(!SquadSkips(SKP_SMOKE)&&SquadSmokeStep(meleestate,missilestate,flags,speedmult))return; //smoke grenade wind-up, a rush waiting for its smoke, smoke for a fleeing teammate (marinesmoke.zs)
+		if(!SquadSkips(SKP_NADESHOOT)&&SquadNadeShoot(missilestate))return; //you hold a grenade in its sight: shoot at once (before the pin rush/flee it heard)
+		if(act&&SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP
+		if(act&&!SquadSkips(SKP_PINFLEE)&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
+		if(SquadSkips(SKP_BLASTRUN)){if(squadbev)SquadBlastCancel();}
+		else if(SquadBlastRun(meleestate,missilestate,flags,speedmult))return; //real explosions: run far from the player and into cover (marinecover.zs)
+		if(act&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
+		if(act&&!SquadSkips(SKP_EXEC)&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
+		own=SquadOwnMode(meleestate,missilestate,flags,speedmult);
+		if(act&&SquadWounded(flags,speedmult))return;
+		if(act&&SquadOwnPlan(flags,speedmult))return; //BFG: 2+ marines in the ball's line
+		if(!SquadSkips(SKP_STANCE)&&!(own&(SOWN_BACK|SOWN_FLEE))){
+			if(act&&(squadhvactive||squadhvmoving||SquadHeavy.InStance(self))&&(SquadReactFirst(missilestate)||!SquadSkips(SKP_URGE)&&SquadFireUrge(missilestate)||SquadOwnShot(missilestate,true)))return; //first-sight quick shot and the seen-too-long fire urge run before the stance's hold
+			if(SquadHeavyTactics(meleestate,missilestate,flags,speedmult))return; //Thunder/Vulcanette: hold, spread and defend
+		}
+		if(!SquadSkips(SKP_LOF)&&!(own&SOWN_FLEE)&&SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view
+		if(act&&!squadselfish&&!SquadSkips(SKP_HELP)&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
+		}
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
 		if(SquadBustStep(speedmult)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door gas can in hand: no gun till it's thrown and the door shut //door buster: planting, backing off, setting it off (marinebust.zs)
-		if(missilestate&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
-		if(missilestate&&!squadraised&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), not point-blank fire
-		if(missilestate&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first
+		if(free){
+		if(act&&!SquadSkips(SKP_DERPFIGHT)&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
+		if(act&&!squadraised&&!SquadSkips(SKP_PUNCH)&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), no waiting for HD's own reach check
+		if(act&&!SquadSkips(SKP_HERPBOOM)&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first
 		if(SquadLadderStep(SquadHolding()||squadfpon))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
 		if(SquadRLSafeShot(missilestate))return; //rocket marine just backed out past its 8 m hold-fire range: rocket now
-		if(missilestate&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
+		if(act&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 		if(SquadReactFirst(missilestate))return;
-		if(SquadFireUrge(missilestate))return; //seen too long without a shot: fire now
-		if(missilestate&&!squadselfish&&SquadFallBack(missilestate,flags,speedmult))return; //shaken/broken morale: walk back to cover facing you (marinecover.zs)
-		if(missilestate&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you: walks through, explosives, bursts (marinesmoke.zs)
-		if(SquadHurtHunt(speedmult)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;return;} //hurt player lost: hunt the route to its last spot first; a shut door on it gets the buster roll (marinebust.zs)
-		if(missilestate&&!squadselfish&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
-		if(SquadFirePos(missilestate,flags,speedmult))return; //you stay put where it can't walk to: a spot with a gun line on you, fights from there (marinecover.zs)
-		if(missilestate&&!squadselfish&&SquadFlank(flags,speedmult,missilestate))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
-		if(missilestate&&!squadselfish&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player
-		if(missilestate&&!squadselfish&&SquadRegroup(flags,speedmult))return; //shaken/broken morale, alone: join the nearest teammate (marinecover.zs)
+		if(!SquadSkips(SKP_URGE)&&SquadFireUrge(missilestate))return; //seen too long without a shot: fire now
+		if(act&&!squadselfish&&!(own&SOWN_FLEE)&&!SquadSkips(SKP_FALLBACK)&&SquadFallBack(missilestate,flags,speedmult))return; //shaken/broken morale: walk back to cover facing you (marinecover.zs)
+		if(act&&!SquadSkips(SKP_SMOKEFACE)&&SquadSmokeFace(meleestate,missilestate,flags,speedmult))return; //smoke hides you: walks through, explosives, bursts (marinesmoke.zs)
+		if(!(own&(SOWN_HOLD|SOWN_FLEE))&&SquadHurtHunt(speedmult,!SquadSkips(SKP_RUSH))){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadOwnHunt();return;} //hurt player lost: hunt the route to its last spot first; a shut door on it gets the buster roll (marinebust.zs)
+		if(act&&!squadselfish&&!SquadSkips(SKP_COVERFIRE)&&SquadCoverFire(missilestate,flags,speedmult))return; //teammate reloading/healing/fleeing: shoot at the player's last spot (marinecover.zs)
+		if(!(own&SOWN_FLEE)&&!SquadSkips(SKP_FIREPOS)){
+			if(squadfpon&&SquadOwnShot(missilestate,true))return;
+			if(SquadFirePos(missilestate,flags,speedmult))return; //you stay put where it can't walk to: a spot with a gun line on you, fights from there (marinecover.zs)
+		}
+		if(act&&!squadselfish&&!SquadSkips(SKP_FLANK)&&(squadfl||!(own&(SOWN_HOLD|SOWN_FLEE)))&&SquadFlank(flags,speedmult,missilestate))return; //a teammate has the player in sight: walk round to their side (marinecover.zs)
+		if(act&&!squadselfish&&!(own&SOWN_HOLD)&&SquadTakeCover(missilestate,flags,speedmult))return; //scoot to cover near the player
+		if(act&&!squadselfish&&!SquadSkips(SKP_REGROUP)&&SquadRegroup(flags,speedmult))return; //shaken/broken morale, alone: join the nearest teammate (marinecover.zs)
 		if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways
-		if(missilestate&&SquadCampNade())return;
+		if(SquadOwnShot(missilestate,false))return; //BFG and sniper: own shot rhythm
+		if(act&&SquadCampNade())return;
+		}
 		if(SquadGapJump(SquadHolding()))return; //gap jump (also blocks the chase mid-air)
-		speedmult=SquadRush(speedmult);
-		if(SquadSmokeShy()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //shaken/broken: no step into smoke (marinesmoke.zs)
-		if(!SquadHolding()&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //no idea where you are, your last spot checked empty: guards it, checks rooms, waits after (marinesearch.zs)
-		if(SquadRouteChase(speedmult,flags,!SquadHolding()&&squadtc<2&&!SquadLadBusy()&&!squadrg)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
-		if(!SquadHolding()){super.A_HDChase(meleestate,missilestate,SquadLeash(flags),speedmult);squadwndknown=lasttargetpos;SquadHerpStep();return;}
+		if(!SquadSkips(SKP_RUSH))speedmult=SquadRush(speedmult);
+		bool hold=SquadHolding(),away=(own&(SOWN_BACK|SOWN_FLEE))!=0; //away: its gun has it backing off
+		if(hold)away=(own&SOWN_FLEE)!=0; //the BFG's back-off waits while it holds
+		if(own&SOWN_HOLD)hold=true;
 		state before=curstate;
-		super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
+		if(!(own&SOWN_FLEE)&&!SquadSkips(SKP_SMOKESHY)&&SquadSmokeShy()){vel.xy=(0,0);super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);SquadOwnAfter(0,before);return;} //shaken/broken: no step into smoke (marinesmoke.zs)
+		if(!hold&&!away&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //no idea where you are, your last spot checked empty: guards it, checks rooms, waits after (marinesearch.zs)
+		if(SquadRouteChase(speedmult,flags,!hold&&!away&&squadtc<2&&!SquadLadBusy()&&!squadrg)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
+		if(away)SquadReanchor();
+		before=curstate;
+		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:away?flags:SquadLeash(flags),speedmult);
 		squadwndknown=lasttargetpos; //HD's own chase moves it (search drift, lingering sector sound): not a fresh hearing
-		SquadHoldPose(before);
+		if(hold)SquadHoldPose(before);
+		SquadOwnAfter(away?own:0,before);
+		if(!hold)SquadHerpStep(); //no step into a heard HERP's view (marineherp.zs)
 	}
 }
 //tells a mob that its explosion or lightning hurt the player (bullets and frags: build.py RUSH_HIT, before armour)
@@ -1859,3 +1882,24 @@ extend class HDMobBase{
 	void SquadWildShell(){A_SpawnItemEx("HDSpentShell",cos(pitch)*8,0,height-7-sin(pitch)*8,vel.x+cos(pitch)*cos(angle-random(86,90))*6,vel.y+cos(pitch)*sin(angle-random(86,90))*6,vel.z+sin(pitch)*random(5,7),0,SXF_ABSOLUTEMOMENTUM|SXF_NOCHECKPOSITION|SXF_TRANSFERPITCH);}
 }
 extend class HDMobBase{virtual void SquadFbWant(){}virtual void SquadPanic(actor src,double chance){}virtual void SquadFragFlee(actor g){}virtual actor SquadFragFleeing(){return null;}virtual void SquadFragScan(){}virtual bool SquadFragExempt(){return false;}virtual void SquadFragHeavyDrop(){}virtual void SquadHeavyDrop(string why){}} //marines only (SquadQuickReact)
+//The decision list's per-marine exceptions (SquadChaseBody). A marine lists the steps it leaves out in SquadSkips and adds what
+//only its own gun does in the SquadOwn* calls; everything else is shared, so a new step reaches every marine
+extend class HDMobBase{
+	enum SquadSkipSteps{
+		SKP_ZERK,SKP_KAMIFRAG,SKP_SMOKE,SKP_NADESHOOT,SKP_PINFLEE,SKP_BLASTRUN,SKP_EXEC,SKP_STANCE,SKP_LOF,SKP_HELP,SKP_DERPFIGHT,SKP_PUNCH,SKP_HERPBOOM,
+		SKP_URGE,SKP_FALLBACK,SKP_SMOKEFACE,SKP_COVERFIRE,SKP_FIREPOS,SKP_FLANK,SKP_REGROUP,SKP_CAMPNADE,SKP_RUSH,SKP_SMOKESHY,
+		SKP_SCAVENGING //out of ammo or raised: only the plans outside the "free" blocks
+	}
+	enum SquadOwnModes{SOWN_HOLD=1,SOWN_BACK=2,SOWN_FLEE=4} //stays on its spot; backs off facing you (BFG); backs off with HD's flee (Thunder, pistol out)
+	virtual bool SquadSkips(int step){return false;}
+	virtual int SquadOwnMode(out statelabel meleestate,out statelabel missilestate,out int flags,out double speedmult){return 0;}
+	virtual bool SquadOwnPlan(int flags,double speedmult){return false;}
+	virtual bool SquadOwnShot(out statelabel missilestate,bool early){return false;} //early: before a plan that would stand still, only with a clear line
+	virtual void SquadOwnHunt(){}
+	virtual void SquadOwnAfter(int own,state before){} //after HD's own chase; own = SOWN_* while it backs off
+	//a shot at lasttargetpos without seeing anyone there, already facing it. false = holds fire
+	virtual bool SquadBlindShot(statelabel missilestate){
+		if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+		return true;
+	}
+}

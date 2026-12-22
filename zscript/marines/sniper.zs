@@ -3,10 +3,10 @@
 // Laser sight: while aiming, a red beam from the rifle to where it points and a dot where it lands. It settles on the target,
 // stays on it sqai_snlocknear s (15 m or closer) to sqai_snlock s (100 m or more), fires one 7.76 round and works the bolt. Within sqai_snclose m: quick hip shots, laser still on
 // (it shows where the shot goes, spread included).
-// Holds its spot while it sees the target (no rush, flank, covering fire, firing positions).
+// Holds its spot while it sees the target (never leaves it for cover, a flank or a hunt).
 // Map start: closer than sqai_sndist m to a player, or no open wedge (every line in sqai_snarc degrees side by side reaches sqai_snview m) = another marine of the mix.
 class SniperMarine:HDOperator{
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
 	default{maxdropoffheight 48; //HD wall climb limit (CheckClimb reads the default)
 		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;
@@ -284,6 +284,7 @@ class SniperMarine:HDOperator{
 		super.OnDestroy();
 	}
 	void SnStart(){
+		snblind=false;
 		if(!target||target.health<1){setstatelabel("see");return;}
 		snspot=SquadBlurred(target)?lasttargetpos:target.pos;
 		if(sqai_snclose>0&&distance3d(target)<sqai_snclose*HDCONST_ONEMETRE){setstatelabel("snipehip");return;}
@@ -329,7 +330,7 @@ class SniperMarine:HDOperator{
 	}
 	void SnHipAim(double turn){
 		if(!target)return;
-		if(!SquadBlurred(target)||SquadSeesBlurred(target))snspot=target.pos; //blurred: swings to the last glimpse only
+		if(SquadSeesBlurred(target)||!snblind&&!SquadBlurred(target))snspot=target.pos; //blurred: swings to the last glimpse only
 		vector2 w=SnWant();
 		snang+=clamp(deltaangle(snang,w.x+snhipa),-turn,turn);
 		snpitch+=clamp(w.y+snhipp-snpitch,-turn,turn);
@@ -342,6 +343,7 @@ class SniperMarine:HDOperator{
 		pitch=snpitch;
 		double inj=(spawnhealth()-health)*0.02+(lastinginjury>0?min(lastinginjury,10)*0.1:0); //hurt = shakier
 		angle+=frandom(-inj,inj);pitch+=frandom(-inj,inj);
+		snblind=false;
 		gunloaded--;
 		A_StartSound("weapons/bigrifle2",CHAN_WEAPON,CHANF_OVERLAP,pitch:1.1);
 		A_AlertMonsters();
@@ -360,51 +362,40 @@ class SniperMarine:HDOperator{
 		if(r>0)SquadPocket("HD7mClip",r*101);
 		else HDMagAmmo.SpawnMag(self,"HD7mClip",0);
 	}
-	override void A_HDChase(
-		statelabel meleestate,
-		statelabel missilestate,
-		int flags,
-		double speedmult
-	){
-		if(squadgapfly||!SquadHolding()&&squadtc<2&&SquadClimbWall())return; //mid gap jump / wall climb
-		SquadNextPlayer(); //co-op: lost its player = onto the next one in view (marinecover.zs)
-		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states: no target = HD's chase goes idle mid-reload
-		if(missilestate&&SquadFragFleeRun(flags,speedmult))return; //a live frag near it: runs from it first, every other plan waits
-		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall (marinegap.zs)
-		if(SquadReloadChase())return; //reload started in the player's view: run to cover first (marinecover.zs)
-		bool insight=false;
-		if(!squadraised&&meleestate!=NULL){ //not reloading
-			if(SquadDerpRunAt(flags,speedmult))return; //picked to go kick a DERP (marinederp.zs)
-			if(SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
-			if(SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it (marineherp.zs)
-			if(SquadSmokeStep(meleestate,missilestate,flags,speedmult))return; //smoke grenade (marinesmoke.zs)
-			if(SquadWounded(flags,speedmult))return; //wounded: flee/heal/stim (marinecover.zs)
-			if(SquadLadderStep(SquadHolding()))return; //marine ladder (marinegap.zs)
-			if(SquadTacReload())return; //quiet moment: tops the rifle up (marinecover.zs)
-		if(SquadReactFirst(missilestate))return; //first sight hold
-		insight=target&&target.health>0&&SquadSeesBlurred(target);
-		if(!insight&&SquadHurtHunt(speedmult,false)){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //hurt target lost: hunt its last spot by route; a shut door on it gets the buster roll (marinebust.zs)
-		if(!insight&&missilestate&&SquadTakeCover(missilestate,flags,speedmult))return; //only while it can't see you: never leaves a firing spot
-			if(SquadSidestep(missilestate,flags,speedmult))return; //ally in the line of fire: step sideways first (quickreact.zs)
-			if(insight&&SnCanSnipe()){
-				lasttargetpos=target.pos;
-				wep=HDMW_BOSS;
-				setstatelabel("snipe");
-				return;
-			}
-			if(abs(wep)==HDMW_BOSS&&gunloaded>0&&!SquadNoMain())missilestate=null; //rifle: own rhythm above, no HD shot pick (bolt still cycling)
-			if(!SquadAllDry())meleestate="squadnomelee"; //no punching while any ammo is left
+	//exceptions to the shared decision list (quickreact.zs SquadChaseBody)
+	override bool SquadSkips(int step){
+		switch(step){
+		case SKP_URGE:return level.time<snnext; //bolt still cycling
+		case SKP_ZERK:case SKP_KAMIFRAG:case SKP_EXEC:case SKP_PUNCH:case SKP_HERPBOOM:case SKP_REGROUP:case SKP_CAMPNADE:case SKP_RUSH:case SKP_SCAVENGING:return true;
 		}
-		if(SquadGapJump(SquadHolding()))return; //gap jump (marinegap.zs)
-		bool hold=SquadHolding()||insight; //sees you: stays on its spot
-		snholding=insight&&!SquadHolding();
-		if(!hold&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //search for you (marinesearch.zs)
-		if(SquadRouteChase(speedmult,flags,!hold&&squadtc<2&&!SquadLadBusy())){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route
-		state before=curstate;
-		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:SquadLeash(flags),speedmult);
-		squadwndknown=lasttargetpos; //HD's own chase moves it: not a fresh hearing
-		if(hold)SquadHoldPose(before);
-		else SquadHerpStep(); //no step into a heard HERP's view (marineherp.zs)
+		return false;
+	}
+	bool SnSees(){return target&&target.health>0&&SquadSeesBlurred(target);}
+	override int SquadOwnMode(out statelabel meleestate,out statelabel missilestate,out int flags,out double speedmult){
+		bool sees=SnSees();
+		snholding=sees&&!SquadHolding();
+		if(!SquadAllDry())meleestate="squadnomelee"; //no punching while any ammo is left
+		return sees?SOWN_HOLD:0; //sees you: stays on its spot
+	}
+	override bool SquadOwnShot(out statelabel missilestate,bool early){
+		if(SnCanSnipe()&&SnSees()&&(!early||CanDoMissile(true,distance3d(target),missilestate))){
+			lasttargetpos=target.pos;
+			wep=HDMW_BOSS;
+			setstatelabel("snipe");
+			return true;
+		}
+		if(!early&&abs(wep)==HDMW_BOSS&&gunloaded>0&&!SquadNoMain())missilestate=null; //rifle: own rhythm above, no HD shot pick (bolt still cycling)
+		return false;
+	}
+	override void SquadOwnHunt(){SquadReanchor();}
+	bool snblind; //hip shot at a spot it can't see (covering fire): never swings onto you behind the wall
+	override bool SquadBlindShot(statelabel missilestate){
+		if(abs(wep)!=HDMW_BOSS||SquadNoMain())return super.SquadBlindShot(missilestate); //pistol
+		if(!SnCanSnipe())return false;
+		snspot=lasttargetpos;snblind=true;
+		wep=HDMW_BOSS;
+		setstatelabel("snipehip");
+		return true;
 	}
 	override void deathdrop(){
 		if(getage()>=35&&!bhasdropped){ //the boss rifle with what it has left, round chambered if any

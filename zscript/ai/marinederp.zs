@@ -53,7 +53,7 @@ mixin class SquadDerp{
 	actor squaddprev;int squaddlook,squadxfat;bool squadxfrun;
 	//every tic your crosshair is on it (SquadRushHandler): back on you; with a DERP shooting it too, the crossfire decision right then (mid-burst too)
 	override void SquadUnderFire(actor pl,actor dp){
-		if(squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||self is "BFGMarine")return;
+		if(squadzerkend||squadraised||SquadZed()||health<1||squadderpgo)return;
 		if(target!=pl&&(!target||SquadIsPlayer(target)||target is "DERPBot")){squaddprev=null;target=pl;lasttargetpos=pl.pos;}
 		if(squadxfrun){ //run decided: attacks (HD's refire, back to aiming after pain) get cut short till it is there
 			if(squadtc!=1){squadxfrun=false;return;}

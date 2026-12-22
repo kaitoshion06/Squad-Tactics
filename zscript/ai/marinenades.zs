@@ -92,6 +92,7 @@ mixin class SquadNades{
 		if(!squadnadeknew&&(checksight(target)||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
 	}
 	bool SquadCampNade(){
+		if(!squadnadeat&&SquadSkips(SKP_CAMPNADE))return false;
 		bool fr=SquadHas("HDFragGrenadeAmmo")>0,gs=SquadGasOK();
 		if(SquadZed()||!SquadFoe(target)||target.health<1||!(squadnadeat?(squadnadegas?gs:fr):fr||gs)){squadnadeat=0;SquadShowFrag(false);return false;}
 		double m=HDCONST_ONEMETRE;
