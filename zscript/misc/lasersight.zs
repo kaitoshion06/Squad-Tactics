@@ -108,7 +108,8 @@ class SquadLaserSight:HDPickup{
 //one player's laser: sits on the dot (red light there), owns the beam pieces
 class SquadLaserDot:Actor{
 	array<SquadSnBeam> beam;
-	bool lit;int litcol; //light on + its colour (re-attached when the colour changes)
+	bool lit;int litcol; //light on + its colour (re-attached when the colour changes): this screen only
+	bool landed; //the dot is on something (not sky): same on every co-op machine, what marines notice (never lit)
 	//laser colours (sqai_lasercolor order, build.py LASER_COLS): dot core, dot glow (also the light), dot outer, own-view beam
 	static const int COLCORE[]={0xff3030,0x40ff40,0x5070ff,0xffff40,0xffa040,0xd060ff,0x40ffff,0xffffff};
 	static const int COLGLOW[]={0xff1010,0x10ff10,0x2040ff,0xffff10,0xff8010,0xb030ff,0x10ffff,0xf0f0f0};
@@ -160,7 +161,7 @@ class SquadLaserDot:Actor{
 	void Off(){
 		haddot=false;hadown=false;
 		for(int i=0;i<beam.size();i++)if(beam[i])beam[i].destroy();
-		beam.clear();
+		beam.clear();landed=false;
 		if(lit){A_RemoveLight('sqlaser');lit=false;}
 	}
 	override void OnDestroy(){Off();super.OnDestroy();}
@@ -328,7 +329,7 @@ class SquadLaserDot:Actor{
 		}
 		if(!own)smk.Glow(g,hitp,g,hitp,eye,boost,cb);
 		u=uo;
-		SetOrigin(t.HitLocation-u*4,true);
+		SetOrigin(t.HitLocation-u*4,true);landed=!sky;
 		if(own&&boost>0){
 			//start follows the gun sprite on screen: HD shifts it by crossbob (UpdateCrossbob: aim offset in degrees x 320/fov,
 			//only ever down), which isn't the 3D projection of the aim, so the point is put where that screen offset lands
@@ -642,7 +643,7 @@ class SquadLaserHandler:EventHandler{
 		for(int i=0;i<h.aimees.size();i++){
 			let m=h.aimees[i];
 			if(!m||m.health<1||!m.SquadFoe(p)||(m.target==p&&m.CheckSight(p)))continue;
-			bool spied=d.lit&&m.Distance3D(d)<50*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(d)))<70&&m.CheckSight(d,SF_IGNOREVISIBILITY); //how it's drawn on this screen (alpha 0 under thermal or to its owner) must not matter: co-op machines differ
+			bool spied=d.landed&&m.Distance3D(d)<50*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(d)))<70&&m.CheckSight(d,SF_IGNOREVISIBILITY); //how it's drawn on this screen (alpha 0 under thermal or to its owner) must not matter: co-op machines differ
 			for(int k=0;!spied&&k<d.beam.size();k+=4){
 				let b=d.beam[k];
 				spied=b&&m.Distance3D(b)<15*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(b)))<70&&m.CheckSight(b,SF_IGNOREVISIBILITY);

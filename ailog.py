@@ -91,11 +91,11 @@ FIELDS = [
     ("=m.squadcrowdtil>level.time", "flag", "forgets a full/busy platform for now (retry cooldown)"),
     # "=expr|Mixin": a ZScript expression on the marine m (only classes with that mixin; none = all), logged like a field
     ("=(level.time<m.squadleashfree?(m.threat?1:m.reactiontime>0?2:m.firefatigue>=HDCONST_MAXFIREFATIGUE?4:!SquadAILog.ShotClear(m)?3:5):0)|SquadQuickReact", "state", "sees you, no shot from its spot, leash off", {0: "leash back on", 1: "why: spooked", 2: "why: reaction time", 3: "why: shot line blocked", 4: "why: fire fatigue", 5: "why: other (gun/chance)"}),
-    ("=(!m.squadladph&&m.target&&m.CheckSight(m.target)&&m.squadanchorsaw>=level.time-1&&level.time-max(m.squadsawsince,m.squadtacfired)>10*TICRATE)|SquadQuickReact", "flag", "STARING: sees you 10 s+ without firing"),
+    ("=(!m.squadladph&&m.target&&m.CheckSight(m.target,SF_IGNOREVISIBILITY)&&m.squadanchorsaw>=level.time-1&&level.time-max(m.squadsawsince,m.squadtacfired)>10*TICRATE)|SquadQuickReact", "flag", "STARING: sees you 10 s+ without firing"),
     ("=m.threat", "actor", "spooked by"),
     ("=m.bfrightened", "flag", "frightened (HD)"),
     ("=m.target", "actor", "targets"),
-    ("=(m.target&&m.CheckSight(m.target)?m.squadblocker:null)|SquadQuickReact", "actor", "ally in its shot line"),  # sight-gated: cover/covering-fire probes set squadblocker without sight
+    ("=(m.target&&m.CheckSight(m.target,SF_IGNOREVISIBILITY)?m.squadblocker:null)|SquadQuickReact", "actor", "ally in its shot line"),  # sight-gated: cover/covering-fire probes set squadblocker without sight
     ("squadwallno", "stamp", "close wall blocks its gun, no spot clears it"),
     ("=m.InStateSequence(m.curstate,m.ResolveState(\"squadresupply\"))", "flag", "walking out for ammo"),
     ("=m.squadgoal", "actor", "picking up"),
@@ -281,6 +281,7 @@ class SquadAILog:StaticEventHandler{{
 			TRF_NOSKY|TRF_THRUBLOCK,offsetz:m.gunheight,data:t);
 		return t.HitType==TRACE_HitNone||t.HitActor==m.target;
 	}}
+	//CheckSight in the fields: always SF_IGNOREVISIBILITY, a plain one rolls a random number when the target is invisible
 	//sqai_log is per-player: this PC's own setting (logging only, nothing in the game reads it)
 	static bool LogOn(){{let c=CVar.GetCVar('sqai_log',players[consoleplayer]);return c&&c.GetBool();}}
 	static void Mob(Actor a,string s){{let h=SquadAILog(StaticEventHandler.Find("SquadAILog"));if(h&&a)h.Say(a,s);else Log((a?a.GetClassName().." ":"")..s);}}

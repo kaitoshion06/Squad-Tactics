@@ -4136,9 +4136,9 @@ def ai_defaults_lump():
     for ver in sorted(USER_DEFAULT_MIGRATIONS):
         out.append(f"\t\tif(old<{ver})MoveUser{ver}();")
     out += [f"\t\tv.SetInt({USER_DEFAULTS_VERSION});", "\t}"]
-    out += ["\tvoid Run(){",
+    out += ["\tvoid Run(bool tick=false){",
             "\t\tRunUser(); // every PC: its own per-player settings",
-            "\t\tif(multiplayer&&consoleplayer>0)return; // the host owns server cvars",
+            "\t\tif(multiplayer&&(consoleplayer>0||!tick))return; // the host owns server cvars; only once the game runs, before that the change would stay on its PC",
             '\t\tlet v=CVar.FindCVar("sqai_defaultsver");',
             f"\t\tif(!v||v.GetInt()>={DEFAULTS_VERSION})return;",
             "\t\tint old=v.GetInt();"]
@@ -4149,7 +4149,7 @@ def ai_defaults_lump():
             "\toverride void OnRegister(){Run();}",
             "\toverride void NewGame(){Run();}",
             "\toverride void WorldLoaded(WorldEvent e){Run();}",
-            "\toverride void WorldTick(){Run();}",
+            "\toverride void WorldTick(){Run(true);}",
             "}",
             ""]
     return "\n".join(out)
