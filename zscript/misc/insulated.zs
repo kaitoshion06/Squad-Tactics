@@ -1,5 +1,5 @@
-// Squad Tactics insulated armour: radiation suit hazard protection + Garrison level kevlar. Durability 80, carried 700,
-// worn 112 (Battle's weights), speed cap 2.5. Fire/cold (burning too): small hits stopped, the rest cut to an eighth;
+// Squad Tactics insulated armour: radiation suit hazard protection + Garrison level kevlar. Durability 80, carried 560,
+// worn 74 (Garrison 36, Battle 112), speed cap 2.5. Fire/cold (burning too): small hits stopped, the rest cut to an eighth;
 // electricity (imp balls too) cut to a thirtieth; nukage goes through. Everything else = HD's armour code at
 // Garrison thickness. Packed as zscript/squad_insulated.zs, included from armour.zs. Looks = garrison sprite ARMSA0
 // tinted dark orange tan (translation SquadInsulated; HUD icons ARMFA0/ARMFB0 = the same tint in TEXTURES, build.py).
@@ -11,7 +11,7 @@ class SquadInsulatedArmour:HDArmour{
 	default{
 		-hdpickup.droptranslation //always tan, never the wearer's colours
 		hdmagammo.maxperunit SQUADCONST_INSULATED;
-		hdmagammo.magbulk ENC_BATTLEARMOUR; //carried spare
+		hdmagammo.magbulk 560; //carried spare, between Garrison (360) and Battle (700)
 		inventory.icon "ARMFB0";
 		inventory.pickupmessage "$PICKUP_SQUADINSULATED";
 		tag "$TAG_SQUADINSULATED";
@@ -34,7 +34,7 @@ class SquadInsulatedArmour:HDArmour{
 class SquadInsulatedArmourWorn:HDArmourWorn{
 	default{
 		tag "$TAG_SQUADINSULATEDWORN";
-		HDPickup.bulk (ENC_BATTLEARMOUR*0.16); //worn, same as Battle
+		HDPickup.bulk 74; //worn, between Garrison (36) and Battle (112)
 		HDArmourWorn.durability SQUADCONST_INSULATED;
 		HDArmourWorn.armoursprite "ARMFA0";
 		HDArmourWorn.armourback "ARMER0";
