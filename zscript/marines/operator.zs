@@ -86,8 +86,8 @@ extend class HDOperator{
 		if(!bplayingid)return;
 		for(int i=0;i<10;i++)if(sprite==squadspr[i]){sprite=squadspr[1];return;}
 	}
-	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
-	//GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
+	//explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m of the
+	//GL grenade / rocket spot = gun, else pistol, else no shot
 	//Adaptive Tactics, explosives: a hostile rocket marine's launcher shot goes in grenade mode (HD's shootgl: lobbed at the ground by you,
 	//no rocket motor) sqai_adboomrl* in 10; a burst that goes on rolls again from rocket mode
 	bool squadrllob;

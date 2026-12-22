@@ -641,7 +641,7 @@ mixin class SquadCover{
 	}
 	//pre-flee check: a route spot hidden from th, at least sqai_wndaway0 m farther from it than now, within the walk it can sprint before
 	//the retreat cap (less 3 s), the way never within 70% of its distance now. Found = nearest hiding spot first (as before), else walks
-	//to that spot. No route map = the old check (a hiding spot within 3 s)
+	//to that spot. No route map = only looks for a hiding spot within 3 s
 	bool SquadFleeEscape(actor th){
 		if(!th)return false;
 		let h=SquadRouteHandler.Get();
@@ -1755,7 +1755,7 @@ mixin class SquadCover{
 	//the teammate keeps moving in (pincer); seeing them mid-walk ends it.
 	//No spot that way: a route walk round through side corridors and other doors (sqai_rtflank, SquadFlankRoute).
 	//Pincer (sqai_flankpincer): the nearest free teammate goes too, round the other side (SquadPincerJoin); a third free teammate that
-	//sees the player holds still meanwhile, none = nobody holds. Only one of the two finds a spot = the old flank, the other holds.
+	//sees the player holds still meanwhile, none = nobody holds. Only one of the two finds a spot = a normal flank, the other holds.
 	HDMobBase squadflmate; //the other half of a pincer (tests, AI log)
 	int squadfl; //0 none, 1 to the corner, 2 to the spot, 3 route walk (SRW_FLANK) to the spot
 	vector2 squadflspot,squadflvia;

@@ -1,4 +1,4 @@
-// Squad Tactics: defensive preparations against a player with the Thunder Buster or Vulcanette.
+// Squad Tactics: defensive preparations against a player with the Thunder Buster, Vulcanette or BFG9K.
 // Knowledge is per player and lasts five minutes per confirmed weapon. Footsteps update a known location,
 // never the weapon. Combat state is derived from sight, contact, and the group's known positions.
 class SquadHeavyThreat{

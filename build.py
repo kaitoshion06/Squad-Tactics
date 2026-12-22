@@ -344,7 +344,7 @@ MAGS = [
 # magic shields soak it first (a Hell Knight's whole 500), small unarmoured enemies (<=150 spawn health) die,
 # everything else takes heavy damage and a bleeding wound; Hell Knight weight (mass 1000) and lighter get staggered.
 # Unarmed never explodes (vanilla: 1 hit in 21 did). No bounce off monsters: Babuins and healer imps always get pierced (the grenade flies on), anything lighter than
-# the Chaingunner (mass 200) 1 in 4 (never our marines); otherwise the grenade lodges in them: 1 in 3 smokes and explodes inside them 1.8-2.2 s later, else it is gone.
+# the Chaingunner (mass 200) 1 in 4 (never our marines); otherwise 1 in 3 (1 in 4 for the heavier ones and our marines) lodges, smokes and explodes inside them 1.8-2.2 s later, else it is gone.
 ROCKET = [
     ("\t\tif(!primed&&random(0,20)){\n",
      "\t\tif(!primed&&(sqai_glimpact||random(0,20))){\n\t\t\tif(sqai_glimpact&&blockingobject&&SquadImpact(blockingobject))return;\n"),
@@ -1003,8 +1003,8 @@ OPERATOR += [
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
     ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
-# Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within 8 m of the
-# GL grenade / rocket spot (measured: kills within 4-6 m, past 8 m a rocket only scratches) = gun, else pistol, else no shot
+# Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
+# of the GL grenade / rocket spot = gun, else pistol, else no shot
 OPERATOR += [
     ("\tshootrl:\n", "\tshootrl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
     ("\tshootgl:\n", "\tshootgl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
@@ -1017,7 +1017,7 @@ OPERATOR += [
      "\t\t#### E 0 SquadRLGrenEnd(); //Squad Tactics\n\t\t#### E 0 A_CheckKeepShooting(\"shootgl\");\n"),
 ]
 # Rocket launcher marine = its own hostile class RocketMarine (Rocketeer subclass, HD's Rocketeers stay vanilla):
-# rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's own brown Rocketeer suit
+# rocket mode (straight shot, never lobbed; grenade mode only through Adaptive Tactics, above), 300 ms more aim, HD's own brown Rocketeer suit
 OPERATOR += [
     ("\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0)\n",
      "\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0&&!(self is \"RocketMarine\")) //Squad Tactics: rocket launcher marine never lobs, rocket mode only\n"),
@@ -1451,6 +1451,14 @@ SHOT_HITS = [("\t\t\tbbb.A_ChangeVelocity(forward,side,updown,CVF_RELATIVE);\n\t
               "\tvirtual void onhitactor(actor hitactor,vector3 hitpos,vector3 vu,int flags=0){\n\t\tSquadAILog.PelletHitActor(self,hitactor,hitpos); //Squad Tactics: AI log Hunter pellet actor hit\n")]
 GUN_OPSHOT = [("\t\tactor mmm=spawn(missiletype,(pos.xy,pos.z+gunheight),ALLOW_REPLACE);\n\t\tmmm.target=self;\n\t\tmmm.angle=angle;\n\t\tmmm.pitch=pitch;\n",
                "\t\tactor mmm=spawn(missiletype,pos+SquadGunPos(),ALLOW_REPLACE); //Squad Tactics: gun side (marinecover.zs)\n\t\tmmm.target=self;\n\t\tmmm.angle=angle;\n\t\tmmm.pitch=pitch;\n\t\tSquadMuzzle.Aim(self,mmm);\n\t\tif(mmm&&HDMobBase(self))HDMobBase(self).SquadShotMade(); //Squad Tactics: AI log: projectile fired (ailog.py)\n")]
+# sqai_tbscope (per player): scattershot shows the detonator's scope, with its own 54 m limit as the range numbers
+TB_SCOPE = [
+    ("\t\tif(\n\t\t\t!alt\n\t\t\t&&scopeview\n\t\t){\n",
+     "\t\tint sqrange=alt?int(2000/HDCONST_ONEMETRE):hdw.weaponstatus[TBS_MAXRANGEDISPLAY]; //Squad Tactics: scope in scattershot mode\n"
+     "\t\tif(\n\t\t\t(!alt||CVar.GetCVar('sqai_tbscope',players[consoleplayer]).GetBool())\n\t\t\t&&scopeview\n\t\t){\n\t\t\talt=false; //same picture in both modes\n"),
+    ("\t\t\t\t\t&&tb.rangefinder<hdw.weaponstatus[TBS_MAXRANGEDISPLAY]\n", "\t\t\t\t\t&&tb.rangefinder<sqrange\n"),
+    ("\t\t\tsb.drawnum(hdw.weaponstatus[TBS_MAXRANGEDISPLAY],\n\t\t\t\t24+bob.x", "\t\t\tsb.drawnum(sqrange,\n\t\t\t\t24+bob.x"),
+]
 GUN_THUNDER = [("\t\tvector3 shootpos=(0,0,zoffset);\n",
                 "\t\tvector3 shootpos=(0,0,zoffset);\n\t\tif(hdmobbase(caller)){vector3 sqg=hdmobbase(caller).SquadGunPos();shootpos.xy=sqg.xy;vector2 sqt=SquadMuzzle.Turn(caller,caller.pos+shootpos);shootangle+=sqt.x;shootpitch+=sqt.y;} //Squad Tactics: gun side (marinecover.zs)\n")]
 HEAVY_SHOT_VULC = [("\t\tA_StartSound(\"weapons/vulcanette\",CHAN_WEAPON,CHANF_OVERLAP);\n\t\tA_AlertMonsters();\n", "\t\tA_StartSound(\"weapons/vulcanette\",CHAN_WEAPON,CHANF_OVERLAP);\n\t\tA_AlertMonsters();\n\t\tSquadHeavy.Shot(self,true); //Squad Tactics: hostile marines hear the Vulcanette\n")]
@@ -1577,7 +1585,7 @@ PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
-           "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
+           "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
@@ -1978,7 +1986,7 @@ AMMO = {"zscript/mob.zs": AMMO_MOB, "zscript/mob_zompist.zs": AMMO_PIST, "zscrip
         "zscript/mob_operator.zs": AMMO_OPERATOR}
 
 # ---- Natural spawns (SPAWNS, applied last): no Undead Operators or ZM66 Burst Guys from map monsters ----
-# Without HDCoreLib HD's RandomSpawners pick the monster. With it, its tables still list both: SquadMarineCapHandler (bfgmarine.zs) swaps
+# HD's RandomSpawners pick the monster. SquadMarineCapHandler (bfgmarine.zs) swaps
 # those picks for HD's patched spawner, and Plutonia's DECORATE chaingunner replacer for a copy without them (PLUTO_CHAIN must still match HD's file).
 SPAWNS = {
     "zscript/mob_zomvulc.zs": [('\t\tdropitem "UndeadRifleman",256,2;\n', "")],
@@ -2033,7 +2041,7 @@ LASER_COLS = [("Red", b"\xff\x20\x20"), ("Green", b"\x30\xff\x30"), ("Blue", b"\
 # Rows in AI_MENU_USER become per-player cvars, each player sets their own: personal taste only, never game rules.
 # Code still running for other players (thermal goggles on every PC, weapon pick tracking) must read the owner's value
 # (CVar.GetCVar(name, owner.player)); screen-only code reads the viewer's (players[consoleplayer]). All others are server cvars.
-AI_MENU_USER = {"sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
+AI_MENU_USER = {"sqai_tbscope", "sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
                 "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
@@ -2872,6 +2880,7 @@ AI_MENU = [
         "Handling",
         ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
         ("sqai_vulcstrap", True, "Vulcanette harness on altfire"),
+        ("sqai_tbscope", True, "Thunder Buster scope in scattershot mode"),
         ("sqai_bfgnomove", False, "BFG ball ignores your movement"),
         ("sqai_glimpact", True, "Unarmed launcher grenades hurt"),
         ("sqai_rollfumble", 1.0, 0, 5, 0.5, "Gun drops when rolling (x HD's chance)"),
@@ -3867,7 +3876,7 @@ _TIPS = {
     "sqai_adurge": "Under 1 = sooner.",
     "sqai_adcfrange": "How much farther away marines give covering fire.",
     "sqai_adcfgap": "Under 1 = more often.",
-    # Miscellaneous
+    # Squad Tactics Miscellanea
     "sqai_midtex": "Bullets still pass through the gaps. Off = they fly through all of it.",
     "sqai_thermal": "Hold Zoom and press use with the light amp goggles on to switch to thermal.",
     "sqai_thermstart": "Off = new goggles start in night vision.",
@@ -3895,6 +3904,7 @@ _TIPS = {
     "sqai_glimpact": "Launcher grenades that hit an enemy before they arm still do damage.",
     "sqai_rollfumble": "How often rolling drops your gun. HD's chance is about 1 roll in 4. 0 = never.",
     "sqai_pushkept": "How much knockback you take when carrying 1500 bulk or more. Full knockback up to 600 bulk. 10 = always full.",
+    "sqai_tbscope": "Scattershot mode gets the same scope as detonator mode. Its range number shows scattershot's own reach, 54 m. Off = iron sights only.",
     "sqai_bfgnomove": "The ball flies straight where you aim. Off = your movement adds to it.",
     "sqai_laser": "Use a laser sight with a gun in hand to mount it. Zoom + Mag Manager switches it on/off, Use + Mag Manager takes it off. Setting your own key for either one under Squad Tactics in Controls turns off its combo. Off = no beams and none to find.",
     "sqai_lasercolor": "Colour of your own laser. Rainbow cycles through every colour.",

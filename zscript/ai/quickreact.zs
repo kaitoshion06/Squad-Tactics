@@ -41,7 +41,7 @@ virtual bool SquadHuntCanJoin(actor pl){return false;} //may be recruited into a
 virtual bool SquadLofHeld(){return false;}
 	virtual bool SquadFightsYou(actor pl){return false;} //after pl and fighting (not fleeing, healing, falling back or downed): a fleeing teammate leaves the shooting to it (marinecover.zs)
 	// aim settle (A_StartAim, DOWN_AIM hook): only changed on the Reality difficulty for our marines; every other
-	// difficulty keeps HD's own timing (the old flat wait: 30 tics = 0.86 s for operators, Hunter a random 3-40 tics).
+	// difficulty keeps HD's own timing (a flat wait: 30 tics = 0.86 s for operators, Hunter a random 3-40 tics).
 	// Reality: the settle time runs from sqai_realaimnear at 2 m to sqai_realaimfar at 40 m, log scale with distance,
 	// then linear to sqai_realaim100 at 100 m and sqai_realaim200 at 200 m and beyond
 	// (seconds, minimum 2 tics). HD's own monsters and operators are never touched.
@@ -1064,8 +1064,7 @@ mixin class SquadQuickChase{
 	//centres overlap a wall or a packed teammate. A spot must widen the nearest-teammate gap by 0.75 m or more,
 	//must not raise the blast bundle and must not be closer to you than the marine already stands; a lower bundle
 	//wins, then the wider gap. A clear gun line is preferred
-	//but not required: in a packed room nearly every line to you passes through a teammate. The old seeker checked
-	//only 160 patch centres with a clear line, which in the real map left 0-2 candidates for a whole bunch.
+	//but not required: in a packed room nearly every line to you passes through a teammate.
 	bool SquadHeavyPickSpot(actor pl){
 		int cur=SquadHeavyBundle(pl,pos.xy,pos.z);if(cur<=0)return false;
 		double curgap=SquadHeavyGap(pos.xy,pos.z);
@@ -1289,8 +1288,7 @@ mixin class SquadQuickChase{
 			if(th.sortie==self){if(squadhvmoving)SquadHeavyRelease(2*TICRATE);return false;}
 		}
 		//Spacing is separate from the sortie permit. Any watcher that is not the sortie holder may keep its relocation
-		//route while another marine runs its sortie. The old gate released every mover as soon as the next probe was
-		//picked and only offered picks in the 0.5 s gap after a sortie expired.
+		//route while another marine runs its sortie.
 		if(squadhvmoving&&SquadHeavyMoveStep(meleestate,missilestate,flags,speedmult))return true;
 		if(level.time>=squadhvcheckat){
 			squadhvcheckat=level.time+10;

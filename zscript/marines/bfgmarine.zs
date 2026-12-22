@@ -267,18 +267,18 @@ class SquadMarineCapHandler:EventHandler{
 		for(int i=0;i<pendcls.size();i++)if(pendcls[i]==c)n++; //a burst in one tic counts toward the cap at once
 		return n;
 	}
-	//natural spawns, no HDCoreLib needed: turns HD's pick into a marine at these odds; final, so HDCoreLib (runs after us) keeps it
+	//natural spawns: turns HD's pick into a marine at these odds; final, so nothing later changes it
 	override void CheckReplacement(ReplaceEvent e){
 		if(!e.replacee)return;
 		name r=e.replacee.GetClassName();
 		if(!loaded&&(r=="CellRandom"||r=="CellPackReplacer")){CellReplace(e);return;}
 		name p=e.replacement?e.replacement.GetClassName():'None';
-		if(p=='NullSpawner')return; //HDCoreLib removed this spawn on purpose
+		if(p=='NullSpawner')return; //this spawn was removed on purpose
 		name q=e.replacement?p:r;
 		class<HDMobBase> a="SquadAlly"..q; //allied bots get the marine AI: SquadAlly<class> in allies.zs, null for every other class
 		if(a){e.replacement=a;e.isfinal=true;return;}
 		if(p=='plutochaingunner')e.replacement="SquadPlutoChaingunner";
-		if(r=='ChaingunGuy'||r=='ShotgunGuy'){ //HDCoreLib's tables (it picks after us) still list Undead Operators and ZM66 Burst Guys: lock in HD's own spawner, patched without them
+		if(r=='ChaingunGuy'||r=='ShotgunGuy'){ //no Undead Operators or ZM66 Burst Guys: lock in HD's own spawner, patched without them
 			if(!e.replacement||p=='UndeadRifleman'||p=='UndeadJackbootman')e.replacement=r=='ChaingunGuy'?"HDChainReplacer":"HideousJackbootReplacer";
 			e.isfinal=true;
 		}
@@ -457,8 +457,8 @@ class SquadMarineCapHandler:EventHandler{
 	//at most sqai_cellmax of these within sqai_cellarea m of each other (default 2 / 200 m); the hitbox check keeps them out of each other and of monsters/walls
 	array<actor> cellmarines;
 	class<actor> cellpick;
-	//map cell / cell pack: HDCoreLib turns HD's spawner straight into the item at map load (no actor to see), so keep
-	//its pick (or HD's spawner without it) and put a SquadCellSpot there instead; that records the spot and spawns the same pick
+	//map cell / cell pack: the spawner may never exist as an actor to see, so keep
+	//the pick (or HD's spawner) and put a SquadCellSpot there instead; that records the spot and spawns the same pick
 	void CellReplace(ReplaceEvent e){
 		cellpick=e.replacement?e.replacement:e.replacee;
 		e.replacement="SquadCellSpot";e.isfinal=true;

@@ -46,7 +46,7 @@ extend class ZombieShotgunner{
 }
 //Close-range Hunter aim (build.py DOWN_AIM): HD's A_StartAim leaves more of its 13-degree throw-off at close range because
 //a big, near target needs fewer settling tics. Keep the same settling and random lead, but scale the residual throw alone.
-//sqai_hunternear is a percentage of the old error (100 = HD/Squad Tactics before); no change at 10 m or farther.
+//sqai_hunternear is a percentage of HD's own error (100 = unchanged); no change at 10 m or farther.
 class SquadHunterAim play{
 	static void Begin(actor a){
 		let h=ZombieShotgunner(a);

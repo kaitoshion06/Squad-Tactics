@@ -1,5 +1,5 @@
 //Shared morale, 0 to 10: one value for all hostile marines, one for allied marines, fresh each map.
-//Bands: 8+ high, 4+ normal, 2+ shaken, under 2 broken. Tracked and logged only: no behaviour reads it yet.
+//Bands: 8+ high, 4+ normal, 2+ shaken, under 2 broken. Behaviour reads the band through Mood/MoodV (sqai_mrfx off = always normal).
 class SquadMoraleHandler:EventHandler{
 	double mr[2]; //per side (bfriendly)
 	int lastchg[2]; //tic of the last event change: settling back waits sqai_mrcalm s after it

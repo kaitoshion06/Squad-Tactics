@@ -1,5 +1,5 @@
 //Route map: walkable patches for any map, built at runtime after the map loads (no per-map prep), spread over tics.
-//Route search (A*, queued, per-tic budget) + SquadRouteWalker that walks a marine along the result. Used by: regroup, fall back (Reach).
+//Route search (A*, queued, per-tic budget) + SquadRouteWalker that walks a marine along the result. Every SRW_* plan walks by it.
 //Grid of 128-unit cells; a square no wall-like line crosses = one patch, else split in four down to minsz.
 //Links between touching patches follow the marine step/drop/headroom rules; doors and lifts get dynamic links
 //(checked by sector height when a route is asked for). Transient: never in savegames, rebuilt after a load.
@@ -40,7 +40,7 @@ class SquadRouteHandler:EventHandler{
 	const RT_JR=20; //take-off/landing spots sit this far from the ledge line (biggest marine radius)
 	//patch flags
 	const PF_EDGE=1; //smallest size with lines through it
-	const PF_3D=2; //sector with 3D floors (not handled yet)
+	const PF_3D=2; //sector with 3D floors (patches follow its main floor only)
 	const PF_TELE=4; //a teleporter starts here (see tlfrom)
 	const PF_JUMP=8; //a jump/ladder/climb starts here (jhead)
 	//line activations: pressed / walked over

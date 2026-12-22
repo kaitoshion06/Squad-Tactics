@@ -48,7 +48,7 @@ extend class HDPlayerPawn{
 			let a=rh.alertheard[i];let m=HDMobBase(a);
 			if(!m||m.health<=0||!m.SquadTough()||!m.SquadFoe(self)||m.distance3d(self)>r)continue;
 			a.lastheard=self;
-			m.squadhvcue=level.time; //contact for the Thunder/Vulcanette stance; the step does not identify a weapon
+			m.squadhvcue=level.time; //contact for the heavy weapon stance (marineheavy.zs); the step does not identify a weapon
 			if(m.target==self&&!m.targetinsight)
 				m.lasttargetpos=(pos.x+frandom(-1,1)*SQUAD_FOOT_JITTER,pos.y+frandom(-1,1)*SQUAD_FOOT_JITTER,pos.z+(bfloat?frandom(-1,1)*SQUAD_FOOT_JITTER:0));
 		}

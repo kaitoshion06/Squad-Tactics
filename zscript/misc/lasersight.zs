@@ -1,7 +1,7 @@
 // Squad Tactics: laser sight for the player's guns (sqai_laser). Use the item with a gun in hand to mount it on that gun;
 // it stays on that gun through drops, spares and the backpack: two bits in HD's add-on status slot (HDWEP_MODFLAGS),
 // which HD copies with every other slot. Keys: squad_laser (on/off), squad_laseroff (take it off, back to inventory);
-// Use + Mag Manager also takes it off with no bind (no HD gun uses that pair; listed in the hold-Use help).
+// with a key unbound, Zoom + Mag Manager switches it on/off and Use + Mag Manager takes it off (LaserCombo).
 // Beam along the line the gun on screen points (SquadLaserDot.Draw), dot where it lands; drawn with
 // the sniper marine's beam pieces (SquadSnBeam). Marines that see the dot or a nearby part of the beam learn where
 // you are (sqai_laserseen). Found: mounted on a killed sniper marine's rifle (sqai_lasersniper), mounted on map weapons

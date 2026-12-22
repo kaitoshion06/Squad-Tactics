@@ -481,11 +481,11 @@ extend class HDMobBase{
 		while(it.Next()){let o=HDMobBase(it.thing);if(!o||o==self||o.health<1||!o.bismonster||o.SquadTeammate()||squadbustdb.Distance2D(o)>=r+o.radius)continue;near++;if(o.squadbmk&&o.squadbmk.db==squadbustdb)knew++;}
 		SquadAILog.Mob(self,String.Format("door buster: sets it off %.1f m away%s%s",Distance2D(squadbustdb)/HDCONST_ONEMETRE,squadbustheardf?" (heard you)":"",near?String.Format(", %d other monster%s still near it (%d knew it)",near,near>1?"s":"",knew):""));
 	}
-	//every chase tic (quickreact.zs early in A_HDChase, SquadRouteChase for the others): true = it stands (or its bust walk moves it), the caller runs its chase with CHF_DONTMOVE
 	void SquadBustUse(bool off){
 		if(off&&!squadbustnouse){squadbustcuw=bcanusewalls;bcanusewalls=false;squadbustnouse=true;}
 		else if(!off&&squadbustnouse){bcanusewalls=squadbustcuw;squadbustnouse=false;}
 	}
+	//every chase tic (SquadChaseBody in quickreact.zs; the chainsaw marine through SquadRouteChase): true = it stands (or its bust walk moves it), the caller runs its chase with CHF_DONTMOVE
 	bool SquadBustStep(double speedmult){
 		if(squadbusttic==level.time)return squadbusthold;
 		squadbusttic=level.time;

@@ -2,9 +2,9 @@
 // dark green suit (TRNSLATE SquadSawGreen). Always sprints, death scream 250 ms after first seeing the player, saw idles nonstop,
 // in reach = full rev then a kill after 1 s, 50% leap (up to 5 m) on coming within 12 m, fearless, selfish, 1 in 16 hits staggers him (stops dead 0.5-0.8 s, cancels a rev).
 // Killed it drops its Lumberjack; raised again without it in hand (taken, gone, or more than 5 m off) it fights on bare-handed
-// in ALY1 art, same chase, its punches as hard as a berserk marine's. The dropped saw is only gone back for within 5 m.
+// in ALY1 art, same chase, its punches as hard as a berserk marine's. The dropped saw is only gone back for within 5 m and with charge in its battery.
 class ChainsawMarine:HDHumanoid{
-	mixin SquadGap; //gap jumps (quickreact.zs)
+	mixin SquadGap; //gap jumps (marinegap.zs)
 	default{
 		//$Category "Monsters/Hideous Destructor/Operators"
 		//$Title "Chainsaw Marine"
