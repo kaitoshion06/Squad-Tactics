@@ -233,10 +233,7 @@ class SquadPresetSaveItem:OptionMenuItem {
 	void Setup(){
 		Super.Init("Save current settings as a preset","",false);
 	}
-	override bool Selectable(){return SquadPresets.CanSave();}
-	override bool IsGrayed(){return !SquadPresets.CanSave();}
 	override bool Activate(){
-		if(!SquadPresets.CanSave())return true;
 		int r=SquadPresets.Save(SquadPresets.TypedName());
 		if(r>=0){Menu.MenuSound("menu/choose");return true;}
 		Menu.MenuSound("menu/change");
@@ -246,7 +243,7 @@ class SquadPresetSaveItem:OptionMenuItem {
 		return true;
 	}
 	override int Draw(OptionMenuDescriptor desc,int y,int indent,bool selected){
-		drawLabel(indent,y,selected?OptionMenuSettings.mFontColorSelection:OptionMenuSettings.mFontColor,isGrayed());
+		drawLabel(indent,y,selected?OptionMenuSettings.mFontColorSelection:OptionMenuSettings.mFontColorMore);
 		return indent;
 	}
 }
@@ -264,7 +261,7 @@ class SquadPresetNameField:OptionMenuItemTextField {
 			int newindent=screen.GetWidth()-tlen-CursorSpace();
 			if(newindent<indent)indent=newindent;
 		}
-		drawLabel(indent,y,selected?OptionMenuSettings.mFontColorSelection:OptionMenuSettings.mFontColor,isGrayed());
+		drawLabel(indent,y,selected?OptionMenuSettings.mFontColorSelection:OptionMenuSettings.mFontColorMore,isGrayed());
 		drawValue(indent,y,OptionMenuSettings.mFontColorValue,Represent(),isGrayed(),false);
 		return indent;
 	}
