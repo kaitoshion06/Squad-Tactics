@@ -55,7 +55,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Some like to stand there and hose you down on full auto
 - Wounded marines flee, find cover, use stims and heal from a safe distance
 - They can hear certain actions from the player and act accordingly
-- If marines know you carry the Thunder Buster, Vulcanette or BFG, your footsteps warn them before they see you. While you present it they hold covered firing positions and split up, but still send one marine on a flank, rush or hunt while the rest cover; they may also frag you if you keep pushing. After you clearly put it away for a moment they return to normal aggression
+- Marines get on guard when they see or hear you use the Thunder Buster, Vulcanette or BFG, and warn each other. Once they know you carry one, even your footsteps put them on guard. While you present it they hold covered firing positions and split up, but still send one marine on a flank, rush or hunt while the rest cover; they may also frag you if you keep pushing. After you clearly put it away for a moment they return to normal aggression
 - May flush you out with nades if you stay in one area too long
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
 - Hurt marines might try to KAMIKAZE with grenades or otherwise!
@@ -125,7 +125,6 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - All Marines is Standard with the marine minimum to 100%. Almost every enemy possible becomes a marine
 - Save your own presets: type a name and pick "Save current settings as a preset". You can have up to 8 unique presets.
 - Presets change marine behavior, kit, spawns and Adaptive Tactics only. Your weapons, goggles, items, robots, personal colors and logging are left alone
-- High-ping help: "High-ping help: my ping (ms)" at the top of Squad Tactics AI (0-500). Each player sets their own ping; marines use the setting of the player they are targeting for reaction and aim times. It works on top of any preset; the raised values show in gold on their pages
 
 ---
 
@@ -145,7 +144,6 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 ## Other stuff (QoL)
 
-- Zombies that lose their gun get back up and go looking for another one, yours included
 - Unarmed grenades from grenade launchers now actually hurt, and can go through enemies or get stuck inside them and blow up shortly after
 - Robots are much better at shooting down Revenant missiles, nearby explosions detonate them, and they blow up on their own if they hover the same spot for too long
 - Ninja Pirates vary in how cowardly or aggressive they get once hurt, instead of always running away
@@ -164,6 +162,7 @@ Everything is configurable in-game! Literally every possible value! Go nuts!!!
 ## Co-op notes
 
 - Squad Tactics works in co-op! Everyone needs the same mods, the same versions and the same load order
+- High-ping help: "High-ping help: my ping (ms)" at the top of Squad Tactics AI (0-500). Each player sets their own ping; marines use the setting of the player they are targeting for reaction and aim times. It works on top of any preset; the raised values show in gold on their pages
 - Doom co-op runs the whole game on every player's PC at once, so it moves at the pace of the slowest connection. Have whoever has the best connection host
 - Feels laggy? The host can turn on "Extra Tics" in Options > Network Options, which helps when the connection drops packets. "Stabilize Connections" in the same menu is worth trying too
 - Marines hunt every player, and Adaptive Tactics learns from the whole team
