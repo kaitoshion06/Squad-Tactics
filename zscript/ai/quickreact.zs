@@ -1908,6 +1908,21 @@ class OptionMenuItemSquadAIEntry:OptionMenuItemSubmenu{
 }
 //marine AI menu items (build.py ai_menu_lumps): a value changed from its default is drawn in gold
 class OptionMenuItemSquadSlider:OptionMenuItemSlider{
+	int heldkey;double heldfrom,heldlast; //left/right held down (ms)
+	override void SetSliderValue(double val){ //a mouse drag lands on the decimals shown
+		double sc=10**max(0,mShowValue);
+		super.SetSliderValue(clamp(round(val*sc)/sc,mMin,mMax));
+	}
+	override bool MenuEvent(int mkey,bool fromcontroller){ //wide ranges: a key held for over 1 s moves in bigger steps
+		if(mkey!=Menu.MKEY_Left&&mkey!=Menu.MKEY_Right||mMax-mMin<20||mStep>=1)return super.MenuEvent(mkey,fromcontroller);
+		double now=MSTimeF(),st=mStep;
+		if(mkey!=heldkey||now-heldlast>150)heldfrom=now;
+		heldkey=mkey;heldlast=now;
+		if(now-heldfrom>1000)mStep=max(1,round((mMax-mMin)/100));
+		bool r=super.MenuEvent(mkey,fromcontroller);
+		mStep=st;
+		return r;
+	}
 	override int Draw(OptionMenuDescriptor desc,int y,int indent,bool selected){
 		int r=super.Draw(desc,y,indent,selected);
 		if(!mCVar||mEnter||mShowValue<0)return r;
