@@ -1,4 +1,7 @@
 # Squad Tactics: Improved AI for Hideous Destructor
+
+![Squad Tactics](images/banner.png)
+
 Version 5.0.2, for Hideous Destructor 5.0
 
 Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideous_Destructor) with the goal of adding complex and fun behaviors to enemies.
@@ -12,6 +15,9 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 ---
 
 ## Flanks, Ambushes and Teamwork
+
+<a href="images/poster.png"><img src="images/poster.png" align="right" width="300" alt="Squad Tactics poster"></a>
+
 - They coordinate flanking and pincer maneuvers with each other
 - They react fast when they first see you & might rush you if they score a direct hit
 - A marine that shoots at you tells nearby allies where you are
@@ -90,6 +96,22 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Chainsaw marines are selfish maniacs that can quickly close the distance. Raised without their chainsaw they get up bare-handed, punching as hard as a berserk marine, and only go back for the saw if it lies within 5 m
 - BFG marines laugh maniacally to themselves and hardly hesitate to sacrifice their own to take you down
 - Sniper marines keep their distance, settle a red laser on you for a careful Boss rifle shot, and hip-fire when you get close
+- Engineer marines wear orange, spawn next to HERPs, repair them and keep putting down new ones until you kill them. They may move HERPs and throw DERPs when in trouble
+
+---
+
+## Smarter monsters!
+
+- Monsters on foot find their way around walls and ledges to where they last saw or heard you, and some take a second way in
+- Healer Imps go looking for corpses to raise, stay behind their friends and throw shield balls to protect them
+- Fighter Imps hiss and leap at you, especially when you reload or look away, and may step out of sight after a throw
+- Mage Imps keep their distance, and flush you out with homing fireballs if you hide for too long
+- Cloaked Ninja Pirates sneak around behind you and wait for you to shoot, reload or get busy with something else
+- Babuins track your blood, circle you while something else has your attention and eat corpses. One hanging on you forces your weapon down until you mash Use or roll it off
+- Pain Lords charge when their shield breaks, blast the corner you hide behind and send Knaves, Imps and Babuins after you
+- Knaves may charge or fall back when their shield breaks, shove smaller monsters out of their way and call nearby Imps and Babuins to help
+- Smaller demons may panic when a Pain Lord or Knave dies
+- Some Revenants have jetpacks. They fly in short hops to strafe or get to you, and fire missiles from the air
 
 ---
 
@@ -162,3 +184,5 @@ Load the Squad Tactics pk3 after Hideous Destructor.
 - Pistol zombieman sprites by Leviathan
 - Shotgun zombieman sprites by Retraux Squid
 - Allied Marines Pack by DBJ87
+
+<p align="center"><a href="images/poster_helmet.png"><img src="images/poster_helmet.png" width="400" alt="Squad Tactics poster, a helmet over a marching squad"></a></p>
