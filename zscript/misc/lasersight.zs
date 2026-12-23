@@ -676,10 +676,11 @@ class SquadLaserHandler:EventHandler{
 	}
 }
 
-//laser key combos, before the gun reads this tic's keys
+//a Babuin hanging on (babuin.zs) and laser key combos, before the gun reads this tic's keys
 extend class HDPlayerPawn{
 	override void PlayerThink(){
 		if(player&&player.mo==self&&!(player.cheats&CF_PREDICTING)){
+			SquadBabStruggle();
 			let h=SquadLaserHandler(EventHandler.Find("SquadLaserHandler"));
 			if(h)h.LaserCombo(self);
 		}

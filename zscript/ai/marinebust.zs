@@ -732,10 +732,10 @@ extend class HDMobBase{
 		}
 		return false;
 	}
-	//---- other monsters (sqai_bustmonsters) at a marine's planted buster they noticed (SquadBustMark): inside sqai_bustsafe m = walks off,
+	//---- other monsters (sqai_bustmonsters; never Babuins, too dumb) at a marine's planted buster they noticed (SquadBustMark): inside sqai_bustsafe m = walks off,
 	//out of its view if a short walk allows, waits there till it went off (15 s at most); just outside heading toward it = holds there ----
 	int squadbmph,squadbmt0,squadbmw0,squadbmchk,squadbmhold;vector2 squadbmto;SquadBustMark squadbmk,squadbmdone; //1 walking off, 2 waiting, 3 held at the edge
-	bool SquadBustMonOn(){return sqai_bustmonsters&&sqai_bust&&health>0&&bismonster&&!player&&!SquadTeammate();}
+	bool SquadBustMonOn(){return !(self is "Babuin")&&sqai_bustmonsters&&sqai_bust&&health>0&&bismonster&&!player&&!SquadTeammate();}
 	//chase hook (HAZ_CHASE -> SquadMonHaz): 2 = its own walk (chase skipped), 1 = stays put (still turns and attacks), 0 = usual chase
 	int SquadBustMon(double speedmult){
 		if(squadbmph==1){

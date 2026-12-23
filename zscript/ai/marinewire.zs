@@ -297,9 +297,9 @@ extend class HDMobBase{
 		return abs(level.Vec2Diff(wb.w.a,pos.xy) dot (-d.y,d.x))>radius+WIRE_HOPFAR&&SquadRouteHandler.WireRoom(wb.w)>=height+SquadRouteHandler.WIRE_HOPUP?1:0;
 	}
 	//---- other monsters (sqai_tripmonsters): every live HD monster but marines notices wires (SquadWire.See), the posts stop it, it steps
-	//clear of a known frag in its chase (HAZ_CHASE hook on mob_ai.zs -> SquadMonHaz), never hops; flyers never notice or trip one ----
+	//clear of a known frag in its chase (HAZ_CHASE hook on mob_ai.zs -> SquadMonHaz), never hops; flyers never notice or trip one, Babuins never notice one (too dumb) and trip it ----
 	bool SquadWireFlyer(){return bnogravity||bfloat;}
-	bool SquadWireMon(){return sqai_tripmonsters&&sqai_tripwire&&health>0&&bismonster&&!player&&!SquadTeammate()&&!SquadWireFlyer();}
+	bool SquadWireMon(){return !(self is "Babuin")&&sqai_tripmonsters&&sqai_tripwire&&health>0&&bismonster&&!player&&!SquadTeammate()&&!SquadWireFlyer();}
 	SquadWire squadwstkw;int squadwstk0,squadwstkl,squadmwfail; //bumping that wire's posts since / last bump; failed steps on its own walk
 	//posts in its way again and again for 5 s (no other way round for it): forgets the wire, walks through and trips it
 	void SquadWireStuck(SquadWire w){

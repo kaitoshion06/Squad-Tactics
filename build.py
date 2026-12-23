@@ -1621,7 +1621,13 @@ REALITY_MOB = [("bool fastmonsters=skill==4||sv_fastmonsters;",
                 "bool fastmonsters=skill==5||sv_fastmonsters; //Squad Tactics: nightmare moved to skill 5, Reality is 4")]
 REALITY_BOSS = [("int maxhp=skill+2;",
                  "int maxhp=(skill==5?4:skill)+2; //Squad Tactics: nightmare moved to skill 5, Reality is 4")]
-PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
+# A roll can throw off the Babuins hanging on the player (babuin.zs)
+BAB_FLING = [("\t\trealpitch=pitch;\n\n\t\tA_ChangeVelocity(0.2*amt,",
+              "\t\trealpitch=pitch;\n\t\tSquadRollFling(amt); //Squad Tactics: may throw off a Babuin (babuin.zs)\n\n\t\tA_ChangeVelocity(0.2*amt,")]
+# A Babuin hanging on a player: only mashing Use, a roll or a wall gets it off; its grip forces the weapon down (babuin.zs)
+BAB_GRIP = [("\t\t\t\t)>frandom(10,100)\n", "\t\t\t\t)>SquadLatchSlip() //Squad Tactics: turning doesn't shake it off a player (babuin.zs)\n")]
+BAB_LOWER = [("\t\t\t||totallyblocked\n\t\t\t||abs(wepbob.x)>45", "\t\t\t||totallyblocked\n\t\t\t||SquadBabLower() //Squad Tactics: a Babuin hangs on you (babuin.zs)\n\t\t\t||abs(wepbob.x)>45")]
+PATCHES = {"zscript/mob_demon.zs": BAB_GRIP, "zscript/pl_extras.zs": BAB_FLING, "zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF + BAB_LOWER, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
            "zscript/mob_bossbrain.zs": REALITY_BOSS,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
@@ -2086,7 +2092,7 @@ LASER_COLS = [("Red", b"\xff\x20\x20"), ("Green", b"\x30\xff\x30"), ("Blue", b"\
 # Rows in AI_MENU_USER become per-player cvars, each player sets their own: personal taste only, never game rules.
 # Code still running for other players (thermal goggles on every PC, weapon pick tracking) must read the owner's value
 # (CVar.GetCVar(name, owner.player)); screen-only code reads the viewer's (players[consoleplayer]). All others are server cvars.
-AI_MENU_USER = {"sqai_tbscope", "sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
+AI_MENU_USER = {"sqai_babtip", "sqai_tbscope", "sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
                 "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
@@ -3113,6 +3119,27 @@ AI_MENU = [
         ("sqai_painpanicin", 3.0, 0, 10, 0.1, "Chance for each to panic (in 10)"),
         ("sqai_painpanicm", 10.0, 2, 30, 1, "They panic within (m)"),
         ("sqai_painpanicsecs", 4.0, 1, 30, 1, "They panic for about (s)"),
+        "Babuins",
+        ("sqai_babscent", True, "Babuins track your blood"),
+        ("sqai_babsmell", 8.0, 2, 30, 1, "Babuins smell blood within (m)"),
+        ("sqai_babfresh", 60.0, 10, 300, 5, "Babuins track blood newer than (s)"),
+        ("sqai_babcircle", True, "Babuins circle you before attacking"),
+        ("sqai_babcirclechance", 7.0, 0, 10, 0.5, "Chance a Babuin circles (in 10)"),
+        ("sqai_babring", 7.0, 5, 12, 0.5, "Babuins circle at (m)"),
+        ("sqai_babcirctime", 4.0, 1, 20, 0.5, "Babuins circle for at most (s)"),
+        ("sqai_babfeed", True, "Babuins eat corpses"),
+        ("sqai_babfeedm", 10.0, 2, 30, 1, "Babuins go for corpses within (m)"),
+        ("sqai_babfeedn", 4, 1, 4, 1, "Most Babuins eating one corpse"),
+        ("sqai_babfeedgib", 30, 0, 60, 5, "Corpses are gibbed after being eaten for (s)"),
+        ("sqai_babfeedhear", 15.0, 0, 50, 1, "Eating Babuins hear you within (m)"),
+        ("sqai_bablower", True, "Babuins on you force your weapon down"),
+        ("sqai_babmash", True, "Mash Use to get Babuins off you"),
+        ("sqai_babtip", True, "Show the mash Use tip"),
+        ("sqai_babmashn", 12, 2, 30, 1, "Use presses to get Babuins off"),
+        ("sqai_babmashfast", 8.0, 2, 12, 0.5, "Flung off at full speed from (presses/s)"),
+        ("sqai_babfling", 5.0, 0, 10, 0.5, "Chance a roll flings a Babuin off (in 10)"),
+        ("sqai_babflingspd", 25.0, 5, 60, 1, "Babuins are flung off at (m/s)"),
+        ("sqai_babflingkill", 16.0, 5, 60, 1, "Hitting a wall can kill a Babuin from (m/s)"),
     ]),
     ("Darkness", [
         ("sqai_dark", True, "Monsters see you less far in the dark"),
@@ -3504,6 +3531,10 @@ DEFAULT_MIGRATIONS = {1: {
 }, 21: {
     'sqai_painpanicsecs': (6.0,),
 }, 22: {
+    'sqai_babmashn': (6.0,),
+    'sqai_babmashfast': (6.0,),
+    'sqai_babflingspd': (30.0,),
+    'sqai_babflingkill': (20.0,),
 }, 23: {
     'sqai_painordersm': (4.0,),
 }}
@@ -3589,7 +3620,7 @@ _TIPS = {
     "sqai_busthp": "At or below this health, marines blow doors open to chase you even without a recent hit.",
     "sqai_bustsafe": "How far it backs away from the door. It waits for teammates to get clear too.",
     "sqai_bustheard": "Sets it off early if it hears you this close to the other side of the door. 0 = off.",
-    "sqai_bustmonsters": "Monsters within 10 m that notice a planted buster back off until it goes off.",
+    "sqai_bustmonsters": "Monsters within 10 m that notice a planted buster back off until it goes off. Babuins never notice one.",
     "sqai_bustnade": "Chance it throws a frag through the hole before rushing in.",
     "sqai_huntchance": "Chance a marine that saw you hurt, or just hit you, hunts you down when it loses sight of you. Rolled once each time.",
     "sqai_huntrecruit": "The marine that starts a hunt brings teammates it can see within this distance.",
@@ -3860,7 +3891,7 @@ _TIPS = {
     "sqai_tripsee": "How close other marines have to be to notice a wire. The one that set it always knows. 0 = only the setter knows.",
     "sqai_tripmiss": "Rolled each time a wire comes into its view. If it misses it, it walks into the wire.",
     "sqai_tripclear": "Marines don't stand this close to the frag of a wire they know of, unless a wall is between.",
-    "sqai_tripmonsters": "They keep away from wires they notice, but walk through one that blocks their way for 5 s. Off = only marines notice them.",
+    "sqai_tripmonsters": "They keep away from wires they notice, but walk through one that blocks their way for 5 s. Babuins never notice one. Off = only marines notice them.",
     "sqai_tripmissmon": "Rolled each time a marine's tripwire or door buster comes into its view.",
     "sqai_fragbank": "When it has no direct throw at you, it bounces the frag off a wall.",
     "sqai_bankreach": "It only throws if the frag should stop this close to you.",
@@ -4178,6 +4209,26 @@ _TIPS = {
     "sqai_painpanicin": "Each one rolls for itself. 0 = never.",
     "sqai_painpanicm": "How close to the dying one they must be.",
     "sqai_painpanicsecs": "Each one a quarter shorter or longer: 4 = 3 to 5 s. Then they fight again.",
+    "sqai_babscent": "Babuins that can't see you follow your blood from drop to drop, even in the dark. Needs Blood from wounds stays on the floor (Items and map).",
+    "sqai_babsmell": "Walls and shut doors block the smell.",
+    "sqai_babfresh": "Babuins ignore blood older than this.",
+    "sqai_babcircle": "Only while another enemy is looking at you, two Babuins at most. One attacks once you look away, reload, bleed, are badly hurt, come close or hurt it.",
+    "sqai_babcirclechance": "Rolled once per fight. The rest charge right away.",
+    "sqai_babring": "Distance it keeps while circling.",
+    "sqai_babcirctime": "After this long it attacks anyway.",
+    "sqai_babfeed": "Babuins with nothing to fight eat for 20 to 60 s and see only what is right in front of them. Disturbed, they attack at once.",
+    "sqai_babfeedm": "Needs a clear line of sight to the corpse.",
+    "sqai_babfeedn": "Any others look for another corpse.",
+    "sqai_babfeedgib": "The time of all Babuins eating it adds up. Monsters that can't be gibbed stay whole. 0 = never.",
+    "sqai_babfeedhear": "They miss noises from farther away while they eat.",
+    "sqai_bablower": "You can't shoot or reload until it is off you. Fists, grenades and tripwires stay in hand.",
+    "sqai_babmash": "Turning no longer shakes them off. Use does nothing else while one hangs on you. Off = turn fast to shake them off.",
+    "sqai_babtip": "On your screen while a Babuin hangs on you.",
+    "sqai_babmashn": "Throws off every Babuin on you at once. Stop for more than 1 s and you start over.",
+    "sqai_babmashfast": "Mash slower and they fly off slower: at half this rate, half the speed.",
+    "sqai_babfling": "Rolled for every Babuin hanging on you, each time you start a roll. 0 = never.",
+    "sqai_babflingspd": "It flies the way you roll, or straight away from you when you mash Use.",
+    "sqai_babflingkill": "From this speed the impact can kill a healthy one, and the faster the likelier. Slower impacts only hurt it.",
     "sqai_scavenge": "Raised zombies and marines without a gun look around for one.",
     "sqai_dark": "Lamps, fires and glowing things near you light you up. Off = they see you in the dark as in daylight.",
     "sqai_darklit": "From this light level up, monsters see you as far as normal. Light runs from 0 (black) to 255 (full).",
@@ -4496,7 +4547,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
