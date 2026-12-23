@@ -35,7 +35,7 @@ FIELDS = [
     ("=(HDOperator(m)&&HDOperator(m).SquadRL()?HDOperator(m).wep<0:0)", "flag", "pistol out (rocket marine)"),
     ("squadwndstate", "state", "wounded", {0: "done", 1: "fleeing", 2: "Second Flesh", 3: "stim", 4: "stim injected", 5: "Second Flesh (quiet)", 6: "building distance"}),
     ("squadwndstims", "count", "stims used"),
-    ("=(m.squadwndnext>level.time?m.squadwndout:0)|SquadQuickReact", "state", "wound roll", {0: None, 1: "flees to cover", 2: "would flee, no hidden spot far enough: stays", 3: "stims", 4: "fights on", 5: "hit, not hurt enough", 6: "falls back to cover (morale)"}),
+    ("=(m.squadwndnext>level.time?m.squadwndout:0)|SquadQuickReact", "state", "wound roll", {0: None, 1: "flees to cover", 2: "would flee, no hidden spot far enough: stays", 3: "stims", 4: "fights on", 6: "falls back to cover (morale)"}),
     ("=(m.squadwndnext>level.time?m.squadwndfrom:null)|SquadQuickReact", "actor", "hurt by", {"noend": True}),
     ("squadtc", "state", "cover fight", {0: "left cover", 1: "running to cover", 2: "at cover", 3: "peeking"}),
     ("squadtacdone", "count", "tactical reload"),

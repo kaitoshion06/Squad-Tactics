@@ -142,7 +142,7 @@ class SquadMoraleHandler:EventHandler{
 		if(!src||!e.Thing||src==e.Thing)return;
 		let m=HDMobBase(e.Thing);
 		bool bled=e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout";
-		if(m&&!bled)BulletHit(m);
+		if(m&&!bled)BulletHit(m,src);
 		if(e.Damage<1||bled)return;
 		if(e.Thing.player)return; //hits on you: PlayerHit
 		if(src.player&&e.Thing.bismonster&&!e.Thing.bfriendly&&e.Thing.health>0)Fought(e.Thing);
@@ -150,7 +150,8 @@ class SquadMoraleHandler:EventHandler{
 		if(a&&a.SquadFoe(e.Thing))FoeHit(a);
 	}
 	//a bullet hit this actor (build.py RUSH_HIT; other damage via WorldThingDamaged): its close calls from the last few tics were that bullet on its way in
-	static void BulletHit(actor m){
+	static void BulletHit(actor m,actor by=null){
+		let hm=HDMobBase(m);if(hm&&by&&(by.player?!hm.bfriendly:by.bfriendly!=hm.bfriendly))hm.squadhurtat=level.time; //by the other side: you, your robots and allies
 		let h=Get();if(!h||!m)return;
 		for(int k=h.nearq.size()-1;k>=0;k--)if(h.nearq[k]==m){h.nearq.delete(k);h.nearqat.delete(k);}
 		int k=h.bhit.find(m);if(k<h.bhit.size())h.bhitat[k]=level.time;else{h.bhit.push(m);h.bhitat.push(level.time);}

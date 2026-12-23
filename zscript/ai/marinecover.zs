@@ -26,9 +26,11 @@ mixin class SquadCover{
 	int squadwndseen; //fleeing: last tic the player saw it
 	int squadwndhp,squadwndbl; //health and blood loss last look: a health drop beyond the blood lost = hit by anything
 	int squadwndnext; //next wound roll allowed (level.time)
+	bool squadwndpend; //hit since its last wound roll: rolls once squadwndnext allows
+	int squadwndhurt; //squadhurtat at the last look
 	bool squadwndquiet; //backing off for a quiet heal: no stim after
 	actor squadwndfrom; //what hurt it (newest wound's hostile source, else its target): flees out of its sight
-	int squadwndout; //last wound roll (log): 1 fled to cover, 2 flee roll won but no cover in reach, 3 stim, 4 fights on, 5 not hurt enough
+	int squadwndout; //last wound roll (log): 1 fled to cover, 2 flee roll won but no cover in reach, 3 stim, 4 fights on, 6 falls back
 	int squadwndstims; //stims used, max 2
 	int squadwndnopain; //stim pain immunity end (level.time)
 	SquadStimRegen squadwndregen; //stim healing, 8 health a second for 20 s
@@ -914,16 +916,17 @@ mixin class SquadCover{
 		}
 		if(SquadZed()||health<1)return false;
 		bool seen=SquadWndNotice();
-		bool hit=health<squadwndhp-(SQHD_BLEEDHP?max(0,bloodloss-squadwndbl):0);squadwndhp=health;squadwndbl=bloodloss; //bleeding is no new hit
+		bool hit=squadhurtat>squadwndhurt||health<squadwndhp-(SQHD_BLEEDHP?max(0,bloodloss-squadwndbl):0);squadwndhurt=squadhurtat;squadwndhp=health;squadwndbl=bloodloss; //bleeding is no new hit
 		if(SquadSkips(SKP_WOUNDS)&&(squadwndstate||squadpanicrun)){SquadWndDone();squadpanicrun=false;}
 		if(!squadwndstate)squadpanicrun=squadwnddanger=false; //also when something else cut its wound care short
 		if(SquadRwOf(SRW_COVER)&&(squadcrfor==1||squadcrfor==3?squadwndstate!=1:squadcrfor==4?squadwndstate!=6:!InStateSequence(curstate,ResolveState("squadreloadrun"))))SquadCrStop(); //its flee, back-off or reload run ended
 		if(SquadSkips(SKP_WOUNDS))return false; //past caring
 		if(!sqai_wounded&&!squadpanicrun){squadwndstate=0;return false;} //off: the saw/heard bookkeeping above still runs (cover, flanking use it)
 		if(hit&&(squadwndstate==2||squadwndstate==5)&&!SquadWndMustHeal())SquadWndDone(); //hurt mid-heal: decides again
+		if(squadwndstate)squadwndpend=false;else if(hit)squadwndpend=true;
 		if(SquadWndBleedCheck(seen))return true;
 		SquadWndQuietHeal(seen);
-		if(!squadwndstate&&!SquadWndRoll(hit))return false;
+		if(!squadwndstate&&!SquadWndRoll())return false;
 		if((squadwndstate==1||squadwndstate==6)&&sqai_wndrun>0&&level.time-squadwndrun>=sqai_wndrun*TICRATE){squadwndgaveup=level.time;return SquadWndStop();} //whole retreat ran too long (never paused): stop
 		if((squadwndstate==1||squadwndstate==6)&&SquadWndCornered(squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target)){squadwndcorner=level.time;return SquadWndStop();} //no headway (dead end, back and forth): stop
 		if(squadwndstate==1)return SquadWndFlee(seen,flags,speedmult);
@@ -935,6 +938,7 @@ mixin class SquadCover{
 	bool SquadWndNotice(){ //saw or heard the player: kept even with wound care off (cover, flanking use it). True = in its sight now
 		bool seen=SquadFoe(target)&&target.health>0&&checksight(target);
 		if(seen)squadwndsaw=squadwndheard=level.time;
+		squadwndheard=max(squadwndheard,squadhurtat); //shot by the player's side: no quiet moment
 		//heard = the last known spot jumped 2 m+ (a sound or a teammate's tell); HD drifts an unseen spot a few units every tic, that isn't hearing
 		bool jumped=level.Vec3Diff(squadwndknown,lasttargetpos).length()>2*HDCONST_ONEMETRE;
 		double known=level.Vec3Diff(pos,lasttargetpos).length(),r=sqai_healhear*HDCONST_ONEMETRE;
@@ -961,6 +965,7 @@ mixin class SquadCover{
 	void SquadWndQuietHeal(bool seen){ //never ran, lost the player for a while: heals
 		if(
 			!squadwndstate&&!seen
+			&&!(squadwndpend&&level.time>=squadwndnext) //a hit to answer first
 			&&(level.time>=squadholdtil||HDBleedingWound.findbiggest(self)) //an ambush hold runs its course unless it's bleeding
 			&&min(SquadAgo(squadwndheard),SquadAgo(squadwndsaw))>=int(sqai_wndwait*TICRATE)
 			&&(HDBleedingWound.findbiggest(self)||(health<spawnhealth()*sqai_quiethp/10&&HDBleedingWound.findbiggest(self,HDBW_FINDPATCHED))) //closed wounds only when badly hurt
@@ -969,16 +974,16 @@ mixin class SquadCover{
 			else{SquadWndHeal(5);SquadDropPlans(DRP_HEAL,"wounded");}
 		}
 	}
-	bool SquadWndRoll(bool hit){ //just hurt: flee, stim or fight on (false)
-		if(!hit||level.time<squadwndnext)return false;
-		squadwndnext=level.time+int(sqai_wndcool*TICRATE); //menu: time between wound rolls
+	bool SquadWndRoll(){ //just hurt: flee, stim or fight on (false)
+		if(!squadwndpend||level.time<squadwndnext)return false;
+		squadwndpend=false;
 		squadwndfrom=target;
 		HDBleedingWound bw;let bi=ThinkerIterator.Create("HDBleedingWound");int ba=TICRATE*3;
 		while(bw=HDBleedingWound(bi.Next()))if(bw.bleeder==self&&bw.age<=ba&&bw.source&&bw.source!=self&&bw.source.health>0&&IsHostile(bw.source)){ba=bw.age;squadwndfrom=bw.source;}
-		squadwndout=5;
 		bool bleeding=!!HDBleedingWound.findbiggest(self);
 		bool far=!target||distance3d(target)>sqai_wndfar*HDCONST_ONEMETRE;
 		if(bleeding||health<spawnhealth()*(far?sqai_wndfarhp:sqai_wndnearhp)/10){
+			squadwndnext=level.time+int(sqai_wndcool*TICRATE); //menu: time between wound rolls (a light hit doesn't use one up)
 			bool brave=SquadBrave(); //enough teammates close: no flee roll, only the stim-and-fight roll
 			bool fearstim=bNOFEAR&&squadwndstims<sqai_stims&&SquadAI.Roll(sqai_wndfearstim); //fearless: own stim roll first, else the usual rolls
 			bool flee=!fearstim&&!squadselfish&&!brave&&SquadAI.Roll(sqai_wndflee);
@@ -988,7 +993,7 @@ mixin class SquadCover{
 			else if(flee&&!SquadFbOk()&&SquadFleeEscape(squadwndfrom)){squadwndout=1;squadwndstate=1;squadwndquiet=false;squadwndrun=level.time;squadwndfar=0;squadwndtil=level.time+TICRATE;squadwndseen=level.time;squadcovert=0;squadwndtfnext=level.time+TICRATE;SquadWndProgReset(squadwndfrom);SquadSmokeFlee(squadwndfrom);}
 			else if(flee&&squadwndstims<sqai_stims){squadwndout=3;SquadWndStim();} //wanted to flee, nowhere to go: always stims
 			else if((!far||squadselfish||flee||brave)&&SquadAI.Roll(SquadMoodV(sqai_wndstim,"sqai_mrstim"))){squadwndout=3;SquadWndStim();} //no hidden spot far enough: stays and fights (stim roll)
-		}
+		}else SquadAILog.Every(self,"wndlight",5,"wound roll: hit, not hurt enough"..(squadwndfrom?", by "..SquadAILog.Name(squadwndfrom):""));
 		if(!squadwndstate)return false;
 		SquadDropPlans(squadwndstate==1?DRP_FLEE:DRP_HEAL,"wounded");
 		return true;

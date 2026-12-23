@@ -12,6 +12,7 @@ extend class HDMobBase{
 	static bool SquadIsPlayer(actor t){return t&&(t.player||t is "BotBot");} //a player or HD's bot for a player slot
 	static bool SquadIsReality(){return skill==4;} //the Reality difficulty (build.py reality_skills: skill 4, below Hideous, above b e a u t i f u l)
 	//the side it fights: hostile marines fight players (and their bots), allied ones (friendly) hostile monsters
+	int squadhurtat; //last hit by the player's side, armour or not (level.time, SquadMoraleHandler.BulletHit)
 	bool SquadFoe(actor t){return t&&(bfriendly?!t.player&&t.bismonster&&t.bshootable&&!t.bfriendly:SquadIsPlayer(t));}
 	bool SquadRushee(actor t){return SquadFoe(t)&&!(t is "DERPBot");} //run-at target that isn't a DERP or a frag
 	static vector3 SquadEyeOf(actor t){return t.player?(t.pos.xy,t.player.viewz):t.pos+(0,0,t.height*0.9);}
@@ -269,6 +270,7 @@ mixin class SquadQuickReact{
 	}
 	override void SquadShotMade(){
 		squadlogshot=level.time;
+		if(SquadFoe(target)&&checksight(target))squadwndheard=level.time; //its chase doesn't run mid-attack: wound care's quiet time starts after it
 		if(squadaimat){squadaimfired=level.time;squadaimtook=level.time-squadaimat;squadaimat=0;}
 	}
 	override bool SquadTold(actor p,vector3 spot){
@@ -773,6 +775,7 @@ mixin class SquadQuickReact{
 			||level.time<TICRATE*5 //HD's map-start grace
 			||!SquadSeesBlurred(target)
 		)return false;
+		squadwndheard=level.time; //wound care: no quiet moment
 		if(!squadspotted)squadspotted=level.time;
 		if(level.time-squadspotted<squadreact){ //reacting: hold and turn to the player
 			A_Face(target,(SquadIsReality()&&sqai_realturn)?40:20,0); //Reality: 40 deg a tic (about-face in 0.13 s); other difficulties 20

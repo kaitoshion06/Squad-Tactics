@@ -1407,7 +1407,7 @@ MORALE_INCAP = [("\tvoid A_Capacitated(){\n\t\tincapacitated=0;\n",
                 ("\t\tincapacitated=1;\n\n\t\tsetstatelabel(\"spawn\");\n",
                  "\t\tsquadfakingincap=!!(flags&HDINCAP_FAKING); //Squad Tactics: Play Dead does not move morale (marinemorale.zs)\n\t\tincapacitated=1;\n\n\t\tsetstatelabel(\"spawn\");\n")]
 RUSH_HIT = [("\t\t//determine bullet resistance\n",
-             "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\tSquadMoraleHandler.BulletHit(hitactor); //Squad Tactics: shared morale (marinemorale.zs): a bullet hitting a marine cancels its close call\n\t\t//determine bullet resistance\n"),
+             "\t\tif(hdp&&hdmobbase(target))hdmobbase(target).SquadHitPlayer(hdp,self is \"HDB_frag\"); //Squad Tactics: marine rush (frag = explosive)\n\t\tSquadMoraleHandler.BulletHit(hitactor,target); //Squad Tactics: shared morale (marinemorale.zs): a bullet hitting a marine cancels its close call\n\t\t//determine bullet resistance\n"),
             ("\t\t\tbbb.target=source?source:caller;\n",
              "\t\t\tbbb.target=source?source:caller;\n\t\t\tif(hdmobbase(bbb.target)){hdmobbase(bbb.target).SquadFired();hdmobbase(bbb.target).SquadShotMade();} //Squad Tactics: marine shot = tell the team (quickreact.zs), AI log: shot fired\n\t\t\telse if(bbb.target&&bbb.target.player)SquadRushHandler.PlayerShot(bbb.target); //Squad Tactics: shot at = no tactical reload\n")]
 BUST_BUMP = [("\t\t\t\t\t\tckmv=blockingline.activate(self,0,SPAC_Use);\n",
@@ -3639,7 +3639,7 @@ _TIPS = {
     "sqai_teamfrag": "It won't throw if the frag would land this close to a teammate.",
     # Wounded marines
     "sqai_wounded": "Off = badly hurt marines fight on.",
-    "sqai_wndcool": "Each hit on a badly hurt marine can make it flee or stim. This is the wait between those rolls.",
+    "sqai_wndcool": "Each hit on a badly hurt marine can make it flee or stim. This is the wait between those rolls. A hit in between gets its roll when the wait is over, a light hit doesn't start it.",
     "sqai_wndfar": "Past this distance the You far away settings apply, closer the You close ones.",
     "sqai_wndfarhp": "5 = below half health. Used when you are far away.",
     "sqai_wndflee": "Chance a badly hurt marine runs when you are far away. With nowhere to run it stims instead.",
@@ -3722,7 +3722,7 @@ _TIPS = {
     "sqai_wndnearhp": "5 = below half health. Used when you are close.",
     "sqai_wndstim": "Chance a badly hurt marine stims and keeps fighting when you are close.",
     "sqai_wndfearstim": "Fearless marines only, at any distance.",
-    "sqai_wndwait": "How long it has to go without seeing you or hearing you come closer. One that ran heals as soon as it is there. Also how long a healing pause lasts. It stims if it would bleed out first.",
+    "sqai_wndwait": "How long it has to go without seeing you, hearing you come closer or being hit by you or your robots. One that ran heals as soon as it is there. Also how long a healing pause lasts. It stims if it would bleed out first.",
     "sqai_quiethp": "A wound that stopped bleeding is only treated below this health. 5 = half.",
     "sqai_quietfar": "If you are closer than this, it moves away out of your sight before healing.",
     "sqai_healhear": "It stops healing, moves farther away out of your sight and goes on there. Stays only if it would bleed to death on the way. 0 = off.",
