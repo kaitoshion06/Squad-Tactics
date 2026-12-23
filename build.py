@@ -2786,6 +2786,7 @@ AI_MENU = [
         ("sqai_spchain", 2.0, 0, 10, 0.1, "Chaingunner (in 10)"),
         ("sqai_sppinky", 0.5, 0, 10, 0.1, "Pinky (in 10)"),
         ("sqai_spspectre", 0.5, 0, 10, 0.1, "Spectre (in 10)"),
+        ("sqai_ssmarines", True, "Turn Wolfenstein SS into marines"),
         "BFG marines: chance one spawns alongside a big enemy",
         ("sqai_sparach", 0.5, 0, 10, 0.1, "Arachnotron (in 10)"),
         ("sqai_spmanc", 0.5, 0, 10, 0.1, "Mancubus (in 10)"),
@@ -3247,6 +3248,9 @@ for _, _ov, _ in PRESETS:
     _ov.update({n: _ov[o] for n, o in SPAWN_SPLIT.items() if o in _ov})
 
 
+PRESET_SKIP = {"sqai_ssmarines"}  # depends on the other mods loaded, not on how hard marines play
+
+
 def preset_managed():
     """AI_MENU rows a preset owns: marine behaviour, kit, spawns and Adaptive Tactics (not 'Everything else')."""
     rows = []
@@ -3259,7 +3263,7 @@ def preset_managed():
         for r in rs:
             if isinstance(r, str) or not isinstance(r, tuple) or not r or not isinstance(r[0], str) or not r[0].startswith("sqai_"):
                 continue
-            if r[0] in AI_MENU_USER:
+            if r[0] in AI_MENU_USER or r[0] in PRESET_SKIP:
                 continue
             assert not isinstance(r[1], str), f"preset cvar {r[0]} is not numeric"
             rows.append(r)
@@ -3408,7 +3412,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 23
+DEFAULTS_VERSION = 24
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3537,6 +3541,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_babflingkill': (20.0,),
 }, 23: {
     'sqai_painordersm': (4.0,),
+}, 24: {
+    'sqai_ssmarines': (0.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4020,6 +4026,7 @@ _TIPS = {
     "sqai_capsniper": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
     "sqai_snarc": "How wide the open view from a sniper's spot has to be. 0 = a single open line is enough.",
     # Spawning
+    "sqai_ssmarines": "Uses the Zombieman marine mix. Restart the level to apply.",
     "sqai_spzombie sqai_spshotgun": "Chance each one on a map spawns as a marine instead.",
     "sqai_spimp": "Chance each one on a map spawns as a marine instead.",
     "sqai_spchain": "Chance each one on a map spawns as a marine from the Chaingunner mix below.",

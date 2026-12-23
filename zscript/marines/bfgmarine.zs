@@ -308,6 +308,7 @@ class SquadMarineCapHandler:EventHandler{
 		switch(r){
 			case 'ZombieMan':c=sqai_spzombie;break;
 			case 'ShotgunGuy':c=sqai_spshotgun;mix=4;break;
+			case 'WolfensteinSS':if(!sqai_ssmarines)return null;c=10;break; //all or none, Zombieman mix
 			case 'DoomImp':c=sqai_spimp;mix=5;break;
 			case 'ChaingunGuy':c=sqai_spchain;mix=1;break;
 			case 'Spectre':c=sqai_spspectre;mix=2;break;
