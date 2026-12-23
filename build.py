@@ -3118,7 +3118,7 @@ AI_MENU = [
     ]),
     ("Pain Lords and Knaves", [
         ("sqai_paincharge", True, "They charge when their shield breaks"),
-        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Knaves charge (in 10)"),
+        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Chance to charge (in 10)"),
         ("sqai_painchargem", 8.3, 2, 30, 0.1, "They charge from within (m)"),
         ("sqai_painchargesecs", 6.0, 1, 20, 0.1, "They charge for up to (s)"),
         ("sqai_painshove", True, "Charges shove smaller monsters aside"),
@@ -4344,7 +4344,7 @@ _TIPS = {
     "sqai_mobwayaltn": "Chance for each enemy to go for the second way in from the start, rolled again when you turn up 15 m from there. 0 = never, 10 = always. One stuck behind others can still switch to it.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
     "sqai_paincharge": "Pain Lords and Knaves run at you to claw, without shooting. Only if they can walk to you in time.",
-    "sqai_painchargen": "Chance each time a Knave's shield breaks. Otherwise it fights on or falls back. Pain Lords always charge. 0 = never, 10 = always.",
+    "sqai_painchargen": "Chance each time a Pain Lord's or Knave's shield breaks. Otherwise it fights on, or a Knave may fall back. 0 = never, 10 = always.",
     "sqai_painchargem": "Farther away than this they carry on as normal when their shield breaks.",
     "sqai_painchargesecs": "Then they go back to normal.",
     "sqai_painshove": "Imps, Babuins, zombies, marines and the like. It doesn't hurt them. Off = they walk around them.",

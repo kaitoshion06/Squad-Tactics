@@ -1,5 +1,5 @@
 // Pain Lords (Baron) and Knaves, hostile ones only. "Pain" = either kind (HD's PainMonster).
-// Shield breaks: both charge a player within sqai_painchargem m they can walk to, a Knave only sqai_painchargen in 10 times; one that doesn't may fall back out of sight (never with another Pain near).
+// Shield breaks: both charge a player within sqai_painchargem m they can walk to, sqai_painchargen in 10 times; a Knave that doesn't may fall back out of sight (never with another Pain near).
 // A charge shoves smaller monsters in the way aside (sqai_painshove): no damage, they play their pain animation while they slide.
 // A Knave does the same while just walking (sqai_painwalk in 10, one roll for each it runs into).
 // Knave: sends Imps and Babuins after a player it sees.
@@ -299,6 +299,15 @@ class SquadPainPlan:Thinker{
 			if(mo.CheckMove(mo.pos.xy+q*max(v,4))){mo.vel.xy=q*v;Turn(atan2(q.y,q.x),20);break;}
 		}
 	}
+	//HD's chase never claws while stunned (counts as blind) or scared: a charge does, at the same reach. An invisible player and smoke are left to HD's own check
+	bool Claw(){
+		if(foe.bshadow||foe.bspecialfiredamage||mo.SquadLatMobHeld()||mo.Distance3D(foe)>=mo.meleerange+foe.radius*2+mo.radius||!mo.CheckSight(foe)||SquadSmoke.Hides(mo,foe))return false;
+		if(mo.stunned>mo.mass/2)SquadAILog.Every(mo,"painclaw",3,"charge: claws though stunned");
+		else if(mo.threat)SquadAILog.Every(mo,"painclaw",3,"charge: claws though scared");
+		vector3 d=level.Vec3Diff(mo.pos,foe.pos);if(d.length()>0)mo.vel+=d.unit()*mo.speed*0.3;
+		mo.SetStateLabel("melee");
+		return true;
+	}
 	void Charge(){
 		if(!foe||foe.health<1){Finish("charge over: nobody left to charge");return;}
 		if(!ph){ //no straight walk: is there a way round it can finish in time
@@ -315,6 +324,7 @@ class SquadPainPlan:Thinker{
 		if(level.time>=til){Finish("charge over");return;}
 		mo.target=foe;mo.lasttargetpos=foe.pos;
 		if(!Ready()||Seq("melee"))return;
+		if(Claw())return;
 		if(!Chasing())mo.SetStateLabel("see");
 		if(!mo||mo.health<1)return;
 		if(mo.Distance2D(foe)<mo.radius+foe.radius+10){Turn(mo.AngleTo(foe),20);return;}
@@ -432,7 +442,7 @@ extend class PainMonster{
 		}
 		let h=SquadRouteHandler.Get();
 		if(!who||!h||!h.done){SquadPainBack();return;}
-		if(self is "Knave"&&!SquadAI.Roll(sqai_painchargen)){SquadAILog.Mob(self,"shield broke: no charge this time");SquadPainBack();return;}
+		if(!SquadAI.Roll(sqai_painchargen)){SquadAILog.Mob(self,"shield broke: no charge this time");SquadPainBack();return;}
 		double spd=self is "Baron"?4.5:6;
 		int sw=h.WalkAs(self,pos.xy,who.pos.xy);
 		let p=SquadPainPlan.Start(self,who,SquadPainPlan.PN_CHARGE,sqai_painchargesecs,spd);
