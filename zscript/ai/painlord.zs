@@ -1,5 +1,5 @@
 // Pain Lords (Baron) and Pain Bringers (Knave), hostile ones only. "Pain" = either kind (HD's PainMonster).
-// Shield breaks: both charge a player within sqai_painchargem m they can walk to; a Pain Bringer that doesn't may fall back out of sight (never with another Pain near).
+// Shield breaks: both charge a player within sqai_painchargem m they can walk to, a Pain Bringer only sqai_painchargen in 10 times; one that doesn't may fall back out of sight (never with another Pain near).
 // A charge shoves smaller monsters in the way aside (sqai_painshove): no damage, they play their pain animation while they slide.
 // A Pain Bringer does the same while just walking (sqai_painwalk in 10, one roll for each it runs into).
 // Pain Bringer: sends Imps and Babuins after a player it sees.
@@ -161,7 +161,9 @@ class SquadPainPlan:Thinker{
 		if(!straight){
 			double mult=v/(max(mo.speed,1)*0.29);
 			int r=mo.SquadRwStep(HDMobBase.SRW_PAIN,to,mult);
-			if(r==1||r==2||r==-1)return r;
+			//a walk that ended says nothing about to if to has moved on since (a player running): a new one from here
+			double off=r==2||r==-1?level.Vec2Diff(mo.squadrwspot,to).length():0;
+			if(r==1||r==2&&off<=mo.radius||r==-1&&off<=3*HDCONST_ONEMETRE)return r;
 			mo.SquadRwGo(HDMobBase.SRW_PAIN,to,mult,face,12);
 			return 1;
 		}
@@ -428,6 +430,7 @@ extend class PainMonster{
 		}
 		let h=SquadRouteHandler.Get();
 		if(!who||!h||!h.done){SquadPainBack();return;}
+		if(self is "Knave"&&!SquadAI.Roll(sqai_painchargen)){SquadAILog.Mob(self,"shield broke: no charge this time");SquadPainBack();return;}
 		double spd=self is "Baron"?4.5:6;
 		int sw=h.WalkAs(self,pos.xy,who.pos.xy);
 		let p=SquadPainPlan.Start(self,who,SquadPainPlan.PN_CHARGE,sqai_painchargesecs,spd);

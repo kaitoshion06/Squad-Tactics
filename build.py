@@ -3102,7 +3102,8 @@ AI_MENU = [
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
         "Pain Lords and Pain Bringers",
         ("sqai_paincharge", True, "They charge when their shield breaks"),
-        ("sqai_painchargem", 10.0, 2, 30, 0.1, "They charge from within (m)"),
+        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Pain Bringers charge (in 10)"),
+        ("sqai_painchargem", 8.3, 2, 30, 0.1, "They charge from within (m)"),
         ("sqai_painchargesecs", 6.0, 1, 20, 0.1, "They charge for up to (s)"),
         ("sqai_painshove", True, "Charges shove smaller monsters aside"),
         ("sqai_painwalk", 7.0, 0, 10, 0.1, "Pain Bringers shove while walking (in 10)"),
@@ -3414,7 +3415,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 24
+DEFAULTS_VERSION = 25
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3545,6 +3546,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_painordersm': (4.0,),
 }, 24: {
     'sqai_ssmarines': (0.0,),
+}, 25: {
+    'sqai_painchargem': (10.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4199,6 +4202,7 @@ _TIPS = {
     "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 5 s, then come back. Off = they keep running.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
     "sqai_paincharge": "Pain Lords and Pain Bringers run at you to claw, without shooting. Only if they can walk to you in time.",
+    "sqai_painchargen": "Chance each time a Pain Bringer's shield breaks. Otherwise it fights on or falls back. Pain Lords always charge. 0 = never, 10 = always.",
     "sqai_painchargem": "Farther away than this they carry on as normal when their shield breaks.",
     "sqai_painchargesecs": "Then they go back to normal.",
     "sqai_painshove": "Imps, Babuins, zombies, marines and the like. It doesn't hurt them. Off = they walk around them.",
