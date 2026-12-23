@@ -1553,6 +1553,15 @@ THERMAL = [  # thermal mode on the light amp goggles (misc/thermal.zs)
     ("\t\t\tif(oldliteamp){\n", "\t\t\tif(SquadThermalTick(nv,spent)){}else //Squad Tactics: thermal goggles (thermal.zs)\n\t\t\tif(oldliteamp){\n"),
     ("\t\t\tint cmd=player.cmd.buttons;\n\t\t\tif(cmd&BT_USE){\n", "\t\t\tint cmd=player.cmd.buttons;\n\t\t\tif(invoker.SquadThermalUse(cmd)){}else //Squad Tactics: Zoom + use = thermal mode (thermal.zs)\n\t\t\tif(cmd&BT_USE){\n"),
 ]
+# Items copy the colours of whoever drops them: hand them the real ones while the thermal goggles paint heat colours.
+THERM_ARMOUR = [('tossed.translation=owner.translation;', "tossed.translation=SquadThermalHandler.TrueColours(owner); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)")]
+THERM_PICKUP = [('iii.translation=onr.translation;', "iii.translation=SquadThermalHandler.TrueColours(onr); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)")]
+THERM_MAG = [('iii.translation=owner.translation;', "iii.translation=SquadThermalHandler.TrueColours(owner); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)")]
+THERM_WEAPON = [('if(bdroptranslation)translation=oldowner.translation;', "if(bdroptranslation)translation=SquadThermalHandler.TrueColours(oldowner); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)")]
+THERM_HERP = [('hu.translation=translation;', "hu.translation=SquadThermalHandler.TrueColours(self); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)"),
+              ('hu.translation=self.translation;', "hu.translation=SquadThermalHandler.TrueColours(self); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)")]
+THERM_DERP = [('ddd.translation=self.translation;', "ddd.translation=SquadThermalHandler.TrueColours(self); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)"),
+              ('\t\ttranslation=owner.translation;', "\t\ttranslation=SquadThermalHandler.TrueColours(owner); //Squad Tactics: never the thermal goggles' heat colours (thermal.zs)")]
 NVSCENE_PICKUP = [  # night vision under the HUD (misc/nvscene.zs): HD's shader calls go through SquadNiteVis
     ("\t\tif(IsConsolePlayer())PPShader.SetEnabled(shaderName,enabled);\n", "\t\tif(IsConsolePlayer())SquadNiteVis.Enable(shaderName,enabled); //Squad Tactics: night vision under the HUD (nvscene.zs)\n"),
     ("PPShader.SetUniform1f(shaderName,", "PPShader.SetUniform1f(SquadNiteVis.Name(shaderName),"),
@@ -1597,12 +1606,12 @@ REALITY_MOB = [("bool fastmonsters=skill==4||sv_fastmonsters;",
                 "bool fastmonsters=skill==5||sv_fastmonsters; //Squad Tactics: nightmare moved to skill 5, Reality is 4")]
 REALITY_BOSS = [("int maxhp=skill+2;",
                  "int maxhp=(skill==5?4:skill)+2; //Squad Tactics: nightmare moved to skill 5, Reality is 4")]
-PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP, "zscript/herp.zs": HERP,
+PATCHES = {"zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
            "zscript/mob_bossbrain.zs": REALITY_BOSS,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
-           "zscript/weapon.zs": DROPPED, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
+           "zscript/weapon.zs": DROPPED + THERM_WEAPON, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_ai.zs": NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + HEAR_FRESH + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,

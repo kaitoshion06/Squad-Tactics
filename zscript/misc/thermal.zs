@@ -395,6 +395,34 @@ class SquadThermalHandler:EventHandler{
 	array<PortableLiteAmp> therms;  // every player's goggles with the thermal look on (all players, so co-op machines stay the same)
 	array<actor> dead;  // monsters that died within sqai_thermcool, for bodies seen after thermal goes on
 	array<int> deadtic;
+	// Its own translation, not the heat one this PC's goggles paint over it: for items that copy their dropper's colours.
+	static TranslationID TrueColours(actor a){
+		let mo=players[consoleplayer].mo;  // colours only, never game state
+		let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
+		if(amp){
+			int i=amp.squadwarm.find(a);
+			if(i<amp.squadwarm.size()&&a.translation==amp.squadheatid[i])return amp.squadwarmset[i];
+		}
+		return a.translation;
+	}
+	// Saves from older versions: items left with copied heat colours get normal ones back.
+	override void WorldLoaded(WorldEvent e){
+		if(!e.IsSaveGame)return;
+		array<TranslationID> heat;
+		for(int k=1;k<=8;k++){
+			heat.push(Translation.GetID("SqHeat"..k));
+			for(int b=0;b<8;b++)heat.push(Translation.GetID(String.Format("SqHeat%d_%d",k,b)));
+		}
+		let mo=players[consoleplayer].mo;
+		let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
+		let it=ThinkerIterator.Create("Inventory",Thinker.STAT_DEFAULT);
+		inventory a;
+		while(a=inventory(it.Next())){
+			if(a.owner||!a.translation||heat.find(a.translation)>=heat.size()||amp&&amp.SquadHeatTracked(a))continue;
+			if(a is "GarrisonArmour")a.A_SetTranslation("BlackRifleman");
+			else a.translation=a.default.translation;
+		}
+	}
 	override void WorldTick(){
 		therms.clear();
 		bool mine=false;
