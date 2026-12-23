@@ -947,6 +947,44 @@ class SquadLadderPiece:Actor{
 	default{+wallsprite +nointeraction}
 	states{spawn:LADD B -1;stop;}
 }
+extend class HDMobBase{
+	//Narrow stairs: its body covers three steps at once, more than one step of drop, and the engine would hold it there like at a ledge.
+	//True when every floor edge within r of where it stands is no higher than a step; one real ledge there and the normal limit stays.
+	bool SquadStairs(double r){
+		vector2 c=pos.xy;int n=0;
+		let it=BlockLinesIterator.Create(self,r);
+		while(it.Next()){
+			Line l=it.curline;Sector f=l.frontsector,b=l.backsector;
+			if(!b||f==b)continue;
+			vector2 p=l.v1.p-c,q=l.v2.p-c;
+			if(min(p.x,q.x)>=r||max(p.x,q.x)<=-r||min(p.y,q.y)>=r||max(p.y,q.y)<=-r)continue;
+			vector2 d=q-p;
+			if(abs(d.x*p.y-d.y*p.x)>=r*(abs(d.x)+abs(d.y)))continue; //the line passes beside the box
+			if(f.Get3DFloorCount()||b.Get3DFloorCount())return false;
+			double k=d dot d;vector2 e=l.v1.p+d*(k>0?clamp(-(p dot d)/k,0.,1.):0.);
+			if(abs(f.floorplane.ZAtPoint(e)-b.floorplane.ZAtPoint(e))>maxstepheight)return false;
+			n++;
+		}
+		return n>1;
+	}
+	//SquadStepOk's second look at a stride that failed: a body-long stride skips over narrow steps, so it goes there in strides of 8,
+	//standing on the highest floor under its body. Only true over stairs (or coming down off them): anything else keeps the first answer.
+	bool SquadStairWalk(vector2 np,bool walls){
+		vector3 p0=pos;double md=maxdropoffheight;vector2 d=np-p0.xy;int n=int(ceil(d.length()/8));bool st=false,ok=n>0;
+		if(!walls&&pos.z>floorz&&pos.z-floorz<=SquadRouteHandler.RT_DROP){st=true;setxyz((pos.xy,floorz));} //running down them it is in the air half the time: measured from the floor it is coming down on
+		for(int k=0;k<=n&&ok;k++){
+			vector2 q=p0.xy+(n?d*k/n:(0,0));double was=pos.z;
+			FCheckPosition tm;
+			ok=(walls?SquadCheckWalls(q,0,tm):CheckMove(q,0,tm))&&tm.floorz>=was-maxstepheight;
+			if(!ok)break;
+			setxyz((q,tm.floorz)); //down on that floor first: the engine measures the drop from where it stands
+			bool s=SquadStairs(radius);st=st||s;maxdropoffheight=s?max(maxstepheight,SquadRouteHandler.RT_DROP):maxstepheight;
+			ok=walls?SquadCheckWalls(q,PCM_DROPOFF):CheckMove(q,PCM_DROPOFF);
+		}
+		setxyz(p0);maxdropoffheight=md;
+		return ok&&st;
+	}
+}
 //marines take the player's landing damage (HD pl_ticker: over 8 units/tic lost = speed squared *0.1 *0.6..1, "falling")
 //shortcut: vertical speed only, since AI walks and the gap-jump landing zero the sideways speed in one tic (the player never does)
 class SquadFall:Thinker{
@@ -963,6 +1001,7 @@ class SquadFall:Thinker{
 		lastvz=vz;
 		if(undrop&&(mob.pos.z<=mob.floorz||mob.health<1)){mob.bdropoff=false;undrop=false;}
 		if(mob.health>0&&mob.pos.z>mob.floorz+1&&abs(vz)<1)SlideOff(); //resting above the floor (bonmobj stays off for monsters)
+		if(mob.health>0&&mob.pos.z<=mob.floorz)mob.maxdropoffheight=HDMobBase(mob).SquadStairs(mob.radius+max(6,mob.vel.xy.length()))?max(mob.maxstepheight,SquadRouteHandler.RT_DROP):mob.maxstepheight;
 	}
 	//landed on someone's head (jumped down at a player standing under the ledge): slides off, never rides it
 	void SlideOff(){
