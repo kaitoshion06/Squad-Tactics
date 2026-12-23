@@ -294,6 +294,10 @@ BONER = [
 	bool squadsetoff; //caught in an explosion: full blast wherever it is
 """),
     ("\t\t\tif(\n\t\t\t\t!target\n", "\t\t\tif(!squadsetoff)if(\n\t\t\t\t!target\n"),
+    # jetpacks (revjet.zs): a missile fired in flight doesn't home in
+    ("class Boner:HDMobBase replaces Revenant{", '#include "zscript/squad_revjet.zs"'+"\nclass Boner:HDMobBase replaces Revenant{"),
+    ('let aaa=spawn("BoneDrone",', 'let aaa=spawn(SquadJetShot(),'),
+    ("\t\t\tfirefatigue+=int(HDCONST_MAXFIREFATIGUE*0.8);\n", "\t\t\tif(SquadJetFree()){bfrightened=true;return;}\n\t\t\tfirefatigue+=int(HDCONST_MAXFIREFATIGUE*0.8);\n"),
 ]
 
 # Ninja Pirate flees when hurt like vanilla, but only for 3-5 s per pain, then comes back at you
@@ -3062,6 +3066,15 @@ AI_MENU = [
         ("sqai_bonerloiter", True, "Hovering Revenant missiles blow up"),
         ("sqai_blastboner", True, "Explosions set off Revenant missiles"),
         ("sqai_blastbonerm", 2.5, 0.5, 10, 0.5, "Explosion sets off missiles within (m)"),
+        "Revenant jetpacks",
+        ("sqai_revjet", True, "Some Revenants have jetpacks"),
+        ("sqai_revjetn", 3.0, 0, 10, 0.5, "Chance for a Revenant to have one (in 10)"),
+        ("sqai_revjettime", 3.0, 1, 10, 0.5, "Jetpack: flies for about (s)"),
+        ("sqai_revjetcool", 3.0, 1, 60, 1, "Jetpack: time between flights (s)"),
+        ("sqai_revjetspd", 9.0, 4, 16, 1, "Jetpack: flying speed (m/s)"),
+        ("sqai_revjetaway", 7.0, 0, 20, 1, "Jetpack: flies away from you within (m)"),
+        ("sqai_revjetslide", 10.0, 0, 10, 0.5, "Jetpack: chance to skid as it lands (in 10)"),
+        ("sqai_revjetdrop", 1.0, 0, 10, 0.5, "Jetpack: chance to drop it on death (in 10)"),
         "Other enemies",
         ("sqai_soundfade", 15, 0, 120, 5, "Enemies forget your noise after (s)"),
         ("sqai_pirate", True, "Ninja Pirates come back after running"),
@@ -3335,7 +3348,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 18
+DEFAULTS_VERSION = 20
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3451,7 +3464,10 @@ DEFAULT_MIGRATIONS = {1: {
 }, 17: {
     'sqai_quietfar': (18.0,),
     'sqai_healhear': (12.0,),
-}, 18: {
+}, 18: {}, 19: {
+    'sqai_revjetcool': (8.0,),
+}, 20: {
+    'sqai_revjetslide': (5.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4092,6 +4108,14 @@ _TIPS = {
     "sqai_bonerloiter": "A Revenant missile that hovers in one spot blows up.",
     "sqai_blastboner": "The distance is set below.",
     "sqai_blastbonerm": "Distance from the explosion to the missile.",
+    "sqai_revjet": "They take off now and then to strafe around you or fly up to you. Every flight they fire a missile, and missiles fired in the air don't home in. Off = HD's Revenants.",
+    "sqai_revjetn": "Rolled when a Revenant spawns, so a change counts for new ones only. 10 = all of them.",
+    "sqai_revjettime": "Shorter where there is less room.",
+    "sqai_revjetcool": "They walk in between. Flying away from you doesn't wait for this.",
+    "sqai_revjetspd": "Speed in the air.",
+    "sqai_revjetaway": "They also fire missiles from up close. With no room to fly off, or at 0, they act like other Revenants: they come to punch you.",
+    "sqai_revjetslide": "It comes down at full speed, slides on over the floor and starts running at once. Otherwise it stops in the air and drops straight down. It never does this where it would end up on a harmful floor or in a deep pit.",
+    "sqai_revjetdrop": "You can wear the jetpack it drops. 0 = never.",
     "sqai_soundfade": "How long they remember where they heard you. 0 = never forget.",
     "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 5 s, then come back. Off = they keep running.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
