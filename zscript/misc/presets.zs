@@ -1,6 +1,6 @@
 // AI presets: the menu page (build.py ai_menu_lumps), built-ins (generated SquadPresetData.BUILTIN_*) and
 // eight saved presets in hidden string cvars. String cvars hold at most 255 chars, so each saved preset
-// is split into chunks. A preset owns every server cvar in AI_MENU before "Everything else": marine
+// is split into chunks. A preset owns every server cvar in AI_MENU before "Other enemies": marine
 // behaviour, kit, spawns and Adaptive Tactics. Your weapons, goggles, items, robots and personal
 // settings are never touched. A saved preset stores only values that differ from the defaults.
 class SquadPresets {

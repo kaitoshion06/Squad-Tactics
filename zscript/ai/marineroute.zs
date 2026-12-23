@@ -818,6 +818,7 @@ class SquadRouteHandler:EventHandler{
 	//outp/outd = patches + walk lengths in walking order (no climbs, doors as they are now, shut ones it can open cost RT_DOORCOST); -1 = off the map
 	//darkpct: dark sectors cost this much less for a flank (0 = plain walking length); rw holds the plain lengths then (rraw)
 	transient array<double> rraw,rrw;
+	vector2 rkeep;double rkeepr; //Reach stays out of this circle, same rule as ZapLink (imps.zs)
 	int Reach(vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000,double darkpct=0){
 		outp.clear();outd.clear();rraw.clear();
 		int s=Near(from);if(s<0)return -1;
@@ -834,7 +835,7 @@ class SquadRouteHandler:EventHandler{
 			vector2 ein;bool edge;[edge,ein]=EntryOf(p,rpar[p],-1,from);int jin=edge&&rpar[p]>=0?LinkIdx(rpar[p],p):-1;
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
 				int n=lkto[j],f=lkflag[j];
-				if(rst[n]==rid+1||f&LK_CLIMB)continue;
+				if(rst[n]==rid+1||f&LK_CLIMB||rkeepr>0&&(SquadZap.SegDist(rkeep,(px[p],py[p]),(px[n],py[n]))<rkeepr||level.Vec2Diff(rkeep,(px[n],py[n])).length()<rkeepr+psz[n]*0.5))continue;
 				if(edge&&!InsideOk(p,n,ein,false,jin))continue;
 				if(rstep<RT_STEP&&Crossing(p,n)&&xrise>rstep)continue;
 				double c=(px[n]-px[p],py[n]-py[p]).length(),rawc=c;
@@ -1451,6 +1452,7 @@ class SquadRoute{
 	array<double> wx,wy;array<int> wflag,wcross,wuse,wjump; //waypoints; link flags on the leg into each; moving line crossed on that leg + the line that opens it (-1 none); jump (LK_JTAKE/LK_JUMP)
 	array<Actor> firewho;array<double> firexx,fireyy,firerr; //harmful-fire sources this route considered, and their positions/reach when it was planned (firezone.zs)
 	int asked,tics,nexp,npatch;double ms;
+	vector2 keepat;double keepr; //a circle it stays out of (Ninja Pirate round the player, imps.zs)
 	double step; //tallest step the asker can take, 0 = a marine's
 	double darkdisc; //dark sectors cost this % less on the way: flank walks only (SquadDarkRoute, darkness.zs); 0 = off
 	int wside; //set tripwires it walks round: 1 enemy marines', 2 friendly marines', 0 any (marinewire.zs)
@@ -1805,7 +1807,7 @@ class SquadRouteWalker:Thinker{
 		if(!h){Fail(1);return;}
 		if(!rt){
 			wi=0; //a loaded save keeps the old place in a route that is planned anew
-			rt=h.Ask(mo.pos.xy,goal,climb,trip);rt.step=h.StepOf(mo);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);
+			rt=h.Ask(mo.pos.xy,goal,climb,trip);rt.step=h.StepOf(mo);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);if(mo.squadpainp)mo.squadpainp.RouteKeep(rt);
 			if(!trip){mo.SquadRtAbility(rt);rt.gate=mo.SquadRwElective(mo.squadrwby);} //elective arrivals obey the platform budget
 		}
 		if(rt.state<2){status=0;chkat=level.time+TICRATE;chkfrom=mo.pos.xy;return;}

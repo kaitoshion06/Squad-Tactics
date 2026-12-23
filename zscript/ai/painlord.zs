@@ -107,7 +107,7 @@ class SquadPainShoved:Thinker{
 	}
 }
 class SquadPainPlan:Thinker{
-	enum PainKind{PN_PANIC,PN_CHARGE,PN_BACK,PN_ORDER,PN_ROOM}
+	enum PainKind{PN_PANIC,PN_CHARGE,PN_BACK,PN_ORDER,PN_ROOM,PN_OWN=10} //from PN_OWN on: Imps' and Ninja Pirates' own plans (imps.zs), an order or a panic replaces them
 	HDMobBase mo;Actor foe;int kind,ph,til,chk,shots,nextat,badtil,slide,stuckn;
 	int wallhits; //straight walk: tics the map itself was in the way, lately
 	vector3 seen,heading;vector2 spot,last,goal;double mps;bool straight;
@@ -128,7 +128,9 @@ class SquadPainPlan:Thinker{
 		if(ask)ask.cancel=true;
 		Destroy();
 	}
-	int Chase(){
+	virtual void RouteKeep(SquadRoute r){} //a circle its route walk has to stay out of
+	virtual bool KeepOff(vector2 to){return false;} //not straight there
+	virtual int Chase(){
 		if(!mo)return 0;
 		switch(kind){
 		case PN_PANIC:return 7;
@@ -156,7 +158,7 @@ class SquadPainPlan:Thinker{
 		if(level.time>=chk){
 			chk=level.time+8;
 			int sw=level.time<badtil?-1:h.WalkAs(mo,mo.pos.xy,to);
-			straight=sw>=0&&!(sw&(SquadRouteHandler.LK_DYN|SquadRouteHandler.LK_CLIMB))&&!SquadRouteHandler.WireOnLine(mo.pos.xy,to,mo.bfriendly,mo)&&!SquadAvoid.OnLine(mo,mo.pos.xy,to);
+			straight=sw>=0&&!KeepOff(to)&&!(sw&(SquadRouteHandler.LK_DYN|SquadRouteHandler.LK_CLIMB))&&!SquadRouteHandler.WireOnLine(mo.pos.xy,to,mo.bfriendly,mo)&&!SquadAvoid.OnLine(mo,mo.pos.xy,to);
 		}
 		if(!straight){
 			double mult=v/(max(mo.speed,1)*0.29);
@@ -472,7 +474,7 @@ extend class PainMonster{
 				let it=BlockThingsIterator.Create(self,bd);
 				while(it.Next()){
 					let m=HDMobBase(it.thing);
-					if(!m||m==self||m.health<1||m.bdormant||m.bambush||m.bfriendly!=bfriendly||m.squadpainp||m.targetinsight||!(k?m is "FighterImp"||m is "Babuin":m is "Knave")||!inpainablesequence(m)||got.find(m)<got.size())continue;
+					if(!m||m==self||m.health<1||m.bdormant||m.bambush||m.bfriendly!=bfriendly||m.squadpainp&&m.squadpainp.kind<SquadPainPlan.PN_OWN||m.targetinsight||!(k?m is "FighterImp"||m is "Babuin":m is "Knave")||!inpainablesequence(m)||got.find(m)<got.size())continue;
 					double d=Distance3D(m);if(d<=bd){bd=d;best=m;}
 				}
 				if(!best)break;

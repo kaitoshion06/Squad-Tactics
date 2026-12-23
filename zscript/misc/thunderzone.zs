@@ -128,6 +128,10 @@ extend class SquadRouteHandler{
 	void ZapLoad(SquadRoute r){
 		zcx.clear();zcy.clear();zcr.clear();
 		let m=r.who;
+		if(r.keepr>0){
+			double rr=min(r.keepr,min(level.Vec2Diff(r.keepat,r.from).length(),level.Vec2Diff(r.keepat,r.to).length())-8);
+			if(rr>0){zcx.push(r.keepat.x);zcy.push(r.keepat.y);zcr.push(rr);}
+		}
 		FireLoad(r); //harmful lingering fire shares the route exclusion circles (firezone.zs)
 		if(!SquadZap.On(m))return;
 		let h=SquadZapHandler.Get();

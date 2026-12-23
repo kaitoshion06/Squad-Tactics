@@ -309,7 +309,15 @@ PIRATE = [
     # pain (cloak state): start a 3-5 s run, not extended by more hits
     ("\t\t\tbfrightened=true;\n",
      "\t\t\tbfrightened=true;\n\t\t\tif(health<90&&squadcoward<1)squadcoward=random(3*TICRATE,5*TICRATE);\n"),
+    # cloaked chase: while it stalks, the plan walks it and it stays cloaked (pirate.zs)
+    ("\t\tA_Chase(\"melee\",flags:CHF_NIGHTMAREFAST);\n",
+     "\t\tA_Chase(\"melee\",flags:CHF_NIGHTMAREFAST|(SquadStalks()?CHF_DONTMOVE:0)); //Squad Tactics: stalking (pirate.zs)\n"),
+    ("\t\t\t&&health>160\n\t\t\t&&!tsighted\n", "\t\t\t&&health>160\n\t\t\t&&!tsighted\n\t\t\t&&!SquadStalks()\n"),
 ]
+# Imps (imps.zs): their plans hang on overrides in our file; the Healer's shield ball can go to a friend
+IMPS = [("class HealerImp:FighterImp{\n", '#include "zscript/squad_imps.zs"\n#include "zscript/squad_pirate.zs"\nclass HealerImp:FighterImp{\n'),
+        ("\t\t#### G 0 A_SpawnProjectile(\"ShieldImpBall\",gunheight,8,0,CMF_AIMDIRECTION,pitch);\n",
+         "\t\t#### G 0{if(!SquadShieldThrow())A_SpawnProjectile(\"ShieldImpBall\",gunheight,8,0,CMF_AIMDIRECTION,pitch);} //Squad Tactics: for a friend (imps.zs)\n")]
 
 # Backpack: holding reload/unload on loose rounds speeds up, 1x to 3x over 2 s of continuous hold.
 # Vanilla cycle = 2-tic insert/extract + 8-tic wait; we shorten the wait. Letting go resets.
@@ -1629,7 +1637,7 @@ BAB_GRIP = [("\t\t\t\t)>frandom(10,100)\n", "\t\t\t\t)>SquadLatchSlip() //Squad 
 BAB_LOWER = [("\t\t\t||totallyblocked\n\t\t\t||abs(wepbob.x)>45", "\t\t\t||totallyblocked\n\t\t\t||SquadBabLower() //Squad Tactics: a Babuin hangs on you (babuin.zs)\n\t\t\t||abs(wepbob.x)>45")]
 PATCHES = {"zscript/mob_demon.zs": BAB_GRIP, "zscript/pl_extras.zs": BAB_FLING, "zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF + BAB_LOWER, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
            "zscript/mob_bossbrain.zs": REALITY_BOSS,
-           "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE,
+           "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE, "zscript/mob_imp.zs": IMPS,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED + THERM_WEAPON, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
@@ -3001,8 +3009,120 @@ AI_MENU = [
         ("sqai_hvnadechance", 3.0, 0, 10, 0.1, "Advance frag chance, steady (in 10)"),
         ("sqai_hvnadecool", 8.0, 1, 60, 0.1, "Minimum time between advance frags (s)"),
     ]),
+    "Other enemies",
+    # not marines: presets leave everything from here on alone
+    ("All enemies", [
+        ("sqai_soundfade", 15.0, 0, 120, 0.1, "Enemies forget your noise after (s)"),
+        ("sqai_mobledge", True, "Enemies step up to shoot past ledges"),
+        ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
+    ]),
+    ("Babuins", [
+        ("sqai_babscent", True, "Babuins track your blood"),
+        ("sqai_babsmell", 8.0, 2, 30, 0.1, "Babuins smell blood within (m)"),
+        ("sqai_babfresh", 60.0, 10, 300, 0.1, "Babuins track blood newer than (s)"),
+        ("sqai_babcircle", True, "Babuins circle you before attacking"),
+        ("sqai_babcirclechance", 7.0, 0, 10, 0.1, "Chance a Babuin circles (in 10)"),
+        ("sqai_babring", 7.0, 5, 12, 0.1, "Babuins circle at (m)"),
+        ("sqai_babcirctime", 4.0, 1, 20, 0.1, "Babuins circle for at most (s)"),
+        ("sqai_babfeed", True, "Babuins eat corpses"),
+        ("sqai_babfeedm", 10.0, 2, 30, 0.1, "Babuins go for corpses within (m)"),
+        ("sqai_babfeedn", 4, 1, 4, 1, "Most Babuins eating one corpse"),
+        ("sqai_babfeedgib", 30.0, 0, 60, 0.1, "Corpses are gibbed after being eaten for (s)"),
+        ("sqai_babfeedhear", 15.0, 0, 50, 0.1, "Eating Babuins hear you within (m)"),
+        ("sqai_bablower", True, "Babuins on you force your weapon down"),
+        ("sqai_babmash", True, "Mash Use to get Babuins off you"),
+        ("sqai_babtip", True, "Show the mash Use tip"),
+        ("sqai_babmashn", 12, 2, 30, 1, "Use presses to get Babuins off"),
+        ("sqai_babmashfast", 8.0, 2, 12, 0.1, "Flung off at full speed from (presses/s)"),
+        ("sqai_babfling", 5.0, 0, 10, 0.1, "Chance a roll flings a Babuin off (in 10)"),
+        ("sqai_babflingspd", 25.0, 5, 60, 0.1, "Babuins are flung off at (m/s)"),
+        ("sqai_babflingkill", 16.0, 5, 60, 0.1, "Hitting a wall can kill a Babuin from (m/s)"),
+    ]),
+    ("Imps", [
+        "Healer",
+        ("sqai_healbody", True, "Healers go looking for corpses"),
+        ("sqai_healbodym", 15.0, 2, 50, 0.1, "Healers go for corpses within (m)"),
+        ("sqai_healback", True, "Healers stay behind other enemies"),
+        ("sqai_healbackm", 20.0, 5, 50, 0.1, "Healers look for a friend within (m)"),
+        ("sqai_healhide", 6.0, 1, 30, 0.1, "Healers without friends hide for (s)"),
+        ("sqai_healshield", True, "Healers shield friends"),
+        ("sqai_healshieldm", 15.0, 2, 50, 0.1, "Healers shield friends within (m)"),
+        ("sqai_healshieldsecs", 2.0, 1, 20, 0.1, "Time between a Healer's shield balls (s)"),
+        ("sqai_healcover", True, "Healers cover themselves while raising"),
+        ("sqai_healcoverin", 4.0, 0, 10, 0.1, "Chance a Healer covers itself (in 10)"),
+        ("sqai_healhovern", 2, 1, 6, 1, "Shield balls around a raising Healer"),
+        "Fighter",
+        ("sqai_imppounce", True, "Fighters leap at you"),
+        ("sqai_imppounceopen", 5.0, 0, 10, 0.1, "Leap when you reload or look away (in 10)"),
+        ("sqai_imppouncein", 2.0, 0, 10, 0.1, "Leap at any other time (in 10)"),
+        ("sqai_imppounceevery", 2.0, 0.5, 20, 0.1, "Rolls for other leaps every (s)"),
+        ("sqai_imppouncewarn", 0.4, 0.1, 2, 0.1, "Hisses before a leap for (s)"),
+        ("sqai_imppouncecool", 8.0, 1, 60, 0.1, "Time between leaps of one Fighter (s)"),
+        ("sqai_impduck", True, "Fighters step out of sight after a throw"),
+        ("sqai_impduckin", 6.0, 0, 10, 0.1, "Chance they do (in 10)"),
+        ("sqai_impduckm", 4.0, 1, 15, 0.1, "They step out of sight within (m)"),
+        "Mage",
+        ("sqai_magekeep", True, "Mages keep their distance"),
+        ("sqai_magenear", 10.0, 3, 30, 0.1, "Mages back off within (m)"),
+        ("sqai_magefar", 20.0, 5, 50, 0.1, "Mages come closer beyond (m)"),
+        ("sqai_mageflush", True, "Mages flush you out of hiding"),
+        ("sqai_mageflushsecs", 3.0, 1, 20, 0.1, "Mages flush you out after (s)"),
+        ("sqai_mageflushn", 2, 0, 6, 1, "Fighters that go round for a Mage"),
+    ]),
+    ("Ninja Pirates", [
+        ("sqai_pirate", True, "Ninja Pirates come back after running"),
+        ("sqai_piratestalk", True, "Cloaked Ninja Pirates get behind you"),
+        ("sqai_piratestalkn", 1, 1, 10, 1, "Ninja Pirates that do so at once"),
+        ("sqai_piratewait", 5.0, 0, 60, 0.1, "They wait behind you for up to (s)"),
+    ]),
+    ("Pain Lords and Pain Bringers", [
+        ("sqai_paincharge", True, "They charge when their shield breaks"),
+        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Pain Bringers charge (in 10)"),
+        ("sqai_painchargem", 8.3, 2, 30, 0.1, "They charge from within (m)"),
+        ("sqai_painchargesecs", 6.0, 1, 20, 0.1, "They charge for up to (s)"),
+        ("sqai_painshove", True, "Charges shove smaller monsters aside"),
+        ("sqai_painwalk", 7.0, 0, 10, 0.1, "Pain Bringers shove while walking (in 10)"),
+        ("sqai_painback", 2.0, 0, 10, 0.1, "Pain Bringers fall back instead (in 10)"),
+        ("sqai_painbackm", 15.0, 0, 40, 0.1, "No falling back with another within (m)"),
+        ("sqai_paincorner", True, "Pain Lords blast the corner you hide behind"),
+        ("sqai_paincornerm", 40.0, 5, 80, 0.1, "Pain Lords blast corners within (m)"),
+        ("sqai_painroom", True, "Pain Lords hold the room when you hide"),
+        ("sqai_painhold", 20.0, 0, 60, 0.1, "Pain Lords hold it for (s)"),
+        ("sqai_painorder", True, "Pain Lords send others after you"),
+        ("sqai_painorderm", 25.0, 5, 60, 0.1, "Pain Lords' orders reach (m)"),
+        ("sqai_painorderkn", 2, 0, 8, 1, "Most Pain Bringers a Pain Lord sends"),
+        ("sqai_painordersm", 6, 0, 12, 1, "Most Imps and Babuins a Pain Lord sends"),
+        ("sqai_painrallysm", 4, 0, 12, 1, "Most Imps and Babuins a Pain Bringer sends"),
+        ("sqai_painrallym", 15.0, 5, 60, 0.1, "Pain Bringers' orders reach (m)"),
+        ("sqai_painpanic", True, "Small demons may panic when one dies"),
+        ("sqai_painpanicin", 3.0, 0, 10, 0.1, "Chance for each to panic (in 10)"),
+        ("sqai_painpanicm", 10.0, 2, 30, 0.1, "They panic within (m)"),
+        ("sqai_painpanicsecs", 4.0, 1, 30, 0.1, "They panic for about (s)"),
+    ]),
+    ("Revenants", [
+        "Missiles",
+        ("sqai_bonerloiter", True, "Hovering Revenant missiles blow up"),
+        ("sqai_blastboner", True, "Explosions set off Revenant missiles"),
+        ("sqai_blastbonerm", 2.5, 0.5, 10, 0.1, "Explosion sets off missiles within (m)"),
+        "Jetpacks",
+        ("sqai_revjet", True, "Some Revenants have jetpacks"),
+        ("sqai_revjetn", 3.0, 0, 10, 0.1, "Chance for a Revenant to have one (in 10)"),
+        ("sqai_revjettime", 3.0, 1, 10, 0.1, "Jetpack: flies for about (s)"),
+        ("sqai_revjetcool", 3.0, 1, 60, 0.1, "Jetpack: time between flights (s)"),
+        ("sqai_revjetspd", 9.0, 4, 16, 0.1, "Jetpack: flying speed (m/s)"),
+        ("sqai_revjetaway", 7.0, 0, 20, 0.1, "Jetpack: flies away from you within (m)"),
+        ("sqai_revjetslide", 10.0, 0, 10, 0.1, "Jetpack: chance to skid as it lands (in 10)"),
+        ("sqai_revjetdrop", 1.0, 0, 10, 0.1, "Jetpack: chance to drop it on death (in 10)"),
+    ]),
+    ("Robots", [
+        ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
+        ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
+        ("sqai_derphum", True, "Active DERPs always whir"),
+    ]),
+    "Logging",
+    ("sqai_log", False, "Log what each marine decides (for bug reports)"),
     "Everything else",
-    # not marine AI: player gear, items, robots, other enemies
+    # not enemy AI: player gear, items, darkness, multiplayer
     ("Your weapons", [
         "Handling",
         ("sqai_slayertoggle", True, "Slayer firemode toggles double barrel"),
@@ -3077,74 +3197,6 @@ AI_MENU = [
         ("sqai_bloodstaym", 180.0, 30, 600, 0.1, "Human enemies' blood stays for (s)"),
         ("sqai_bloodmax", 400, 50, 2000, 50, "Most blood drops on the floor at once"),
     ]),
-    ("Robots and enemies", [
-        "DERPs and HERPs",
-        ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
-        ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
-        ("sqai_derphum", True, "Active DERPs always whir"),
-        "Revenant missiles",
-        ("sqai_bonerloiter", True, "Hovering Revenant missiles blow up"),
-        ("sqai_blastboner", True, "Explosions set off Revenant missiles"),
-        ("sqai_blastbonerm", 2.5, 0.5, 10, 0.1, "Explosion sets off missiles within (m)"),
-        "Revenant jetpacks",
-        ("sqai_revjet", True, "Some Revenants have jetpacks"),
-        ("sqai_revjetn", 3.0, 0, 10, 0.1, "Chance for a Revenant to have one (in 10)"),
-        ("sqai_revjettime", 3.0, 1, 10, 0.1, "Jetpack: flies for about (s)"),
-        ("sqai_revjetcool", 3.0, 1, 60, 0.1, "Jetpack: time between flights (s)"),
-        ("sqai_revjetspd", 9.0, 4, 16, 0.1, "Jetpack: flying speed (m/s)"),
-        ("sqai_revjetaway", 7.0, 0, 20, 0.1, "Jetpack: flies away from you within (m)"),
-        ("sqai_revjetslide", 10.0, 0, 10, 0.1, "Jetpack: chance to skid as it lands (in 10)"),
-        ("sqai_revjetdrop", 1.0, 0, 10, 0.1, "Jetpack: chance to drop it on death (in 10)"),
-        "Other enemies",
-        ("sqai_soundfade", 15.0, 0, 120, 0.1, "Enemies forget your noise after (s)"),
-        ("sqai_pirate", True, "Ninja Pirates come back after running"),
-        ("sqai_mobledge", True, "Enemies step up to shoot past ledges"),
-        ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
-        "Pain Lords and Pain Bringers",
-        ("sqai_paincharge", True, "They charge when their shield breaks"),
-        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Pain Bringers charge (in 10)"),
-        ("sqai_painchargem", 8.3, 2, 30, 0.1, "They charge from within (m)"),
-        ("sqai_painchargesecs", 6.0, 1, 20, 0.1, "They charge for up to (s)"),
-        ("sqai_painshove", True, "Charges shove smaller monsters aside"),
-        ("sqai_painwalk", 7.0, 0, 10, 0.1, "Pain Bringers shove while walking (in 10)"),
-        ("sqai_painback", 2.0, 0, 10, 0.1, "Pain Bringers fall back instead (in 10)"),
-        ("sqai_painbackm", 15.0, 0, 40, 0.1, "No falling back with another within (m)"),
-        ("sqai_paincorner", True, "Pain Lords blast the corner you hide behind"),
-        ("sqai_paincornerm", 40.0, 5, 80, 0.1, "Pain Lords blast corners within (m)"),
-        ("sqai_painroom", True, "Pain Lords hold the room when you hide"),
-        ("sqai_painhold", 20.0, 0, 60, 0.1, "Pain Lords hold it for (s)"),
-        ("sqai_painorder", True, "Pain Lords send others after you"),
-        ("sqai_painorderm", 25.0, 5, 60, 0.1, "Pain Lords' orders reach (m)"),
-        ("sqai_painorderkn", 2, 0, 8, 1, "Most Pain Bringers a Pain Lord sends"),
-        ("sqai_painordersm", 6, 0, 12, 1, "Most Imps and Babuins a Pain Lord sends"),
-        ("sqai_painrallysm", 4, 0, 12, 1, "Most Imps and Babuins a Pain Bringer sends"),
-        ("sqai_painrallym", 15.0, 5, 60, 0.1, "Pain Bringers' orders reach (m)"),
-        ("sqai_painpanic", True, "Small demons may panic when one dies"),
-        ("sqai_painpanicin", 3.0, 0, 10, 0.1, "Chance for each to panic (in 10)"),
-        ("sqai_painpanicm", 10.0, 2, 30, 0.1, "They panic within (m)"),
-        ("sqai_painpanicsecs", 4.0, 1, 30, 0.1, "They panic for about (s)"),
-        "Babuins",
-        ("sqai_babscent", True, "Babuins track your blood"),
-        ("sqai_babsmell", 8.0, 2, 30, 0.1, "Babuins smell blood within (m)"),
-        ("sqai_babfresh", 60.0, 10, 300, 0.1, "Babuins track blood newer than (s)"),
-        ("sqai_babcircle", True, "Babuins circle you before attacking"),
-        ("sqai_babcirclechance", 7.0, 0, 10, 0.1, "Chance a Babuin circles (in 10)"),
-        ("sqai_babring", 7.0, 5, 12, 0.1, "Babuins circle at (m)"),
-        ("sqai_babcirctime", 4.0, 1, 20, 0.1, "Babuins circle for at most (s)"),
-        ("sqai_babfeed", True, "Babuins eat corpses"),
-        ("sqai_babfeedm", 10.0, 2, 30, 0.1, "Babuins go for corpses within (m)"),
-        ("sqai_babfeedn", 4, 1, 4, 1, "Most Babuins eating one corpse"),
-        ("sqai_babfeedgib", 30.0, 0, 60, 0.1, "Corpses are gibbed after being eaten for (s)"),
-        ("sqai_babfeedhear", 15.0, 0, 50, 0.1, "Eating Babuins hear you within (m)"),
-        ("sqai_bablower", True, "Babuins on you force your weapon down"),
-        ("sqai_babmash", True, "Mash Use to get Babuins off you"),
-        ("sqai_babtip", True, "Show the mash Use tip"),
-        ("sqai_babmashn", 12, 2, 30, 1, "Use presses to get Babuins off"),
-        ("sqai_babmashfast", 8.0, 2, 12, 0.1, "Flung off at full speed from (presses/s)"),
-        ("sqai_babfling", 5.0, 0, 10, 0.1, "Chance a roll flings a Babuin off (in 10)"),
-        ("sqai_babflingspd", 25.0, 5, 60, 0.1, "Babuins are flung off at (m/s)"),
-        ("sqai_babflingkill", 16.0, 5, 60, 0.1, "Hitting a wall can kill a Babuin from (m/s)"),
-    ]),
     ("Darkness", [
         ("sqai_dark", True, "Monsters see you less far in the dark"),
         "Light levels",
@@ -3184,10 +3236,9 @@ AI_MENU = [
         ("sqai_laserothercustom", "#ff2020", "Custom colour for other players' lasers"),
         ("sqai_laserotherlight", True, "Other players' laser dots light up walls"),
     ]),
-    ("sqai_log", False, "Log what each marine decides (for bug reports)", "Goes to a log file only: type logfile squadtactics in the console", "(or start the game with +logfile squadtactics). Send log-squadtactics.txt", "from the game's folder with your report"),
 ]
 
-# AI presets. Everything in AI_MENU before "Everything else" (marine behaviour, kit, spawns and
+# AI presets. Everything in AI_MENU before "Other enemies" (marine behaviour, kit, spawns and
 # Adaptive Tactics), except per-player rows, is what a preset owns. Values not listed here are reset
 # to their AI_MENU defaults when a preset is applied; player-side options are never touched.
 # The first table entry is the menu label, the second its overrides, the third its tooltip.
@@ -3255,11 +3306,11 @@ PRESET_SKIP = {"sqai_custommarines", "sqai_ssmarines"}  # depends on the other m
 
 
 def preset_managed():
-    """AI_MENU rows a preset owns: marine behaviour, kit, spawns and Adaptive Tactics (not 'Everything else')."""
+    """AI_MENU rows a preset owns: marine behaviour, kit, spawns and Adaptive Tactics (not 'Other enemies' and below)."""
     rows = []
     for item in AI_MENU:
         if isinstance(item, str):
-            if item == "Everything else":
+            if item == "Other enemies":
                 break
             continue
         rs = [item] if isinstance(item[0], str) and item[0].startswith("sqai_") else item[1]
@@ -4153,6 +4204,7 @@ _TIPS = {
     "sqai_laserothercol": "Their own colour = the one each player picked. Any other choice only changes your screen.",
     "sqai_laserreload": "Off = your laser goes out until the gun is ready again.",
     "sqai_laserlight": "Off = only the dot and beam show. Your screen only.",
+    "sqai_log": "Goes to a log file only. Type logfile squadtactics in the console, or start the game with +logfile squadtactics. Then send log-squadtactics.txt from the game's folder with your report.",
     "sqai_laserotherlight": "Off = only their dots and beams show. Your screen only.",
     "sqai_snlight": "Off = only the dot and beam show. Your screen only.",
     "sqai_sncolor": "Your screen only. Rainbow cycles through every colour.",
@@ -4200,6 +4252,35 @@ _TIPS = {
     "sqai_revjetdrop": "You can wear the jetpack it drops. 0 = never.",
     "sqai_soundfade": "How long they remember where they heard you. 0 = never forget.",
     "sqai_pirate": "Hurt Ninja Pirates run off for 3 to 5 s, then come back. Off = they keep running.",
+    "sqai_piratestalk": "They walk around you, wait behind your back and attack when you shoot, reload or face another enemy. Alone with you they don't wait. They attack at once if you look at them from close by or hit them.",
+    "sqai_piratestalkn": "The others come at you as usual. Counted for each player.",
+    "sqai_piratewait": "Then they attack anyway.",
+    "sqai_healbody": "Only while they can't see you. They pick the strongest one, and two Healers never go for the same one.",
+    "sqai_healbodym": "How far away the corpse can be.",
+    "sqai_healback": "They keep a Fighter Imp or a bigger monster between you and them. With none around they run out of your sight.",
+    "sqai_healbackm": "How far away the friend can be.",
+    "sqai_healhide": "Then they fight as normal for at least 15 s.",
+    "sqai_healshield": "They throw a shield ball in front of a friend that you hurt or that charges you. It stops the shot that hits it.",
+    "sqai_healshieldm": "How far away the friend can be.",
+    "sqai_healshieldsecs": "For each Healer. A throw takes about 1 s.",
+    "sqai_healcover": "Shield balls float beside them while they raise a corpse. Each one stops the shot that hits it.",
+    "sqai_healcoverin": "Rolled for each corpse. 0 = never.",
+    "sqai_healhovern": "Fewer where there is no room.",
+    "sqai_imppounce": "From 4 to 8 m away. They hiss first and jump at where you stood, so step aside. A hit does the same damage as their claws.",
+    "sqai_imppounceopen": "Rolled once each time you start a reload or look away. 0 = never.",
+    "sqai_imppouncein": "Rolled again and again while you are 4 to 8 m away. 0 = never.",
+    "sqai_imppounceevery": "How often they roll for a leap while you neither reload nor look away.",
+    "sqai_imppouncewarn": "They stand still with their arms raised. Hurt them now and they don't jump.",
+    "sqai_imppouncecool": "Several Fighters can still leap at the same time.",
+    "sqai_impduck": "Only while you aim at them. They come out again after 1 to 3 s, on the other side if they can.",
+    "sqai_impduckin": "Rolled after each throw. 0 = never.",
+    "sqai_impduckm": "With no corner this close they strafe as usual.",
+    "sqai_magekeep": "They keep throwing while they back off. Without room they stand and fight.",
+    "sqai_magenear": "They back off when you are closer than this.",
+    "sqai_magefar": "They walk up to you when you are farther away than this.",
+    "sqai_mageflush": "They throw homing fireballs at where they last saw you if you hide within 8 m of there, 3 times at most.",
+    "sqai_mageflushsecs": "How long you must be out of their sight.",
+    "sqai_mageflushn": "They come at that spot from the side. 0 = none.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
     "sqai_paincharge": "Pain Lords and Pain Bringers run at you to claw, without shooting. Only if they can walk to you in time.",
     "sqai_painchargen": "Chance each time a Pain Bringer's shield breaks. Otherwise it fights on or falls back. Pain Lords always charge. 0 = never, 10 = always.",
@@ -4323,7 +4404,7 @@ def ai_menu_lumps():
             subs += ['\tStaticText " "', f'\tStaticText "{item}", 1']
             continue
         if isinstance(item[0], str) and item[0].startswith("sqai_"):  # a setting shown on the top menu itself
-            subs += row(item, tips=False)
+            subs += row(item, tips=item[0] in TIPS)
             continue
         title, rows = item
         mn = "SquadAI_" + re.sub(r"\W", "", title)
@@ -4574,7 +4655,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadImpHandler","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
