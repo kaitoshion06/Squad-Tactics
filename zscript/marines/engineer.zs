@@ -1,6 +1,6 @@
 //Squad Tactics: engineer marine (packed as zscript/squad_engineer.zs, included after squad_shotgunmarine.zs).
-//Spawns beside enemy HERPs at map start (SquadMarineCapHandler.EngiSpawn, bfgmarine.zs). Keeps his HERPs repaired, replaces a
-//destroyed one in sqai_engreplacelo to sqai_engreplace s (random) and adds another every sqai_engevery s, up to sqai_engmax standing at once.
+//Spawns beside enemy HERPs, map weapons, keys and key doors at map start (SquadMarineCapHandler.EngiSpawn below, called from bfgmarine.zs). Keeps his HERPs repaired, replaces a
+//destroyed one in sqai_engreplacelo to sqai_engreplace s (random) and adds another every sqai_engevery s, up to sqai_engmax standing at once per engineer.
 //Two bodies, one mixin: SMG (EngineerMarine) and Hunter (EngineerHunterMarine). His steps run from the shared decision list
 //(SquadOwnPlan: after fleeing and wound care, before every fight plan); a step cut short starts over.
 class SquadEngiProbe:Actor{ //does a body fit here
@@ -287,6 +287,20 @@ mixin class SquadEngineer{
 		int sw=h.Walk(-1,-1,pos.xy,lasttargetpos.xy,radius,true);
 		return sw>=0&&!(sw&SquadRouteHandler.LK_DYN);
 	}
+	//is there really a way to carry one there? The walkable map only says the two places hang together, the route search itself can still find
+	//none (locked, one-way, full). Searched from beside the HERP (engspot), the way there can be one-way too. 1 yes, 0 still searching, -1 no
+	transient SquadRoute engask;int engmoveoff; //no moving HERPs till then
+	int SquadEngiWayOn(){
+		if(!engask||engask.cancel||level.time-engask.asked>TICRATE*20){
+			if(!SquadRwPlan(lasttargetpos.xy))return 1; //straight there
+			let h=SquadRouteHandler.Get();
+			engask=h.Ask(engspot,squadrwto);engask.step=h.StepOf(self);SquadWireRoute(engask);SquadRtAbility(engask);engask.gate=SquadRwElective(SRW_ENGI);
+			h.Now(engask);
+		}
+		if(engask.state<2)return 0;
+		int r=engask.state==2?1:-1;engask=null;
+		return r;
+	}
 	//where the new HERP goes: an arm's length off, looking at your last known spot, or the most open way on that side
 	bool SquadEngiPlace(bool spread){
 		let h=SquadRouteHandler.Get();
@@ -321,7 +335,13 @@ mixin class SquadEngineer{
 	override bool SquadOwnPlan(int flags,double speedmult){
 		if(engph==3&&engwhy==4)return true; //SquadEngiMeet runs it
 		if(super.SquadOwnPlan(flags,speedmult))return true;
-		if(health<1||squadraised||SquadZed()||squadzerkend||squadkami||squadbustph||squadwph||squadnadeat||SquadLadBusy()){SquadEngiStop("other plan");return false;}
+		bool nowork=health<1||squadraised||SquadZed()||squadzerkend||squadkami||squadbustph||squadwph||squadnadeat;
+		if(!nowork&&engph&&SquadLadBusy()&&squadrw&&squadrwby==SRW_ENGI&&squadrw.jgo){ //a ladder on his own way: the ladder code moves him, his work goes on after it
+			SquadRwStep(SRW_ENGI,engspot,1.3);
+			engt0+=level.time-englast;englast=level.time;
+			return false;
+		}
+		if(nowork||SquadLadBusy()){SquadEngiStop("other plan");return false;}
 		int now=level.time;
 		SquadEngiCount();
 		if(!engnext)engnext=now+int(sqai_engevery*TICRATE);
@@ -353,7 +373,12 @@ mixin class SquadEngineer{
 		}
 		if(engph==7){ //down where it looks at your last spot, or where the walk ends, or as soon as you see him
 			bool there=!quiet||now-engt0>TICRATE*20||level.Vec2Diff(engput.xy,pos.xy).length()>3*HDCONST_ONEMETRE&&SquadPointSeen(pos+(0,0,21.5),lasttargetpos+(0,0,32),self);
-			if(!there&&SquadEngiWalk(flags,speedmult)==1)return true;
+			int r=there?2:SquadEngiWalk(flags,speedmult);
+			if(r==1)return true;
+			if(r<0){ //no way on after all: down here, and none is moved again for a while
+				engmoveoff=now+TICRATE*60;
+				SquadAILog.Mob(self,String.Format("engineer: can't carry the HERP on (%d), moves none for 60 s",engnoway));
+			}
 			SquadEngiStop("");engtry=now;
 		}
 		if(engph==1||engph==2){
@@ -430,14 +455,17 @@ mixin class SquadEngineer{
 				engtry=now+TICRATE*2;
 			}
 		}
-		if(sqai_engmove&&target&&target.health>0){ //one that had nothing to shoot for a while and can't see your last spot: nearer the fight with it
+		if(sqai_engmove&&now>=engmoveoff&&target&&target.health>0){ //one that had nothing to shoot for a while and can't see your last spot: nearer the fight with it
 			HERPBot b=null;
 			for(int i=0;i<engherp.size();i++){
 				let h=engherp[i];
 				if(h&&now-engbusy[i]>=sqai_engmoveafter*TICRATE&&now-enghurt[i]>=TICRATE*3&&(!b||distance2d(h)<distance2d(b))&&!SquadHerpSees(h,lasttargetpos+(0,0,height*0.85)))b=h;
 			}
 			if(b){
-				if(SquadEngiNearer()&&SquadEngiBeside(b)){engon=b;SquadEngiStart(5,"goes to pick up a HERP that sees nothing");return true;}
+				int way=SquadEngiNearer()&&SquadEngiBeside(b)?SquadEngiWayOn():-2;
+				if(!way)return false; //the search is still running
+				if(way==-1){engmoveoff=now+TICRATE*30;SquadAILog.Every(self,"engnoway",30,"engineer: leaves his idle HERPs, no way to carry one nearer");}
+				if(way==1){engon=b;SquadEngiStart(5,"goes to pick up a HERP that sees nothing");return true;}
 				engtry=now+TICRATE*2;
 			}
 		}
@@ -485,42 +513,120 @@ class EngineerHunterMarine:ShotgunMarine{ //(summon)
 }
 extend class SquadMarineCapHandler{
 	//the map's weapon spots, taken before HD's spawners there turn into the gun and vanish (guns out of ammo boxes don't count)
-	array<double> gunx,guny,gunz;
+	array<double> gunx,guny,gunz,keyx,keyy,keyz; //and its keys
 	int gunspots; //this map's count (tests read it)
 	void EngiGuns(){
 		let it=ThinkerIterator.Create("Actor");actor a;
 		while(a=actor(it.Next())){
+			if(a is "HDRedKey"||a is "Key"&&!Key(a).owner){keyx.push(a.pos.x);keyy.push(a.pos.y);keyz.push(a.pos.z);continue;} //HD's keys all come from HDRedKey
 			if(!a.bWEAPONSPAWN)continue;
 			if(a is "Inventory"&&(Inventory(a).owner||!(a is "Lumberjack"||SquadLaserSight.CanTake(HDWeapon(a)))))continue;
 			gunx.push(a.pos.x);guny.push(a.pos.y);gunz.push(a.pos.z);
 		}
 		gunspots=gunx.size();
+		EngiDoors();
 	}
-	//each live enemy HERP at map start: SquadAdapt.EngiHerp in 10 to get an engineer beside it, out of its firing arc; each map weapon spot: EngiGun in 10 (only while they
-	//answer your robots); both in one random order, together at most sqai_engcap per sqai_capper monsters (rounded, like the other marine limits)
+	//key doors: one spot per door (its parts within 4 m count as one), with a point 48 units in front of each side of it
+	array<double> doorx,doory,doorz,sidex,sidey,sidez,sidea;array<int> sideof;
+	int EngiDoor(vector2 c,double z){
+		for(int i=0;i<doorx.size();i++)if(level.Vec2Diff((doorx[i],doory[i]),c).length()<4*HDCONST_ONEMETRE)return i;
+		doorx.push(c.x);doory.push(c.y);doorz.push(z);return doorx.size()-1;
+	}
+	void EngiSide(int door,Line l,bool front){ //the point on that side of the line, facing it
+		vector2 nv=(l.delta.y,-l.delta.x).unit();if(!front)nv=-nv;
+		vector2 v=l.v1.p+l.delta*0.5+nv*48;
+		if(!level.IsPointInLevel((v,0)))return;
+		sidex.push(v.x);sidey.push(v.y);sidez.push(level.PointInSector(v).floorplane.ZAtPoint(v));
+		sidea.push(atan2(-nv.y,-nv.x));sideof.push(door);
+	}
+	void EngiDoors(){
+		array<int> secs;
+		for(int i=0;i<level.lines.size();i++){
+			let l=level.lines[i];
+			if(!SquadRouteHandler.BustLocked(l))continue;
+			if(l.args[0]&&!SquadRouteHandler.BustAcs(l.special)){
+				let it=level.CreateSectorTagIterator(l.args[0]);int s;
+				while((s=it.Next())>=0)if(secs.find(s)==secs.size())secs.push(s);
+			}else if(l.backsector&&!SquadRouteHandler.BustAcs(l.special)){
+				int s=l.backsector.Index();if(secs.find(s)==secs.size())secs.push(s);
+			}else{ //a script opens it: the locked line itself
+				vector2 c=l.v1.p+l.delta*0.5;
+				int d=EngiDoor(c,l.frontsector.floorplane.ZAtPoint(c));
+				EngiSide(d,l,true);if(l.backsector)EngiSide(d,l,false);
+			}
+		}
+		for(int i=0;i<secs.size();i++){
+			let ds=level.sectors[secs[i]];int d=-1;
+			for(int j=0;j<ds.lines.size();j++){
+				let l=ds.lines[j];
+				if(!l.backsector||l.frontsector==l.backsector)continue;
+				if(d<0)d=EngiDoor(ds.centerspot,ds.floorplane.ZAtPoint(ds.centerspot));
+				EngiSide(d,l,l.backsector==ds);
+			}
+		}
+	}
+	array<double> engx,engy,engz; //engineers spawned at map start
+	static double EngiDist(vector3 a,double x,double y,double z){return level.Vec3Diff(a,(x,y,z)).length();}
+	//room for one more here: sqai_engapart m from every other engineer, and no weapon, key or key door within sqai_engspotrange m of here has sqai_engspotmax already
+	bool EngiRoom(vector3 p){
+		for(int i=0;i<engx.size();i++)if(EngiDist(p,engx[i],engy[i],engz[i])<sqai_engapart*HDCONST_ONEMETRE)return false;
+		return EngiFree(p,gunx,guny,gunz)&&EngiFree(p,keyx,keyy,keyz)&&EngiFree(p,doorx,doory,doorz);
+	}
+	bool EngiFree(vector3 p,out array<double> x,out array<double> y,out array<double> z){
+		double r=sqai_engspotrange*HDCONST_ONEMETRE;
+		for(int i=0;i<x.size();i++){
+			if(EngiDist(p,x[i],y[i],z[i])>r)continue;
+			int c=0;
+			for(int k=0;k<engx.size();k++)if(EngiDist((x[i],y[i],z[i]),engx[k],engy[k],engz[k])<=r)c++;
+			if(c>=sqai_engspotmax)return false;
+		}
+		return true;
+	}
+	void EngiNote(actor a){engx.push(a.pos.x);engy.push(a.pos.y);engz.push(a.pos.z);}
+	//0 none, 1 spawned, 2 too near a player's start
+	int EngiAt(vector3 p,double ang,string what){
+		let g=actor.Spawn("SquadEngiProbe",p,NO_REPLACE);
+		if(!g)return 0;
+		g.angle=ang;int r=2;
+		if(!EngiAtStart(g)){let a=EngiBeside(g,self,what);r=!!a;if(a)EngiNote(a);}
+		g.Destroy();
+		return r;
+	}
+	//each live enemy HERP at map start: SquadAdapt.EngiHerp in 10 to get an engineer beside it, out of its firing arc. Then in one random order each map weapon
+	//(SquadAdapt.EngiGun in 10), key (sqai_engnearkey) and key door (sqai_engneardoor), spread out by EngiRoom; the ones beside HERPs count there but are never held back.
+	//All together at most sqai_engcap per sqai_capper monsters (rounded, like the other marine limits)
 	void EngiSpawn(){
 		array<HERPBot> hs;int n=0,per=max(1,sqai_capper),most=(level.total_monsters*sqai_engcap+per/2)/per;
 		double ch=SquadAdapt.EngiHerp(),cg=SquadAdapt.EngiGun();
 		let it=ThinkerIterator.Create("HERPBot");HERPBot h;
 		while(h=HERPBot(it.Next()))if(!h.bfriendly&&h.health>0&&!(h is "BrokenHERP"))hs.push(h);
-		array<int> pick;
-		for(int i=0;i<hs.size();i++)pick.push(i);
-		if(cg>0)for(int i=0;i<gunx.size();i++)pick.push(-1-i);
-		int bots=0,guns=0,startno=0,most0=pick.size();
-		while(pick.size()&&n<most){
-			int i=random(0,pick.size()-1),k=pick[i];pick.delete(i);
-			if(k>=0){if(SquadAI.Roll(ch)&&EngiBeside(hs[k])){n++;bots++;}continue;}
-			k=-1-k;
-			if(!SquadAI.Roll(cg))continue;
-			let g=actor.Spawn("SquadEngiProbe",(gunx[k],guny[k],gunz[k]),NO_REPLACE);
-			if(!g)continue;
-			g.angle=frandom(0,360);
-			if(EngiAtStart(g))startno++;else if(EngiBeside(g)){n++;guns++;}
-			g.Destroy();
+		engx.clear();engy.clear();engz.clear();
+		int bots=0,guns=0,keys=0,doors=0,startno=0,crowd=0,herps=hs.size();
+		while(hs.size()&&n<most){
+			int i=random(0,hs.size()-1);let b=hs[i];hs.delete(i);
+			if(!SquadAI.Roll(ch))continue;
+			let a=EngiBeside(b);if(a){EngiNote(a);n++;bots++;}
 		}
-		if(most0&&SquadAILog.LogOn())SquadAILog.Log(String.Format("engineers: %d HERPs (%.1f in 10 each) and %d map weapons (%.1f in 10 each) on the map: %d spawned beside a HERP, %d beside a weapon, limit %d%s%s",
-			hs.size(),ch,gunx.size(),cg,bots,guns,most,n>=most?" reached":"",startno?String.Format(", %d too near your start",startno):""));
-		gunx.clear();guny.clear();gunz.clear();
+		int ng=gunx.size(),nk=keyx.size(),nd=doorx.size();
+		array<int> pick;for(int i=0;i<ng+nk+nd;i++)pick.push(i);
+		while(pick.size()&&n<most){
+			int i=random(0,pick.size()-1),k=pick[i],r=0;pick.delete(i);
+			if(!SquadAI.Roll(k<ng?cg:k<ng+nk?sqai_engnearkey:sqai_engneardoor))continue;
+			if(k<ng)r=EngiAt((gunx[k],guny[k],gunz[k]),frandom(0,360),"a map weapon");
+			else if(k<ng+nk){int q=k-ng;r=EngiAt((keyx[q],keyy[q],keyz[q]),frandom(0,360),"a key");}
+			else{ //either side of the door
+				array<int> sd;for(int j=0;j<sideof.size();j++)if(sideof[j]==k-ng-nk)sd.push(j);
+				while(sd.size()&&r!=1){
+					int j=random(0,sd.size()-1),q=sd[j];sd.delete(j);
+					int was=EngiAt((sidex[q],sidey[q],sidez[q]),sidea[q],"a key door");if(was)r=was;
+				}
+			}
+			if(r==2)startno++;else if(!r)crowd++;else{n++;if(k<ng)guns++;else if(k<ng+nk)keys++;else doors++;}
+		}
+		if(herps+ng+nk+nd&&SquadAILog.LogOn())SquadAILog.Log(String.Format("engineers: spawned %d of %d beside HERPs (%.1f in 10), %d of %d by map weapons (%.1f), %d of %d by keys (%.1f), %d of %d by key doors (%.1f), limit %d%s%s%s",
+			bots,herps,ch,guns,ng,cg,keys,nk,sqai_engnearkey,doors,nd,sqai_engneardoor,most,n>=most?" reached":"",startno?String.Format(", %d too near your start",startno):"",crowd?String.Format(", %d without room or too close to others",crowd):""));
+		gunx.clear();guny.clear();gunz.clear();keyx.clear();keyy.clear();keyz.clear();
+		doorx.clear();doory.clear();doorz.clear();sidex.clear();sidey.clear();sidez.clear();sidea.clear();sideof.clear();
 	}
 	//within sqai_adrobotstart m of a living player who could see it by turning around (map start: players still stand where they started)
 	static bool EngiAtStart(actor a){
@@ -530,13 +636,14 @@ extend class SquadMarineCapHandler{
 		}
 		return false;
 	}
-	static actor EngiBeside(actor h){ //a HERP, or a marker on a map weapon spot (may be a pedestal: beside it on another floor, last on the spot itself)
+	//ch = keep to EngiRoom
+	static actor EngiBeside(actor h,SquadMarineCapHandler ch=null,string what="a map weapon"){ //a HERP, or a marker on a weapon, key or door spot (may be a pedestal: beside it on another floor, last on the spot itself)
 		let bot=HERPBot(h);double fz=h.floorz,step=bot?1:64;
 		for(int i=0;i<(bot?27:28);i++){ //behind it first, 1.5 / 2.2 / 2.9 m off
 			double an=h.angle+180+((i%9+1)/2)*(i%2?25.:-25.);
 			vector2 v=level.Vec2Offset(h.pos.xy,Actor.AngleToVector(an,i>26?0:(1.5+0.7*(i/9))*HDCONST_ONEMETRE));
 			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
-			if(abs(z-fz)>step||!SquadEngiProbe.Fits((v,z),16,56))continue;
+			if(abs(z-fz)>step||ch&&!ch.EngiRoom((v,z))||!SquadEngiProbe.Fits((v,z),16,56))continue;
 			class<actor> c="EngineerMarine";if(random(0,1))c="EngineerHunterMarine";
 			let a=actor.Spawn(c,(v,z),NO_REPLACE);
 			if(!a)continue;
@@ -544,7 +651,7 @@ extend class SquadMarineCapHandler{
 			a.angle=h.angle;
 			let s=EngineerMarine(a);if(s&&bot)s.SquadEngiOwn(bot);
 			let g=EngineerHunterMarine(a);if(g&&bot)g.SquadEngiOwn(bot);
-			SquadAILog.Mob(a,bot?"engineer: spawned beside a HERP":"engineer: spawned beside a map weapon");
+			SquadAILog.Mob(a,"engineer: spawned beside "..(bot?"a HERP":what));
 			return a;
 		}
 		return null;

@@ -1389,7 +1389,7 @@ mixin class SquadQuickChase{
 	//A marine's exceptions: steps it leaves out (SquadSkips) and its own gun's steps (SquadOwn*), see the end of this file
 	//walk frames and sounds while a route walk moves it (engineer.zs: a subclass can't reach HD's own chase)
 	void SquadWorkChase(int flags,double speedmult){
-		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);squadwndknown=lasttargetpos;
+		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);squadwndknown=lasttargetpos;squadworkat=level.time;
 	}
 	void SquadChaseBody(
 		statelabel meleestate,

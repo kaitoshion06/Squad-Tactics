@@ -2522,6 +2522,7 @@ extend class HDMobBase{
 		lasttargetpos=best.pos;lasttargetradius=best.radius;lasttargetheight=best.height;lasttargetdist=distance3d(best);
 		return true;
 	}
+	int squadworkat; //last tic it ran like that only for work (SquadWorkChase), not away from anyone (AI log)
 	int squadfleeat; //last tic HD's chase ran away (CHF_FLEE or frightened; build.py NO_SPRINT list)
 	int squadnobackat; //last tic SquadFaceGuard turned it side-on
 	virtual bool SquadBusyMove(){return level.time-squadfleeat<12;} //running away, to cover, to reload, to help: may show the player its back (SquadFaceGuard)

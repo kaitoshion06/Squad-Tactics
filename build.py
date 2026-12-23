@@ -2869,17 +2869,24 @@ AI_MENU = [
         ("sqai_cellarea", 200.0, 10, 500, 0.1, "That area is (m)"),
         "Engineer marines",
         ("sqai_engchance", 3.0, 0, 10, 0.1, "Engineer beside an enemy HERP (in 10)"),
+        ("sqai_engnearwep", 3.0, 0, 10, 0.1, "Engineer by a map weapon (in 10)"),
+        ("sqai_engnearkey", 3.5, 0, 10, 0.1, "Engineer by a key (in 10)"),
+        ("sqai_engneardoor", 3.5, 0, 10, 0.1, "Engineer by a key door (in 10)"),
+        ("sqai_engspotmax", 2, 1, 10, 1, "Most engineers around each of those"),
+        ("sqai_engspotrange", 25.0, 0, 100, 0.1, "Around means within (m)"),
+        ("sqai_engapart", 8.0, 0, 50, 0.1, "Those engineers spawn this far apart (m)"),
+        ("sqai_adrobotstart", 15.0, 0, 100, 0.1, "Not by those in view of your start in (m)"),
         ("sqai_engrepair", True, "Engineers repair their HERPs"),
         ("sqai_engfix", 3.0, 1, 30, 0.1, "Full HERP repair takes (s)"),
         ("sqai_engplace", True, "Engineers put down new HERPs"),
         ("sqai_engfirst", 0.7, 0, 5, 0.1, "First HERP when he finds you, within (s)"),
-        ("sqai_engreplacelo", 4.0, 1, 120, 0.1, "Replaces a lost HERP in, fastest (s)"),
-        ("sqai_engreplace", 6.0, 1, 120, 0.1, "Replaces a lost HERP in, slowest (s)"),
+        ("sqai_engreplacelo", 6.0, 1, 120, 0.1, "Replaces a lost HERP in, fastest (s)"),
+        ("sqai_engreplace", 9.0, 1, 120, 0.1, "Replaces a lost HERP in, slowest (s)"),
         ("sqai_engevery", 60.0, 10, 600, 0.1, "Adds another HERP every (s)"),
         ("sqai_engaway", 16.0, 0, 100, 0.1, "Adds one when this far from his HERPs (m)"),
         ("sqai_engmove", True, "Engineers move idle HERPs closer to you"),
         ("sqai_engmoveafter", 30.0, 5, 300, 0.1, "A HERP is idle after (s)"),
-        ("sqai_engmax", 4, 1, 10, 1, "Most HERPs standing per engineer"),
+        ("sqai_engmax", 3, 1, 10, 1, "Most HERPs standing per engineer"),
         ("sqai_engderp", 5.0, 0, 10, 0.1, "Engineers throw a DERP in trouble (in 10)"),
         ("sqai_engderpmax", 2, 0, 10, 1, "Most working DERPs per engineer"),
         ("sqai_engderpdrop", 3.0, 0, 10, 0.1, "Killed engineer drops a DERP (in 10)"),
@@ -2955,9 +2962,8 @@ AI_MENU = [
         ("sqai_adrobotherp2", 7.0, 0, 10, 0.1, "Engineer beside a HERP, medium (in 10)"),
         ("sqai_adrobotherp", 9.0, 0, 10, 0.1, "Engineer beside a HERP, a lot (in 10)"),
         ("sqai_adrobotgun1", 5.0, 0, 10, 0.1, "Engineer by a map weapon, a little (in 10)"),
-        ("sqai_adrobotgun2", 10.0, 0, 10, 0.1, "Engineer by a map weapon, medium (in 10)"),
+        ("sqai_adrobotgun2", 7.5, 0, 10, 0.1, "Engineer by a map weapon, medium (in 10)"),
         ("sqai_adrobotgun", 10.0, 0, 10, 0.1, "Engineer by a map weapon, a lot (in 10)"),
-        ("sqai_adrobotstart", 15.0, 0, 100, 0.1, "Not by weapons in view of your start in (m)"),
         ("sqai_adderpboom1", 2.5, 0, 10, 0.1, "Explosives at your DERP, a little (in 10)"),
         ("sqai_adderpboom2", 4.5, 0, 10, 0.1, "Explosives at your DERP, medium (in 10)"),
         ("sqai_adderpboom", 7.0, 0, 10, 0.1, "Explosives at your DERP, a lot (in 10)"),
@@ -3498,7 +3504,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 25
+DEFAULTS_VERSION = 27
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3631,6 +3637,12 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_ssmarines': (0.0,),
 }, 25: {
     'sqai_painchargem': (10.0,),
+}, 26: {
+    'sqai_adrobotgun2': (10.0,),
+}, 27: {
+    'sqai_engreplacelo': (4.0,),
+    'sqai_engreplace': (6.0,),
+    'sqai_engmax': (4,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4137,7 +4149,13 @@ _TIPS = {
     "sqai_nearsawrange": "Distance from the monster to the chainsaw.",
     "sqai_cellthunder": "Chance a Thunder Buster marine spawns at a pile of cells on the map.",
     "sqai_cellpile": "Smaller piles don't count.",
-    "sqai_engchance": "Chance each enemy HERP on the map has an engineer marine next to it. 0 = no engineers.",
+    "sqai_engchance": "Chance each enemy HERP on the map has an engineer marine next to it. 0 = none beside HERPs.",
+    "sqai_engnearwep": "Chance each weapon placed in the map has an engineer marine next to it. 0 = none, also when Adaptive Tactics answers your robots.",
+    "sqai_engnearkey": "Chance each keycard or skull key on the map has an engineer marine next to it.",
+    "sqai_engneardoor": "Chance each door that needs a key has an engineer marine next to it, on either side.",
+    "sqai_engspotmax": "Keeps engineers from piling up where a map puts many weapons, keys or key doors together. Engineers beside HERPs count too, but are never held back by this.",
+    "sqai_engspotrange": "Distance from the weapon, key or key door in which its engineers are counted.",
+    "sqai_engapart": "Engineers by weapons, keys and key doors keep at least this distance from every other engineer when they spawn. 0 = off.",
     "sqai_engcap": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
     "sqai_engrepair": "They fix damage, reload empty HERPs and switch them back on, while no player sees them.",
     "sqai_engfix": "For a HERP close to destroyed. Lighter damage takes less.",
@@ -4186,8 +4204,8 @@ _TIPS = {
     "sqai_adrobotherp1 sqai_adrobotherp2 sqai_adrobotherp":
         "Replaces the chance on the Spawning page when higher, by how strongly they are answering this tactic. The engineer limit still applies.",
     "sqai_adrobotgun1 sqai_adrobotgun2 sqai_adrobotgun":
-        "Chance each weapon placed in the map has an engineer marine next to it, by how strongly they are answering this tactic. The engineer limit still applies.",
-    "sqai_adrobotstart": "Map weapons this close to where a player starts get no engineer if that player could see them by turning around. Behind walls they still can. 0 = off.",
+        "Replaces the chance on the Spawning page when higher, by how strongly they are answering this tactic. The engineer limit still applies.",
+    "sqai_adrobotstart": "Map weapons, keys and key doors this close to where a player starts get no engineer if that player could see them by turning around. Behind walls they still can. 0 = off.",
     "sqai_adderpboom1 sqai_adderpboom2 sqai_adderpboom": "Chance a marine that has explosives uses them on your DERP.",
     "sqai_adderpgun1 sqai_adderpgun2 sqai_adderpgun": "Chance a marine shoots your DERP instead of kicking it.",
     "sqai_adherpsee1 sqai_adherpsee2 sqai_adherpsee": "How much farther away marines spot your HERP.",

@@ -154,9 +154,9 @@ class SquadAdapt:Thinker{
 	static double SnGuarShare(){return Tier(SA_LONG,sqai_adlongsnguar1,sqai_adlongsnguar2,sqai_adlongsnguar,0);}
 	//extra snipers allowed per sqai_capper enemies when answering long range shots
 	static int SnCapAdd(){return int(Tier(SA_LONG,sqai_adlongsnipercap1,sqai_adlongsnipercap2,sqai_adlongsnipercap,0));}
-	//your robots: chance (in 10) of an engineer beside an enemy HERP (never under the Spawning page's) and beside a map weapon; no engineers at all stays that way
+	//your robots: chance (in 10) of an engineer beside an enemy HERP and beside a map weapon, never under the Spawning page's; 0 there (off) stays off
 	static double EngiHerp(){return sqai_engchance<=0?0:max(sqai_engchance,Tier(SA_ROBOT,sqai_adrobotherp1,sqai_adrobotherp2,sqai_adrobotherp,0));}
-	static double EngiGun(){return sqai_engchance<=0?0:Tier(SA_ROBOT,sqai_adrobotgun1,sqai_adrobotgun2,sqai_adrobotgun,0);}
+	static double EngiGun(){return sqai_engnearwep<=0?0:max(sqai_engnearwep,Tier(SA_ROBOT,sqai_adrobotgun1,sqai_adrobotgun2,sqai_adrobotgun,0));}
 	static int TopUp(){return int(Tier(SA_CLEAN,sqai_adtopup1,sqai_adtopup2,sqai_adtopup,0));} //more marines per 100 enemies at map start
 	static double Mix(int k,double little,double mid,double lot){return Tier(k,little,mid,lot,1);}
 	//explosives: rocket marine launcher shots in grenade mode (in 10), extra frags carried, frag throw chances (x)
