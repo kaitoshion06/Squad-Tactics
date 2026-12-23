@@ -1854,6 +1854,7 @@ class SquadRouteWalker:Thinker{
 		double v=max(mo.speed,1)*0.29*mult; //marine run speed (SquadRunTics)
 		bool drop=(rt.wflag[wi]&SquadRouteHandler.LK_DROP)!=0;
 		if(lasti>=0&&(mo.pos.xy-lastpos).length()<0.5){if(++frz>=4){badmask|=1<<lasti;frz=0;if(badmask==127)badmask=0;}}else{frz=0;badmask=0;}
+		if(!drop&&mo.SquadBarge(to,v)){mo.vel.xy=to*min(v,l);lasti=-1;lastpos=mo.pos.xy;if(face)mo.angle+=clamp(Actor.deltaangle(mo.angle,atan2(to.y,to.x)),-20,20);return;} //a charge goes straight through the small ones (painlord.zs)
 		vector2 dir=to;bool ok=false;lasti=-1;dbgmask=0;blk=null;
 		vector2 base=to,alt=to;bool round=false; //a solid prop (torch, pillar, barrel) straight ahead: the route map doesn't know it, so it steers round its edge
 		if(rt.hop&&mo.SquadWireAhead(to)){Hold();return;} //a tripwire it knows just ahead: hops it (marinewire.zs)
@@ -1911,7 +1912,7 @@ class SquadHeightCap:Thinker{
 //The owner calls SquadRwStep each tic it wants the walk to go on (the walker moves the marine only while it does) and runs HD's chase
 //with CHF_DONTMOVE meanwhile (walk frames, shots). SquadRwPlan: is a route worth it, and to where (chase, help downed, flanking).
 extend class HDMobBase{
-	enum SquadRwOwner{SRW_CHASE=1,SRW_COVER,SRW_FALLBACK,SRW_REGROUP,SRW_HELP,SRW_FLANK,SRW_EXEC,SRW_LEDGE,SRW_BUST,SRW_FIREPOS,SRW_TBAG,SRW_SEARCH,SRW_RETURN,SRW_HUNT,SRW_HEAVY,SRW_ENGI}
+	enum SquadRwOwner{SRW_CHASE=1,SRW_COVER,SRW_FALLBACK,SRW_REGROUP,SRW_HELP,SRW_FLANK,SRW_EXEC,SRW_LEDGE,SRW_BUST,SRW_FIREPOS,SRW_TBAG,SRW_SEARCH,SRW_RETURN,SRW_HUNT,SRW_HEAVY,SRW_ENGI,SRW_PAIN}
 	SquadRouteWalker squadrw;int squadrwby,squadrwping,squadrwcheck;vector2 squadrwspot; //the walk, its owner, last tic the owner kept it going, next "spot moved" check, the spot asked for (the walk's goal can sit up to 8.5 m off it)
 	SquadRouteWalker SquadRwOf(int by){return squadrw&&squadrwby==by?squadrw:null;}
 	bool SquadRwClaimed(int by){return squadrw&&squadrwby!=by&&squadrw.status>=0&&squadrw.status<2;} //another behaviour's walk still under way (paused or not: its owner ends it)
@@ -1919,7 +1920,7 @@ extend class HDMobBase{
 	bool SquadRwActive(int by=0){return squadrw&&(!by||squadrwby==by)&&squadrw.status>=0&&level.time-squadrwping<=8;}
 	//does the platform crowding budget apply to a walk this behaviour owns? Not to urgent cover (also blast evacuation),
 	//fleeing/falling back or door work: those still run first (SquadChaseBody order). Everything else is an elective arrival.
-	bool SquadRwElective(int by){return by>0&&by!=SRW_COVER&&by!=SRW_FALLBACK&&by!=SRW_BUST;}
+	bool SquadRwElective(int by){return by>0&&by!=SRW_COVER&&by!=SRW_FALLBACK&&by!=SRW_BUST&&by!=SRW_PAIN;}
 	SquadRouteWalker SquadRwGo(int by,vector2 to,double mult=1,bool face=true,int idle=8){
 		SquadRwEnd();
 		let w=SquadRouteWalker.Go(self,to,mult,face);w.idle=idle;w.ping=level.time;

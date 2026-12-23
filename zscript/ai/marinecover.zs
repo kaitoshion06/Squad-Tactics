@@ -1774,6 +1774,7 @@ mixin class SquadCover{
 	//Hit again mid-spray = the same swing goes on (only while still spraying: a spray cut short by a fall never resumes). Gun kinds + ammo: SquadWildShot (operator.zs, shotgunmarine.zs, vulcmarine.zs).
 	int squadwild0,squadwildend,squadwildnext,squadwildlast;double squadwilda,squadwildp,squadwildda,squadwilddp;
 	override bool SquadWildPain(){
+		if(squadpnshoved)return false; //shoved aside by a charge (painlord.zs), not shot
 		if(health<1||squadzerkend)return false;
 		if(squadwildend>level.time&&level.time-squadwildlast<=1)return true; //hit mid-spray: the same swing goes on
 		squadwildend=0; //knocked out of a spray (falldown, death throes...): an old swing never resumes
