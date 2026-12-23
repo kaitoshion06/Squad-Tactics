@@ -313,53 +313,93 @@ class SquadBabReloadWatch:Thinker{
 		if(b.target.player&&b.target.player.cmd.buttons&BT_RELOAD)b.squadcrrel=level.time;
 	}
 }
-//---- flung off (sqai_babfling): each roll the player starts may throw off every Babuin hanging on them, the way the player rolls,
+//---- flung off (sqai_babfling): each roll the player starts may throw off every Babuin or Lost Soul (lostsoul.zs) hanging on them, the way the player rolls,
 //whichever side it hangs on; hitting a wall hurts it by its speed, from sqai_babflingkill m/s up it can kill a healthy one ----
 extend class HDPlayerPawn{
 	void SquadRollFling(int amt){ //from ForwardRoll, once fallroll is set
-		if(fallroll!=amt||sqai_babfling<=0)return; //only added to a roll already under way
-		let it=ThinkerIterator.Create("Babuin");Babuin b;
-		while(b=Babuin(it.Next()))if(b.latchtarget==self&&b.health>0&&SquadAI.Roll(sqai_babfling))SquadBabFlight.Fling(b,self,amt>0?angle:angle+180,sqai_babflingspd,"your roll");
+		if(fallroll!=amt||sqai_babfling<=0&&sqai_skullfling<=0)return; //only added to a roll already under way
+		let it=ThinkerIterator.Create("HDMobBase");HDMobBase b;
+		while(b=HDMobBase(it.Next()))if(b.SquadGrip()==self&&b.health>0&&SquadAI.Roll(b.SquadGripSkull()?sqai_skullfling:sqai_babfling))
+			SquadBabFlight.Fling(b,self,amt>0?angle:angle+180,b.SquadGripSkull()?sqai_skullflingspd:sqai_babflingspd,"your roll");
 	}
 }
 //---- hanging on a player: forces the weapon down (sqai_bablower) and only lets go when the player mashes Use (sqai_babmash), rolls, or
-//squeezes it against a wall. Every Babuin on the player goes at once, straight away from them, the faster the mashing the harder ----
+//squeezes it against a wall. Several share the presses, one after
+//the other, straight away from the player, the faster the mashing the harder ----
+extend class HDMobBase{
+	virtual actor SquadGrip(){return null;} //who it hangs on
+	virtual void SquadGripEnd(){}
+	int squadgripat,squadgriplast; //since when it hangs on a player, last tic it did
+	void SquadGripStamp(){if(level.time-squadgriplast>2)squadgripat=level.time;squadgriplast=level.time;}
+	virtual bool SquadGripSkull(){return false;} //a Lost Soul: its own settings (sqai_skull*)
+}
 extend class Babuin{
+	override actor SquadGrip(){return latchtarget;}
+	override void SquadGripEnd(){latchtarget=null;}
 	double SquadLatchSlip(){ //from its Tick while it hangs on: moved farther than this in one tic = it lets go
 		let p=HDPlayerPawn(latchtarget);
 		if(p&&p.player&&!p.player.bot&&p.player.mo==p){
-			p.squadbabt=level.time;
+			p.squadbabt=level.time;SquadGripStamp();
 			if(sqai_babmash)return 100; //only a teleport
 		}
 		return frandom(10,100);
 	}
 }
 extend class HDPlayerPawn{
-	int squadbabt; //last tic a Babuin hung on this player
+	int squadbabt,squadskullt; //last tic a Babuin, a Lost Soul hung on this player
 	array<int> squadmash; //when Use was pressed, this struggle
+	double squadmashprog;int squadmashmost; //how near the next one is to off (0-1); most hanging on at once, this struggle: they share the presses
+	int squadheldlast,squadmashagain; //last tic one hung on; how many times in a row it happened again soon after
 	bool squadusewas,squadusehide;
-	clearscope bool SquadBabOn() const{int d=level.time-squadbabt;return squadbabt>0&&d>=0&&d<3&&health>0;}
-	bool SquadBabLower(){return sqai_bablower&&!incapacitated&&SquadBabOn();}
+	clearscope bool SquadHeldAt(int t) const{int d=level.time-t;return t>0&&d>=0&&d<3&&health>0;}
+	clearscope bool SquadBabOn() const{return SquadHeldAt(squadbabt);}
+	clearscope bool SquadSkullOn() const{return SquadHeldAt(squadskullt);}
+	bool SquadBabLower(){return !incapacitated&&(sqai_bablower&&SquadBabOn()||sqai_skulllower&&SquadSkullOn());}
+	int SquadMashNeed(bool skull){ //presses for all that hang on together: fewer each time it happens again soon, more for each extra one, never above the full number
+		int full=max(2,skull?sqai_skullmashn:sqai_babmashn),less=skull?sqai_skullmashless:sqai_babmashless;
+		int one=max(min(full,skull?sqai_skullmashmin:sqai_babmashmin),full-less*squadmashagain);
+		return max(2,min(full,one+less*(squadmashmost-1)));
+	}
 	void SquadBabStruggle(){ //from PlayerThink, before the gun and the engine read this tic's keys
 		bool use=!!(player.cmd.buttons&BT_USE),fresh=use&&!squadusewas;squadusewas=use;
 		if(SquadBabLower()){ //lets go of the trigger, or a gun firing on full auto would never come down
 			let w=HDWeapon(player.readyweapon);
 			if(w&&(!w.bdontnull||w is "NullWeapon"))player.cmd.buttons&=~(BT_ATTACK|BT_ALTATTACK|BT_RELOAD|BT_USER1|BT_USER2|BT_USER3|BT_USER4);
 		}
-		bool on=sqai_babmash&&SquadBabOn();
-		if(use&&(on||squadusehide)){squadusehide=true;player.cmd.buttons&=~BT_USE;player.oldbuttons&=~BT_USE;} //no doors, pickups or kicks from mashing, nor from the last press held on
+		bool bab=sqai_babmash&&SquadBabOn(),skull=sqai_skullmash&&SquadSkullOn();
+		if(use&&(bab||skull||squadusehide)){squadusehide=true;player.cmd.buttons&=~BT_USE;player.oldbuttons&=~BT_USE;} //no doors, pickups or kicks from mashing, nor from the last press held on
 		else squadusehide=false;
-		if(!on){squadmash.clear();return;}
-		if(!fresh)return;
+		if(!bab&&!skull){squadmash.clear();squadmashprog=0;squadmashmost=0;return;}
+		array<HDMobBase> on;let it=ThinkerIterator.Create("HDMobBase");HDMobBase b;
+		while(b=HDMobBase(it.Next()))if(b.health>0&&b.SquadGrip()==self&&(b.SquadGripSkull()?skull:bab)){ //longest on you first
+			int i=0;while(i<on.size()&&on[i].squadgripat<=b.squadgripat)i++;
+			on.insert(i,b);
+		}
+		if(on.size()){
+			if(!squadmashmost){ //a new struggle
+				int d=level.time-squadheldlast;
+				squadmashagain=squadheldlast>0&&d>=0&&d<=(on[0].SquadGripSkull()?sqai_skullmashsecs:sqai_babmashsecs)*TICRATE?squadmashagain+1:0;
+			}
+			squadheldlast=level.time;
+		}
+		squadmashmost=max(squadmashmost,on.size());
+		if(!fresh||!on.size())return;
 		int n=squadmash.size();
-		if(n&&level.time-squadmash[n-1]>TICRATE)squadmash.clear();
+		if(n&&level.time-squadmash[n-1]>TICRATE){squadmash.clear();squadmashprog=0;}
 		squadmash.push(level.time);n=squadmash.size();
-		if(n<max(2,sqai_babmashn))return;
 		double rate=(n-1)*double(TICRATE)/max(1,level.time-squadmash[0]);
-		double ms=min(sqai_babflingspd,max(6,sqai_babflingspd*rate/max(1,sqai_babmashfast)));
-		let it=ThinkerIterator.Create("Babuin");Babuin b;
-		while(b=Babuin(it.Next()))if(b.latchtarget==self&&b.health>0)SquadBabFlight.Fling(b,self,AngleTo(b),ms,String.Format("mashing Use (%.1f presses/s)",rate));
-		squadmash.clear();squadbabt=0;
+		squadmashprog+=double(squadmashmost)/SquadMashNeed(on[0].SquadGripSkull());
+		int k=0;
+		for(;k<on.size()&&squadmashprog>0.999;k++){
+			b=on[k];squadmashprog-=1;bool sk=b.SquadGripSkull();double top=sk?sqai_skullflingspd:sqai_babflingspd;
+			SquadBabFlight.Fling(b,self,AngleTo(b),min(top,max(6,top*rate/max(1,sk?sqai_skullmashfast:sqai_babmashfast))),String.Format("mashing Use (%.1f presses/s)",rate));
+		}
+		if(!k)return;
+		squadmashprog=max(0,squadmashprog);
+		bool lb=false,ls=false; //what is still on
+		for(;k<on.size();k++)if(on[k].SquadGripSkull())ls=true;else lb=true;
+		if(bab&&!lb)squadbabt=0;
+		if(skull&&!ls)squadskullt=0;
 	}
 }
 //the tip while one hangs on you, drawn on each player's own screen (sqai_babtip, per player): white with a black outline, the key in green,
@@ -369,14 +409,14 @@ class SquadBabTip:EventHandler{
 	override void WorldThingRevived(WorldEvent e){let m=HDMobBase(e.Thing);if(m)m.squadeaten=0;}
 	static ui string Key(PlayerInfo pl){ //the player's Use key, "" = nothing to show
 		let p=HDPlayerPawn(pl.mo);
-		if(!p||!sqai_babmash||!p.SquadBabOn()||!CVar.GetCVar('sqai_babtip',pl).GetBool())return "";
+		if(!p||!(sqai_babmash&&p.SquadBabOn()&&CVar.GetCVar('sqai_babtip',pl).GetBool())&&!(sqai_skullmash&&p.SquadSkullOn()&&CVar.GetCVar('sqai_skulltip',pl).GetBool()))return "";
 		int a,b;[a,b]=Bindings.GetKeysForCommand("+use");
 		return a?Bindings.NameKeys(a,0):"Use";
 	}
 	static ui double,double Push(HDPlayerPawn p,double now){ //how near to off (0-1, sinks when the mashing stops), kick of the last press (1 fading to 0)
 		int n=p.squadmash.size();if(!n)return 0,0;
 		double dt=now-p.squadmash[n-1];
-		return min(1.,n/max(1.,sqai_babmashn-1.))*clamp(2-dt*2/TICRATE,0,1),clamp(1-dt/7,0,1);
+		return min(1.,p.squadmashprog)*clamp(2-dt*2/TICRATE,0,1),clamp(1-dt/7,0,1);
 	}
 	const CAPTOP=2;const CAPS=10; //the font's capitals: first row, height
 	static ui double Step(int c){return c==32?6:NewConsoleFont.GetCharWidth(c)+1.5;}
@@ -408,7 +448,7 @@ class SquadBabTip:EventHandler{
 		}
 	}
 }
-extend class Babuin{
+extend class HDMobBase{
 	bool SquadFlingClear(vector2 d){ //no wall within 18 units that way (monster-only blocking lines don't count)
 		for(int i=8;i<20;i+=10){
 			blockingline=null;
@@ -425,28 +465,41 @@ extend class Babuin{
 	}
 }
 class SquadBabFlight:Thinker{
-	Babuin b;actor by;vector2 was;int t; //its speed a tic ago
+	HDMobBase b;actor by;vector2 was;int t; //its speed a tic ago
+	double spin;int way;bool landed; //a Lost Soul whirls round 3 to 5 times: degrees left, which way; done flying, only finishing its turns
+	bool air; //a Lost Soul with weight (sqai_skullweight) until this ends: falls and skids like a Babuin
 	static double Units(double ms){return ms*HDCONST_ONEMETRE/TICRATE;} //m/s to map units a tic
-	static void Fling(Babuin b,actor by,double a,double ms,string how){ //a: the way it flies, ms: m/s
+	static void Fling(HDMobBase b,actor by,double a,double ms,string how){ //a: the way it flies, ms: m/s
 		a+=frandom(-15,15);
-		b.latchtarget=null;
+		b.SquadGripEnd();
 		b.SetStateLabel("pain");
 		b.vel=(Actor.AngleToVector(a,Units(ms)),frandom(3,5));
 		b.A_StartSound("weapons/smack",CHAN_BODY,CHANF_OVERLAP,volume:0.6);
-		let f=new("SquadBabFlight");f.b=b;f.by=by;f.was=b.vel.xy;
+		let f=new("SquadBabFlight");f.b=b;f.by=by;f.was=b.vel.xy;if(b.SquadGripSkull()){f.spin=360*random(3,5);f.way=randompick(-1,1);}
+		f.air=sqai_skullweight&&b.SquadGripSkull()&&b.bnogravity;if(f.air)b.bfloat=b.bnogravity=false;
 		SquadAILog.Mob(b,String.Format("flung off by %s at %.0f m/s",how,ms));
 	}
+	override void OnDestroy(){if(b&&air)b.bfloat=b.bnogravity=true;super.OnDestroy();}
 	override void Tick(){
-		if(!b||b.health<1||b.latchtarget||++t>TICRATE*3){Destroy();return;}
+		if(!b||b.health<1||b.SquadGrip()||++t>TICRATE*3){Destroy();return;}
 		if(b.IsFrozen()){t--;return;}
-		double v=was.length(),now=b.vel.xy.length();
-		if(v>Units(5)&&now<v*0.5&&!b.SquadFlingClear(was/v)){Hit(v);Destroy();return;}
-		if(now<Units(5)){Destroy();return;}
+		if(spin>0){
+			double d=min(spin,clamp(spin*0.08,20,90));spin-=d; //slows down towards the end
+			b.A_SetAngle(b.angle+d*way,SPF_INTERPOLATE);
+		}
+		if(!landed){
+			double v=was.length(),now=b.vel.xy.length();
+			if(v>Units(5)&&now<v*0.5&&!b.SquadFlingClear(was/v)){landed=true;Hit(v);if(!b||b.health<1){Destroy();return;}}
+			else if(now<Units(5))landed=true;
+		}
+		if(landed&&spin<=0){Destroy();return;}
+		if(b.bnogravity)b.vel*=0.95; //a Lost Soul without weight drifts, slowing down like after its own charge
 		was=b.vel.xy;
 		b.tics=max(b.tics,2); //can't run or bite until it has slowed down
 	}
 	void Hit(double v){
-		double ms=v/Units(1),k=ms/max(1,sqai_babflingkill);
+		double ms=v/Units(1),k=ms/max(1,b.SquadGripSkull()?sqai_skullflingkill:sqai_babflingkill);
+		if(b.SquadGripSkull()&&!air){b.A_StartSound("weapons/smack",CHAN_BODY,CHANF_OVERLAP,volume:min(1.,k)*0.6);SquadAILog.Mob(b,String.Format("hits a wall at %.0f m/s, unhurt",ms));return;} //weightless: walls only stop it
 		int dmg=int(b.SpawnHealth()*k*k*frandom(0.5,1.));
 		b.A_StartSound("misc/punch",CHAN_BODY,CHANF_OVERLAP);
 		b.A_StartSound("weapons/smack",CHAN_BODY,CHANF_OVERLAP,volume:min(1.,k));

@@ -25,7 +25,7 @@ extend class HDMobBase{
 	//small enough to be shoved, and standing on its feet
 	bool SquadPainLight(){
 		return bismonster&&bsolid&&health>0&&mass<=300&&!bboss&&!bfloat&&!bnogravity&&(pos.z<=floorz||bonmobj)&&inpainablesequence(self)
-			&&!(self is "PainMonster"||self is "Necromancer"||self is "Putto"||self is "HDBarrel")&&!(self is "Babuin"&&Babuin(self).latchtarget);
+			&&!(self is "PainMonster"||self is "Necromancer"||self is "Putto"||self is "HDBarrel")&&!SquadGrip();
 	}
 	//a Knave on the walk: does it shove this one? The roll stands till the two have been apart for 3 s
 	Actor squadpnwby;int squadpnwtil;bool squadpnwyes;
@@ -141,7 +141,7 @@ class SquadPainPlan:Thinker{
 	}
 	bool Seq(statelabel s){let st=mo.FindState(s);return st&&mo.InStateSequence(mo.curstate,st);}
 	bool Chasing(){return Seq("see")&&(mo is "Babuin"||!Seq("roam"));}
-	bool Ready(){return (mo.pos.z<=mo.floorz||mo.bonmobj)&&HDMobBase.inpainablesequence(mo)&&!Seq("pain")&&!(mo is "Babuin"&&Babuin(mo).latchtarget);}
+	bool Ready(){return (mo.pos.z<=mo.floorz||mo.bonmobj)&&HDMobBase.inpainablesequence(mo)&&!Seq("pain")&&!mo.SquadGrip();}
 	void Turn(double a,double most=12){mo.angle+=clamp(Actor.deltaangle(mo.angle,a),-most,most);}
 	bool Detour(vector2 to){ //its walk is a far longer way than straight there
 		let w=mo.SquadRwOf(HDMobBase.SRW_PAIN);

@@ -1638,7 +1638,12 @@ BAB_FLING = [("\t\trealpitch=pitch;\n\n\t\tA_ChangeVelocity(0.2*amt,",
 # A Babuin hanging on a player: only mashing Use, a roll or a wall gets it off; its grip forces the weapon down (babuin.zs)
 BAB_GRIP = [("\t\t\t\t)>frandom(10,100)\n", "\t\t\t\t)>SquadLatchSlip() //Squad Tactics: turning doesn't shake it off a player (babuin.zs)\n")]
 BAB_LOWER = [("\t\t\t||totallyblocked\n\t\t\t||abs(wepbob.x)>45", "\t\t\t||totallyblocked\n\t\t\t||SquadBabLower() //Squad Tactics: a Babuin hangs on you (babuin.zs)\n\t\t\t||abs(wepbob.x)>45")]
-PATCHES = {"zscript/mob_demon.zs": BAB_GRIP, "zscript/pl_extras.zs": BAB_FLING, "zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF + BAB_LOWER, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
+# Lost Souls hold on the same way (lostsoul.zs, included here because this HD file only loads with the Doom games)
+SKULL_GRIP = [("class FlyingSkull:HDMobBase replaces Hatchling{", '#include "zscript/squad_lostsoul.zs" //Squad Tactics\nclass FlyingSkull:HDMobBase replaces Hatchling{'),
+              ("\t\t\tabsangle(latched.angle,latchedlastangle)>30\n\t\t\t||!trymove(latched.pos.xy+angletovector(latched.angle+latchangle,latchdist),true)\n",
+               "\t\t\tSquadSkullSlips(latched.pos.xy+angletovector(latched.angle+latchangle,latchdist)) //Squad Tactics: turning doesn't shake it off a player\n"),
+              ("\t\t\tother!=latched\n", "\t\t\tother!=latched\n\t\t\t&&!SquadSkullPass(other) //Squad Tactics: just thrown off\n")]
+PATCHES = {"zscript/mob_demon.zs": BAB_GRIP, "filter/doom.id/zscript/mob_lostsoul.zs": SKULL_GRIP, "zscript/pl_extras.zs": BAB_FLING, "zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF + BAB_LOWER, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
            "zscript/mob_bossbrain.zs": REALITY_BOSS,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE, "zscript/mob_imp.zs": IMPS,
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
@@ -2103,7 +2108,7 @@ LASER_COLS = [("Red", b"\xff\x20\x20"), ("Green", b"\x30\xff\x30"), ("Blue", b"\
 # Rows in AI_MENU_USER become per-player cvars, each player sets their own: personal taste only, never game rules.
 # Code still running for other players (thermal goggles on every PC, weapon pick tracking) must read the owner's value
 # (CVar.GetCVar(name, owner.player)); screen-only code reads the viewer's (players[consoleplayer]). All others are server cvars.
-AI_MENU_USER = {"sqai_babtip", "sqai_tbscope", "sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
+AI_MENU_USER = {"sqai_babtip", "sqai_skulltip", "sqai_tbscope", "sqai_laserothers", "sqai_laserreload", "sqai_lasercolor", "sqai_laserothercol", "sqai_laserlight", "sqai_laserotherlight", "sqai_snlight", "sqai_lasercustom", "sqai_laserothercustom", "sqai_smokecustom", "sqai_sncolor", "sqai_sncustom", "sqai_thermpal", "sqai_thermglow", "sqai_thermreal", "sqai_thermsensor", "sqai_thermagc", "sqai_thermbright", "sqai_thermstart", "sqai_thermsmear",
                 "sqai_thermnuc", "sqai_nvscene", "sqai_pickslots", "sqai_log"}
 AI_MENU = [
     "Marine behaviour",
@@ -3042,6 +3047,9 @@ AI_MENU = [
         ("sqai_babmash", True, "Mash Use to get Babuins off you"),
         ("sqai_babtip", True, "Show the mash Use tip"),
         ("sqai_babmashn", 12, 2, 30, 1, "Use presses to get Babuins off"),
+        ("sqai_babmashless", 2, 0, 10, 1, "Fewer presses each time it happens again"),
+        ("sqai_babmashmin", 6, 2, 30, 1, "Fewest presses to get one off"),
+        ("sqai_babmashsecs", 8.0, 0, 60, 0.1, "It counts as again within (s)"),
         ("sqai_babmashfast", 8.0, 2, 12, 0.1, "Flung off at full speed from (presses/s)"),
         ("sqai_babfling", 5.0, 0, 10, 0.1, "Chance a roll flings a Babuin off (in 10)"),
         ("sqai_babflingspd", 25.0, 5, 60, 0.1, "Babuins are flung off at (m/s)"),
@@ -3077,6 +3085,21 @@ AI_MENU = [
         ("sqai_mageflush", True, "Mages flush you out of hiding"),
         ("sqai_mageflushsecs", 3.0, 1, 20, 0.1, "Mages flush you out after (s)"),
         ("sqai_mageflushn", 2, 0, 6, 1, "Fighters that go round for a Mage"),
+    ]),
+    ("Lost Souls", [
+        ("sqai_skullgrip", True, "Lost Souls hang on like Babuins"),
+        ("sqai_skulllower", True, "Lost Souls on you force your weapon down"),
+        ("sqai_skullmash", True, "Mash Use to get Lost Souls off you"),
+        ("sqai_skulltip", True, "Show the mash Use tip"),
+        ("sqai_skullmashn", 12, 2, 30, 1, "Use presses to get Lost Souls off"),
+        ("sqai_skullmashless", 2, 0, 10, 1, "Fewer presses each time it happens again"),
+        ("sqai_skullmashmin", 6, 2, 30, 1, "Fewest presses to get one off"),
+        ("sqai_skullmashsecs", 8.0, 0, 60, 0.1, "It counts as again within (s)"),
+        ("sqai_skullmashfast", 8.0, 2, 12, 0.1, "Flung off at full speed from (presses/s)"),
+        ("sqai_skullfling", 5.0, 0, 10, 0.1, "Chance a roll flings a Lost Soul off (in 10)"),
+        ("sqai_skullflingspd", 25.0, 5, 60, 0.1, "Lost Souls are flung off at (m/s)"),
+        ("sqai_skullweight", False, "Flung Lost Souls fall and can die on walls"),
+        ("sqai_skullflingkill", 16.0, 5, 60, 0.1, "Hitting a wall can kill one from (m/s)"),
     ]),
     ("Ninja Pirates", [
         ("sqai_pirate", True, "Ninja Pirates come back after running"),
@@ -4334,8 +4357,24 @@ _TIPS = {
     "sqai_bablower": "You can't shoot or reload until it is off you. Fists, grenades and tripwires stay in hand.",
     "sqai_babmash": "Turning no longer shakes them off. Use does nothing else while one hangs on you. Off = turn fast to shake them off.",
     "sqai_babtip": "On your screen while a Babuin hangs on you.",
-    "sqai_babmashn": "Throws off every Babuin on you at once. Stop for more than 1 s and you start over.",
+    "sqai_babmashn": "Several on you share them: with 12, two take 6 each, one after the other. Stop for more than 1 s and you start over on that one.",
+    "sqai_babmashless": "If anything hung on you a moment ago, the next one takes this many fewer presses, and fewer still the time after. Each extra one on you adds this many again, never above the full number. 0 = always the full number.",
+    "sqai_babmashmin": "It never drops below this for one Babuin.",
+    "sqai_babmashsecs": "Counted from when the last one came off you, and starts over each time.",
     "sqai_babmashfast": "Mash slower and they fly off slower: at half this rate, half the speed.",
+    "sqai_skullgrip": "Off = turn fast to shake them off, and nothing else on this page does anything.",
+    "sqai_skulllower": "You can't shoot or reload until it is off you. Fists, grenades and tripwires stay in hand.",
+    "sqai_skullmash": "Turning no longer shakes them off. Use does nothing else while one hangs on you. Off = turn fast to shake them off.",
+    "sqai_skulltip": "On your screen while a Lost Soul hangs on you.",
+    "sqai_skullmashn": "Several on you share them: with 12, two take 6 each, one after the other. Stop for more than 1 s and you start over on that one.",
+    "sqai_skullmashless": "If anything hung on you a moment ago, the next one takes this many fewer presses, and fewer still the time after. Each extra one on you adds this many again, never above the full number. 0 = always the full number.",
+    "sqai_skullmashmin": "It never drops below this for one Lost Soul.",
+    "sqai_skullmashsecs": "Counted from when the last one came off you, and starts over each time.",
+    "sqai_skullmashfast": "Mash slower and they fly off slower: at half this rate, half the speed.",
+    "sqai_skullfling": "Rolled for every Lost Soul hanging on you, each time you start a roll. 0 = never.",
+    "sqai_skullflingspd": "It flies the way you roll, or straight away from you when you mash Use.",
+    "sqai_skullweight": "They drop, skid and get hurt by walls like Babuins. Off = they drift away through the air and walls don't hurt them.",
+    "sqai_skullflingkill": "Only when they can die on walls. From this speed the impact can kill a healthy one, and the faster the likelier.",
     "sqai_babfling": "Rolled for every Babuin hanging on you, each time you start a roll. 0 = never.",
     "sqai_babflingspd": "It flies the way you roll, or straight away from you when you mash Use.",
     "sqai_babflingkill": "From this speed the impact can kill a healthy one, and the faster the likelier. Slower impacts only hurt it.",

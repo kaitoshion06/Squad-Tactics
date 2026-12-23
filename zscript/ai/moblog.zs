@@ -60,7 +60,7 @@ class SquadMobLog:StaticEventHandler{
 		if(m.bdormant||m.isFrozen()||m.speed<=0||!m.target||!m.target.player||m.target.health<1||m.goal||m.bfrightened||!SeqIs(m,"see")||SeqIs(m,"roam"))return false;
 		let p=m.squadpainp;
 		if(p&&p.kind!=SquadPainPlan.PN_PANIC&&p.kind!=SquadPainPlan.PN_CHARGE&&p.kind!=SquadPainPlan.PN_ORDER)return false;
-		if(m is "Babuin"&&Babuin(m).latchtarget)return false;
+		if(m.SquadGrip())return false;
 		return m.Distance2D(m.target)>m.meleerange+m.radius+m.target.radius+8;
 	}
 	void Clear(){mon.clear();sx.clear();sy.clear();tried.clear();since.clear();told.clear();scanat=0;}
