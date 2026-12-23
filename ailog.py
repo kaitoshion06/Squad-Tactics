@@ -112,7 +112,7 @@ FIELDS = [
     ("squadfumbled", "flag", "dropped its gun (fall)"),
     ("squaddiedreload", "flag", "went down mid-reload"),
     ("=(m.squadnobackat&&level.time-m.squadnobackat<TICRATE)", "flag", "turned side-on: you were looking at its back", {"quiet": 10}),
-    ("=(m.squadfleeat&&level.time-m.squadfleeat<TICRATE)", "flag", "running away (HD's flee)", {"quiet": 6}),
+    ("=(m.squadfleeat>m.squadworkat&&level.time-m.squadfleeat<TICRATE)", "flag", "running away (HD's flee)", {"quiet": 6}),
     ("=(m.squadwndgaveup&&level.time-m.squadwndgaveup<TICRATE)|SquadQuickReact", "flag", "gave up running (time limit)"),
     ("=(m.squadwndcorner&&level.time-m.squadwndcorner<TICRATE)|SquadQuickReact", "flag", "cornered: no headway, stopped running"),
     ("=(m.squadwndtfat&&level.time-m.squadwndtfat<TICRATE)|SquadQuickReact", "flag", "fleeing: turned and fired back"),
