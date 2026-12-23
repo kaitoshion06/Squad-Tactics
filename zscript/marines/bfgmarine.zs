@@ -283,6 +283,7 @@ class SquadMarineCapHandler:EventHandler{
 			e.isfinal=true;
 		}
 		if(r=='ShellShade'){e.replacement="ShellShadeMarine";e.isfinal=true;return;} //every HD ShellShade spawn (its odds stay HD's)
+		int bk=BigSlot(r);if(bk>=0){bignat[bk]++;return;} //stays itself, may get a BFG marine near it (BigEscorts)
 		class<actor> m=Marine(r);
 		if(m&&(!loaded||!capped(m)||alive(m)<cap(m))){e.replacement=m;e.isfinal=true;} //over the cap: keep the other pick
 		if(e.replacement&&capped(e.replacement)){pending.push(e.replacee);pendcls.push(e.replacement);pendtic.push(level.time);}
@@ -303,7 +304,7 @@ class SquadMarineCapHandler:EventHandler{
 	static int MixOf(actor a){return (a is "VulcanetteZombie"||a is "UndeadRifleman")?1:(a is "ZombieShotgunner")?4:0;}
 	//chance in 10 (Spawning menu) that a map monster becomes a marine, then which one (each mix's weights are on the same page)
 	static class<actor> Marine(name r,bool force=false){
-		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 3 BFG, 4 Shotgun Guy, 5 Imp
+		double c=0;int mix=0; //mix 0 Zombieman, 1 Chaingunner, 2 chainsaw, 4 Shotgun Guy, 5 Imp
 		switch(r){
 			case 'ZombieMan':c=sqai_spzombie;break;
 			case 'ShotgunGuy':c=sqai_spshotgun;mix=4;break;
@@ -311,17 +312,11 @@ class SquadMarineCapHandler:EventHandler{
 			case 'ChaingunGuy':c=sqai_spchain;mix=1;break;
 			case 'Spectre':c=sqai_spspectre;mix=2;break;
 			case 'Demon':case 'StealthDemon':c=sqai_sppinky;mix=2;break; //Demon: 7% of Ninja Pirates, 5% of Babuins at 0.5
-			case 'HellKnight':c=sqai_spknight;mix=2;break;
-			case 'Arachnotron':c=sqai_sparach;mix=3;break;
-			case 'Fatso':c=sqai_spmanc;mix=3;break;
-			case 'BaronOfHell':c=sqai_spbig;mix=3;break;
-			case 'ArchVile':c=sqai_spvile;mix=3;break;
 			default:return null;
 		}
 		if(!force&&!SquadAI.Roll(c))return null;
 		name n;
 		if(mix==2)n='ChainsawMarine';
-		else if(mix==3)n='BFGMarine';
 		else n=MixPick(mix); //sniper: map-start spot check in sniper.zs
 		if(n=='')return null; //every weight 0: no marine
 		if(n=='SniperMarine'&&level.maptime>3){ //later spawns: living snipers already at the limit = pick again without one
@@ -332,9 +327,54 @@ class SquadMarineCapHandler:EventHandler{
 		class<actor> cls=n;
 		return cls;
 	}
+	//Arch-Vile, Mancubus, Arachnotron, Baron: never replaced; each one the map spawns has its menu chance to get a BFG marine near it,
+	//in place of a random enemy no bigger than a Ninja Pirate within sqai_bigrange metres (none there, or over the cap: no BFG marine)
+	int bignat[4]; //map spawns seen by CheckReplacement whose monster has not appeared yet (summoned ones never roll)
+	array<actor> bigs;
+	array<int> bigtic;
+	static int BigSlot(name r){return r=='ArchVile'?0:r=='Fatso'?1:r=='Arachnotron'?2:r=='BaronOfHell'?3:-1;}
+	static int BigKind(actor a){return (a is "Necromancer")?0:(a is "Mancubus")?1:(a is "Balor")?2:(a is "Baron")?3:-1;}
+	void BigSpawned(actor a){
+		int k=BigKind(a);
+		if(k<0||bignat[k]<1)return;
+		bignat[k]--;
+		if(SquadAI.Roll(k==0?sqai_spvile:k==1?sqai_spmanc:k==2?sqai_sparach:sqai_spbig)){bigs.push(a);bigtic.push(level.time);}
+	}
+	void BigEscorts(){
+		while(bigs.size()&&level.time-bigtic[0]>=2){ //its neighbours' random spawners have turned into the real thing by then
+			int n=0;while(n<bigs.size()&&level.time-bigtic[n]>=2)n++;
+			int i=random(0,n-1);
+			let b=bigs[i];bigs.delete(i);bigtic.delete(i);
+			if(b&&b.health>0&&!b.bfriendly)BigEscort(b);
+		}
+	}
+	actor BigEscort(actor b){
+		if(alive("BFGMarine")>=cap("BFGMarine"))return null;
+		array<actor> cand;int small=GetDefaultByType("NinjaPirate").health; //up to a Ninja Pirate: zombies, marines, imps, Babuins; no Revenants or Hell Knights
+		let it=ThinkerIterator.Create("HDMobBase");actor a;
+		while(a=actor(it.Next())){
+			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1||a.bfloat||BigKind(a)>=0||a.default.health>small)continue;
+			if(capped(a.GetClass())||a is "SniperMarine"||a is "EngineerMarine"||a is "EngineerHunterMarine")continue; //special marines keep their job
+			if(a.Distance3D(b)<=sqai_bigrange*HDCONST_ONEMETRE)cand.push(a);
+		}
+		let d=GetDefaultByType("BFGMarine");
+		while(cand.size()){
+			int i=random(0,cand.size()-1);a=cand[i];cand.delete(i);
+			if(!a.A_SetSize(d.radius,d.height,true))continue; //no room for a marine there
+			string an=a.GetClassName();double m=a.Distance3D(b)/HDCONST_ONEMETRE;
+			let n=Swap(a,"BFGMarine",NO_REPLACE);
+			if(!n)continue;
+			if(marines.Find(n)==marines.size()){marines.push(n);originclass.push(null);}
+			SquadAILog.Mob(n,String.Format("spawned alongside a %s, took the place of the %s, %.1f m from it",b.GetClassName(),an,m));
+			return n;
+		}
+		return null;
+	}
 	array<double> cellx,celly,cellz;
 	override void WorldThingSpawned(WorldEvent e){
-		if(!e.thing||!capped(e.thing.GetClass()))return;
+		if(!e.thing)return;
+		BigSpawned(e.thing);
+		if(!capped(e.thing.GetClass())||marines.Find(e.thing)<marines.size())return;
 		marines.push(e.thing);
 		originclass.push(pending.size()?pending[0]:null);
 		if(pending.size()){pending.delete(0);pendcls.delete(0);pendtic.delete(0);}
@@ -361,6 +401,7 @@ class SquadMarineCapHandler:EventHandler{
 	bool nearwep;
 	override void WorldTick(){
 		while(pendtic.size()&&level.time-pendtic[0]>2){pending.delete(0);pendcls.delete(0);pendtic.delete(0);} //a replacement that never spawned stops counting
+		if(level.maptime>=2)BigEscorts();
 		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();EngiSpawn();CellThunder();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
 		if(snguarwait&&level.maptime>=5){snguarwait=false;SnGuarantee();} //after every map-start sniper's own spot check (top-up ones check at tic 3)
 	}
@@ -448,8 +489,8 @@ class SquadMarineCapHandler:EventHandler{
 		for(int i=0;i<mobs.size();i++){
 			let m=mobs[i];
 			class<actor> c=null;
-			if(Near(m,bfgs,sqai_nearbfgrange)&&SquadAI.Roll(sqai_nearbfg)&&alive("BFGMarine")<cap("BFGMarine"))c="BFGMarine";
-			else if(!(m is "Baron")&&Near(m,saws,sqai_nearsawrange)&&SquadAI.Roll(sqai_nearsaw)&&alive("ChainsawMarine")<cap("ChainsawMarine"))c="ChainsawMarine";
+			if(BigKind(m)<0&&Near(m,bfgs,sqai_nearbfgrange)&&SquadAI.Roll(sqai_nearbfg)&&alive("BFGMarine")<cap("BFGMarine"))c="BFGMarine";
+			else if(!(m is "Baron")&&!(m is "Knave")&&Near(m,saws,sqai_nearsawrange)&&SquadAI.Roll(sqai_nearsaw)&&alive("ChainsawMarine")<cap("ChainsawMarine"))c="ChainsawMarine";
 			if(!c)continue;
 			let n=Swap(m,c,NO_REPLACE);
 			if(n&&marines.Find(n)==marines.size()){marines.push(n);originclass.push(null);}
