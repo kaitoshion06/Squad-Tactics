@@ -193,13 +193,14 @@ extend class PortableLiteAmp{
 	}
 
 	// Warm: living monsters, unexploded barrels, and batteries plus anything with one loaded lying in the world
-	// (HD's own items by their battery slot, -1 = none; add-on battery items always).
+	// (HD's own items by their battery slot, -1 = none; add-on battery items always). Blur spheres and keys too.
 	static bool SquadIsWarm(actor a){
 		if(a.bismonster||a is "HDBarrel")return a.health>0&&!a.bcorpse&&!(a is "BarrelGibs");
+		if(a is "HDRedKey")return true;
 		let inv=Inventory(a);
 		if(inv){
 			if(inv.owner)return false;
-			if(a is "HDBattery")return inv.amount>0;
+			if(a is "HDBattery"||a is "HDBlurSphere")return inv.amount>0;
 			let amp=PortableLiteAmp(a);
 			if(amp)return amp.mags.size()>0&&amp.mags[0]>=PortableLiteAmp.NITEVIS_CYCLEUNIT;
 			let w=HDWeapon(a);
@@ -234,8 +235,10 @@ extend class PortableLiteAmp{
 	}
 	// Candles are a small flame: below big fire. Lamps: only the housing.
 	static int SquadHotLevel(actor a){return SquadIsLamp(a)?4:a is "HDCandle"?5:8;}
-	// Warm things: living monsters and barrels full heat; a loaded battery or a gun holding one only a little warm.
-	static int SquadWarmLevel(actor a){return a.bismonster||a is "HDBarrel"?8:3;}
+	// Warm things: living monsters and barrels full heat; blur spheres and skull keys medium; a loaded battery,
+	// a gun holding one or a keycard only a little warm (HD's keys all come from HDRedKey).
+	static bool SquadIsSkullKey(actor a){return a is "HDRedSkull"||a is "HDBlueSkull"||a is "HDYellowSkull";}
+	static int SquadWarmLevel(actor a){return a.bismonster||a is "HDBarrel"?8:a is "HDBlurSphere"||SquadIsSkullKey(a)?5:3;}
 
 	// Heat level now: 8 = alive/hot, a body drops a level per 1/8 of sqai_thermcool, 0 = cold.
 	int SquadHeatLevel(int i){
