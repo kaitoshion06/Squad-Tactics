@@ -412,7 +412,7 @@ extend class HDMobBase{
 		if(++m.calls>=10){ //ten steps and still here: somebody or something is in the way, HD's own turning for a moment
 			m.calls=0;bool stuck=level.Vec2Diff(m.wasat,pos.xy).length()<(flags&CHF_WANDER?8:24);m.wasat=pos.xy;
 			if(stuck){m.have=false;m.fails++;
-				if(m.fails>3)SquadAILog.Every(self,"waystuck",10,"way round: gives up for 5 s");
+				if(m.fails>3)SquadAILog.Every(self,"waystuck",10,"way round: gives up for 5 s, blocked by "..SquadMobLog.Blk(self));
 				if(m.fails==2&&sqai_mobwayalt&&blockingmobj&&blockingmobj.bismonster&&blockingmobj.health>0)m.alt=!m.alt; //behind others in a doorway: the other way in
 				m.off=t+(m.fails>3?TICRATE*5:12+8*m.fails);if(m.fails>3)m.fails=0;return v;}
 			m.fails=0;
