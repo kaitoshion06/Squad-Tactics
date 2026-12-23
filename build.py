@@ -1125,13 +1125,13 @@ MOB_LATENCY = [("\t\tif(reactiontime>0)reactiontime--;\n",
                ("\t\t&&!reactiontime\n",
                 "\t\t&&!reactiontime&&!SquadLatMobHeld() //Squad Tactics: latency help (moblatency.zs)\n")]
 
-# Pain Lords and Pain Bringers (painlord.zs): their plans run on top of HD's chase; the Lord's heavy ball can go to the corner its target went behind
+# Pain Lords and Knaves (painlord.zs): their plans run on top of HD's chase; the Lord's heavy ball can go to the corner its target went behind
 PAIN_CHASE = [("\t\tif(\n\t\t\thealth<1\n\t\t\t||MustUnstick()\n",
                "\t\tint sqpn=SquadPainChase();if(sqpn&1)missilestate=null;if(sqpn&2)meleestate=null;if(sqpn&4)flags|=CHF_DONTMOVE|CHF_NODIRECTIONTURN; //Squad Tactics: Pain Lords, panic (painlord.zs)\n"
                "\t\tif(\n\t\t\thealth<1\n\t\t\t||MustUnstick()\n")]
-# a small monster in a walking Pain Bringer's way: walks on and shoves it aside instead of turning off
+# a small monster in a walking Knave's way: walks on and shoves it aside instead of turning off
 PAIN_CHASE += [("\t\t\t\t\t\t||blockingmobj!=target\n\t\t\t\t\t)\n",
-                "\t\t\t\t\t\t||blockingmobj!=target\n\t\t\t\t\t)&&!SquadPainBump(blockingmobj,vecto,i,flags) //Squad Tactics: a Pain Bringer shoves small ones aside (painlord.zs)\n")]
+                "\t\t\t\t\t\t||blockingmobj!=target\n\t\t\t\t\t)&&!SquadPainBump(blockingmobj,vecto,i,flags) //Squad Tactics: a Knave shoves small ones aside (painlord.zs)\n")]
 PAIN_LORD = [("\t\tBOSS H 12 bright A_SpawnProjectile(\"BelphBall\",34,0,0,2,pitch);\n\t\tBOSS H 18;\n",
               "\t\tBOSS H 12 bright{if(!SquadCornerBall())A_SpawnProjectile(\"BelphBall\",34,0,0,2,pitch);} //Squad Tactics: corner shot (painlord.zs)\n"
               "\t\tBOSS H 18;\n\t\tBOSS H 0 A_JumpIf(squadpncorner==2,\"see\");\n")]
@@ -3084,14 +3084,14 @@ AI_MENU = [
         ("sqai_piratestalkn", 1, 1, 10, 1, "Ninja Pirates that do so at once"),
         ("sqai_piratewait", 5.0, 0, 60, 0.1, "They wait behind you for up to (s)"),
     ]),
-    ("Pain Lords and Pain Bringers", [
+    ("Pain Lords and Knaves", [
         ("sqai_paincharge", True, "They charge when their shield breaks"),
-        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Pain Bringers charge (in 10)"),
+        ("sqai_painchargen", 4.0, 0, 10, 0.1, "Knaves charge (in 10)"),
         ("sqai_painchargem", 8.3, 2, 30, 0.1, "They charge from within (m)"),
         ("sqai_painchargesecs", 6.0, 1, 20, 0.1, "They charge for up to (s)"),
         ("sqai_painshove", True, "Charges shove smaller monsters aside"),
-        ("sqai_painwalk", 7.0, 0, 10, 0.1, "Pain Bringers shove while walking (in 10)"),
-        ("sqai_painback", 2.0, 0, 10, 0.1, "Pain Bringers fall back instead (in 10)"),
+        ("sqai_painwalk", 7.0, 0, 10, 0.1, "Knaves shove while walking (in 10)"),
+        ("sqai_painback", 2.0, 0, 10, 0.1, "Knaves fall back instead (in 10)"),
         ("sqai_painbackm", 15.0, 0, 40, 0.1, "No falling back with another within (m)"),
         ("sqai_paincorner", True, "Pain Lords blast the corner you hide behind"),
         ("sqai_paincornerm", 40.0, 5, 80, 0.1, "Pain Lords blast corners within (m)"),
@@ -3099,10 +3099,10 @@ AI_MENU = [
         ("sqai_painhold", 20.0, 0, 60, 0.1, "Pain Lords hold it for (s)"),
         ("sqai_painorder", True, "Pain Lords send others after you"),
         ("sqai_painorderm", 25.0, 5, 60, 0.1, "Pain Lords' orders reach (m)"),
-        ("sqai_painorderkn", 2, 0, 8, 1, "Most Pain Bringers a Pain Lord sends"),
+        ("sqai_painorderkn", 2, 0, 8, 1, "Most Knaves a Pain Lord sends"),
         ("sqai_painordersm", 6, 0, 12, 1, "Most Imps and Babuins a Pain Lord sends"),
-        ("sqai_painrallysm", 4, 0, 12, 1, "Most Imps and Babuins a Pain Bringer sends"),
-        ("sqai_painrallym", 15.0, 5, 60, 0.1, "Pain Bringers' orders reach (m)"),
+        ("sqai_painrallysm", 4, 0, 12, 1, "Most Imps and Babuins a Knave sends"),
+        ("sqai_painrallym", 15.0, 5, 60, 0.1, "Knaves' orders reach (m)"),
         ("sqai_painpanic", True, "Small demons may panic when one dies"),
         ("sqai_painpanicin", 3.0, 0, 10, 0.1, "Chance for each to panic (in 10)"),
         ("sqai_painpanicm", 10.0, 2, 30, 0.1, "They panic within (m)"),
@@ -4297,25 +4297,25 @@ _TIPS = {
     "sqai_mobwayalt": "Some enemies take another way to you, if there is one that isn't much longer. One stuck behind others in a doorway tries it too. Off = all take the shortest way.",
     "sqai_mobwayaltn": "Chance for each enemy to go for the second way in from the start, rolled again when you turn up 15 m from there. 0 = never, 10 = always. One stuck behind others can still switch to it.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
-    "sqai_paincharge": "Pain Lords and Pain Bringers run at you to claw, without shooting. Only if they can walk to you in time.",
-    "sqai_painchargen": "Chance each time a Pain Bringer's shield breaks. Otherwise it fights on or falls back. Pain Lords always charge. 0 = never, 10 = always.",
+    "sqai_paincharge": "Pain Lords and Knaves run at you to claw, without shooting. Only if they can walk to you in time.",
+    "sqai_painchargen": "Chance each time a Knave's shield breaks. Otherwise it fights on or falls back. Pain Lords always charge. 0 = never, 10 = always.",
     "sqai_painchargem": "Farther away than this they carry on as normal when their shield breaks.",
     "sqai_painchargesecs": "Then they go back to normal.",
     "sqai_painshove": "Imps, Babuins, zombies, marines and the like. It doesn't hurt them. Off = they walk around them.",
-    "sqai_painwalk": "Chance for each smaller monster in a walking Pain Bringer's way to be shoved aside. Otherwise it walks around. 0 = never.",
-    "sqai_painback": "When a Pain Bringer's shield breaks and it doesn't charge. It hides until the shield is back, 20 s at most. Pain Lords never fall back.",
-    "sqai_painbackm": "A Pain Bringer never falls back with another Pain Bringer or Pain Lord this close.",
+    "sqai_painwalk": "Chance for each smaller monster in a walking Knave's way to be shoved aside. Otherwise it walks around. 0 = never.",
+    "sqai_painback": "When a Knave's shield breaks and it doesn't charge. It hides until the shield is back, 20 s at most. Pain Lords never fall back.",
+    "sqai_painbackm": "A Knave never falls back with another Knave or Pain Lord this close.",
     "sqai_paincorner": "Up to 2 exploding shots at the edge you went behind. Moving away from the corner keeps you safe.",
     "sqai_paincornerm": "How far away the corner can be.",
     "sqai_painroom": "They cover the way you went instead of roaming, then come to look.",
     "sqai_painhold": "After this they walk to where they last saw you.",
-    "sqai_painorder": "A Pain Lord that sees you sends Pain Bringers, Imps and Babuins to where you are at that moment, at most every 30 s.",
+    "sqai_painorder": "A Pain Lord that sees you sends Knaves, Imps and Babuins to where you are at that moment, at most every 30 s.",
     "sqai_painorderm": "How close to the Pain Lord they must be.",
     "sqai_painorderkn": "0 = none.",
     "sqai_painordersm": "0 = none.",
-    "sqai_painrallysm": "A Pain Bringer that sees you sends them to where you are at that moment, at most every 30 s. 0 = none.",
-    "sqai_painrallym": "How close to the Pain Bringer they must be.",
-    "sqai_painpanic": "Imps, Babuins, Shotgunners and Zombiemen near a dying Pain Lord or Pain Bringer may run away without attacking.",
+    "sqai_painrallysm": "A Knave that sees you sends them to where you are at that moment, at most every 30 s. 0 = none.",
+    "sqai_painrallym": "How close to the Knave they must be.",
+    "sqai_painpanic": "Imps, Babuins, Shotgunners and Zombiemen near a dying Pain Lord or Knave may run away without attacking.",
     "sqai_painpanicin": "Each one rolls for itself. 0 = never.",
     "sqai_painpanicm": "How close to the dying one they must be.",
     "sqai_painpanicsecs": "Each one a quarter shorter or longer: 4 = 3 to 5 s. Then they fight again.",

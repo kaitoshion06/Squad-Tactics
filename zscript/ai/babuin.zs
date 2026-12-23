@@ -284,10 +284,10 @@ extend class Babuin{
 		if(bite==1&&!random(0,1)){A_StartSound("babuin/bite",CHAN_WEAPON,volume:0.5,pitch:frandom(0.85,1.));SquadFeedBlood();}
 		return true;
 	}
-	//a dying Pain Lord/Bringer's panic or a Pain Lord's order (painlord.zs): everything of its own stands aside
+	//a dying Pain Lord/Knave's panic or a Pain Lord's order (painlord.zs): everything of its own stands aside
 	bool SquadPainRules(){
 		if(!squadpainp)return false;
-		if(squadfd)SquadFeedEnd("a Pain Lord or Bringer matters more",false);
+		if(squadfd)SquadFeedEnd("a Pain Lord or Knave matters more",false);
 		squadscent=null;squadcrst=0;return true;
 	}
 	override void A_HDChase(statelabel meleestate,statelabel missilestate,int flags,double speedmult){

@@ -1,9 +1,9 @@
-// Pain Lords (Baron) and Pain Bringers (Knave), hostile ones only. "Pain" = either kind (HD's PainMonster).
-// Shield breaks: both charge a player within sqai_painchargem m they can walk to, a Pain Bringer only sqai_painchargen in 10 times; one that doesn't may fall back out of sight (never with another Pain near).
+// Pain Lords (Baron) and Knaves, hostile ones only. "Pain" = either kind (HD's PainMonster).
+// Shield breaks: both charge a player within sqai_painchargem m they can walk to, a Knave only sqai_painchargen in 10 times; one that doesn't may fall back out of sight (never with another Pain near).
 // A charge shoves smaller monsters in the way aside (sqai_painshove): no damage, they play their pain animation while they slide.
-// A Pain Bringer does the same while just walking (sqai_painwalk in 10, one roll for each it runs into).
-// Pain Bringer: sends Imps and Babuins after a player it sees.
-// Pain Lord: blasts the corner its target went behind, holds the room, sends Pain Bringers, Imps and Babuins after a player it sees.
+// A Knave does the same while just walking (sqai_painwalk in 10, one roll for each it runs into).
+// Knave: sends Imps and Babuins after a player it sees.
+// Pain Lord: blasts the corner its target went behind, holds the room, sends Knaves, Imps and Babuins after a player it sees.
 // A Pain dies: small demons near it may panic. One plan at a time per monster (squadpainp), HD's chase keeps running under it for its eyes, claws and shots.
 extend class HDMobBase{
 	SquadPainPlan squadpainp;
@@ -27,7 +27,7 @@ extend class HDMobBase{
 		return bismonster&&bsolid&&health>0&&mass<=300&&!bboss&&!bfloat&&!bnogravity&&(pos.z<=floorz||bonmobj)&&inpainablesequence(self)
 			&&!(self is "PainMonster"||self is "Necromancer"||self is "Putto"||self is "HDBarrel")&&!(self is "Babuin"&&Babuin(self).latchtarget);
 	}
-	//a Pain Bringer on the walk: does it shove this one? The roll stands till the two have been apart for 3 s
+	//a Knave on the walk: does it shove this one? The roll stands till the two have been apart for 3 s
 	Actor squadpnwby;int squadpnwtil;bool squadpnwyes;
 	bool SquadWalkShoves(HDMobBase a){
 		if(!(self is "Knave")||bfriendly||sqai_painwalk<=0||!a||a==target||a.bdormant||a.bambush||!a.squadpnshoved&&!a.SquadPainLight())return false;
@@ -90,7 +90,7 @@ class SquadPainShoved:Thinker{
 		if(!a)return true;
 		a.vel.xy=q;
 		a.A_StartSound("weapons/smack",CHAN_BODY,CHANF_OVERLAP,0.6);
-		SquadAILog.Mob(a,String.Format("shoved aside by a %s %s",by.squadpainp&&by.squadpainp.kind==SquadPainPlan.PN_CHARGE?"charging":"walking",by is "Baron"?"Pain Lord":"Pain Bringer"));
+		SquadAILog.Mob(a,String.Format("shoved aside by a %s %s",by.squadpainp&&by.squadpainp.kind==SquadPainPlan.PN_CHARGE?"charging":"walking",by is "Baron"?"Pain Lord":"Knave"));
 		return true;
 	}
 	override void Tick(){
@@ -463,11 +463,11 @@ extend class PainMonster{
 			SquadAILog.Mob(m,"panics: "..GetTag().." died near it");
 		}
 	}
-	void SquadPainOrder(){ //a Pain Lord sends Pain Bringers, Imps and Babuins, a Pain Bringer only the small two
+	void SquadPainOrder(){ //a Pain Lord sends Knaves, Imps and Babuins, a Knave only the small two
 		bool lord=self is "Baron";double reach=(lord?sqai_painorderm:sqai_painrallym)*HDCONST_ONEMETRE;
 		squadorderat=level.time+TICRATE*2;
 		array<HDMobBase> got;
-		for(int k=lord?0:1;k<2;k++){ //nearest first: Pain Bringers, then Imps and Babuins
+		for(int k=lord?0:1;k<2;k++){ //nearest first: Knaves, then Imps and Babuins
 			int want=!lord?sqai_painrallysm:k?sqai_painordersm:sqai_painorderkn;
 			while(want-->0){
 				HDMobBase best=null;double bd=reach;
