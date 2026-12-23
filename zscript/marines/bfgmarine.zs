@@ -454,6 +454,7 @@ class SquadMarineCapHandler:EventHandler{
 			n.angle=m.angle;n.bambush=m.bambush;n.bdormant=m.bdormant;
 			n.special=m.special;for(int a=0;a<5;a++)n.args[a]=m.args[a];
 			n.ChangeTid(m.tid);n.spawnpoint=m.spawnpoint;n.spawnangle=m.spawnangle;n.spawnflags=m.spawnflags;
+			let hn=HDMobBase(n);let hm=HDMobBase(m);if(hn&&hm)hn.squadorigin=hm.squadorigin; //still stands in for a custom enemy (customs.zs)
 		}
 		m.Destroy();
 		return n;

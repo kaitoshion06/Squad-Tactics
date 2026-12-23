@@ -1005,7 +1005,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_known.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
 # of the GL grenade / rocket spot = gun, else pistol, else no shot
@@ -2787,6 +2787,8 @@ AI_MENU = [
         ("sqai_sppinky", 0.5, 0, 10, 0.1, "Pinky (in 10)"),
         ("sqai_spspectre", 0.5, 0, 10, 0.1, "Spectre (in 10)"),
         ("sqai_ssmarines", True, "Turn Wolfenstein SS into marines"),
+        "Enemies from other mods",
+        ("sqai_custommarines", False, "Turn all custom enemies into marines"),
         "BFG marines: chance one spawns alongside a big enemy",
         ("sqai_sparach", 0.5, 0, 10, 0.1, "Arachnotron (in 10)"),
         ("sqai_spmanc", 0.5, 0, 10, 0.1, "Mancubus (in 10)"),
@@ -3248,7 +3250,7 @@ for _, _ov, _ in PRESETS:
     _ov.update({n: _ov[o] for n, o in SPAWN_SPLIT.items() if o in _ov})
 
 
-PRESET_SKIP = {"sqai_ssmarines"}  # depends on the other mods loaded, not on how hard marines play
+PRESET_SKIP = {"sqai_custommarines", "sqai_ssmarines"}  # depends on the other mods loaded, not on how hard marines play
 
 
 def preset_managed():
@@ -4027,6 +4029,7 @@ _TIPS = {
     "sqai_snarc": "How wide the open view from a sniper's spot has to be. 0 = a single open line is enough.",
     # Spawning
     "sqai_ssmarines": "Uses the Zombieman marine mix. Restart the level to apply.",
+    "sqai_custommarines": "Uses the Zombieman marine mix. Restart the level to apply.",
     "sqai_spzombie sqai_spshotgun": "Chance each one on a map spawns as a marine instead.",
     "sqai_spimp": "Chance each one on a map spawns as a marine instead.",
     "sqai_spchain": "Chance each one on a map spawns as a marine from the Chaingunner mix below.",
@@ -4506,6 +4509,18 @@ def install(src, dst):
             os.remove(os.path.join(mods, f))
 
 
+def known_lump(hd, root, here):
+    """Generated ZScript: every class name of HD and ours. A monster of any other class comes from another mod (misc/customs.zs)."""
+    texts = [hd.read(n).decode("utf8", "replace") for n in hd.namelist() if n.startswith(root)
+             and (n.lower().endswith(".zs") or "/actors/" in n.lower() or "decorate" in n.lower()) and not n.endswith("/")]
+    texts += [open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(here, "zscript", "*", "*.zs"))]
+    names = {m.lower() for t in texts for m in re.findall(r"\b(?:class|actor)\s+(\w+)\s*(?=[:{]|replaces\b|abstract\b|play\b)", t, re.I)}
+    assert {"hdmobbase", "vulcanettezombie", "plutochaingunner", "zm66marine"} <= names, "known_lump: class scan broken"
+    return ("// Generated by build.py.\nclass SquadKnownClasses{\n\tstatic const name NAMES[]={\n"
+            + ",\n".join(f"\t\t'{n}'" for n in sorted(names))
+            + "\n\t};\n\tstatic bool Has(name n){for(int i=0;i<SquadKnownClasses.NAMES.size();i++)if(SquadKnownClasses.NAMES[i]==n)return true;return false;}\n}\n")
+
+
 def main():
     hd = zipfile.ZipFile(HD_ZIP)
     root = hd.namelist()[0].split("/")[0] + "/"  # zip's single top folder, stripped by the engine
@@ -4529,6 +4544,7 @@ def main():
         out.writestr("zscript/squad_presetdata.zs", ai_preset_lump())  # generated: built-in presets + preset-owned cvars
         bleedhp = "if(bloodloss<blhlth)return 1;" not in hd.read(root + "zscript/mob_damage.zs").decode("utf8")  # HD main: bleeding lowers monster health; HD's release: kills at a blood loss limit
         out.writestr("zscript/squad_latcomp.zs", latcomp_lump() + f"\nconst SQHD_BLEEDHP={int(bleedhp)}; // 1: bleeding lowers monster health\n")  # generated: high-ping help, read on top of any preset
+        out.writestr("zscript/squad_known.zs", known_lump(hd, root, here))
         lumps = ai_menu_lumps()
         for lump, text in zip(("CVARINFO", "MENUDEF", "KEYCONF"), lumps):  # marine AI menu
             out.writestr(lump, text)
@@ -4554,7 +4570,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
