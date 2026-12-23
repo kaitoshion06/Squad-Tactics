@@ -46,7 +46,7 @@ mixin class SquadNades{
 		squadnadecarrier=true; //smoke group rule picks from these (smoke.zs SmokeGroups)
 		bool smg=self is "SMGMarine";
 		double sm=sqai_smoke&&!(self is "VulcanetteMarine")?(smg?sqai_smokecarrysmg:sqai_smokecarry):0;
-		double gs=sqai_gas&&sqai_gasmarines?(self is "ShotgunMarine"?sqai_gascarrysg:smg?sqai_gascarrysmg:sqai_gascarry)*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampgas)):0;
+		double gs=sqai_gas&&sqai_gasmarines?(self is "ShotgunMarine"?sqai_gascarrysg:smg?sqai_gascarrysmg:sqai_gascarry)*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampgas1,sqai_adcampgas2,sqai_adcampgas)):0;
 		sm=clamp(sm,0,10);gs=clamp(gs,0,10-sm);
 		double r=frandom(0,10);
 		if(r<sm){SquadPocket("SquadSmokeGrenadeAmmo",1,true);squadsmokecarrier=true;return;}
@@ -120,7 +120,7 @@ mixin class SquadNades{
 		squadnaderoll=level.time+int(SquadLatComp.Camproll(target)*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		double ch=SquadMoodV(SquadLatComp.Campchance(target),"sqai_mrcamp")*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampnade)); //Adaptive Tactics camping: throws more often
+		double ch=SquadMoodV(SquadLatComp.Campchance(target),"sqai_mrcamp")*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampnade1,sqai_adcampnade2,sqai_adcampnade)); //Adaptive Tactics camping: throws more often
 		if(!fr){ //tear gas carrier: its can on the same roll
 			if(d<sqai_gasmin*m||d>sqai_gasmax*m||!SquadAI.Roll(ch))return false;
 			string why=SquadGasSkip(spot);
@@ -217,7 +217,7 @@ mixin class SquadNades{
 		double m=HDCONST_ONEMETRE;
 		vector3 spot=lasttargetpos;
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(min(10,sqai_blurnade*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblurnade))))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot,true))return false;
+		if(d<sqai_campmin*m||d>sqai_campmax*m||!SquadAI.Roll(min(10,sqai_blurnade*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblurnade1,sqai_adblurnade2,sqai_adblurnade))))||SquadBlastTeam(spot,sqai_teamfrag*m)||!SquadArcClear(spot,true))return false;
 		squadblurthrew=level.time;
 		return SquadNadeWind(spot);
 	}

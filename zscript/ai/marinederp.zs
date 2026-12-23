@@ -26,9 +26,8 @@ mixin class SquadDerp{
 	override bool SquadDerpShoot(actor d){
 		if(squadderprolled!=d){
 			squadderprolled=d;
-			double s=SquadAdapt.S(SquadAdapt.SA_ROBOT);
-			squadderpgun=SquadAI.Roll(sqai_adderpgun*s);
-			if(SquadAI.Roll(sqai_adderpboom*s))squadboomd=d;
+			squadderpgun=SquadAI.Roll(SquadAdapt.Tier(SquadAdapt.SA_ROBOT,sqai_adderpgun1,sqai_adderpgun2,sqai_adderpgun,0));
+			if(SquadAI.Roll(SquadAdapt.Tier(SquadAdapt.SA_ROBOT,sqai_adderpboom1,sqai_adderpboom2,sqai_adderpboom,0)))squadboomd=d;
 			if((squadderpgun||squadboomd==d)&&(!SquadFoe(target)||!checksight(target)))target=d; //nothing better in view: on the DERP
 		}
 		if(squadboomd&&(squadboomd.health<1||SquadAI.DerpDry(squadboomd)||squadboomd.bfriendly==bfriendly))squadboomd=null;

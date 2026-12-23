@@ -38,10 +38,10 @@ class SquadAdapt:Thinker{
 		h.a.Ensure();
 		return h.a.Eff(k)*sqai_adapt/10.;
 	}
-	//menu multiplier at full strength -> this map's: 1 (unchanged) up to full
-	static double X(int k,double full){return 1+(full-1)*S(k);}
-	//chance (in 10) plus up to add; a chance the menu sets to 0 (off) stays off
-	static double Add(int k,double base,double add){return base<=0?base:min(10,base+add*S(k));}
+	//menu multiplier by report tier: 1 (unchanged) while it isn't answered
+	static double X(int k,double little,double mid,double lot){return Tier(k,little,mid,lot,1);}
+	//chance (in 10) plus the tier's add; a chance the menu sets to 0 (off) stays off
+	static double Add(int k,double base,double little,double mid,double lot){return base<=0?base:min(10,base+Tier(k,little,mid,lot,0));}
 	//meter = maps of heavy use, as a share of sqai_adaptmaps (8): nothing before sqai_adaptstart (3), then even steps to full at 8
 	double Eff(int k){
 		double n=meter[k]*sqai_adaptmaps,w=clamp(sqai_adaptstart,1,sqai_adaptmaps)-1;
@@ -129,13 +129,12 @@ class SquadAdapt:Thinker{
 		report.clear();
 		if(!sqai_adaptreport||!sqai_adapton||sqai_adapt<=0)return;
 		for(int i=0;i<SA_N;i++){
-			double e=Eff(i);
-			if(i==SA_THUNDER)e*=sqai_adapt/10.; //the strength slider moves the actual response tier too
+			double e=Eff(i)*sqai_adapt/10.; //the strength slider moves the actual response tier too
 			if(e<=0)continue;
 			int tier=e<0.4?0:e<0.7?1:2;
 			array<string> opt;FLAVOR[i*3+tier].Split(opt,"|");
 			report.push("\cj\""..opt[random(0,opt.size()-1)].."\"");
-			if(i==SA_THUNDER)report.push("\cc   "..(tier==0?"40":tier==1?"75":"100").."% of garrison-armoured marines wear insulated armour"..(tier==0?" (a little).":tier==2?" (a lot).":"."));
+			if(i==SA_THUNDER)report.push("\cc   "..String.Format("%g in 10",tier==0?sqai_adinsul1:tier==1?sqai_adinsul2:sqai_adinsul).." garrison-armoured marines wear insulated armour"..(tier==0?" (a little).":tier==2?" (a lot).":"."));
 			else report.push("\cc   "..SAY[i]..(tier==0?" (a little).":tier==2?" (a lot).":"."));
 		}
 	}
@@ -143,13 +142,13 @@ class SquadAdapt:Thinker{
 	static double BlurFull(double m){return 120+80*clamp((m-100)/200.,0,1);}
 	//share of the map's monsters to kill for clean: 80% at 50 monsters, sliding to 40% at 85, to 30% at 115 and up
 	static double CleanNeed(double m){return m<85?0.8-0.4*(max(m,50)-50)/35:m<115?0.4-0.1*(m-85)/30:0.3;}
-	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover),X(SA_LONG,sqai_adlongcover));} //cover search range
-	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it toward sqai_adbattle, never lowers it, 0 (off) stays off
-	static double Battle(double b){return b>0&&b<sqai_adbattle?b+(sqai_adbattle-b)*S(SA_776):b;}
+	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover1,sqai_adclosecover2,sqai_adclosecover),X(SA_LONG,sqai_adlongcover1,sqai_adlongcover2,sqai_adlongcover));} //cover search range
+	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it to the tier's sqai_adbattle*, never lowers it, 0 (off) stays off
+	static double Battle(double b){return b>0?max(b,Tier(SA_776,sqai_adbattle1,sqai_adbattle2,sqai_adbattle,0)):b;}
 	//value by report tier: the menu's "a little", medium or "a lot" value, 'none' while it isn't answered
 	static double Tier(int k,double little,double mid,double lot,double none){double e=S(k);return e<=0?none:e<0.4?little:e<0.7?mid:lot;}
 	//the share of GarrisonArmourWorn marines that receive SquadInsulatedArmourWorn instead
-	static double Insulant(){return Tier(SA_THUNDER,0.4,0.75,1,0);}
+	static double Insulant(){return Tier(SA_THUNDER,sqai_adinsul1,sqai_adinsul2,sqai_adinsul,0)/10.;}
 	//spawn mix multiplier by report tier
 	//share of the map's sniper slots (in 10) that always hold a sniper when answering long range shots
 	static double SnGuarShare(){return Tier(SA_LONG,sqai_adlongsnguar1,sqai_adlongsnguar2,sqai_adlongsnguar,0);}
@@ -158,6 +157,7 @@ class SquadAdapt:Thinker{
 	//your robots: chance (in 10) of an engineer beside an enemy HERP (never under the Spawning page's) and beside a map weapon; no engineers at all stays that way
 	static double EngiHerp(){return sqai_engchance<=0?0:max(sqai_engchance,Tier(SA_ROBOT,sqai_adrobotherp1,sqai_adrobotherp2,sqai_adrobotherp,0));}
 	static double EngiGun(){return sqai_engchance<=0?0:Tier(SA_ROBOT,sqai_adrobotgun1,sqai_adrobotgun2,sqai_adrobotgun,0);}
+	static int TopUp(){return int(Tier(SA_CLEAN,sqai_adtopup1,sqai_adtopup2,sqai_adtopup,0));} //more marines per 100 enemies at map start
 	static double Mix(int k,double little,double mid,double lot){return Tier(k,little,mid,lot,1);}
 	//explosives: rocket marine launcher shots in grenade mode (in 10), extra frags carried, frag throw chances (x)
 	static double BoomRL(){return Tier(SA_BOOM,sqai_adboomrl1,sqai_adboomrl2,sqai_adboomrl,0);}

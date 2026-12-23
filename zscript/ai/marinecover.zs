@@ -450,7 +450,7 @@ mixin class SquadCover{
 		int b=SquadMood();
 		double lo=b==0?sqai_coverforgethi0:b==2?sqai_coverforgetlow0:b==3?sqai_coverforgetbr0:sqai_coverforgetnm0;
 		double hi=b==0?sqai_coverforgethi1:b==2?sqai_coverforgetlow1:b==3?sqai_coverforgetbr1:sqai_coverforgetnm1;
-		int t=int(SquadAI.Secs(lo,hi)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold));
+		int t=int(SquadAI.Secs(lo,hi)*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlonghold1,sqai_adlonghold2,sqai_adlonghold));
 		SquadAILog.Every(self,"coverwait",5,String.Format("cover: waits %.1f s after losing you (%s morale)",t/double(TICRATE),b==0?"high":b==2?"shaken":b==3?"broken":"normal"));
 		return t;
 	}
@@ -1484,7 +1484,7 @@ mixin class SquadCover{
 		if(sqai_cfrange<=0||SquadHides()||squadtc==1||squadtc==3||squadfl||squadrushtil||!SquadFoe(target)||target.health<1||SquadZed()||checksight(target)||!SquadCfLine()){squadcffor=null;return false;}
 		if(level.time>=squadcflook){
 			squadcflook=level.time+10;
-			double r=max(sqai_cfrange*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfrange),SquadMoodV(0,"sqai_mrcf"))*HDCONST_ONEMETRE;
+			double r=max(sqai_cfrange*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfrange1,sqai_adcfrange2,sqai_adcfrange),SquadMoodV(0,"sqai_mrcf"))*HDCONST_ONEMETRE;
 			if(squadcffor&&squadcffor.target==target&&distance3d(squadcffor)<=r&&squadcffor.SquadNeedsCover(self))squadcfend=level.time+TICRATE;
 			else{
 				squadcffor=null;
@@ -1504,7 +1504,7 @@ mixin class SquadCover{
 		if(curstate!=before)return true; //pain, reload etc.
 		SquadHoldPose(before);
 		if(level.time>=squadcfshot){ //HD's shot at lasttargetpos, minus its aim step (up to 0.9 s a shot for a spot it can't see)
-			squadcfshot=level.time+int(SquadAI.Secs(sqai_cfgap0,sqai_cfgap1)*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfgap));
+			squadcfshot=level.time+int(SquadAI.Secs(sqai_cfgap0,sqai_cfgap1)*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adcfgap1,sqai_adcfgap2,sqai_adcfgap));
 			A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.7);
 			A_ThrowOffAim(3); //spray round the spot
 			SquadBlindShot(missilestate);
@@ -1992,7 +1992,7 @@ mixin class SquadCover{
 			if(squadflblind&&!known)return false;
 			squadflnext=level.time+int(sqai_flankwait*TICRATE);
 			double fc=SquadMoodV(sqai_flankchance,"sqai_mrflank");
-			if(!SquadAI.Roll(fc>0?SquadAdapt.Add(SquadAdapt.SA_LONG,fc,sqai_adlongflank):0)){SquadFlStop();return false;}
+			if(!SquadAI.Roll(fc>0?SquadAdapt.Add(SquadAdapt.SA_LONG,fc,sqai_adlongflank1,sqai_adlongflank2,sqai_adlongflank):0)){SquadFlStop();return false;}
 			vector3 aim=SquadFlAim();
 			vector2 d=level.Vec2Diff(aim.xy,pos.xy);double ma=VectorAngle(d.x,d.y),pa;int side=0;
 			if(pin){vector2 f=level.Vec2Diff(aim.xy,pin.pos.xy);pa=VectorAngle(f.x,f.y);} //off the holder's line

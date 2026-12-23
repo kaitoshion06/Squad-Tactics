@@ -428,7 +428,7 @@ class SquadMarineCapHandler:EventHandler{
 			name r=(a is "ZombieStormtrooper"||a is "UndeadHomeboy")?'ZombieMan':(a is "ZombieShotgunner")?'ShotgunGuy':(a is "VulcanetteZombie"||a is "UndeadRifleman")?'ChaingunGuy':(a is "FighterImp")?'DoomImp':'None';
 			if(r!='None'){cand.push(a);from.push(r);}
 		}
-		for(int need=int(ceil(total*(sqai_topup+sqai_adtopup*SquadAdapt.S(SquadAdapt.SA_CLEAN))/100.))-mar;need>0&&cand.size();){
+		for(int need=int(ceil(total*(sqai_topup+SquadAdapt.TopUp())/100.))-mar;need>0&&cand.size();){
 			int i=random(0,cand.size()-1);
 			if(Swap(cand[i],Marine(from[i],true),NO_REPLACE))need--;
 			cand.delete(i);from.delete(i);

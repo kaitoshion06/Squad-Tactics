@@ -251,7 +251,7 @@ mixin class SquadQuickReact{
 		if(squadselfish||SquadZed()||health<1||!SquadFoe(target)||target.health<1||!SquadAI.Known(lasttargetpos)||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
 		squadtellat=level.time+max(1,int(sqai_tellcd*TICRATE));
 		SquadSearchHandler.Shout(self);
-		double r=sqai_tellrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblur);
+		double r=sqai_tellrange*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BLUR,sqai_adblur1,sqai_adblur2,sqai_adblur);
 		array<actor> web;web.push(self);
 		array<int> hop;hop.push(0);
 		for(int i=0;i<web.size()&&hop[i]<sqai_tellhops;i++){
@@ -818,7 +818,7 @@ mixin class SquadQuickReact{
 		bool looked=SquadLooksAt(target,self,sqai_urgecone*0.5); //foe looking its way (within sqai_urgecone across, plus its body): sure sooner, by sqai_urgelook
 		double l=level.Vec3Diff(SquadEyeOf(target),pos+(0,0,height*0.5)).length();
 		double far=sqai_urgefar>0?1+max(0,l/HDCONST_ONEMETRE-sqai_urgenear)/sqai_urgefar:1; //farther = slower: each 20 m past the near range adds 1x the wait
-		if(frandom(0,(looked?min(SquadLatComp.Urge(target),SquadLatComp.Urgelook(target)):SquadLatComp.Urge(target))*far*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adurge))>waited)return false;
+		if(frandom(0,(looked?min(SquadLatComp.Urge(target),SquadLatComp.Urgelook(target)):SquadLatComp.Urge(target))*far*SquadAdapt.X(SquadAdapt.SA_CLEAN,sqai_adurge1,sqai_adurge2,sqai_adurge))>waited)return false;
 		lasttargetpos=target.pos;
 		reactiontime=0;
 		threat=null;
@@ -994,7 +994,7 @@ mixin class SquadQuickReact{
 		string k=self is "SMGMarine"?"sqai_dodgesmg":"sqai_dodge";
 		if(!squaddodgerolled){squaddodgerolled=true;squaddodgeskill=frandom(0,1);} //how dodgy this marine is, between the menu's lowest and highest chances
 		double ch=fresh?SquadDodgeCv(k.."first"):SquadDodgeCv(k.."then")+SquadDodgeCv(k.."rise")*squadaimt/TICRATE;
-		if(!SquadAI.Roll(ch*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlongdodge)*SquadMoodV(1,"sqai_mrdodge")))return;
+		if(!SquadAI.Roll(ch*SquadAdapt.X(SquadAdapt.SA_LONG,sqai_adlongdodge1,sqai_adlongdodge2,sqai_adlongdodge)*SquadMoodV(1,"sqai_mrdodge")))return;
 		if(pos.z>floorz+1||squadgapfly||SquadLadBusy()||squadladfly||squadkami||InStateSequence(curstate,ResolveState("falldown")))return;
 		vector2 to=level.Vec2Diff(p.pos.xy,pos.xy);
 		double l=to.length();
@@ -1528,7 +1528,7 @@ class SquadRushHandler:EventHandler{
 		m.StartHealth=SquadAI.Rnd(CVar.FindCVar(k.."hplo").GetInt(),CVar.FindCVar(k.."hphi").GetInt()); //rolled between the menu's lowest and highest
 		m.A_SetHealth(m.StartHealth);
 		m.PainChance=int(round(CVar.FindCVar(k.."flinch").GetFloat()*25.6));
-		m.bNOFEAR=SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_BOOM,CVar.FindCVar(k.."fearless").GetFloat(),sqai_adboomfear));
+		m.bNOFEAR=SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_BOOM,CVar.FindCVar(k.."fearless").GetFloat(),sqai_adboomfear1,sqai_adboomfear2,sqai_adboomfear));
 		let ih=SquadInsulatedHandler(EventHandler.Find("SquadInsulatedHandler"));
 		if(m is "EngineerMarine"||m is "EngineerHunterMarine"){let ew=m.givearmour(1,0,0.6);if(ew&&ih)ih.Swapping(ew);return;} //engineers: always insulated armour
 		let aw=m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
@@ -1794,7 +1794,7 @@ class SquadRushHandler:EventHandler{
 			int left=140-(a?a.fuze:b?b.fuze:140);
 			if(left<=0)continue;
 			array<HDMobBase> near,brave; //brave: fearless marines within HD's frag scare radius (512), they rush past it unless picked to throw it back
-			double tbr=sqai_throwbackr*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BOOM,sqai_adboomreach);
+			double tbr=sqai_throwbackr*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_BOOM,sqai_adboomreach1,sqai_adboomreach2,sqai_adboomreach);
 			let it=BlockThingsIterator.Create(g,max(tbr,512.));
 			while(it.Next()){
 				let mm=HDMobBase(it.thing);
@@ -1804,7 +1804,7 @@ class SquadRushHandler:EventHandler{
 				if(d<=512&&mm.bNOFEAR)brave.push(mm);
 			}
 			if(!near.size()&&!brave.size())continue;
-			if(!fragat[i]){fragat[i]=level.time+int(SquadAI.Secs(SquadLatComp.Throwbackreact0(g.target),SquadLatComp.Throwbackreact1(g.target))*SquadAdapt.X(SquadAdapt.SA_BOOM,sqai_adboomreact));continue;}
+			if(!fragat[i]){fragat[i]=level.time+int(SquadAI.Secs(SquadLatComp.Throwbackreact0(g.target),SquadLatComp.Throwbackreact1(g.target))*SquadAdapt.X(SquadAdapt.SA_BOOM,sqai_adboomreact1,sqai_adboomreact2,sqai_adboomreact));continue;}
 			if(level.time<fragat[i])continue;
 			while(near.size()){ //closest first; a busy one (reloading, holding one) passes it on, a 'no time' ends it
 				int k=0;
