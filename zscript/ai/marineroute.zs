@@ -1229,38 +1229,68 @@ class SquadRouteQ play{
 	}
 	//the next group: the first ones waiting at the lift's height, in order, as long as each one's body fits on the lift floor apart from those before it
 	//spots packed from its entrance or from one of its corners, whichever fits the most of them (nearest-to-the-entrance alone left half a lift unused)
+	//one lift can be several platforms far apart (same sector number, they move together): the box round each, x0 y0 x1 y1. A marine only uses the one it stands at
+	transient array<double> pb;
+	static void Boxes(Sector s,array<double> o){
+		o.clear();array<int> c,todo;array<double> b;int n=s.lines.size();
+		for(int i=0;i<n;i++)c.push(0);
+		for(int i=0;i<n;i++){
+			if(c[i])continue;
+			double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;todo.push(i);c[i]=1;
+			while(todo.size()){ //all lines joined to this one end to end
+				let l=s.lines[todo[todo.size()-1]];todo.pop();
+				x0=min(x0,min(l.v1.p.x,l.v2.p.x));y0=min(y0,min(l.v1.p.y,l.v2.p.y));x1=max(x1,max(l.v1.p.x,l.v2.p.x));y1=max(y1,max(l.v1.p.y,l.v2.p.y));
+				for(int j=0;j<n;j++){if(c[j])continue;let m=s.lines[j];if(m.v1==l.v1||m.v1==l.v2||m.v2==l.v1||m.v2==l.v2){c[j]=1;todo.push(j);}}
+			}
+			b.push(x0);b.push(y0);b.push(x1);b.push(y1);
+		}
+		for(int i=0;i<b.size();i+=4){ //a box inside another one is a hole in it
+			bool sub=false;
+			for(int j=0;j<b.size()&&!sub;j+=4)sub=j!=i&&b[i]>=b[j]&&b[i+1]>=b[j+1]&&b[i+2]<=b[j+2]&&b[i+3]<=b[j+3]&&(j<i||b[i]>b[j]||b[i+1]>b[j+1]||b[i+2]<b[j+2]||b[i+3]<b[j+3]);
+			if(!sub)for(int k=0;k<4;k++)o.push(b[i+k]);
+		}
+	}
+	static int BoxAt(array<double> b,vector2 p){ //the platform at p, else the nearest
+		int best=0;double bd=1e18;
+		for(int i=0;i<b.size();i+=4){double d=(max(max(b[i]-p.x,p.x-b[i+2]),0),max(max(b[i+1]-p.y,p.y-b[i+3]),0)).length();if(d<bd){bd=d;best=i;}}
+		return best;
+	}
+	static double Grid(double w,double h){return max(4,max(w,h)/64);} //4 units, coarser on a big lift
+	int Box(vector2 p){if(!pb.size())Boxes(level.sectors[sec],pb);return BoxAt(pb,p);}
+	vector2 Mid(vector2 p){int b=Box(p);return ((pb[b]+pb[b+2])*0.5,(pb[b+1]+pb[b+3])*0.5);}
 	int cap; //most marines per trip: one per 2 x 2 m of its floor (fewer than fit: bodies jostle, one over the edge makes it bounce)
 	array<int> fidx;array<double> vx,vy; //vx/vy: spots kept free for latecomers while comparing packings
 	void Form(){
 		Sector s=level.sectors[sec];gz=z;gat=level.time;aboardat=0;
 		if(!cap){ //floor area from a 4-unit grid
-			double a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;int n=0;
-			for(int i=0;i<s.lines.size();i++)for(int k=0;k<2;k++){vector2 v=k?s.lines[i].v2.p:s.lines[i].v1.p;a0=min(a0,v.x);b0=min(b0,v.y);a1=max(a1,v.x);b1=max(b1,v.y);}
-			for(double x=a0+2;x<a1;x+=4)for(double y=b0+2;y<b1;y+=4)if(level.PointInSector((x,y))==s)n++;
-			cap=max(1,int(n*16/4096.));
+			double ar=0;Box((0,0));
+			for(int b=0;b<pb.size();b+=4){
+				double g=Grid(pb[b+2]-pb[b],pb[b+3]-pb[b+1]);
+				for(double x=pb[b]+g/2;x<pb[b+2];x+=g)for(double y=pb[b+1]+g/2;y<pb[b+3];y+=g)if(level.PointInSector((x,y))==s)ar+=g*g;
+			}
+			cap=max(1,int(ar/4096.));
 		}
 		fidx.clear();for(int i=0;i<w.size();i++)if(!st[i]&&w[i]&&abs(bz[i]-z)<=SquadRouteHandler.RT_STEP)fidx.push(i);
 		if(!fidx.size())return;
-		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-		for(int i=0;i<s.lines.size();i++)for(int k=0;k<2;k++){vector2 v=k?s.lines[i].v2.p:s.lines[i].v1.p;x0=min(x0,v.x);y0=min(y0,v.y);x1=max(x1,v.x);y1=max(y1,v.y);}
+		int b0=Box((ax[fidx[0]],ay[fidx[0]]));
 		int best=0,bn=-1;
 		for(int c=0;c<5;c++){ //most of them on it, then the most room left for latecomers (the rest walking up while it waits)
-			int n=Place(s,c,x0,y0,x1,y1)*16;
-			if(n)for(int k=n/16;k<cap;k++){bool ok;vector2 v;[ok,v]=Spot(s,(x0,y0),mo[fidx[0]].radius);if(!ok)break;vx.push(v.x);vy.push(v.y);n++;}
+			int n=Place(s,c)*16;
+			if(n)for(int k=n/16;k<cap;k++){bool ok;vector2 v;[ok,v]=Spot(s,(pb[b0],pb[b0+1]),mo[fidx[0]].radius);if(!ok)break;vx.push(v.x);vy.push(v.y);n++;}
 			vx.clear();vy.clear();
 			for(int k=0;k<fidx.size();k++)st[fidx[k]]=0;
 			if(n>bn){bn=n;best=c;}
 		}
-		Place(s,best,x0,y0,x1,y1);
+		Place(s,best);
 		Spread();
 	}
 	//the group's spots evenly over the whole lift floor (one: its middle) instead of packed along the edge they use it from; keeps the packing if they wouldn't fit so
-	void Spread(){
+	void Spread(){Box((0,0));for(int b=0;b<pb.size();b+=4)SpreadOn(b);} //each platform its own marines
+	void SpreadOn(int b){
 		Sector s=level.sectors[sec];double rad=0;array<int> g;array<double> cx,cy,gx,gy;
-		for(int i=0;i<st.size();i++)if(st[i]==1){g.push(i);gx.push(sx[i]);gy.push(sy[i]);rad=max(rad,mo[i].radius);}
+		for(int i=0;i<st.size();i++)if(st[i]==1&&Box((sx[i],sy[i]))==b){g.push(i);gx.push(sx[i]);gy.push(sy[i]);rad=max(rad,mo[i].radius);}
 		if(!g.size())return;
-		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,r=rad+6;
-		for(int i=0;i<s.lines.size();i++)for(int k=0;k<2;k++){vector2 v=k?s.lines[i].v2.p:s.lines[i].v1.p;x0=min(x0,v.x);y0=min(y0,v.y);x1=max(x1,v.x);y1=max(y1,v.y);}
+		double x0=pb[b],y0=pb[b+1],x1=pb[b+2],y1=pb[b+3],r=rad+6;
 		double sp=max(4,max(x1-x0,y1-y0)/32);
 		for(double x=x0+r;x<=x1-r;x+=sp)for(double y=y0+r;y<=y1-r;y+=sp)if(Fits(s,(x,y),r)&&!Taken(s,(x,y),rad)){cx.push(x);cy.push(y);}
 		if(!cx.size())return;
@@ -1299,11 +1329,11 @@ class SquadRouteQ play{
 		st[i]=0;bool ok;vector2 v;[ok,v]=Spot(level.sectors[sec],at,mo[i].radius);st[i]=1;
 		if(ok){sx[i]=v.x;sy[i]=v.y;}
 	}
-	int Place(Sector s,int c,double x0,double y0,double x1,double y1){ //c 0: each one's own aim (the entrance or the line it uses), 1-4: a corner
+	int Place(Sector s,int c){ //c 0: each one's own aim (the entrance or the line it uses), 1-4: a corner
 		int n=0;
 		for(int k=0;k<fidx.size();k++){
 			int i=fidx[k];if(n>=cap)break;
-			vector2 aim=c==0?(ax[i],ay[i]):(c&1?x0:x1,c&2?y0:y1);
+			vector2 aim=(ax[i],ay[i]);if(c){int b=Box(aim);aim=(pb[c&1?b:b+2],pb[c&2?b+1:b+3]);}
 			bool ok;vector2 sp;[ok,sp]=Spot(s,aim,mo[i].radius);
 			if(!ok){if(n)break;sp=(ax[i],ay[i]);} //a lift too small for one body: the first one still goes
 			st[i]=1;ga[i]=level.time;sx[i]=sp.x;sy[i]=sp.y;n++;
@@ -1311,10 +1341,9 @@ class SquadRouteQ play{
 		return n;
 	}
 	bool,vector2 Spot(Sector s,vector2 aim,double rad){ //nearest spot to aim with the whole body (6 units spare) on s, 8 units apart from the group's spots (they settle within 4 of them)
-		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,r=rad+6;
-		for(int i=0;i<s.lines.size();i++)for(int k=0;k<2;k++){vector2 v=k?s.lines[i].v2.p:s.lines[i].v1.p;x0=min(x0,v.x);y0=min(y0,v.y);x1=max(x1,v.x);y1=max(y1,v.y);}
+		int b=Box(aim);double x0=pb[b],y0=pb[b+1],x1=pb[b+2],y1=pb[b+3],r=rad+6,g=Grid(x1-x0,y1-y0);
 		bool ok=false;vector2 best=(0,0);double bd=1e18;
-		for(double x=x0+r;x<=x1-r;x+=4)for(double y=y0+r;y<=y1-r;y+=4){
+		for(double x=x0+r;x<=x1-r;x+=g)for(double y=y0+r;y<=y1-r;y+=g){
 			vector2 c=(x,y);double d=(c-aim).length();if(d>=bd)continue;
 			bool fit=true;
 			for(int j=0;j<st.size()&&fit;j++)if(st[j]==1&&(c-(sx[j],sy[j])).length()<rad+mo[j].radius+8)fit=false;
@@ -1387,7 +1416,7 @@ class SquadRouteQ play{
 			vector2 n=(l.delta.y,-l.delta.x).unit();if(l.frontsector==s)n=-n; //across the line, into the other side
 			double dl=(c-m.pos.xy).length();if(dl<bd){bd=dl;d=c+n*(m.radius+8)-m.pos.xy;} //a body width past it
 		}
-		if(d.length()<1)d=level.Vec2Diff(s.centerspot,m.pos.xy); //else away from the lift's middle
+		if(d.length()<1)d=level.Vec2Diff(Mid(m.pos.xy),m.pos.xy); //else away from the lift's middle
 		if(d.length()<1)d=Actor.AngleToVector(m.angle,1);
 		d=d.unit();
 		for(int k2=0;k2<7;k2++)if(m.TryMove(m.pos.xy+Actor.RotateVector(d,((k2+1)/2)*(k2%2?45.:-45.))*3,false))return; //never off a ledge (no dropoff)
@@ -1549,10 +1578,10 @@ class SquadRouteWalker:Thinker{
 		mo.vel.xy=l>4?d/l*min(v,l*0.15):(0,0); //eased in (momentum carries it ~7x a push): stands still on the spot instead of wobbling round it
 	}
 	bool,vector2 FitSpot(Sector s,vector2 aim){ //nearest spot where its body fits inside s, 4 units spare
-		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,r=mo.radius+4;
-		for(int i=0;i<s.lines.size();i++)for(int k=0;k<2;k++){vector2 v=k?s.lines[i].v2.p:s.lines[i].v1.p;x0=min(x0,v.x);y0=min(y0,v.y);x1=max(x1,v.x);y1=max(y1,v.y);}
+		array<double> pb;SquadRouteQ.Boxes(s,pb);int b=SquadRouteQ.BoxAt(pb,aim);
+		double x0=pb[b],y0=pb[b+1],x1=pb[b+2],y1=pb[b+3],r=mo.radius+4,g=SquadRouteQ.Grid(x1-x0,y1-y0);
 		bool ok=false;vector2 best=(0,0);double bd=1e18;
-		for(double x=x0+r;x<=x1-r;x+=4)for(double y=y0+r;y<=y1-r;y+=4){
+		for(double x=x0+r;x<=x1-r;x+=g)for(double y=y0+r;y<=y1-r;y+=g){
 			vector2 c=(x,y);double d=(c-aim).length();if(d>=bd)continue;
 			bool fit=level.PointInSector(c)==s;
 			for(int q=0;q<8&&fit;q++)fit=level.PointInSector(c+Actor.AngleToVector(q*45,q%2?r*1.42:r))==s;
@@ -1560,9 +1589,33 @@ class SquadRouteWalker:Thinker{
 		}
 		return ok,best;
 	}
+	//a leg that only cuts across a lift's corner, from its low end to its high end, has no point on the lift: it gets one (a spot its whole body fits on), so it is ridden like any other lift
+	void AcrossLift(SquadRouteHandler h){
+		for(int i=wi;i<rt.wx.size();i++){
+			int li=rt.wcross[i];if(li<0||rt.wflag[i]&(SquadRouteHandler.LK_TELE|SquadRouteHandler.LK_TELEOUT|SquadRouteHandler.LK_JTAKE|SquadRouteHandler.LK_JUMP))continue;
+			vector2 p0=i?(rt.wx[i-1],rt.wy[i-1]):rt.from,p1=(rt.wx[i],rt.wy[i]);
+			Sector s0=level.PointInSector(p0),s1=level.PointInSector(p1);
+			if(abs(s0.floorplane.ZAtPoint(p0)-s1.floorplane.ZAtPoint(p1))<=SquadRouteHandler.RT_STEP)continue;
+			let ln=level.lines[li];Sector s=null;
+			for(int k=0;k<2&&!s;k++){Sector q=k?ln.backsector:ln.frontsector;if(q&&q!=s0&&q!=s1&&h.Moves(q)&&h.IsLift(q))s=q;}
+			if(!s)continue;
+			bool ok;vector2 sp;[ok,sp]=FitSpot(s,SquadRouteHandler.Closest((p0+p1)*0.5,ln.v1.p,ln.v2.p));if(!ok)continue;
+			int en=-1,ex=-1;double et=2,xt=-1; //the edges it steps on and off by
+			for(int j=0;j<s.lines.size();j++){
+				let l=s.lines[j];if(!l.backsector)continue;
+				double t=h.SegT(p0,sp,l.v1.p,l.v2.p);if(t>=0&&t<et&&(l.frontsector==s0||l.backsector==s0)){et=t;en=l.Index();}
+				t=h.SegT(sp,p1,l.v1.p,l.v2.p);if(t>xt&&(l.frontsector==s1||l.backsector==s1)){xt=t;ex=l.Index();}
+			}
+			if(ex<0)continue;
+			if(en<0)en=li;
+			rt.wx.Insert(i,sp.x);rt.wy.Insert(i,sp.y);rt.wflag.Insert(i,rt.wflag[i]);rt.wcross.Insert(i,en);rt.wuse.Insert(i,rt.wuse[i]);rt.wjump.Insert(i,-1);
+			rt.wcross[i+1]=ex;rt.wuse[i+1]=-1;i++;
+		}
+	}
 	//lift rides on the route: runs of waypoints on a lift whose ends differ in height by more than a step
 	void Rides(SquadRouteHandler h){
 		rdrt=rt;ridebeg=0;rda.clear();rdb.clear();rds.clear();rdex.clear();rdey.clear();rdz0.clear();rdz1.clear();rdax.clear();rday.clear();rdone.clear();rdset.clear();rdst.clear();
+		AcrossLift(h);
 		int n=rt.wx.size();
 		Sector on=level.PointInSector(mo.pos.xy);bool st0=false; //planned while standing on a lift: the ride starts right here, its own spot goes in as the first waypoint
 		if(n&&h.Moves(on)&&h.IsLift(on)&&!wi&&!(rt.wflag[0]&(SquadRouteHandler.LK_JUMP|SquadRouteHandler.LK_TELE))){
@@ -1653,7 +1706,7 @@ class SquadRouteWalker:Thinker{
 			}
 			if(q.Lip(mo)&&abs(q.z-rdz0[r])<=SquadRouteHandler.RT_STEP){q.StepOff(i);Hold();return 1;} //half over its edge, centre on it: off (the lift would catch it under the ceiling beside it and bounce back)
 			if(q.On(mo,40)&&!q.On(mo)){ //not its turn: stands back 1.5 m from it, so whoever's turn it is gets past
-				vector2 aw=level.Vec2Diff(level.sectors[q.sec].centerspot,mo.pos.xy);double al=aw.length();
+				vector2 aw=level.Vec2Diff(q.Mid(mo.pos.xy),mo.pos.xy);double al=aw.length();
 				if(al>0.01){
 					aw/=al;
 					for(int k=0;k<5;k++){vector2 dv=Actor.RotateVector(aw,((k+1)/2)*(k%2?45.:-45.));if(mo.CheckMove(mo.pos.xy+dv*8)){mo.vel.xy=dv*max(mo.speed,1)*0.29*mult;break;}} //straight away, else up to 90 degrees off (a teammate or wall in the way)
@@ -1724,6 +1777,7 @@ class SquadRouteWalker:Thinker{
 		let h=SquadRouteHandler.Get();
 		if(!h){Fail(1);return;}
 		if(!rt){
+			wi=0; //a loaded save keeps the old place in a route that is planned anew
 			rt=h.Ask(mo.pos.xy,goal,climb,trip);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);
 			if(!trip){mo.SquadRtAbility(rt);rt.gate=mo.SquadRwElective(mo.squadrwby);} //elective arrivals obey the platform budget
 		}
