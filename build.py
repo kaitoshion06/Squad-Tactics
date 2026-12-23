@@ -1139,6 +1139,9 @@ PAIN_LORD = [("\t\tBOSS H 12 bright A_SpawnProjectile(\"BelphBall\",34,0,0,2,pit
 # All HD monsters: a gun line blocked by the lip of their own ledge = step up to clear it (mobledge.zs)
 MOB_LEDGE = [("\t\t//consider doing a missile if no threat to flee\n\t\tif(\n\t\t\t!threat\n\t\t\t||bnofear\n\t\t){\n",
               "\t\t//consider doing a missile if no threat to flee\n\t\tif(\n\t\t\t!threat\n\t\t\t||bnofear\n\t\t){\n\t\t\tint sqml=SquadMobLedge(missilestate,flags,speedmult);if(sqml>1)return;if(sqml)missilestate=null; //Squad Tactics: steps up to shoot past its ledge (mobledge.zs)\n")]
+# All HD monsters on foot: the way round to where they know the player to be (monsterways.zs)
+MOB_WAYS = [("\t\t//if the above fucks up, just brute-force *some* valid value\n",
+             "\t\tif(!threatpresent)vecto=SquadWayDir(vecto,flags); //Squad Tactics: the way round obstacles (monsterways.zs)\n\t\t//if the above fucks up, just brute-force *some* valid value\n")]
 MOB_LEDGE_SPID = [("\tmissile:\n\t\tSPID # 0 A_StartSound(\"spider/walk\",CHAN_BODY);\n",
                    "\tmissile:\n\t\tSPID # 0 A_JumpIf(SquadMobLedgeBar(),\"see\"); //Squad Tactics: not into its own ledge (mobledge.zs)\n\t\tSPID # 0 A_StartSound(\"spider/walk\",CHAN_BODY);\n")]
 
@@ -1643,7 +1646,7 @@ PATCHES = {"zscript/mob_demon.zs": BAB_GRIP, "zscript/pl_extras.zs": BAB_FLING, 
            "zscript/weapon.zs": DROPPED + THERM_WEAPON, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
-           "zscript/mob_baron.zs": PAIN_LORD, "zscript/mob_ai.zs": PAIN_CHASE + NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + HEAR_FRESH + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
+           "zscript/mob_baron.zs": PAIN_LORD, "zscript/mob_ai.zs": PAIN_CHASE + NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + HEAR_FRESH + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + MOB_WAYS + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
               for z in ("rifle", "shotgun", "pist", "vulc", "nazi")},
            **{f"zscript/wep_{f}.zs": _thermscope(k) for f, (k, w, h) in THERMAL_SCOPES.items() if k != "TB"}}
@@ -3013,6 +3016,12 @@ AI_MENU = [
     # not marines: presets leave everything from here on alone
     ("All enemies", [
         ("sqai_soundfade", 15.0, 0, 120, 0.1, "Enemies forget your noise after (s)"),
+        ("sqai_mobways", True, "Enemies find their way round obstacles"),
+        ("sqai_mobwaylane", True, "Way round: each walks its own line"),
+        ("sqai_mobwayweave", True, "Way round: they weave in the open"),
+        ("sqai_mobwaywait", True, "Way round: they don't all start at once"),
+        ("sqai_mobwayalt", True, "Way round: some take a second way in"),
+        ("sqai_mobwayaltn", 4.0, 0, 10, 0.1, "Way round: chance for the second way (in 10)"),
         ("sqai_mobledge", True, "Enemies step up to shoot past ledges"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
     ]),
@@ -4281,6 +4290,12 @@ _TIPS = {
     "sqai_mageflush": "They throw homing fireballs at where they last saw you if you hide within 8 m of there, 3 times at most.",
     "sqai_mageflushsecs": "How long you must be out of their sight.",
     "sqai_mageflushn": "They come at that spot from the side. 0 = none.",
+    "sqai_mobways": "Enemies on foot that lost sight of you or can't get closer walk round walls and ledges to where they last saw or heard you. Off = HD's behaviour.",
+    "sqai_mobwaylane": "Each enemy keeps up to 2.5 m to its own side of the way round and away from others beside it, where there is room. Off = they all walk the same line.",
+    "sqai_mobwayweave": "In open places they walk 10 to 40 degrees off the straight line, as in HD. Off = straight there.",
+    "sqai_mobwaywait": "After losing sight of you each enemy waits 0 to 4 seconds before it takes the way round, and moves as in HD until then.",
+    "sqai_mobwayalt": "Some enemies take another way to you, if there is one that isn't much longer. One stuck behind others in a doorway tries it too. Off = all take the shortest way.",
+    "sqai_mobwayaltn": "Chance for each enemy to go for the second way in from the start, rolled again when you turn up 15 m from there. 0 = never, 10 = always. One stuck behind others can still switch to it.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
     "sqai_paincharge": "Pain Lords and Pain Bringers run at you to claw, without shooting. Only if they can walk to you in time.",
     "sqai_painchargen": "Chance each time a Pain Bringer's shield breaks. Otherwise it fights on or falls back. Pain Lords always charge. 0 = never, 10 = always.",

@@ -87,7 +87,7 @@ class SquadRouteHandler:EventHandler{
 		ladct=-1;ladcs.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
-		banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikr.clear();
+		ways.clear();wstage=0;banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikr.clear();
 		jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
 		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -108,7 +108,7 @@ class SquadRouteHandler:EventHandler{
 
 	override void WorldTick(){
 		if(stage<1&&!done)Start(32); //restored from a savegame: a local handler gets no WorldLoaded, its transient map is empty
-		if(done){QTick();Searches();return;}
+		if(done){QTick();Searches();WaysTick();return;}
 		if(stage<1||stage>6)return;
 		t0=MSTimeF();work=0;buildtics++;
 		while(stage>=1&&stage<=6&&!Over()){
