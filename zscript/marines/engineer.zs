@@ -85,7 +85,7 @@ mixin class SquadEngineer{
 		engderp.push(d);
 		SquadAILog.Mob(self,String.Format("engineer: %s, throws a DERP, %d working",dwhy,engderp.size()));
 	}
-	//dead: one broken HERP (the one he carries, else a spare), 1 in sqai_engderpdrop a working DERP; once, also if he is raised and killed again
+	//dead: one broken HERP (the one he carries, else a spare), sqai_engderpdrop in 10 a working DERP; once, also if he is raised and killed again
 	void SquadEngiDrop(){
 		if(engdropped)return;
 		engdropped=true;
@@ -99,7 +99,7 @@ mixin class SquadEngineer{
 			for(int k=0;k<3;k++)u.weaponstatus[HERP_MAG1+k]=engcaram[k]<0?-1:random(0,engcaram[k]+randompick(0,0,0,100)); //HD's wreck
 			u.weaponstatus[HERP_BATTERY]=min(engcarbat,random(-1,20));
 		}
-		if(sqai_engderpdrop<1||random(1,sqai_engderpdrop)>1)return;
+		if(!SquadAI.Roll(sqai_engderpdrop))return;
 		let d=DERPUsable(Spawn("DERPUsable",pos+(0,0,24),ALLOW_REPLACE));
 		if(d){
 			d.angle=angle;d.vel=vel+(frandom(-1,1),frandom(-1,1),2);

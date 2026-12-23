@@ -17,7 +17,30 @@ class SquadPresets {
 			if(part.IsEmpty())break;
 			s=s..part;
 		}
-		return s.Left(3)=="v1|"?Upgrade(s):s;
+		if(s.Left(3)=="v1|")s=Upgrade(s);
+		return s.Left(3)=="v2|"?Rescale(s):s;
+	}
+	// v2 presets are from before the "1 in N" chances became "in 10": the same chance on the new scale.
+	static string Rescale(string data){
+		array<string> toks;
+		data.Mid(3).Split(toks,";");
+		string s="v3|";bool first=true;
+		for(int i=0;i<toks.Size();i++){
+			string tok=toks[i];
+			int eq=tok.IndexOf("=");
+			if(eq<1)continue;
+			string n=tok.Left(eq);
+			double x=SquadDefaultsHandler.Rescale(n,tok.Mid(eq+1).ToDouble());
+			if(x>=0){
+				let cv=CVar.FindCVar(n);
+				if(!cv||abs(x-cv.GetDefaultFloat())<0.0000005)continue;
+				tok=n.."="..String.Format("%.6f",x);
+			}
+			if(!first)s=s..";";
+			first=false;
+			s=s..tok;
+		}
+		return s;
 	}
 	// v1 presets are from before some spawning sliders were split: each new one takes the shared one's value.
 	static string Upgrade(string data){
@@ -36,7 +59,7 @@ class SquadPresets {
 		}
 		return s;
 	}
-	static bool SlotOk(int slot){return SlotName(slot)!=""&&SlotData(slot).Left(3)=="v2|";}
+	static bool SlotOk(int slot){return SlotName(slot)!=""&&SlotData(slot).Left(3)=="v3|";}
 	static int IndexOf(string n){
 		for(int i=0;i<SquadPresetData.CVARS.Size();i++)if(SquadPresetData.CVARS[i]==n)return i;
 		return -1;
@@ -47,9 +70,9 @@ class SquadPresets {
 			if(cv&&abs(cv.GetFloat()-cv.GetDefaultFloat())>=0.0000005)cv.ResetToDefault(); //only changed ones: every write is a net command, all rows in one tic overflow the engine's buffer
 		}
 	}
-	// "v2|name=value;name=value..." for the owned cvars that are not at their defaults, in AI_MENU order.
+	// "v3|name=value;name=value..." for the owned cvars that are not at their defaults, in AI_MENU order.
 	static string Snapshot(){
-		string s="v2|";bool first=true;
+		string s="v3|";bool first=true;
 		for(int i=0;i<SquadPresetData.CVARS.Size();i++){
 			string n=SquadPresetData.CVARS[i];
 			let cv=CVar.FindCVar(n);
@@ -67,7 +90,7 @@ class SquadPresets {
 	}
 	// Reset the owned cvars to defaults, then apply the values in the snapshot. Unknown names are ignored.
 	static bool ApplyData(string data){
-		if(data.Left(3)!="v2|")return false;
+		if(data.Left(3)!="v3|")return false;
 		ResetAll();
 		string body=data.Mid(3);
 		if(body.IsEmpty())return true;

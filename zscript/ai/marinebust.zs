@@ -3,7 +3,7 @@
 //on its route (never a key door, never a lift) plants one of HD's door busters on it instead of opening it. It walks back the
 //way it came till it is sqai_bustsafe m off (out of view of the buster when the route allows), waits for teammates to clear,
 //sets it off, then rushes through (sqai_bustnade in 10: a frag through the hole first). Teammates near the door hold back
-//meanwhile, ones inside that range step away first. sqai_bustcarry in 10 marines carry one; an unused one drops sqai_bustdrop in 50 on death.
+//meanwhile, ones inside that range step away first. sqai_bustcarry in 10 marines carry one; an unused one drops sqai_bustdrop in 10 on death.
 //Door roll (SquadBustAt, rolled last so other refusals keep it; again 10 s later): weights buster sqai_doorbust / tear gas sqai_doorgas / nothing
 //sqai_doornone (morale: SquadDoorW); an outcome it can't do (no buster, no gas can, gas checks fail) drops out and the others share its part.
 //Door gas (phases 11-15): steps to the frame's side, opens the door with the can in hand, throws it in as soon as the door is open and the
@@ -137,7 +137,7 @@ extend class HDMobBase{
 		if(!squaddbset){squaddbset=true;squaddbs=SquadAI.Roll(sqai_bustcarry)?1:0;}
 		return squaddbs>0;
 	}
-	void SquadBustDrop(){if(SquadBustHas()&&frandom(0,50)<sqai_bustdrop)DropNewItem("DoorBuster");} //death: an unused one falls out sqai_bustdrop in 50
+	void SquadBustDrop(){if(SquadBustHas()&&SquadAI.Roll(sqai_bustdrop))DropNewItem("DoorBuster");} //death: an unused one falls out sqai_bustdrop in 10
 	static bool SquadBustPl(actor t){return t&&(t.player||t is "BotBot");}
 	static vector2 SquadBustNearest(Line l,vector2 p,double edge=0){ //edge: keep that share of the line off each end
 		vector2 d=l.delta;double ll=d dot d;

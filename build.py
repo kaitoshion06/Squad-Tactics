@@ -1689,7 +1689,7 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 		}
 		return got;
 	}
-	//picked-up ammo still in the pockets falls out on death. Unthrown grenades: one roll, 1 in N each (menu, 0 never):
+	//picked-up ammo still in the pockets falls out on death. Unthrown grenades: one roll, N in 10 each (menu, 0 never):
 	//frags one/two (never more than it still has), smoke/gas can one, SMG smoke two (thrown or not). Snipers: own rows
 	void SquadDropPicked(){
 		bool sn=SniperMarine(self)&&squadsmokecarrier,smg=self is "SMGMarine";
@@ -1703,11 +1703,11 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 				double r2=frandom(0,10);
 				nd=r2<sqai_snsmokedrop2?2:r2<sqai_snsmokedrop2+sqai_snsmokedrop1?1:0;
 			}else{
-				int n1=k==0?sqai_fragdropn1:k==2?sqai_gasdropn:smg?sqai_smgsmokedropn1:sqai_smokedropn;
-				int n2=k==0?sqai_fragdropn2:k==1&&smg?sqai_smgsmokedropn2:0;
-				double p2=n2>0?1./n2:0,p1=n1>0?1./n1:0,r=frandom(0,1);
-				if(r<p2)nd=k==0?min(n,2):2; //SMG smoke two: thrown or not
-				else if(r<p2+p1)nd=min(n,1);
+				double n1=k==0?sqai_fragdropn1:k==2?sqai_gasdropn:smg?sqai_smgsmokedropn1:sqai_smokedropn;
+				double n2=k==0?sqai_fragdropn2:k==1&&smg?sqai_smgsmokedropn2:0;
+				double r=frandom(0,10);
+				if(r<n2)nd=k==0?min(n,2):2; //SMG smoke two: thrown or not
+				else if(r<n2+n1)nd=min(n,1);
 			}
 			if(nd>0){let s=Inventory(DropNewItem(nc));if(s)s.amount=nd;}
 		}
@@ -2128,7 +2128,7 @@ AI_MENU = [
         "Door busters",
         ("sqai_bust", True, "Blows doors open to chase you"),
         ("sqai_bustcarry", 10.0, 0, 10, 0.5, "Chance a marine carries one (in 10)"),
-        ("sqai_bustdrop", 1.0, 0, 50, 1, "Unused one drops when it dies (in 50)"),
+        ("sqai_bustdrop", 0.2, 0, 10, 0.1, "Unused one drops when it dies (in 10)"),
         ("sqai_doorbust", 1.0, 0, 10, 0.5, "Door roll weight: door buster"),
         ("sqai_doorgas", 1.0, 0, 10, 0.5, "Door roll weight: tear gas through it"),
         ("sqai_doornone", 1.0, 0, 10, 0.5, "Door roll weight: just opens it"),
@@ -2481,20 +2481,20 @@ AI_MENU = [
         ("sqai_campfragchance", 10.0, 0, 10, 0.5, "Chance a marine carries frags (in 10)"),
         ("sqai_campfrags0", 2, 0, 5, 1, "Frags carried, fewest"),
         ("sqai_campfrags1", 2, 0, 5, 1, "Frags carried, most"),
-        ("sqai_fragdropn1", 15, 0, 50, 1, "Drops one frag on death (1 in N, 0 never)"),
-        ("sqai_fragdropn2", 25, 0, 50, 1, "Drops two frags on death (1 in N, 0 never)"),
+        ("sqai_fragdropn1", 0.7, 0, 10, 0.1, "Drops one frag on death (in 10)"),
+        ("sqai_fragdropn2", 0.4, 0, 10, 0.1, "Drops two frags on death (in 10)"),
         ("sqai_smokecarry", 2.0, 0, 10, 0.5, "Carries 1 smoke grenade instead (in 10)"),
         ("sqai_smokecarrysmg", 6.0, 0, 10, 0.5, "SMG marine carries smoke instead (in 10)"),
-        ("sqai_smokedropn", 10, 0, 50, 1, "Smoke carrier drops it on death (1 in N)"),
-        ("sqai_smgsmokedropn1", 10, 0, 50, 1, "SMG carrier drops one on death (1 in N)"),
-        ("sqai_smgsmokedropn2", 0, 0, 50, 1, "SMG carrier drops two on death (1 in N)"),
+        ("sqai_smokedropn", 1.0, 0, 10, 0.1, "Smoke carrier drops it on death (in 10)"),
+        ("sqai_smgsmokedropn1", 1.0, 0, 10, 0.1, "SMG carrier drops one on death (in 10)"),
+        ("sqai_smgsmokedropn2", 0.0, 0, 10, 0.1, "SMG carrier drops two on death (in 10)"),
         ("sqai_smokegroup", 3, 0, 10, 1, "Group this big always has smoke (0 off)"),
         ("sqai_smokegroupr", 15.0, 5, 40, 1, "Group: each within (m) of another"),
         ("sqai_gasmarines", True, "Marines carry tear gas"),
         ("sqai_gascarry", 2.0, 0, 10, 0.5, "Carries 1 tear gas grenade instead (in 10)"),
         ("sqai_gascarrysg", 6.0, 0, 10, 0.5, "Shotgun marine carries tear gas (in 10)"),
         ("sqai_gascarrysmg", 2.0, 0, 10, 0.5, "SMG marine carries tear gas (in 10)"),
-        ("sqai_gasdropn", 10, 0, 50, 1, "Tear gas carrier drops it on death (1 in N)"),
+        ("sqai_gasdropn", 1.0, 0, 10, 0.1, "Tear gas carrier drops it on death (in 10)"),
         "Using smoke",
         ("sqai_smokeuse", True, "Marines throw their smoke grenades"),
         ("sqai_smokeflee", 7.0, 0, 10, 0.5, "Smoke while fleeing (in 10)"),
@@ -2832,7 +2832,7 @@ AI_MENU = [
         ("sqai_engmax", 4, 1, 10, 1, "Most HERPs standing per engineer"),
         ("sqai_engderp", 5.0, 0, 10, 0.5, "Engineers throw a DERP in trouble (in 10)"),
         ("sqai_engderpmax", 2, 0, 10, 1, "Most working DERPs per engineer"),
-        ("sqai_engderpdrop", 3, 0, 20, 1, "Killed engineer drops a DERP (1 in)"),
+        ("sqai_engderpdrop", 3.0, 0, 10, 0.1, "Killed engineer drops a DERP (in 10)"),
         ("sqai_engsetup", 2.0, 1, 15, 1, "Setting up a HERP takes (s)"),
         ("sqai_engleash", 15.0, 0, 100, 1, "Stays within this of his HERPs (m)"),
     ]),
@@ -3154,7 +3154,7 @@ def preset_value_text(row, v):
 
 
 def preset_data(overrides):
-    """Canonical 'v2|name=value;...' snapshot text for a built-in preset's overrides."""
+    """Canonical 'v3|name=value;...' snapshot text for a built-in preset's overrides."""
     rows = preset_managed()
     byname = {r[0]: r for r in rows}
     assert set(overrides) <= set(byname), f"preset cvar(s) missing from AI_MENU: {sorted(set(overrides) - set(byname))}"
@@ -3164,7 +3164,7 @@ def preset_data(overrides):
         if n in overrides:
             assert r[1] != overrides[n], f"{n}: override equals its default"
             out.append(f"{n}={preset_value_text(r, overrides[n])}")
-    return "v2|" + ";".join(out)
+    return "v3|" + ";".join(out)
 
 
 def ai_preset_lump():
@@ -3278,7 +3278,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 17
+DEFAULTS_VERSION = 18
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3376,11 +3376,7 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_wndrun': (5.0,),
 }, 8: {
     'sqai_qrnormal': (0.0,),
-}, 9: {
-    'sqai_gasdropn': (15.0,),
-    'sqai_smgsmokedropn1': (15.0,),
-    'sqai_smokedropn': (15.0,),
-}, 10: {
+}, 9: {}, 10: {
     'sqai_gasfind': (1.0,),
 }, 11: {
     'sqai_snlock': (1.5,),
@@ -3398,7 +3394,18 @@ DEFAULT_MIGRATIONS = {1: {
 }, 17: {
     'sqai_quietfar': (18.0,),
     'sqai_healhear': (12.0,),
+}, 18: {
 }}
+# Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
+# Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
+RESCALE_STEP = 18
+ONE_IN = "v<1?0:max(0.1,round(100./v)*0.1)"
+RESCALED = {
+    'sqai_fragdropn1': (ONE_IN, (15.0,)), 'sqai_fragdropn2': (ONE_IN, (25.0,)),
+    'sqai_smokedropn': (ONE_IN, (10.0,)), 'sqai_smgsmokedropn1': (ONE_IN, (10.0,)), 'sqai_smgsmokedropn2': (ONE_IN, (0.0,)),
+    'sqai_gasdropn': (ONE_IN, (10.0,)), 'sqai_engderpdrop': (ONE_IN, (3.0,)),
+    'sqai_bustdrop': ("round(v*2)*0.1", (1.0,)),
+}
 # Steps that also copy a setting into the ones split from it.
 DEFAULT_COPIES = {12: SPAWN_SPLIT}
 # Same for per-player settings (AI_MENU_USER): every PC moves its own, progress in config-only sqai_userdefaultsver.
@@ -3907,7 +3914,7 @@ _TIPS = {
     "sqai_engmoveafter": "It had nothing to shoot for this long and can't see your last known spot.",
     "sqai_engderp": "Each time he starts running away, goes on the defensive against a heavy weapon or goes to help a downed teammate.",
     "sqai_engderpmax": "Destroyed, taken and empty ones don't count.",
-    "sqai_engderpdrop": "A working one you can pick up. 3 = one engineer in three. 0 = never. He always drops one broken HERP.",
+    "sqai_engderpdrop": "A working one you can pick up. 0 = never. He always drops one broken HERP.",
     "sqai_engmax": "At this many, the engineer only replaces destroyed ones.",
     "sqai_engsetup": "Killing or driving off the engineer during this stops it.",
     "sqai_engleash": "Once he loses sight of you, he goes back to his nearest HERP and holds there. 0 = goes anywhere.",
@@ -4212,6 +4219,19 @@ def ai_defaults_lump():
             assert rows[n] == rows[src], n
             out.append(f'\t\t{{ let cv=CVar.FindCVar("{n}"),o=CVar.FindCVar("{src}"); if(cv&&o)cv.SetFloat(o.GetFloat()); }}')
         out.append("\t}")
+    out.append("\tclearscope static double Rescale(string n,double v){ // a value saved on the old scale; -1 = this setting has only one scale")
+    for n, (expr, olds) in RESCALED.items():
+        assert rows[n][0] == "float", n
+        out.append(f'\t\tif(n=="{n}")return ' + "".join(f"v=={o!r}?{float(rows[n][1])!r}:" for o in olds) + f"clamp({expr},0.,10.);")
+    out += ["\t\treturn -1;", "\t}", "\tvoid RescaleOne(string n,double olddef,int from){",
+            "\t\tlet cv=CVar.FindCVar(n);if(!cv)return;",
+            "\t\tdouble v=cv.GetFloat();",
+            "\t\tif(from<1&&v!=olddef&&v<=10)return; // a new config: already on the new scale",
+            "\t\tif(v!=round(v)||(from<9&&v==1&&olddef==10))return; // not saved before: starts at the new default",
+            "\t\tif(from<9&&v==15&&olddef==10)v=10; // its default before step 9",
+            "\t\tcv.SetFloat(Rescale(n,v));", "\t}", "\tvoid RescaleAll(int from){"]
+    out += [f'\t\tRescaleOne("{n}",{olds[0]!r},from);' for n, (_, olds) in RESCALED.items()]
+    out.append("\t}")
     for ver in sorted(USER_DEFAULT_MIGRATIONS):
         out.append(f"\tvoid MoveUser{ver}(){{")
         for n, olds in sorted(USER_DEFAULT_MIGRATIONS[ver].items()):
@@ -4234,7 +4254,8 @@ def ai_defaults_lump():
             "\t\tif(multiplayer&&(consoleplayer>0||!tick))return; // the host owns server cvars; only once the game runs, before that the change would stay on its PC",
             '\t\tlet v=CVar.FindCVar("sqai_defaultsver");',
             f"\t\tif(!v||v.GetInt()>={DEFAULTS_VERSION})return;",
-            "\t\tint old=v.GetInt();"]
+            "\t\tint old=v.GetInt();",
+            f"\t\tif(old<{RESCALE_STEP})RescaleAll(old);"]
     for ver in sorted(DEFAULT_MIGRATIONS):
         out.append(f"\t\tif(old<{ver})Move{ver}();")
     out += [f"\t\tv.SetInt({DEFAULTS_VERSION});",
