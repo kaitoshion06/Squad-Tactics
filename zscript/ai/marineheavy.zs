@@ -60,7 +60,7 @@ class SquadHeavyHandler:EventHandler{
 		return ks[i];
 	}
 	bool RememberedK(SquadHeavyKnowledge k){
-		return k&&(k.tAt>0&&level.time-k.tAt<=300*TICRATE||k.vAt>0&&level.time-k.vAt<=300*TICRATE||k.bAt>0&&level.time-k.bAt<=300*TICRATE);
+		return k&&(k.tAt>0&&level.time-k.tAt<=SquadHeavy.MemTics()||k.vAt>0&&level.time-k.vAt<=SquadHeavy.MemTics()||k.bAt>0&&level.time-k.bAt<=SquadHeavy.MemTics());
 	}
 	bool ActiveK(SquadHeavyKnowledge k){
 		return k&&RememberedK(k)&&(level.time-k.lastCue<=5*TICRATE||k.m&&level.time-k.m.squadhvcue<=5*TICRATE);
@@ -77,9 +77,9 @@ class SquadHeavyHandler:EventHandler{
 	void Tell(HDMobBase from,HDMobBase to){
 		let a=K(from,from?from.target:null,false);if(!a||!to||to.target!=a.p)return;
 		let b=K(to,a.p,true);
-		if(a.tAt>b.tAt&&level.time-a.tAt<=300*TICRATE){b.tAt=a.tAt;if(level.time-a.tAt<=300*TICRATE&&a.presT){b.presT=true;b.tClear=0;}}
-		if(a.vAt>b.vAt&&level.time-a.vAt<=300*TICRATE){b.vAt=a.vAt;if(level.time-a.vAt<=300*TICRATE&&a.presV){b.presV=true;b.vClear=0;}}
-		if(a.bAt>b.bAt&&level.time-a.bAt<=300*TICRATE){b.bAt=a.bAt;if(level.time-a.bAt<=300*TICRATE&&a.presB){b.presB=true;b.bClear=0;}}
+		if(a.tAt>b.tAt&&level.time-a.tAt<=SquadHeavy.MemTics()){b.tAt=a.tAt;if(level.time-a.tAt<=SquadHeavy.MemTics()&&a.presT){b.presT=true;b.tClear=0;}}
+		if(a.vAt>b.vAt&&level.time-a.vAt<=SquadHeavy.MemTics()){b.vAt=a.vAt;if(level.time-a.vAt<=SquadHeavy.MemTics()&&a.presV){b.presV=true;b.vClear=0;}}
+		if(a.bAt>b.bAt&&level.time-a.bAt<=SquadHeavy.MemTics()){b.bAt=a.bAt;if(level.time-a.bAt<=SquadHeavy.MemTics()&&a.presB){b.presB=true;b.bClear=0;}}
 		if(RememberedK(b)){b.lastCue=level.time;to.squadhvcue=level.time;}
 	}
 	//every marine that has the player as its target within 50 m hears the weapon kind (0 Thunder Buster, 1 Vulcanette, 2 BFG)
@@ -158,6 +158,8 @@ class SquadHeavyHandler:EventHandler{
 }
 
 class SquadHeavy play{
+	//how long a marine remembers a heavy weapon it saw, heard or was told about
+	static clearscope int MemTics(){return int(sqai_hvmem*60*TICRATE);}
 	static bool InStance(HDMobBase m){
 		if(!sqai_hv||!m||m.health<1||m.bfriendly||m.target==null||!HDMobBase.SquadIsPlayer(m.target)||m.target.health<1)return false;
 		if(m is "ChainsawMarine")return false;
@@ -169,7 +171,7 @@ class SquadHeavy play{
 		if(!m||!HDMobBase.SquadIsPlayer(m.target))return false;
 		let h=SquadHeavyHandler.Get();if(!h)return false;
 		let k=h.K(m,m.target,false);if(!k)return false;
-		return k.presT&&level.time-k.tAt<=300*TICRATE||k.presV&&level.time-k.vAt<=300*TICRATE||k.presB&&level.time-k.bAt<=300*TICRATE;
+		return k.presT&&level.time-k.tAt<=SquadHeavy.MemTics()||k.presV&&level.time-k.vAt<=SquadHeavy.MemTics()||k.presB&&level.time-k.bAt<=SquadHeavy.MemTics();
 	}
 	//A spacing walk already under way is a committed order: it outlives the active cue and the presented state, but not
 	//the loss of the target, the option, or the whole remembered threat.

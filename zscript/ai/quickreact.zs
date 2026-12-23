@@ -1079,7 +1079,7 @@ mixin class SquadQuickChase{
 	int SquadHeavyBundle(actor pl,vector2 spot,double z){
 		let hh=SquadHeavyHandler.Get();if(!hh)return 0;
 		let k=hh.K(self,pl,false);if(!k)return 0;
-		bool ton=k.tAt>0&&level.time-k.tAt<=300*TICRATE,von=k.vAt>0&&level.time-k.vAt<=300*TICRATE,bon=k.bAt>0&&level.time-k.bAt<=300*TICRATE;
+		bool ton=k.tAt>0&&level.time-k.tAt<=SquadHeavy.MemTics(),von=k.vAt>0&&level.time-k.vAt<=SquadHeavy.MemTics(),bon=k.bAt>0&&level.time-k.bAt<=SquadHeavy.MemTics();
 		if(!ton&&!von&&!bon)return 0;
 		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return 0;
 		bool seen=checksight(pl);

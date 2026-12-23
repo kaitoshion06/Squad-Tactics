@@ -2959,9 +2959,10 @@ AI_MENU = [
         ("sqai_adcfgap2", 0.75, 0.1, 1, 0.05, "Covering fire gap, medium (x)"),
         ("sqai_adcfgap", 0.6, 0.1, 1, 0.05, "Covering fire gap, a lot (x)"),
     ]),
-    ("Thunder Buster, Vulcanette and BFG", [
+    ("Heavy defense stance", [
         "Defensive preparations",
         ("sqai_hv", True, "Hold, split up and sortie against heavy weapons"),
+        ("sqai_hvmem", 5.0, 0.5, 30, 0.5, "Remember your heavy weapons for (min)"),
         ("sqai_hvnade", True, "Frag a player pushing a held position"),
         ("sqai_hvnadechance", 3.0, 0, 10, 0.5, "Advance frag chance, steady (in 10)"),
         ("sqai_hvnadecool", 8.0, 1, 60, 1, "Minimum time between advance frags (s)"),
@@ -4107,7 +4108,8 @@ _TIPS = {
     "sqai_darksrch": "Searching marines walk slower through dark rooms, look round longer and check the far side too.",
     "sqai_darksrchslow": "How much slower marines walk to and through a dark room while searching.",
     "sqai_darksrchlook": "How much longer each look round lasts.",
-    "sqai_hv": "Marines that know you have one of these guns hold protected spots, spread out and come out one at a time. They remember for 5 minutes. Seeing you with another gun for 3 s relaxes them.",
+    "sqai_hv": "Marines that know you have a Thunder Buster, Vulcanette or BFG hold protected spots, spread out and come out one at a time. Seeing you with another gun for 3 s relaxes them.",
+    "sqai_hvmem": "Counted from the last time they saw or heard the gun, or a teammate told them. Until then your footsteps alone put them on guard.",
     "sqai_hvnade": "While holding, a squad may throw a frag at you if you keep closing in.",
     "sqai_hvnadechance": "Rolled every 3 s while you close in, at steady morale. Shaken adds 1, broken adds 2.",
     "sqai_hvnadecool": "Wait between these frags from the same squad.",
