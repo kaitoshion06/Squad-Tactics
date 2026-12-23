@@ -1498,14 +1498,14 @@ HEAVY_SHOT_VULC = [("\t\tA_StartSound(\"weapons/vulcanette\",CHAN_WEAPON,CHANF_O
 HEAVY_SHOT_THUNDER = [("\t\tif(battery<1){\n\t\t\tsetweaponstate(\"nope\");\n\t\t\treturn;\n\t\t}\n", "\t\tif(battery<1){\n\t\t\tsetweaponstate(\"nope\");\n\t\t\treturn;\n\t\t}\n\t\tSquadHeavy.Shot(self,false); //Squad Tactics: hostile marines hear the Thunder Buster\n")]
 HEAVY_SHOT_BFG = [("\tactor ShootBall(actor inflictor,actor source){\n", "\tactor ShootBall(actor inflictor,actor source){\n\t\tSquadHeavy.ShotBFG(source); //Squad Tactics: hostile marines hear the BFG9K (players only)\n")]
 GUN_TICK = [("\t\tif(firefatigue>0)firefatigue--;\n", "\t\tif(firefatigue>0)firefatigue--;\n\t\tSquadGunTick(); //Squad Tactics: gun side offset for the sprite in hand (marinecover.zs)\n")]
-# Player footsteps: hostile marines hear by movement speed (healthy 800-bulk baseline 22/12/3 m, floors 16/8/2 m), crouched or still silent (marinefootsteps.zs)
+# Player footsteps: hostile marines hear by movement speed (healthy 800-bulk baseline 13/7/2 m, also the most; floors 9/5/1 m; on liquid 18/12/5, floors 12/8/3), crouched or still silent (marinefootsteps.zs)
 FOOTSTEP = [
     ("\t\tif(player.crouchfactor<0.7){\n\t\t\tif(frame==3)return;\n\t\t\tmult*=0.4;\n\t\t}\n", ""),
     ("\t\tHDHumanoid.FootStepSound(self,mult);\n",
      "\t\tSquadPlayerStep(mult); //Squad Tactics: footstep playback and marine hearing (marinefootsteps.zs)\n"),
     ("\n\t\tif(frandom(0,20)<mult*mult){\n\t\t\tblockthingsiterator it=blockthingsiterator.create(self,256);\n\t\t\twhile(it.next()){\n\t\t\t\tlet itt=hdmobbase(it.thing);\n\t\t\t\tif(\n\t\t\t\t\t!!itt\n\t\t\t\t\t&&itt.target==self\n\t\t\t\t\t&&!HDMath.IsDead(itt)\n\t\t\t\t){\n\t\t\t\t\titt.lasttargetpos=(pos.x+frandom(-64,64),pos.y+frandom(-64,64),floorz);\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t}\n\t\t\tit.destroy();\n\t\t}\n", ""),
 ]
-# An optional distance scale on HD's common footstep sound: players use it to fade walking out at the current walking radius (3 m at baseline).
+# An optional distance scale on HD's common footstep sound: players use it to fade walking out at the current walking radius (2 m at baseline, 5 m on liquid).
 FOOTSTEP_ATTEN = [
     ("\tstatic void FootStepSound(\n\t\tactor caller,\n\t\tdouble mult=1.,\n\t\tsound drysound=\"\",\n\t\tsound wetsound=\"\"\n\t){",
      "\tstatic void FootStepSound(\n\t\tactor caller,\n\t\tdouble mult=1.,\n\t\tsound drysound=\"\",\n\t\tsound wetsound=\"\",\n\t\tdouble attenuation=1.\n\t){"),
