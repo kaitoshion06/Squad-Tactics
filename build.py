@@ -880,7 +880,8 @@ SCAV_FIELDS = """
 		}
 	}
 """
-SCAV_STATES = """	squadsee:
+SCAV_STATES = """		stop; //ends HD's standup chain: walking with a picked-up gun counted as getting up (weaponless look)
+	squadsee:
 		#### ABCD 4 A_SquadChase();
 		loop;
 	squadtake:
