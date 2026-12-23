@@ -292,7 +292,7 @@ mixin class SquadQuickReact{
 		squadrushtil=level.time+SquadAI.Secs(sqai_rushtime0,sqai_rushtime1);
 		SquadSmokeRush(); //may smoke first (marinesmoke.zs)
 	}
-	//player grenades (SquadRushHandler.Heard, sound reach): pin pulled within 8 m = sprint at the player (DERP-rush run, till 2 m or 5 s);
+	//player grenades (SquadRushHandler.Heard, sound reach): pin pulled within sqai_pinrush m = a roll (sqai_pinrushchance, by morale) to sprint at the player (DERP-rush run, till 2 m or 5 s);
 	//pin pulled farther out = flee from them till 4 s (HD's 140 tic fuze) after the pin last was out
 	int squadpinfleetil;
 	//every live frag (SquadRushHandler.FragScan; also a whiffed kick, a frag that rolled off, a cut-short throw-back run): runs from it
@@ -1430,7 +1430,7 @@ mixin class SquadQuickChase{
 		if(act&&SquadOwnPlan(flags,speedmult))return; //BFG: 2+ marines in the ball's line
 		if(!SquadSkips(SKP_STANCE)&&!(own&(SOWN_BACK|SOWN_FLEE))){
 			if(act&&(squadhvactive||squadhvmoving||SquadHeavy.InStance(self))&&(SquadReactFirst(missilestate)||!SquadSkips(SKP_URGE)&&SquadFireUrge(missilestate)||SquadOwnShot(missilestate,true)))return; //first-sight quick shot and the seen-too-long fire urge run before the stance's hold
-			if(SquadHeavyTactics(meleestate,missilestate,flags,speedmult))return; //Thunder/Vulcanette: hold, spread and defend
+			if(SquadHeavyTactics(meleestate,missilestate,flags,speedmult))return; //you have a Thunder Buster, Vulcanette or BFG: hold, spread and defend
 		}
 		if(!SquadSkips(SKP_LOF)&&!(own&SOWN_FLEE)&&SquadLofHeld()){vel.xy=(0,0);state before=curstate;super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);return;} //you are firing and its next steps were in your view
 		if(act&&!squadselfish&&!SquadSkips(SKP_HELP)&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
