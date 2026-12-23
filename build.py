@@ -2642,11 +2642,12 @@ AI_MENU = [
         ("sqai_herpunhit", 3.25, 0, 20, 0.05, "Stops hiding when not hit for (s)"),
         ("sqai_herpgiveup", 5.0, 0, 30, 0.1, "Stops hiding after (s) anyway"),
     ]),
-    ("Jumping, ladders, falls", [
+    ("Jumping, ladders, falls and teleporters", [
         "Walking first",
         ("sqai_rtledge", True, "Walks round instead of ladders and jumps"),
         ("sqai_rtledgemax", 5.0, 0, 100, 0.1, "Walks round if at most this much longer (m)"),
         ("sqai_rtjump", True, "Mixes ladders and jumps into its routes"),
+        ("sqai_rttele", True, "Marines take teleporters to get somewhere"),
         "Gap jumps",
         ("sqai_gap", 5.0, 0, 10, 0.1, "Widest gap it jumps (m), 0 = never"),
         ("sqai_gaplight", 6.0, 0, 10, 0.1, "SMG + Chainsaw marines (m)"),
@@ -3028,6 +3029,7 @@ AI_MENU = [
     ("All enemies", [
         ("sqai_soundfade", 15.0, 0, 120, 0.1, "Enemies forget your noise after (s)"),
         ("sqai_mobways", True, "Enemies find their way round obstacles"),
+        ("sqai_mobtele", True, "All other enemies take teleporters"),
         ("sqai_mobwaylane", True, "Way round: each walks its own line"),
         ("sqai_mobwayweave", True, "Way round: they weave in the open"),
         ("sqai_mobwaywait", True, "Way round: they don't all start at once"),
@@ -3731,6 +3733,7 @@ _TIPS = {
     "sqai_huntchance": "Chance a marine that saw you hurt, or just hit you, hunts you down when it loses sight of you. Rolled once each time.",
     "sqai_huntrecruit": "The marine that starts a hunt brings teammates it can see within this distance.",
     "sqai_huntmax": "How many teammates the marine that starts a hunt can bring.",
+    "sqai_rttele": "Marines plan their way through teleporters when chasing, flanking or helping. Off = a teleporter is plain floor to them. They don't look for it or walk round it, and get sent if they step on it. Other enemies have their own setting under All enemies.",
     "sqai_rtchase": "When you are out of sight behind walls, it goes through doors, lifts and teleporters to where it last knew you were. Off = it runs straight at that spot.",
     "sqai_rushnocover": "Counts from the end of the rush.",
     "sqai_boomdelay0 sqai_boomdelay1": "Wait before its next grenade or rocket after one hits you.",
@@ -4044,7 +4047,7 @@ _TIPS = {
     "sqai_herpfrag": "It won't throw while a teammate is this close to the HERP.",
     "sqai_herpunhit": "It comes out once your HERP hasn't hit it for this long.",
     "sqai_herpgiveup": "Longest it hides from your HERP.",
-    # Jumping, ladders, falls
+    # Jumping, ladders, falls and teleporters
     "sqai_rtledge": "It takes stairs, doors, lifts or a longer way round before using a ladder or jump. Off = whichever is quicker.",
     "sqai_rtledgemax": "If walking is longer than the ladder or jump by more than this, it takes the ladder or jump. 100 = always walks if it can.",
     "sqai_rtjump": "It plans ladders, jumps and climbs as part of longer routes. Off = it only uses ones near where it stands.",
@@ -4332,6 +4335,7 @@ _TIPS = {
     "sqai_mageflushsecs": "How long you must be out of their sight.",
     "sqai_mageflushn": "They come at that spot from the side. 0 = none.",
     "sqai_mobways": "Enemies on foot that lost sight of you or can't get closer walk round walls and ledges to where they last saw or heard you. Off = HD's behaviour.",
+    "sqai_mobtele": "Enemies that are not marines plan their way through teleporters that work for monsters. Off = a teleporter is plain floor to them. They don't look for it or walk round it, and get sent if they step on it. Marines have their own setting under Jumping, ladders, falls and teleporters.",
     "sqai_mobwaylane": "Each enemy keeps up to 2.5 m to its own side of the way round and away from others beside it, where there is room. Off = they all walk the same line.",
     "sqai_mobwayweave": "In open places they walk 10 to 40 degrees off the straight line, as in HD. Off = straight there.",
     "sqai_mobwaywait": "After losing sight of you each enemy waits 0 to 4 seconds before it takes the way round, and moves as in HD until then.",

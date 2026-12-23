@@ -440,7 +440,7 @@ extend class PainMonster{
 			p.ph=1;SquadAILog.Mob(self,String.Format("shield broke: charges, %.1f m",best/HDCONST_ONEMETRE));A_Vocalize(seesound);
 			return;
 		}
-		p.ask=h.Ask(pos.xy,who.pos.xy);p.ask.step=h.StepOf(self);SquadWireRoute(p.ask);h.Now(p.ask);
+		p.ask=h.Ask(pos.xy,who.pos.xy);p.ask.step=h.StepOf(self);p.ask.mob=h.IsMob(self);SquadWireRoute(p.ask);h.Now(p.ask);
 		p.nextat=level.time+TICRATE;
 	}
 	void SquadPainScare(){ //it died

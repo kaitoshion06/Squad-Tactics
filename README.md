@@ -32,6 +32,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - They form search parties to find you, track fresh blood and take note of warm dead bodies
 - Wounded or reloading marines run for cover around corners
 - Two marines may come at you from different sides at the same time
+- All other monsters share the same routing when searching for you. Be it 1 or 1000 enemies, they all path efficiently and some choose alternate paths
 - Works on any map, custom wads included
 
 ### Cover-fire and Cross-fire
@@ -47,7 +48,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Bold marines get aggressive: more rushes, more flanks, more hosing you down
 - Shaken marines turn careful: they fall back, regroup into small groups, cover each other's moves and fire in bursts from cover
 - Morale changes how they fight, and low morale doesn't necessarily mean easier kills
-- Marines will be extra cautious around players wielding heavy weapons, spread out in groups and avoid advancing needlessly
+- Marines take on a defensive formation against certain heavy weapons. They split up, spread out and play things slowly
 
 ### Unique Behaviors
 - Marines can set up tripwires near doors and narrow corridors, and avoid or jump over tripwires when possible
@@ -55,7 +56,6 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Some like to stand there and hose you down on full auto
 - Wounded marines flee, find cover, use stims and heal from a safe distance
 - They can hear certain actions from the player and act accordingly
-- Marines get on guard when they see or hear you use the Thunder Buster, Vulcanette or BFG, and warn each other. Once they know you carry one, even your footsteps put them on guard. While you present it they hold covered firing positions and split up, but still send one marine on a flank, rush or hunt while the rest cover; they may also frag you if you keep pushing. After you clearly put it away for a moment they return to normal aggression
 - May flush you out with nades if you stay in one area too long
 - If you camp where they can't reach, they find a spot with a line on you and shoot from there
 - Hurt marines might try to KAMIKAZE with grenades or otherwise!

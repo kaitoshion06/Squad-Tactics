@@ -3,7 +3,8 @@
 //walking direction, and notes on every piece of floor the crossing that comes next on the way there. A monster only looks up the floor
 //it stands on. The search is paused and goes on just as far as the farthest monster asking for it, up to WAY_MAX of walking.
 //Labels sit on crossings (links): a small patch with lines through it can hold both sides of a ledge, each side has its own next crossing.
-//No switches, no lifts to ride, no teleporters, no locked doors: only floor as it is now and doors that open when a monster walks into them.
+//No switches, no lifts to ride, no locked doors: only floor as it is now, doors that open when a monster walks into them and teleporters that
+//take monsters (sqai_mobtele). A teleporter is a crossing like the links, numbered after them: lkto.size() + its number.
 class SquadWay{
 	vector3 at;int pl,ver,goalp; //the place, player number, version (1 steps up 30, 2 tall, 4 the second way in), its patch
 	int used,need,made,state; //last lookup, last ask for floor not reached yet, when it was made; 0 searching (or paused), 1 all of it done
@@ -27,16 +28,17 @@ extend class SquadRouteHandler{
 	const WAY_TALL=70; //headroom for the tall version
 	transient array<int> wzero,wnone;transient array<bool> wfalse; //empty lists to copy: filling a new one entry by entry took several ms in one tic
 	transient array<SquadWay> ways;transient array<int> wrfirst,wrnum,wrlk,wsrc;transient array<bool> wcbm; //per patch: links leading into it (link indexes); per link: where it starts; per cell: a line that stops monsters or moves
+	transient bool waytelon; //the maps were made with teleporters
 	transient int wstage,wit,wayfree[MAXPLAYERS];transient bool wbmany;transient double wayms,wayworst;transient int waymade;
 
 	//ready lists of the links the other way round, a little each tic
 	bool WayPrep(double end){
-		int np=px.size(),nl=lkto.size();
+		int np=px.size(),nl=lkto.size(),na=nl+tlfrom.size();
 		if(wstage==4)return true;
-		if(wstage==0){wrfirst.clear();wrnum.clear();wrlk.clear();wsrc.clear();wcbm.clear();wrnum.resize(np);wrfirst.resize(np);wrlk.resize(nl);wsrc.resize(nl);wcbm.resize(gw*gh);wbmany=false;
-			for(int i=0;i<gw*gh;i++)wcbm[i]=false;wzero.clear();wzero.resize(nl);wnone.clear();wnone.resize(np);wfalse.clear();wfalse.resize(np);wit=0;wstage=5;return false;}
+		if(wstage==0){wrfirst.clear();wrnum.clear();wrlk.clear();wsrc.clear();wcbm.clear();wrnum.resize(np);wrfirst.resize(np);wrlk.resize(nl);wsrc.resize(na);for(int t=0;t<na-nl;t++)wsrc[nl+t]=tlfrom[t];wcbm.resize(gw*gh);wbmany=false;
+			for(int i=0;i<gw*gh;i++)wcbm[i]=false;wzero.clear();wzero.resize(na);wnone.clear();wnone.resize(np);wfalse.clear();wfalse.resize(np);wit=0;wstage=5;return false;}
 		if(wstage==5){
-			for(int n=max(np,nl);wit<n;wit++){if(wit<nl)wzero[wit]=0;if(wit<np){wrnum[wit]=0;wnone[wit]=-1;wfalse[wit]=false;}if(!(wit&127)&&WayOver(end,0.5)){wit++;return false;}}
+			for(int n=max(np,na);wit<n;wit++){if(wit<na)wzero[wit]=0;if(wit<np){wrnum[wit]=0;wnone[wit]=-1;wfalse[wit]=false;}if(!(wit&127)&&WayOver(end,0.5)){wit++;return false;}}
 			wit=0;wstage=1;return false;
 		}
 		if(wstage==1){
@@ -72,9 +74,23 @@ extend class SquadRouteHandler{
 	}
 	//the crossing of link j: xs, xe, xfl, xrise, dynline (Crossing without looking the link up)
 	bool WayCross(int j){
+		if(j>=lkto.size()){ //teleporter: from just in front of its line to where it comes out
+			int t=j-lkto.size();let ln=level.lines[tlline[t]];
+			xs=(tlx[t],tly[t])+(ln.delta.y,-ln.delta.x).unit()*20;xe=(tdx[t],tdy[t]);xfl=0;dynline=-1;xrise=0;return true;
+		}
 		if(xcst.size()!=lkto.size()||!xcst[j])return Crossing(wsrc[j],lkto[j]);
 		if(xcst[j]==2)return false;
 		xe=(xcxe[j],xcye[j]);xs=(xcxs[j],xcys[j]);xfl=xcfl[j];dynline=xcdl[j];xrise=xcri[j];return true;
+	}
+	int WayDest(int j){return j<lkto.size()?lkto[j]:tlto[j-lkto.size()];} //patch crossing j leads into
+	//teleporter t takes a monster of w's sort right now
+	bool WayTele(SquadWay w,int t){
+		int li=tlline[t];let ln=level.lines[li];
+		if(!sqai_mobtele||!TeleLive(li)||!ln.backsector||ln.locknumber||ln.flags&(WAY_BMF|Line.ML_BLOCKING|Line.ML_BLOCKEVERYTHING))return false;
+		if(!(ln.activation&SPAC_MCross)&&!(ln.flags&Line.ML_MONSTERSCANACTIVATE&&ln.activation&TRIG_CROSS))return false; //for players only
+		vector2 m=(tlx[t],tly[t]),d=(tdx[t],tdy[t]);double f=ln.backsector.floorplane.ZatPoint(m);
+		if(f-ln.frontsector.floorplane.ZatPoint(m)>rstep||ln.backsector.ceilingplane.ZatPoint(m)-f<RT_H)return false;
+		let s=level.PointInSector(d);return s.ceilingplane.ZatPoint(d)-s.floorplane.ZatPoint(d)>=(w.ver&2?WAY_TALL:RT_H);
 	}
 	//a door a monster opens by walking into it: the engine lets monsters use plain doors of Doom format maps, and whatever the mapper marked for them
 	bool WayDoor(int li,vector2 v){
@@ -101,7 +117,7 @@ extend class SquadRouteHandler{
 	//link j walked by a monster of w's sort: extra cost, -1 no
 	int WayLink(SquadWay w,int j){
 		int f=lkflag[j];
-		if(f&LK_CLIMB||!WayCross(j)||xrise>rstep)return -1;
+		if(f&LK_CLIMB||f&LK_TLINE&&!tfree||!WayCross(j)||xrise>rstep)return -1;
 		int dl=dynline;vector2 a=xs,b=xe;
 		if(WayBarred(a,b))return -1;
 		int c=f&LK_DROP?32:0;
@@ -119,13 +135,13 @@ extend class SquadRouteHandler{
 		int o=j-lkfirst[p],key=o<64?k*64+o:-1,slot=-1,hit=key>=0?CacheSlot(ikk,key,slot):-1,f;
 		if(hit>=0){f=ikf[hit];dynline=ikd[hit];wrise=ikr[hit];}
 		else{
-			f=Walk(p,p,a,b);
+			bool tf=tfree;tfree=true;f=Walk(p,p,a,b);tfree=tf; //kept for everybody: the flag tells
 			if(key>=0){
 				if(ikf.size()!=RT_CACHESZ){ikf.resize(RT_CACHESZ);ikd.resize(RT_CACHESZ);ikr.resize(RT_CACHESZ);}
 				ikk[slot]=key;ikf[slot]=f;ikd[slot]=dynline;ikr[slot]=wrise;
 			}
 		}
-		if(f<0||f&LK_CLIMB||wrise>rstep||WayBarred(a,b))return false;
+		if(f<0||f&LK_CLIMB||f&LK_TLINE&&!tfree||wrise>rstep||WayBarred(a,b))return false;
 		return !(f&LK_DYN)||WayDyn(w,dynline,a,b)>=0;
 	}
 	//across patch p from spot a to spot b, as it is now. No wall clearance: one of the two is where somebody stands, maybe right on a ledge
@@ -135,12 +151,12 @@ extend class SquadRouteHandler{
 		return !(f&LK_DYN)||WayDynNow(dynline,a,b)>=0;
 	}
 	SquadWay WayMake(int pl,int ver,vector3 at,int g,SquadWay marks=null){
-		let w=new("SquadWay");int np=px.size(),nl=lkto.size();
+		let w=new("SquadWay");int np=px.size(),nl=wsrc.size();
 		w.pl=pl;w.ver=ver;w.at=at;w.goalp=g;w.made=level.time;w.used=level.time;w.need=level.time;
 		w.bp.Copy(wnone);w.dp.resize(np);w.dl.resize(nl);w.ls.Copy(wzero);
 		if(marks)w.mk.Copy(marks.mk);
 		w.bp[g]=-2;w.dp[g]=0;waymade++;
-		double st=rstep;rstep=ver&1?RT_STEP:24;WayFrom(w,g,-1,0);rstep=st;
+		double st=rstep;bool tf=tfree;rstep=ver&1?RT_STEP:24;tfree=!sqai_mobtele;WayFrom(w,g,-1,0);rstep=st;tfree=tf;
 		return w;
 	}
 	//floor p is settled by its crossing j (-1 = the place itself): what leads into it
@@ -156,9 +172,18 @@ extend class SquadRouteHandler{
 			if(edge&&(j>=0?!WayInside(w,p,k,j):!WayCross(k)||!WaySpots(p,xe,w.at.xy)))continue;
 			w.ls[k]=1;w.dl[k]=nd;HeapPush(w.hp,w.hf,k,nd);
 		}
+		if(sqai_mobtele&&pflag[p]&PF_TELEIN)for(int t=0;t<tlto.size();t++){ //teleporters that come out here
+			if(tlto[t]!=p)continue;
+			int k=lkto.size()+t,q=tlfrom[t];
+			if(w.ls[k]==2||w.bp[q]!=-1&&!(pflag[q]&PF_EDGE)||!WayTele(w,t))continue;
+			double nd=(tlx[t]-px[q],tly[t]-py[q]).length()+(tdx[t]-px[p],tdy[t]-py[p]).length()+64;if(w.mk.size()&&w.mk[q])nd*=WAY_ALT;nd+=d;
+			if(w.ls[k]==1&&w.dl[k]<=nd)continue;
+			if(edge&&(j>=0?!WayInside(w,p,k,j):!WaySpots(p,(tdx[t],tdy[t]),w.at.xy)))continue;
+			w.ls[k]=1;w.dl[k]=nd;HeapPush(w.hp,w.hf,k,nd);
+		}
 	}
 	void WayRun(SquadWay w,double end){
-		double st=rstep,s0=MSTimeF();rstep=w.ver&1?RT_STEP:24;
+		double st=rstep,s0=MSTimeF();bool tf=tfree;tfree=!sqai_mobtele;rstep=w.ver&1?RT_STEP:24;
 		while(w.hp.size()){
 			double d=w.hf[0];int j=HeapPop(w.hp,w.hf);
 			if(d>WAY_MAX){w.hp.clear();w.hf.clear();break;}
@@ -170,11 +195,12 @@ extend class SquadRouteHandler{
 			if(WayOver(end))break;
 		}
 		if(!w.hp.size())w.state=1;
-		rstep=st;w.ms+=MSTimeF()-s0;
+		rstep=st;tfree=tf;w.ms+=MSTimeF()-s0;
 	}
 	//each tic after the marine routes: goes on with the maps somebody asked more of
 	void WaysTick(){
 		if(!sqai_mobways||!done)return;
+		if(waytelon!=sqai_mobtele){waytelon=sqai_mobtele;ways.clear();}
 		double n0=MSTimeF(),end=multiplayer?min(work+WAY_MS*1000,RT_BUDGET*1000):n0+min(WAY_MS,RT_BUDGET-(n0-t0));
 		if(WayOver(end,0))return;
 		if(!WayPrep(end))return;
@@ -240,7 +266,7 @@ extend class SquadRouteHandler{
 	}
 	//the crossing a monster at v in patch p takes next: link index, -2 straight to the place, -1 none (known), -3 not worked out yet
 	int WayNext(SquadWay w,int p,vector2 v){
-		double st=rstep;rstep=w.ver&1?RT_STEP:24;int r=-1;
+		double st=rstep;bool tf=tfree;tfree=!sqai_mobtele;rstep=w.ver&1?RT_STEP:24;int r=-1;
 		if(!(pflag[p]&PF_EDGE))r=w.bp[p];
 		else if(p==w.goalp&&WaySpots(p,v,w.at.xy))r=-2;
 		else{ //nearest way out that can be walked to from where it stands
@@ -248,11 +274,12 @@ extend class SquadRouteHandler{
 			for(int t=0;t<4&&r==-1;t++){
 				double b=1e9;int bj=-1;
 				for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){if(w.ls[j]!=2||!WayCross(j))continue;double d=w.dl[j]+(xs-v).length();if(d>lo&&d<b){b=d;bj=j;}}
+				if(pflag[p]&PF_TELE)for(int i=0;i<tlfrom.size();i++){int j=lkto.size()+i;if(tlfrom[i]!=p||w.ls[j]!=2||!WayCross(j))continue;double d=w.dl[j]+(xs-v).length();if(d>lo&&d<b){b=d;bj=j;}}
 				if(bj<0)break;
 				lo=b;WayCross(bj);if(WaySpots(p,v,xs))r=bj;
 			}
 		}
-		rstep=st;
+		rstep=st;tfree=tf;
 		return r==-1&&!w.state?-3:r;
 	}
 }
@@ -261,6 +288,7 @@ class SquadMobWay play{
 	transient SquadWay w;
 	bool on,have; //follows it; has a spot to walk to
 	bool drop; //the spot is down a drop its own chase would refuse
+	vector2 prev; //where it was the last time: a jump = it came out of a teleporter
 	vector2 to,wasat,last,rolled;vector3 been; //spot; where it was at the last progress check; the place it hunted then; place it already got to
 	double best;int gain,seen,chk,off,look,upd,heal,calls,fails; //closest it got; since when; last sight of its target; next checks (level.time)
 	bool arrived;
@@ -329,12 +357,13 @@ extend class SquadRouteHandler{
 		return 0;
 	}
 	int WayAfter(SquadWay w,int j){
-		if(w.ln.size()!=lkto.size()){w.ln.Copy(wzero);}
+		if(w.ln.size()!=wzero.size()){w.ln.Copy(wzero);}
 		if(w.ln[j])return w.ln[j]-4;
 		if(!WayCross(j))return -1;
-		int r=WayNext(w,lkto[j],xe);if(r!=-3)w.ln[j]=r+4;
+		int r=WayNext(w,WayDest(j),xe);if(r!=-3)w.ln[j]=r+4;
 		return r;
 	}
+	bool WayTeleNow(SquadWay w,int t){double st=rstep;rstep=w.ver&1?RT_STEP:24;bool r=WayTele(w,t);rstep=st;return r;}
 	//where a monster on this map of ways walks now. 1 found, 0 not worked out yet, -1 no way, 2 the place itself
 	int WaySpot(SquadWay w,Actor a,SquadMobWay m){
 		int p=Near(a.pos.xy);
@@ -343,11 +372,19 @@ extend class SquadRouteHandler{
 		if(j==-3){w.need=level.time;return 0;}
 		if(j==-1||j>=0&&!WayCross(j))return -1;
 		if(j==-2){m.to=w.at.xy;return 2;}
+		if(j>=lkto.size()){ //teleporter: up to the front of its line, then straight over it
+			int t=j-lkto.size();
+			if(!WayTeleNow(w,t)){w.stale=true;return -1;} //used up, shut or switched off since
+			vector2 fr=xs,mid=(tlx[t],tly[t]);
+			m.crowd=0;m.tail=false;
+			m.to=(fr-a.pos.xy).length()>a.radius+8&&(mid-a.pos.xy).length()>22?fr:mid+(mid-fr)*1.2;
+			return 1;
+		}
 		vector2 s0=xs,e0=xe;bool dr=(lkflag[j]&LK_DROP)!=0,shut=(lkflag[j]&LK_DYN)!=0;
 		//farther along the way if it can walk there straight, so it doesn't go from tile to tile
 		vector2 f1=e0,f2=e0;int n=0,k=j;
 		if(!dr&&!shut)for(;n<6;n++){
-			k=WayAfter(w,k);if(k<0||lkflag[k]&(LK_DROP|LK_DYN)||!WayCross(k))break;
+			k=WayAfter(w,k);if(k<0||k>=lkto.size()||lkflag[k]&(LK_DROP|LK_DYN)||!WayCross(k))break;
 			f1=xe;if(n==2)f2=xe;
 		}
 		if(n>0&&WayStraight(a,f1)){m.to=f1;m.open=true;}
@@ -417,6 +454,8 @@ extend class HDMobBase{
 				m.off=t+(m.fails>3?TICRATE*5:12+8*m.fails);if(m.fails>3)m.fails=0;return v;}
 			m.fails=0;
 		}
+		if(level.Vec2Diff(m.prev,pos.xy).length()>96)m.have=false;
+		m.prev=pos.xy;
 		vector2 to=level.Vec2Diff(pos.xy,m.to);
 		if(!m.have||t>=m.look||to.length()<radius+4){
 			int r=h.WaySpot(m.w,self,m);

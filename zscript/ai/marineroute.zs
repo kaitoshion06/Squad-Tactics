@@ -29,6 +29,7 @@ class SquadRouteHandler:EventHandler{
 	const LK_CLIMB=4; //one-way climb up a ledge
 	const LK_TELE=8; //waypoint: a teleporter line (passed only by being sent to the next waypoint)
 	const LK_TELEOUT=16; //waypoint: where that teleporter sends it
+	const LK_TLINE=128; //steps over a teleporter line from its front as if it were plain floor: only for those whose teleporter setting is off
 	const LK_JTAKE=32; //waypoint: take-off spot of a jump/ladder/climb in the route (walked to)
 	const LK_JUMP=64; //waypoint: where it lands (passed only by the move itself, SquadRtMove)
 	//jumps, ladders, climbs in a route (route plans step 9): from the patch at a ledge line to the patch across/above/below it
@@ -43,6 +44,7 @@ class SquadRouteHandler:EventHandler{
 	const PF_EDGE=1; //smallest size with lines through it
 	const PF_3D=2; //sector with 3D floors (patches follow its main floor only)
 	const PF_TELE=4; //a teleporter starts here (see tlfrom)
+	const PF_TELEIN=16; //a teleporter comes out here
 	const PF_JUMP=8; //a jump/ladder/climb starts here (jhead)
 	//line activations: pressed / walked over
 	const TRIG_USE=1874; //SPAC_Use|UseThrough|UseBack|MUse|Push|MPush
@@ -80,7 +82,7 @@ class SquadRouteHandler:EventHandler{
 	override void WorldLoaded(WorldEvent e){Start(32);}
 
 	void Start(int msz){
-		minsz=msz;rstep=RT_STEP;stage=1;it=0;sub=0;done=false;buildms=0;maxslice=0;buildtics=0;
+		minsz=msz;rstep=RT_STEP;stage=1;it=0;sub=0;done=false;tfree=false;buildms=0;maxslice=0;buildtics=0;
 		if(cur){cur.state=0;cur=null;}sg.clear();spar.clear();sst.clear();sclo.clear();cstamp.clear();
 		lflag.clear();ccount.clear();cstart.clear();clines.clear();pfirst.clear();pnum.clear();
 		px.clear();py.clear();pz.clear();pc.clear();psz.clear();psec.clear();pflag.clear();pgrp.clear();garea.clear();
@@ -108,7 +110,7 @@ class SquadRouteHandler:EventHandler{
 
 	override void WorldTick(){
 		if(stage<1&&!done)Start(32); //restored from a savegame: a local handler gets no WorldLoaded, its transient map is empty
-		if(done){QTick();Searches();WaysTick();return;}
+		if(done){tfree=!sqai_rttele;QTick();Searches();WaysTick();return;}
 		if(stage<1||stage>6)return;
 		t0=MSTimeF();work=0;buildtics++;
 		while(stage>=1&&stage<=6&&!Over()){
@@ -315,7 +317,7 @@ class SquadRouteHandler:EventHandler{
 			for(int k=cstart[c],e=cstart[c]+ccount[c];k<e;k++){
 				int li=clines[k];if(li==skip)continue;
 				let ln=level.lines[li];int lf=lflag[li];
-				if(!(lf&LF_BLOCK||lf&LF_ONEWAY&&FrontOf(a,ln)))continue;
+				if(!(lf&LF_BLOCK||!tfree&&lf&LF_ONEWAY&&FrontOf(a,ln)))continue;
 				if(SegT(a,b,ln.v1.p,ln.v2.p)>=0||rad>0&&lf&LF_ONEWAY&&!FrontOf(b,ln)&&SegDist(a,b,ln.v1.p,ln.v2.p)<rad*1.42){whyline=li;return true;}
 			}
 		}
@@ -325,8 +327,9 @@ class SquadRouteHandler:EventHandler{
 	//monster's own checks and searches only, always put back; what is kept per link holds the step itself, never a verdict
 	transient double rstep,wrise,xrise; //wrise: tallest fixed step up of the last Walk, xrise: of the last Crossing
 	static double StepOf(Actor a){return a?min(a.maxstepheight,RT_STEP):RT_STEP;}
-	int WalkAs(Actor who,vector2 a,vector2 b){rstep=StepOf(who);int f=Walk(-1,-1,a,b,who.radius,true);rstep=RT_STEP;return f;} //straight walk there for its body
-	int ReachAs(Actor who,vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000){rstep=StepOf(who);int f=Reach(from,maxd,outp,outd,cap);rstep=RT_STEP;return f;}
+	transient bool tfree; //teleporter setting off: teleporter lines are plain floor, neither used on purpose nor kept off. A marine's, set round everybody else's checks and put back, like rstep
+	int WalkAs(Actor who,vector2 a,vector2 b){bool tf=tfree;tfree=!TeleMay(who);rstep=StepOf(who);int f=Walk(-1,-1,a,b,who.radius,true);rstep=RT_STEP;tfree=tf;return f;} //straight walk there for its body
+	int ReachAs(Actor who,vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000){bool tf=tfree;tfree=!TeleMay(who);rstep=StepOf(who);int f=Reach(from,maxd,outp,outd,cap);rstep=RT_STEP;tfree=tf;return f;}
 	int Walk(int p,int n,vector2 a,vector2 b,double rad=RT_RAD,bool far=false){
 		wrise=0;double hs=far?rstep:RT_STEP;
 		array<int> xl;array<double> xt;
@@ -360,7 +363,8 @@ class SquadRouteHandler:EventHandler{
 		if(cc-cz<RT_H&&!mvp){why=2;return -1;}
 		if(mvp)cc=cz+RT_H*10;
 		for(int j=0;j<xl.size();j++){
-			int li=xl[j];if(lflag[li]&LF_BLOCK||lflag[li]&LF_ONEWAY&&FrontOf(a,level.lines[li])){why=3;whyline=li;return -1;}
+			int li=xl[j];if(lflag[li]&LF_BLOCK){why=3;whyline=li;return -1;}
+			if(lflag[li]&LF_ONEWAY&&FrontOf(a,level.lines[li])){if(!tfree){why=3;whyline=li;return -1;}fl|=LK_TLINE;}
 			let ln=level.lines[li];
 			vector2 m=a+(b-a)*xt[j];
 			vector2 w=a-ln.v1.p;
@@ -383,7 +387,7 @@ class SquadRouteHandler:EventHandler{
 	}
 	//links to the patches along each side: a short straight crossing at every minsz step of the shared edge, first one that works
 	void LinksOf(int p){
-		double h=psz[p]*0.5;
+		double h=psz[p]*0.5;bool tl=false;
 		for(int side=0;side<4;side++){
 			vector2 nrm=side==0?(1,0):side==1?(-1,0):side==2?(0,1):(0,-1);
 			vector2 along=(abs(nrm.y),abs(nrm.x));
@@ -394,8 +398,25 @@ class SquadRouteHandler:EventHandler{
 				if(n<0||n==done)continue;
 				int f=Walk(p,n,e-nrm*min(h,8),e+nrm*min(psz[n]*0.5,8));
 				if(f>=0){lkto.push(n);lkflag.push(f);done=n;}
+				else if(why==3&&lflag[whyline]&LF_ONEWAY)tl=true;
 			}
 		}
+		if(!tl)return;
+		tfree=true; //teleporter lines in the way: links over them where there is no other crossing
+		for(int side=0;side<4;side++){
+			vector2 nrm=side==0?(1,0):side==1?(-1,0):side==2?(0,1):(0,-1);
+			vector2 along=(abs(nrm.y),abs(nrm.x));
+			for(double o=-h+minsz*0.5;o<h;o+=minsz){
+				vector2 e=(px[p],py[p])+nrm*h+along*o;
+				int n=PatchAt(e.x+nrm.x*0.5,e.y+nrm.y*0.5);
+				if(n<0)continue;
+				bool has=false;for(int j=lkfirst[p];j<lkto.size();j++)if(lkto[j]==n){has=true;break;}
+				if(has)continue;
+				int f=Walk(p,n,e-nrm*min(h,8),e+nrm*min(psz[n]*0.5,8));
+				if(f>=0&&f&LK_TLINE){lkto.push(n);lkflag.push(f);}
+			}
+		}
+		tfree=false;
 	}
 	void StepLinks(){
 		int np=px.size();
@@ -509,7 +530,7 @@ class SquadRouteHandler:EventHandler{
 			int from=Near(m+nf*20);if(from<0)continue;
 			vector2 d;bool ok;[ok,d]=TeleDest(ln);if(!ok)continue;
 			int to=Near(d);if(to<0)continue;
-			tlfrom.push(from);tlto.push(to);tlline.push(li);tlx.push(m.x);tly.push(m.y);tdx.push(d.x);tdy.push(d.y);pflag[from]|=PF_TELE;
+			tlfrom.push(from);tlto.push(to);tlline.push(li);tlx.push(m.x);tly.push(m.y);tdx.push(d.x);tdy.push(d.y);pflag[from]|=PF_TELE;pflag[to]|=PF_TELEIN;
 		}
 	}
 	static bool HasTag(Sector s,int tag){for(int i=0;i<s.CountTags();i++)if(s.GetTag(i)==tag)return true;return false;}
@@ -708,7 +729,7 @@ class SquadRouteHandler:EventHandler{
 				if(!Begin(cur)){cur=null;continue;}
 			}
 			double s0=MSTimeF();let r=cur;
-			rstep=r.step>0?r.step:RT_STEP;Expand(r);rstep=RT_STEP;
+			bool tf=tfree;tfree=!(r.mob?sqai_mobtele:sqai_rttele);rstep=r.step>0?r.step:RT_STEP;Expand(r);rstep=RT_STEP;tfree=tf;
 			r.ms+=MSTimeF()-s0;r.tics++;
 		}
 	}
@@ -745,7 +766,7 @@ class SquadRouteHandler:EventHandler{
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
 				int n=lkto[j],f=lkflag[j];
 				if(edge&&sclo[n]!=sid&&!InsideOk(p,n,ein,r.climb,jin))continue;
-				if(sclo[n]==sid||(f&LK_CLIMB&&!r.climb))continue;
+				if(sclo[n]==sid||(f&LK_CLIMB&&!r.climb)||f&LK_TLINE&&!tfree)continue;
 				if(rstep<RT_STEP&&!r.climb&&Crossing(p,n)&&xrise>rstep)continue; //a step too tall for this monster
 				int wl=wcx0.size()?WireLink(p,n,r):0;
 				if(wl==2)continue; //a set tripwire it knows across it (marinewire.zs)
@@ -758,7 +779,7 @@ class SquadRouteHandler:EventHandler{
 				double ng=sg[p]+c;
 				if(sst[n]!=sid||ng<sg[n]){sst[n]=sid;sg[n]=ng;spar[n]=p;svia[n]=-1;HeapPush(hp,hf,n,ng+Hx(n,r));}
 			}
-			if(pflag[p]&PF_TELE)for(int t=0;t<tlfrom.size();t++){ //teleporters from here: walk to the line, come out at the destination
+			if(pflag[p]&PF_TELE&&(r.mob?sqai_mobtele:sqai_rttele))for(int t=0;t<tlfrom.size();t++){ //teleporters from here: walk to the line, come out at the destination
 				if(tlfrom[t]!=p||!TeleLive(tlline[t]))continue;
 				int n=tlto[t];if(sclo[n]==sid)continue;
 				double ng=sg[p]+(tlx[t]-px[p],tly[t]-py[p]).length()+64;
@@ -790,6 +811,9 @@ class SquadRouteHandler:EventHandler{
 		else{if(h>r.ladmax)return -1;c=d+(35+h/3)*RT_RUNPT;} //1 s to stand it up, about 2.8 m a second on it
 		return c+r.jpen;
 	}
+	//may it plan ways through teleporters: marines and everybody else have a setting each
+	static bool IsMob(Actor a){return a&&!SquadLadder.IsMarine(a)&&!(a is "HDOperator");}
+	static bool TeleMay(Actor a){return IsMob(a)?sqai_mobtele:sqai_rttele;}
 	bool TeleLive(int li){return TeleSpec(level.lines[li].special)&&!Banned(li);} //a one-shot teleporter is spent once used
 	bool Banned(int li){for(int i=0;i<banl.size();i++)if(banl[i]==li&&banto[i]>level.time)return true;return false;}
 	void Ban(int li){
@@ -835,7 +859,7 @@ class SquadRouteHandler:EventHandler{
 			vector2 ein;bool edge;[edge,ein]=EntryOf(p,rpar[p],-1,from);int jin=edge&&rpar[p]>=0?LinkIdx(rpar[p],p):-1;
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
 				int n=lkto[j],f=lkflag[j];
-				if(rst[n]==rid+1||f&LK_CLIMB||rkeepr>0&&(SquadZap.SegDist(rkeep,(px[p],py[p]),(px[n],py[n]))<rkeepr||level.Vec2Diff(rkeep,(px[n],py[n])).length()<rkeepr+psz[n]*0.5))continue;
+				if(rst[n]==rid+1||f&LK_CLIMB||f&LK_TLINE&&!tfree||rkeepr>0&&(SquadZap.SegDist(rkeep,(px[p],py[p]),(px[n],py[n]))<rkeepr||level.Vec2Diff(rkeep,(px[n],py[n])).length()<rkeepr+psz[n]*0.5))continue;
 				if(edge&&!InsideOk(p,n,ein,false,jin))continue;
 				if(rstep<RT_STEP&&Crossing(p,n)&&xrise>rstep)continue;
 				double c=(px[n]-px[p],py[n]-py[p]).length(),rawc=c;
@@ -898,13 +922,13 @@ class SquadRouteHandler:EventHandler{
 			if(hit>=0){f=ikf[hit];dynline=ikd[hit];wrise=ikr[hit];}
 		}
 		if(hit<0){
-			f=Walk(p,p,ein,xo);
+			bool tf=tfree;tfree=true;f=Walk(p,p,ein,xo);tfree=tf; //kept for everybody: the flag tells
 			if(key>=0){
 				if(ikf.size()!=RT_CACHESZ){ikf.resize(RT_CACHESZ);ikd.resize(RT_CACHESZ);ikr.resize(RT_CACHESZ);}
 				ikk[slot]=key;ikf[slot]=f;ikd[slot]=dynline;ikr[slot]=wrise;
 			}
 		}
-		if(f<0||f&LK_CLIMB&&!climb||rstep<RT_STEP&&wrise>rstep&&!climb)return false;
+		if(f<0||f&LK_TLINE&&!tfree||f&LK_CLIMB&&!climb||rstep<RT_STEP&&wrise>rstep&&!climb)return false;
 		return !(f&LK_DYN)||InsideTrig(p,ein,xo)>=0; //door/lift inside: only if something the marine can use opens it
 	}
 	//door/lift crossed inside patch p (walk a-b, dynline set by Walk): 0 open or moving, -1 nothing usable, else 1 (xtrig = the line to use)
@@ -930,7 +954,14 @@ class SquadRouteHandler:EventHandler{
 		if(ok){xcxe[j]=xe.x;xcye[j]=xe.y;xcxs[j]=xs.x;xcys[j]=xs.y;xcfl[j]=xfl;xcdl[j]=dynline;xcri[j]=xrise;}
 		return ok;
 	}
-	bool CrossingNow(int p,int n){
+	bool CrossingNow(int p,int n){ //one clear of teleporter lines if there is any, as in LinksOf
+		bool tf=tfree;tfree=false;tlseen=false;
+		bool ok=CrossingTry(p,n);
+		if(!ok&&tlseen){tfree=true;ok=CrossingTry(p,n);}
+		tfree=tf;return ok;
+	}
+	transient bool tlseen;
+	bool CrossingTry(int p,int n){
 		double h=psz[p]*0.5;
 		for(int side=0;side<4;side++){
 			vector2 nrm=side==0?(1,0):side==1?(-1,0):side==2?(0,1):(0,-1);
@@ -941,6 +972,7 @@ class SquadRouteHandler:EventHandler{
 				vector2 b=m+nrm*min(psz[n]*0.5,8);
 				xfl=Walk(p,n,m-nrm*min(h,8),b);
 				if(xfl>=0){xrise=wrise;xe=b;xs=m-nrm*min(h,8);return true;}
+				if(why==3&&lflag[whyline]&LF_ONEWAY)tlseen=true;
 			}
 		}
 		return false;
@@ -1454,6 +1486,7 @@ class SquadRoute{
 	int asked,tics,nexp,npatch;double ms;
 	vector2 keepat;double keepr; //a circle it stays out of (Ninja Pirate round the player, imps.zs)
 	double step; //tallest step the asker can take, 0 = a marine's
+	bool mob; //asked by an enemy that is no marine
 	double darkdisc; //dark sectors cost this % less on the way: flank walks only (SquadDarkRoute, darkness.zs); 0 = off
 	int wside; //set tripwires it walks round: 1 enemy marines', 2 friendly marines', 0 any (marinewire.zs)
 	HDMobBase who;bool hop;double hoph; //asker: only the wires it knows count; it may hop them (its height for the headroom check)
@@ -1796,10 +1829,11 @@ class SquadRouteWalker:Thinker{
 		return h.Walk(-1,-1,(rt.wx[i-1],rt.wy[i-1]),b,r,true)<0; //that leg is just as tight: holding can't help
 	}
 	override void Tick(){
-		let h=SquadRouteHandler.Get();if(h)h.rstep=h.StepOf(mo);
+		let h=SquadRouteHandler.Get();if(h){h.rstep=h.StepOf(mo);h.tfree=!h.TeleMay(mo);}
 		TickWalk();
-		if(h)h.rstep=SquadRouteHandler.RT_STEP;
+		if(h){h.rstep=SquadRouteHandler.RT_STEP;h.tfree=!sqai_rttele;}
 	}
+	vector2 tpat;int tpt; //where it was last tic
 	void TickWalk(){
 		if(!mo||mo.health<1){Destroy();return;}
 		if(status==2||status<0)return;
@@ -1807,7 +1841,7 @@ class SquadRouteWalker:Thinker{
 		if(!h){Fail(1);return;}
 		if(!rt){
 			wi=0; //a loaded save keeps the old place in a route that is planned anew
-			rt=h.Ask(mo.pos.xy,goal,climb,trip);rt.step=h.StepOf(mo);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);if(mo.squadpainp)mo.squadpainp.RouteKeep(rt);
+			rt=h.Ask(mo.pos.xy,goal,climb,trip);rt.step=h.StepOf(mo);rt.mob=h.IsMob(mo);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);if(mo.squadpainp)mo.squadpainp.RouteKeep(rt);
 			if(!trip){mo.SquadRtAbility(rt);rt.gate=mo.SquadRwElective(mo.squadrwby);} //elective arrivals obey the platform budget
 		}
 		if(rt.state<2){status=0;chkat=level.time+TICRATE;chkfrom=mo.pos.xy;return;}
@@ -1820,6 +1854,8 @@ class SquadRouteWalker:Thinker{
 			return;
 		}
 		status=1;
+		bool sent=tpt==level.time-1&&level.Vec2Diff(tpat,mo.pos.xy).length()>160;tpat=mo.pos.xy;tpt=level.time;
+		if(sent&&h.tfree&&!jgo){Replan();if(++replans>3)Fail(12);return;} //walked over a teleporter it doesn't care about: goes on from where it came out
 		if(!jgo){ //commit to the next ladder leg NOW: free = claim; busy/full = not now (cooldown, fall through), never wait or poll
 			int lj=-1;
 			for(int k=wi;k<rt.wjump.size();k++){
@@ -1877,7 +1913,7 @@ class SquadRouteWalker:Thinker{
 		if(!(level.time%8))ClaimAhead(h); //door buster/gas: claims the next shut door within 15 m (marinebust.zs)
 		int li=rt.wcross[wi];bool tele=(rt.wflag[wi]&SquadRouteHandler.LK_TELE)!=0,teleok=tele;
 		if(tele){
-			if(!h.TeleLive(li)){Replan();if(++replans>3)Fail(12);return;} //a one-shot teleporter someone used up
+			if(!h.TeleLive(li)||!h.TeleMay(mo)){Replan();if(++replans>3)Fail(12);return;} //a one-shot teleporter someone used up, or switched off meanwhile
 			let tq=InReach(li,160)?h.Q(li+SquadRouteHandler.QK_TELE):null; //joins the line within 4 m
 			if(tq)tq.Join(self);
 			bool turn=tq&&tq.Nearest(self,level.lines[li]);
@@ -2018,7 +2054,7 @@ extend class HDMobBase{
 	}
 	void SquadRwEnd(int by=0){
 		if(by&&squadrwby!=by)return;
-		if(squadrw){let h=SquadRouteHandler.Get();if(h&&h.done&&h.CrossesBlock(pos.xy,pos.xy+vel.xy*11,-1,radius))vel.xy=(0,0);squadrw.Destroy();} //its last push slides it about 11 tics on: never over a teleporter line or through a wall
+		if(squadrw){let h=SquadRouteHandler.Get();if(h&&h.done){h.tfree=!h.TeleMay(self);if(h.CrossesBlock(pos.xy,pos.xy+vel.xy*11,-1,radius))vel.xy=(0,0);h.tfree=!sqai_rttele;}squadrw.Destroy();} //its last push slides it about 11 tics on: never over a teleporter line or through a wall
 		squadrw=null;squadrwby=0;
 	}
 	//one tic of the owner's walk: 0 none of its own (never started, ended, another behaviour took over), -1 gave up (no way there,
