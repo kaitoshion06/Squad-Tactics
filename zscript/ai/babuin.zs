@@ -21,7 +21,7 @@ extend class Babuin{
 			if(++looks>16)break;
 			if(!SquadWire.Sees(nose,p.pos+(0,0,4),1e9))continue;
 			got=p; //none in a straight walk = the oldest one looked at, the next along the path the player took
-			if(!h||!h.done||h.Walk(-1,-1,pos.xy,p.pos.xy,radius,true)>=0)break;
+			if(!h||!h.done||h.WalkAs(self,pos.xy,p.pos.xy)>=0)break;
 		}
 		if(got){
 			if(!squadscent)squadscgot=level.time;
@@ -222,7 +222,7 @@ extend class Babuin{
 			let c=HDMobBase(it.thing);
 			if(!c||c.health>0||!c.bcorpse||c is "Babuin"||c is "HDBarrel"||c is "Boner"||c.bnoblood||abs(c.pos.z-c.floorz)>4)continue;
 			double d=Distance2D(c);
-			if(d>=min(bd,r)||!SquadWire.Sees(eye,c.pos+(0,0,4),1e9)||h&&h.done&&h.Walk(-1,-1,pos.xy,c.pos.xy,radius,true)<0||SquadFeedFull(c))continue;
+			if(d>=min(bd,r)||!SquadWire.Sees(eye,c.pos+(0,0,4),1e9)||h&&h.done&&h.WalkAs(self,pos.xy,c.pos.xy)<0||SquadFeedFull(c))continue;
 			bd=d;got=c;
 		}
 		if(!got)return false;

@@ -155,7 +155,7 @@ class SquadPainPlan:Thinker{
 		if(l<mo.radius)return 2;
 		if(level.time>=chk){
 			chk=level.time+8;
-			int sw=level.time<badtil?-1:h.Walk(-1,-1,mo.pos.xy,to,mo.radius,true);
+			int sw=level.time<badtil?-1:h.WalkAs(mo,mo.pos.xy,to);
 			straight=sw>=0&&!(sw&(SquadRouteHandler.LK_DYN|SquadRouteHandler.LK_CLIMB))&&!SquadRouteHandler.WireOnLine(mo.pos.xy,to,mo.bfriendly,mo)&&!SquadAvoid.OnLine(mo,mo.pos.xy,to);
 		}
 		if(!straight){
@@ -188,7 +188,7 @@ class SquadPainPlan:Thinker{
 	array<double> seenx,seeny; //hiding spots that turned out to be in view
 	bool Hide(double far){
 		let h=SquadRouteHandler.Get();if(!h||!h.done||!foe)return false;
-		array<int> op;array<double> od;if(h.Reach(mo.pos.xy,far*HDCONST_ONEMETRE,op,od)<0)return false;
+		array<int> op;array<double> od;if(h.ReachAs(mo,mo.pos.xy,far*HDCONST_ONEMETRE,op,od)<0)return false;
 		vector3 eye=HDMobBase.SquadEyeOf(foe);
 		vector2 tf=level.Vec2Diff(mo.pos.xy,foe.pos.xy);double fl=tf.length();
 		int looks=0;
@@ -213,7 +213,7 @@ class SquadPainPlan:Thinker{
 	bool Side(Actor lord){
 		let h=SquadRouteHandler.Get();if(!h||!h.done)return false;
 		double mt=HDCONST_ONEMETRE;
-		array<int> op;array<double> od;if(h.Reach(seen.xy,9*mt,op,od)<0)return false;
+		array<int> op;array<double> od;if(h.ReachAs(mo,seen.xy,9*mt,op,od)<0)return false;
 		int g=h.Near(mo.pos.xy);if(g<0)return false;
 		vector2 tl=level.Vec2Diff(seen.xy,lord.pos.xy);double ll=max(tl.length(),1),best=1e9;
 		for(int i=0;i<op.size();i++){
@@ -254,7 +254,7 @@ class SquadPainPlan:Thinker{
 	bool Cover(){ //spot to hold: sees where its target went, 5-20 m from it, nearest walk
 		let h=SquadRouteHandler.Get();if(!h||!h.done)return false;
 		double mt=HDCONST_ONEMETRE;
-		array<int> op;array<double> od;if(h.Reach(mo.pos.xy,15*mt,op,od)<0)return false;
+		array<int> op;array<double> od;if(h.ReachAs(mo,mo.pos.xy,15*mt,op,od)<0)return false;
 		int looks=0;
 		for(int i=0;i<op.size();i++){
 			int p=op[i];if(h.psz[p]<32)continue;
@@ -429,13 +429,13 @@ extend class PainMonster{
 		let h=SquadRouteHandler.Get();
 		if(!who||!h||!h.done){SquadPainBack();return;}
 		double spd=self is "Baron"?4.5:6;
-		int sw=h.Walk(-1,-1,pos.xy,who.pos.xy,radius,true);
+		int sw=h.WalkAs(self,pos.xy,who.pos.xy);
 		let p=SquadPainPlan.Start(self,who,SquadPainPlan.PN_CHARGE,sqai_painchargesecs,spd);
 		if(sw>=0&&!(sw&(SquadRouteHandler.LK_DYN|SquadRouteHandler.LK_CLIMB))&&abs(level.PointInSector(who.pos.xy).floorplane.ZAtPoint(who.pos.xy)-who.pos.z)<64){
 			p.ph=1;SquadAILog.Mob(self,String.Format("shield broke: charges, %.1f m",best/HDCONST_ONEMETRE));A_Vocalize(seesound);
 			return;
 		}
-		p.ask=h.Ask(pos.xy,who.pos.xy);SquadWireRoute(p.ask);h.Now(p.ask);
+		p.ask=h.Ask(pos.xy,who.pos.xy);p.ask.step=h.StepOf(self);SquadWireRoute(p.ask);h.Now(p.ask);
 		p.nextat=level.time+TICRATE;
 	}
 	void SquadPainScare(){ //it died
