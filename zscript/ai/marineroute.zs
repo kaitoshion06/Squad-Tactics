@@ -21,6 +21,7 @@ class SquadRouteHandler:EventHandler{
 	const LF_BLOCK=2; //can't be crossed
 	const LF_PASS=4; //same flat floor and room both sides: ignored
 	const LF_MOVE=8; //a side can move (door, lift): heights checked when a route is asked for
+	const LF_TRICK=32; //edge of a trick platform (invisible bridge): the same sector on both sides, so the line itself shows no step, yet the floor there is another one
 	const LF_ONEWAY=16; //teleporter: can't be crossed from its front (it would send the marine away), the back is a plain crossing (a way off a pad)
 	//link flags
 	const LK_DROP=1;
@@ -159,7 +160,11 @@ class SquadRouteHandler:EventHandler{
 		double ff=f.floorplane.ZatPoint(m),bf=b.floorplane.ZatPoint(m);
 		double gap=min(f.ceilingplane.ZatPoint(m),b.ceilingplane.ZatPoint(m))-max(ff,bf);
 		if(abs(ff-bf)>RT_STEP||gap<RT_H)return LF_HARD|mv;
-		if(!mv&&ff==bf&&!f.floorplane.isSlope()&&!b.floorplane.isSlope()&&!f.Get3DFloorCount()&&!b.Get3DFloorCount())return LF_PASS;
+		if(f==b&&!mv){
+			vector2 n=(ln.delta.y,-ln.delta.x).unit()*2;
+			if(abs(level.PointInSector(m+n).floorplane.ZatPoint(m+n)-level.PointInSector(m-n).floorplane.ZatPoint(m-n))>RT_STEP)return LF_TRICK;
+		}
+		if(!mv&&!(ln.flags&Line.ML_BLOCKMONSTERS)&&ff==bf&&!f.floorplane.isSlope()&&!b.floorplane.isSlope()&&!f.Get3DFloorCount()&&!b.Get3DFloorCount())return LF_PASS;
 		return mv;
 	}
 	void StepLines(){
@@ -326,6 +331,12 @@ class SquadRouteHandler:EventHandler{
 			for(int k=cstart[c],e=cstart[c]+ccount[c];k<e;k++){
 				int li=clines[k];let ln=level.lines[li];
 				double t=SegT(a,b,ln.v1.p,ln.v2.p);
+				if(lflag[li]&LF_TRICK){ //both ends on top of it: no edge at all; from below it is a wall, and nobody gets from one to the other here
+					if(t<0&&SegDist(a,b,ln.v1.p,ln.v2.p)>=rad)continue;
+					double top=ln.frontsector.floorplane.ZatPoint((ln.v1.p+ln.v2.p)*0.5);
+					if(abs((p<0?level.PointInSector(a).floorplane.ZatPoint(a):pz[p])-top)<=RT_STEP&&abs((n<0?level.PointInSector(b).floorplane.ZatPoint(b):pz[n])-top)<=RT_STEP)continue;
+					why=4;whyline=li;return -1;
+				}
 				if(t>=0){
 					if(xl.find(li)<xl.size())continue;
 					int j=0;while(j<xt.size()&&xt[j]<t)j++;
