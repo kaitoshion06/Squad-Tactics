@@ -2679,7 +2679,7 @@ AI_MENU = [
         ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
         ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 84.48, 1.2, 0.7),
         ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
-        ("shade", "ShellShade marine", (100, 130), 100, 1.2, 0.7), ("sn", "Sniper marine", (100, 130), 120, 1.2, 0.7))
+        ("shade", "ShellShade marine", (130, 160), 100, 1.2, 0.7), ("sn", "Sniper marine", (100, 130), 120, 1.2, 0.7))
         for r in (name,
                   (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
                   (f"sqai_{k}hphi", hp[1], 10, 1000, 10, "Health, highest"),
@@ -2776,6 +2776,7 @@ AI_MENU = [
         ("sqai_sawjump", 3.5, 0, 6, 0.1, "Chainsaw jumps up ledges up to (m)"),
         "ShellShade marine",
         ("sqai_shadesphere", 7.5, 0, 10, 0.1, "ShellShade drops its Blur Sphere (in 10)"),
+        ("sqai_shadehum", 1.0, 0, 1.3, 0.1, "ShellShade static loudness"),
         "Sniper marine",
         ("sqai_snlocknear", 0.6, 0.1, 5, 0.1, "Laser held before a shot: up close (s)"),
         ("sqai_snlock", 1.6, 0.1, 5, 0.1, "Laser held before a shot: far away (s)"),
@@ -3343,7 +3344,7 @@ for _, _ov, _ in PRESETS:
     _ov.update({n: _ov[o] for n, o in SPAWN_SPLIT.items() if o in _ov})
 
 
-PRESET_SKIP = {"sqai_custommarines", "sqai_ssmarines"}  # depends on the other mods loaded, not on how hard marines play
+PRESET_SKIP = {"sqai_custommarines", "sqai_ssmarines", "sqai_shadehum"}  # depends on the other mods loaded, not on how hard marines play
 
 
 def preset_managed():
@@ -3507,7 +3508,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 27
+DEFAULTS_VERSION = 30
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3646,6 +3647,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_engreplacelo': (4.0,),
     'sqai_engreplace': (6.0,),
     'sqai_engmax': (4,),
+}, 30: {
+    'sqai_shadehplo': (100.0,),
+    'sqai_shadehphi': (130.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4115,6 +4119,7 @@ _TIPS = {
     "sqai_sawleaprange": "It only leaps while you are this close.",
     "sqai_sawjump": "Highest ledge it jumps up while chasing you. 0 = off.",
     "sqai_shadesphere": "Chance when it dies.",
+    "sqai_shadehum": "Static that swells and fades around it, heard within about 16 m. It crackles when it shoots. 0 = off.",
     "sqai_snlocknear": "How long a sniper keeps its laser on you before firing at 15 m or closer. Breaking its line of sight for half a second makes it start over.",
     "sqai_snlock": "How long a sniper keeps its laser on you before firing at 100 m or farther. Breaking its line of sight for half a second makes it start over.",
     "sqai_snclose": "Closer than this a sniper fires in about a third of a second instead of holding its aim. 0 = always takes the full aim.",
@@ -4706,6 +4711,8 @@ def main():
             out.write(f, "zscript/squad_" + os.path.basename(f))
         for i in (1, 2, 3):  # BFG marine laughs (cut + faded from a video clip)
             out.write(os.path.join(here, "sounds", f"sqbfglf{i}.ogg"), f"sounds/sqbfglf{i}.ogg")
+        for s in ("sqshade", "sqshade2", "sqshade3", "sqshadec"):  # ShellShade static: three 3 s loops (1, 2 generated, 3 from a CC0 recording) + the crackle when it shoots (generated)
+            out.write(os.path.join(here, "sounds", s + ".ogg"), f"sounds/{s}.ogg")
         out.writestr("LANGUAGE", LANGUAGE)
         out.writestr("zscript/squad_presetdata.zs", ai_preset_lump())  # generated: built-in presets + preset-owned cvars
         bleedhp = "if(bloodloss<blhlth)return 1;" not in hd.read(root + "zscript/mob_damage.zs").decode("utf8")  # HD main: bleeding lowers monster health; HD's release: kills at a blood loss limit
@@ -4738,6 +4745,7 @@ def main():
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
         out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadImpHandler","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadMobLog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
+                     + "".join(f"squad/{a} sounds/{b}.ogg\n$rolloff squad/{a} {near} 592\n$limit squad/{a} 4\n" for a, b, near in (("shadehum0", "sqshade", 220), ("shadehum1", "sqshade2", 220), ("shadehum2", "sqshade3", 220), ("shadecut", "sqshadec", 220)))  # gone by 16 m
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
                      + "".join(f"squad/bfglaugh{i} sounds/sqbfglf{i}.ogg\n$rolloff squad/bfglaugh{i} 100 550\n" for i in (1, 2, 3)))  # BFG marine laughs: full volume, fade out by ~15 m  # kamikaze = Thunder Marine battle cry + chainsaw marine scream (Doom's own lump)
     if BROKEN:

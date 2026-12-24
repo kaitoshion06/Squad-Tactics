@@ -147,8 +147,41 @@ class ShellShadeMarine:ShotgunMarine{ //(summon)
 		tag "$TAG_BLURSPHEREZOMBIE";
 	}
 	int invisticker;
+	const SHADEHUM=26; //own sound slots: the static
+	const SHADECUT=27; //the crackle
+	bool shadehumon,shadehumcut;int shadehumkind,shadehumt,shadehumlen;double shadehumvol,shadehumfade; //shadehumt: below 0 = quiet, 0 up = tics into a swell
+	//Static that swells for 3-4 s, then stays quiet for 3-6 s; a crackle on top when a shot shows it. Sound only: cfrandom/crandom.
+	void ShadeHumTick(){
+		double vol=min(1.,sqai_shadehum*0.75);
+		if(health<1||!bshadow||vol<=0){
+			if(!shadehumon)return;
+			if(vol>0&&shadehumvol>0){ //dead: fades out over 2 s from where it was
+				if(shadehumfade<=0)shadehumfade=shadehumvol/(2*TICRATE);
+				shadehumvol-=shadehumfade;
+				if(shadehumvol>0.0001){A_SoundVolume(SHADEHUM,shadehumvol);return;}
+			}
+			A_StopSound(SHADEHUM);shadehumon=false;shadehumvol=shadehumfade=0;
+			return;
+		}
+		if(!shadehumon){
+			shadehumon=true;shadehumt=-crandom(1,210);shadehumlen=crandom(105,140);
+			A_StartSound(shadehumkind==1?"squad/shadehum1":shadehumkind==2?"squad/shadehum2":"squad/shadehum0",SHADEHUM,CHANF_LOOPING,vol*0.3,pitch:cfrandom(0.96,1.04));
+		}
+		if(invisticker>0){
+			if(!shadehumcut)A_StartSound("squad/shadecut",SHADECUT,CHANF_DEFAULT,vol,pitch:cfrandom(0.94,1.06));
+			shadehumcut=true;
+		}else shadehumcut=false;
+		if(++shadehumt>=shadehumlen){shadehumt=-crandom(105,210);shadehumlen=crandom(105,140);}
+		double up=0;
+		if(shadehumt>0){
+			double u=double(shadehumt)/shadehumlen;
+			up=u<0.45?sin(90*u/0.45):cos(90*(u-0.45)/0.55);
+		}
+		shadehumvol=vol*(0.3+0.7*up*up);
+		A_SoundVolume(SHADEHUM,shadehumvol);
+	}
 	override void beginplay(){squadselfish=true;super.beginplay();squadhose=false;} //no standing full-auto fire
-	override void postbeginplay(){super.postbeginplay();bshadow=true;}
+	override void postbeginplay(){super.postbeginplay();bshadow=true;shadehumkind=random(0,2);} //one of three kinds of static, kept for life
 	override void deathdrop(){ //HD's ShellShade: its Blur Sphere drops (HD 3 in 4, menu sqai_shadesphere)
 		super.deathdrop();
 		A_SetRenderStyle(1,STYLE_Normal);bspecialfiredamage=false;
@@ -159,9 +192,13 @@ class ShellShadeMarine:ShotgunMarine{ //(summon)
 	}
 	override void Tick(){ //HD's ShellShade flicker (1 tic in 8 on the move), also 1 tic in 16 standing still; shows for 12 tics (350 ms) after a shot (frame F)
 		super.Tick();
-		if(isFrozen()||!bshadow)return;
-		if(frame==5)invisticker=12;
-		else if(invisticker>0)invisticker--;
+		if(bdestroyed||isFrozen())return;
+		if(bshadow){
+			if(frame==5)invisticker=12;
+			else if(invisticker>0)invisticker--;
+		}
+		ShadeHumTick();
+		if(!bshadow)return;
 		bool invis=!invisticker&&(level.time&(1|2|4));
 		if(!invisticker&&frame<5&&abs(vel.x)<2&&abs(vel.y)<2)invis=(level.time&15)!=0;
 		bspecialfiredamage=invis;
