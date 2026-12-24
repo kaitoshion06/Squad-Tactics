@@ -286,7 +286,7 @@ mixin class SquadQuickReact{
 	//heard the player use Second Flesh (SquadRushHandler.Heard: within 15 m, sound reaches): 1 in 2 rush the spot like after a hit
 	override void SquadHeardFlesh(actor p){
 		if(squadraised||squadselfish||health<1||!SquadAI.Roll(sqai_fleshchance))return;
-		lastheard=p; //idle ones wake to it (HD's look)
+		lastheard=p;squadhearok=true; //idle ones wake to it (HD's look)
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
@@ -491,7 +491,7 @@ mixin class SquadQuickReact{
 	override void SquadHeardNade(actor p,bool thrown){
 		if(SquadZed()||squadzerkend||health<1||squadheld||(squadderpgo&&!SquadRushee(squadderpgo)))return; //busy with a DERP or a frag
 		if(squadfleefrag)return; //running from a live frag: another pin changes nothing (no rush kept for after)
-		lastheard=p;
+		lastheard=p;squadhearok=true;
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
@@ -528,7 +528,7 @@ mixin class SquadQuickReact{
 	override bool SquadExecuting(){return squadexecgo>0&&target&&SquadIsDown(target);} //HD's A_ThrowOffAim skips its random throw-off
 	override void SquadHeardDown(actor p){
 		if(SquadZed()||squadselfish||health<1||!sqai_exec)return;
-		lastheard=p;
+		lastheard=p;squadhearok=true;
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		squadexecat=level.time;lasttargetpos=p.pos;
@@ -1480,6 +1480,7 @@ mixin class SquadQuickChase{
 		state before=curstate;
 		if(!(own&SOWN_FLEE)&&!SquadSkips(SKP_SMOKESHY)&&SquadSmokeShy()){vel.xy=(0,0);super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);SquadOwnAfter(0,before);return;} //shaken/broken: no step into smoke (marinesmoke.zs)
 		if(!hold&&!away&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //no idea where you are, your last spot checked empty: guards it, checks rooms, waits after (marinesearch.zs)
+		if(act&&!hold&&!away&&!squadselfish&&!squadrushtil&&!squadkami&&!SquadStaysPut()&&!squadrg&&squadtc<2&&!SquadLadBusy()&&SquadDsHold(flags)){SquadChStop(0,"waits, others died there");vel.xy=(0,0);super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);SquadOwnAfter(0,before);return;} //others keep dying ahead (noise.zs)
 		if(SquadRouteChase(speedmult,flags,!hold&&!away&&squadtc<2&&!SquadLadBusy()&&!squadrg)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		if(away)SquadReanchor();
 		before=curstate;
@@ -1837,7 +1838,7 @@ class SquadRushHandler:EventHandler{
 	//the engine never clears a sector's sound mark, and its flood ignores distance: any shot leaves every connected room able to point HD's look at you for good
 	//so each fresh mark moves here with its time; the engine re-marks on every noise, which refreshes the time
 	void SoundFade(){
-		if(sqai_soundfade<=0)return;
+		let sn=SquadNoise.Get();if(sn)sn.Detect(); //before the marks are gone (noise.zs)
 		int n=level.sectors.size();
 		if(fademark.size()!=n){fademark.resize(n);fadeat.resize(n);}
 		for(int i=0;i<n;i++){
@@ -1847,10 +1848,10 @@ class SquadRushHandler:EventHandler{
 	}
 	//a sector's sound mark, gone after sqai_soundfade s of quiet (read by HD's A_HDLook instead of cursector.soundtarget)
 	static actor SoundMark(sector s){
-		if(s.soundtarget||sqai_soundfade<=0)return s.soundtarget;
+		if(s.soundtarget)return s.soundtarget;
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		int i=s.Index();
-		return h&&i<h.fademark.size()&&level.time-h.fadeat[i]<sqai_soundfade*TICRATE?h.fademark[i]:null;
+		return h&&i<h.fademark.size()&&(sqai_soundfade<=0||level.time-h.fadeat[i]<sqai_soundfade*TICRATE)?h.fademark[i]:null;
 	}
 	//a noise of a's reached this sector since that time (SoundFade stamps them every 4 tics; no stamps with the fading off)
 	static bool SoundSince(sector s,actor a,int since){
@@ -1889,7 +1890,7 @@ class SquadRushHandler:EventHandler{
 //menu values (build.py AI_MENU: CVARINFO + MENUDEF, HD's add-on menu): chances are "x in 10", times in seconds
 class SquadAI{
 	static bool Roll(double in10){return frandom(0,10)<in10;}
-	static bool Known(vector3 v){return abs(v.xy.length()-32000)>1;} //false = HD's ResetTargetPos "don't know" spot (32000 out, straight ahead)
+	static bool Known(vector3 v){return abs(v.xy.length()-32000)>1500||level.IsPointInLevel(v);} //false = HD's ResetTargetPos "don't know" spot (32000 out, straight ahead; its chase lets it drift)
 	static int Secs(double a,double b){return int(frandom(min(a,b),max(a,b))*TICRATE);}
 	static int Rnd(int a,int b){return random(min(a,b),max(a,b));}
 	static bool DerpDry(actor d){let b=DERPBot(d);return b&&b.ammo<1;} //out of ammo: harmless, marines lose interest in it

@@ -55,7 +55,7 @@ extend class HDPlayerPawn{
 		for(int i=0;i<rh.alertheard.size();i++){
 			let a=rh.alertheard[i];let m=HDMobBase(a);
 			if(!m||m.health<=0||!m.SquadTough()||!m.SquadFoe(self)||m.distance3d(self)>r)continue;
-			a.lastheard=self;m.squadstepat=level.time;
+			a.lastheard=self;m.squadhearok=true;m.squadstepat=level.time;
 			if(SquadAILog.LogOn()&&!(m.target==self&&m.targetinsight))SquadAILog.Every(m,"foot",10,String.Format("heard your footsteps at %.0f m (%s, heard up to %.0f m%s%s)",m.distance3d(self)/HDCONST_ONEMETRE,
 				runwalksprint>0?"sprinting":runwalksprint==0?"jogging":"walking",r/HDCONST_ONEMETRE,bshadow?", blurred":"",HDMath.CheckLiquidTexture(self)?", on liquid":""));
 			m.squadhvcue=level.time; //contact for the heavy weapon stance (marineheavy.zs); the step does not identify a weapon

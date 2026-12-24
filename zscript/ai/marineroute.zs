@@ -110,7 +110,7 @@ class SquadRouteHandler:EventHandler{
 
 	override void WorldTick(){
 		if(stage<1&&!done)Start(32); //restored from a savegame: a local handler gets no WorldLoaded, its transient map is empty
-		if(done){tfree=!sqai_rttele;QTick();Searches();WaysTick();return;}
+		if(done){tfree=!sqai_rttele;QTick();Searches();HearTick();WaysTick();return;}
 		if(stage<1||stage>6)return;
 		t0=MSTimeF();work=0;buildtics++;
 		while(stage>=1&&stage<=6&&!Over()){
@@ -330,6 +330,7 @@ class SquadRouteHandler:EventHandler{
 	transient bool tfree; //teleporter setting off: teleporter lines are plain floor, neither used on purpose nor kept off. A marine's, set round everybody else's checks and put back, like rstep
 	int WalkAs(Actor who,vector2 a,vector2 b){bool tf=tfree;tfree=!TeleMay(who);rstep=StepOf(who);int f=Walk(-1,-1,a,b,who.radius,true);rstep=RT_STEP;tfree=tf;return f;} //straight walk there for its body
 	int ReachAs(Actor who,vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000){bool tf=tfree;tfree=!TeleMay(who);rstep=StepOf(who);int f=Reach(from,maxd,outp,outd,cap);rstep=RT_STEP;tfree=tf;return f;}
+	transient bool rfall; //any height will do, up (still LK_CLIMB) or down: only while working out how far a player's noise carries (noise.zs)
 	int Walk(int p,int n,vector2 a,vector2 b,double rad=RT_RAD,bool far=false){
 		wrise=0;double hs=far?rstep:RT_STEP;
 		array<int> xl;array<double> xt;
@@ -371,7 +372,7 @@ class SquadRouteHandler:EventHandler{
 			Sector far=(w.x*ln.delta.y-w.y*ln.delta.x>0)?ln.backsector:ln.frontsector; //a on the front (right) side: crossing into the back
 			double fz=far.floorplane.ZatPoint(m),fc=far.ceilingplane.ZatPoint(m);
 			if(Moves(far)||(lflag[li]&LF_MOVE)){fl|=LK_DYN;if(dynline<0)dynline=li;cz=fz;cc=fz+RT_H*10;continue;}
-			if(fz-cz>RT_CLIMB||cz-fz>RT_DROP||min(cc,fc)-max(cz,fz)<RT_H){if(!(fl&LK_DYN)){why=4;whyline=li;return -1;}}
+			if((fz-cz>RT_CLIMB||cz-fz>RT_DROP)&&!rfall||min(cc,fc)-max(cz,fz)<RT_H){if(!(fl&LK_DYN)){why=4;whyline=li;return -1;}}
 			else if(cz-fz>RT_STEP)fl|=LK_DROP;
 			else if(fz-cz>hs)fl|=LK_CLIMB;
 			if(!(fl&LK_DYN))wrise=max(wrise,fz-cz); //after a moving floor the height is only its height now: not kept
@@ -379,7 +380,7 @@ class SquadRouteHandler:EventHandler{
 		}
 		if(!xl.size()){ //same sector (or same flat floor): only a slope can differ
 			let sb=far?level.PointInSector(b):SecIn(n,b);double bz=sb.floorplane.ZatPoint(b);
-			if(bz-cz>RT_CLIMB||cz-bz>RT_DROP||sb.ceilingplane.ZatPoint(b)-bz<RT_H&&!Moves(sb)){why=5;return -1;}
+			if((bz-cz>RT_CLIMB||cz-bz>RT_DROP)&&!rfall||sb.ceilingplane.ZatPoint(b)-bz<RT_H&&!Moves(sb)){why=5;return -1;}
 			if(cz-bz>RT_STEP)fl|=LK_DROP;
 			if(bz-cz>RT_STEP)fl|=LK_CLIMB;
 		}
@@ -814,7 +815,13 @@ class SquadRouteHandler:EventHandler{
 	//may it plan ways through teleporters: marines and everybody else have a setting each
 	static bool IsMob(Actor a){return a&&!SquadLadder.IsMarine(a)&&!(a is "HDOperator");}
 	static bool TeleMay(Actor a){return IsMob(a)?sqai_mobtele:sqai_rttele;}
-	bool TeleLive(int li){return TeleSpec(level.lines[li].special)&&!Banned(li);} //a one-shot teleporter is spent once used
+	bool TeleLive(int li){return TeleSpec(level.lines[li].special)&&!Banned(li)&&TeleOpen(level.lines[li]);} //a one-shot teleporter is spent once used
+	//the opening behind its line can be stepped into as it is now; a wall or shut door there = nobody gets through yet
+	static bool TeleOpen(Line ln){
+		if(!ln.backsector)return false;
+		vector2 m=(ln.v1.p+ln.v2.p)*0.5;
+		return LineGap(ln)>=RT_H&&ln.backsector.floorplane.ZatPoint(m)-ln.frontsector.floorplane.ZatPoint(m)<=RT_STEP;
+	}
 	bool Banned(int li){for(int i=0;i<banl.size();i++)if(banl[i]==li&&banto[i]>level.time)return true;return false;}
 	void Ban(int li){
 		for(int i=banl.size()-1;i>=0;i--)if(banto[i]<=level.time||banl[i]==li){banl.Delete(i);banto.Delete(i);}

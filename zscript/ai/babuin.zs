@@ -240,7 +240,7 @@ extend class Babuin{
 		if(threat||target){SquadFeedEnd("disturbed",true);return false;}
 		int lf=LOF_NOJUMP;
 		if(squadfdtil){ //A_HDLook takes its maxheardist as the least distance, so the reach is checked here
-			actor snd=lastheard?lastheard:cursector.soundtarget;
+			actor snd=SquadHeardWho();
 			if(!snd||Distance3D(snd)>sqai_babfeedhear*HDCONST_ONEMETRE)lf|=LOF_NOSOUNDCHECK;
 		}
 		if(A_HDLook(lf,lookfov:squadfdtil?60:-1)&&target){

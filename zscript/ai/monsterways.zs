@@ -342,6 +342,7 @@ extend class SquadRouteHandler{
 //What one monster keeps while it follows a map of ways
 class SquadMobWay play{
 	transient SquadWay w;
+	int lost,lostchk; //when it was found to have lost track of you (0 = it hasn't), next check for a noise
 	bool on,have; //follows it; has a spot to walk to
 	bool drop; //the spot is down a drop its own chase would refuse
 	vector2 prev; //where it was the last time: a jump = it came out of a teleporter
@@ -495,6 +496,12 @@ extend class HDMobBase{
 		if(targetinsight){m.seen=t;m.wait=-1;}
 		else if(m.wait<0)m.wait=sqai_mobwaywait?random[sqway](0,TICRATE*4):0;
 		if(t<m.off)return v;
+		if(!SquadAI.Known(lasttargetpos)){ //lost track of you: HD's own wandering till it hears you again
+			if(!m.lost){m.lost=t;m.on=false;m.have=false;SquadAILog.Every(self,"lost",60,"lost track of you");}
+			if(t<m.lostchk)return v;
+			m.lostchk=t+8;if(!SquadLostHears(m.lost))return v;
+		}
+		m.lost=0;
 		let h=SquadRouteHandler.Get();if(!h||!h.done)return v;
 		if(t>=m.chk){
 			m.chk=t+20+(int(abs(pos.x))&7);
@@ -506,7 +513,7 @@ extend class HDMobBase{
 			else if(d<m.best-32){m.best=d;m.gain=t;}
 			if(m.arrived&&level.Vec3Diff(m.been,lasttargetpos).length()>111)m.arrived=false;
 			bool was=m.on;
-			m.on=!m.arrived&&(m.on||(t-m.seen>18?t-m.seen>18+max(0,m.wait):t-m.gain>=TICRATE*2))&&(d>640||!h.WayStraight(self,lasttargetpos.xy));
+			m.on=!m.arrived&&(m.on||(t-m.seen>18?t-m.seen>18+max(0,m.wait):t-m.gain>=TICRATE*2))&&(d>640||t<squaddsalt||!h.WayStraight(self,lasttargetpos.xy));
 			if(m.on&&!was){m.have=false;m.w=null;m.upd=0;m.calls=0;m.wasat=pos.xy;m.fails=0;SquadAILog.Every(self,"way",20,String.Format("way round: heads for where it knows you, %.0f m off",d/HDCONST_ONEMETRE));}
 			if(!m.on&&was){m.best=d;m.gain=t;}
 		}
@@ -518,7 +525,7 @@ extend class HDMobBase{
 		}
 		if(!m.w||t>=m.upd){
 			let w=h.WayTo(target.PlayerNumber(),SquadRouteHandler.WayVer(self),lasttargetpos);
-			if(w&&m.alt&&sqai_mobwayalt){let v2=h.WayAlt(w,pos.xy);if(v2){w.used=t;w=v2;}}
+			if(w&&(m.alt||t<squaddsalt)&&sqai_mobwayalt){let v2=h.WayAlt(w,pos.xy);if(v2){w.used=t;w=v2;}}
 			if(w!=m.w)m.have=false;
 			m.w=w;m.upd=t+(w?TICRATE:8);
 			if(!w){m.off=t+8;return v;}

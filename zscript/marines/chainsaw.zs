@@ -153,7 +153,7 @@ class ChainsawMarine:HDHumanoid{
 		if(health<1||squadraised||!SquadFoe(p)||p.health<1)return;
 		if(sawmain&&sawmain!=p&&sawmain.health>0)return;
 		if(target&&target!=p&&target.health>0&&checksight(target))return;
-		lastheard=p;target=p;lasttargetpos=p.pos;
+		lastheard=p;squadhearok=true;target=p;lasttargetpos=p.pos;
 		sawmain=p;sawmainpos=p.pos;sawseen=level.time;
 		SquadAILog.Mob(self,String.Format("heard you %s at %.0f m, goes for you",what,distance3d(p)/HDCONST_ONEMETRE));
 		if(SquadAsleep()||SquadInIdle("roam"))setstatelabel("see"); //mid-leap, mid-rev, hurt or down: that finishes first

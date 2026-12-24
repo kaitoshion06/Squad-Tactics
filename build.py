@@ -1014,7 +1014,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
 # of the GL grenade / rocket spot = gun, else pistol, else no shot
@@ -1130,6 +1130,8 @@ MOB_LATENCY = [("\t\tif(reactiontime>0)reactiontime--;\n",
 PAIN_CHASE = [("\t\tif(\n\t\t\thealth<1\n\t\t\t||MustUnstick()\n",
                "\t\tint sqpn=SquadPainChase();if(sqpn&1)missilestate=null;if(sqpn&2)meleestate=null;if(sqpn&4)flags|=CHF_DONTMOVE|CHF_NODIRECTIONTURN; //Squad Tactics: Pain Lords, panic (painlord.zs)\n"
                "\t\tif(\n\t\t\thealth<1\n\t\t\t||MustUnstick()\n")]
+PAIN_CHASE += [("(painlord.zs)\n\t\tif(\n\t\t\thealth<1\n\t\t\t||MustUnstick()\n",
+                "(painlord.zs)\n\t\tflags|=SquadDsChase(flags); //Squad Tactics: waits before a place where others keep dying (noise.zs)\n\t\tif(\n\t\t\thealth<1\n\t\t\t||MustUnstick()\n")]
 # a small monster in a walking Knave's way: walks on and shoves it aside instead of turning off
 PAIN_CHASE += [("\t\t\t\t\t\t||blockingmobj!=target\n\t\t\t\t\t)\n",
                 "\t\t\t\t\t\t||blockingmobj!=target\n\t\t\t\t\t)&&!SquadPainBump(blockingmobj,vecto,i,flags) //Squad Tactics: a Knave shoves small ones aside (painlord.zs)\n")]
@@ -1448,7 +1450,7 @@ WIRE_FLY = [("\t\tactor wiretripper=wirecheck.hitactor;\n",
 BUST_UNSTICK = [("\t\t---- A 1{\n\t\t\tactor dbs=spawn(\"DoorBuster\",pos,ALLOW_REPLACE);\n",
                  "\t\t---- A 1{\n\t\t\tif(SquadBustBreak())return; //Squad Tactics: a marine's buster breaks apart, no pickup (marinebust.zs)\n\t\t\tactor dbs=spawn(\"DoorBuster\",pos,ALLOW_REPLACE);\n")]
 SOUND_FADE = [("\t\t\t\tactor stt=lastheard?lastheard:cursector.soundtarget;\n",
-               "\t\t\t\tactor stt=lastheard?lastheard:SquadRushHandler.SoundMark(cursector); //Squad Tactics: sound marks fade after quiet (quickreact.zs)\n")]
+               "\t\t\t\tactor stt=SquadHeardWho(); //Squad Tactics: noises fade and only carry so far (noise.zs)\n")]
 RUSH_VIRT = [("\tvirtual bool SquadTough(){return false;}\n", "\tvirtual bool SquadTough(){return false;}\n\tvirtual bool SquadDryReact(){return false;}\n\tvirtual void SquadFired(){}\n\tvirtual void SquadShotMade(){}\n\tvirtual bool SquadTold(actor p,vector3 spot){return false;}\n\tvirtual void SquadHitPlayer(actor victim,bool boom){}\n\tvirtual void SquadHeardFlesh(actor p){}\n\tvirtual void SquadHeardNade(actor p,bool thrown){}\n\tvirtual void SquadDerpCatch(actor d,int step,actor from,int at){}\n\tvirtual void SquadDerpNear(actor d){}\n\tvirtual void SquadDerpRush(actor d){}\n\tvirtual actor SquadDerpRushing(){return null;}\n\tvirtual int SquadNadeGo(actor g,int left){return 0;}\n\tvirtual bool SquadNadeTick(actor g){return false;}\n\tvirtual bool SquadBlastTeam(vector3 spot,double r){return false;}\n\tvirtual bool SquadLadderWalk(actor dest){return false;}\n\tvirtual void SquadLadderIdle(){}\n\tvirtual void SquadFumble(){}\n\tvirtual bool SquadNoMain(){return false;}\n\tvirtual bool SquadNeedsCover(actor by){return false;}\n\tvirtual bool SquadDownedFor(actor by){return false;}\n\tvirtual bool SquadTreated(bool stim){return false;}\n\tvirtual actor SquadHelpTarget(){return null;}\n\tvirtual bool SquadFlanking(){return false;}\n\tvirtual bool SquadHoseStop(){return false;}\n\tvirtual bool SquadFlankPin(int til){return false;}\n\tvirtual void SquadAimedAt(actor p,bool on){}\n\tvirtual void SquadShotAt(){}\n\tvirtual bool SquadWallShot(double d){return false;}\n\tvirtual bool SquadTeammate(){return false;}\n\tvirtual clearscope vector3 SquadGunPos(){return (0,0,gunheight);}\n\tvirtual clearscope double SquadGunRight(){return 0;}\n\tvirtual void SquadGunTick(){}\n")]
 # no shot into a wall or solid prop right in front of the gun (peeking from cover): HD lets any wall hit pass (TS_GEOMETRYOK)
 WALL_SHOT = [("\t\t\toffsetside:0,\n\t\t\tdata:flt\n\t\t);\n\t\tif(",
@@ -2072,6 +2074,20 @@ BROKEN = []  # every patch that no longer fits HD, listed together at the end of
 
 # --release only: spots where HD's latest release still has older text than HD main (the patches are written against main).
 # Each (main text, release text) pair is swapped in both sides of every patch on that file. Empty these when HD releases again.
+# every noise a player's weapon makes is noted with its kind (noise.zs)
+def _noise(kind, was="", old=None):
+    old = old or f"A_AlertMonsters({was});"
+    return (old, old.replace(f"A_AlertMonsters({was})", f"A_AlertMonsters(SquadNoise.Made(self,SquadNoise.NS_{kind}{',' + was if was else ''}))"))
+NOISE = {"smg": [_noise("SMG", "200")], "pistol": [_noise("PISTOL", "256")],
+         "revolver": [("A_AlertMonsters(masterball?512:256);", "A_AlertMonsters(SquadNoise.Made(self,SquadNoise.NS_355,masterball?512:256));")],
+         "chainsaw": [_noise("SAW")], "hunter": [_noise("HUNTER")], "slayer": [_noise("SLAYER")], "zm66": [_noise("ZM66")], "liberator": [_noise("LIB")],
+         "thunderbuster": [_noise("THUNDER", old="\t\tTNT1 A 20 A_AlertMonsters();"), _noise("SCATTER", old="\n\t\tA_AlertMonsters();")],
+         "launcher": [_noise("ROCKET")], "rocket": [_noise("BLAST")], "bossrifle": [_noise("BOSS")], "vulcanette": [_noise("VULC")],
+         "grenade": [("caller.A_AlertMonsters();", "caller.A_AlertMonsters(SquadNoise.Made(caller,SquadNoise.NS_BLAST));")],
+         "bfg": [_noise("BFG"), ("\t\t\tDistantNoise.Make(self,\"world/bfgfar\");", "\t\t\tDistantNoise.Make(self,\"world/bfgfar\");\n\t\t\tSquadNoise.BfgHit(self);")], "brontornis": [_noise("BRONTO")]}
+for _w, _l in NOISE.items():
+    PATCHES[f"zscript/wep_{_w}.zs"] = PATCHES.get(f"zscript/wep_{_w}.zs", []) + _l
+PATCHES["zscript/doorbuster.zs"] = PATCHES["zscript/doorbuster.zs"] + [_noise("BLAST")]
 RELEASE_TEXT = {
     # HD's release opens the scope in both modes and reads the mode inside that block
     "zscript/wep_thunderbuster.zs": [("\t\tif(\n\t\t\t!alt\n\t\t\t&&scopeview\n\t\t){\n", "\t\tif(scopeview){\n\t\t\tbool alt=hdw.weaponstatus[0]&TBF_ALT;\n"),
@@ -3049,6 +3065,32 @@ AI_MENU = [
         ("sqai_mobbloodm", 8.0, 2, 30, 0.1, "Enemies notice blood within (m)"),
         ("sqai_mobbloodfresh", 60.0, 10, 300, 0.1, "Enemies follow blood newer than (s)"),
         ("sqai_scavenge", True, "Raised zombies and marines look for a new gun"),
+        ("sqai_learn", True, "Enemies learn from deaths"),
+        ("sqai_learnn", 3, 2, 20, 1, "Learning: deaths in one place"),
+        ("sqai_learnwait0", 15.0, 0, 120, 0.1, "Learning: shortest wait (s)"),
+        ("sqai_learnwait1", 30.0, 0, 120, 0.1, "Learning: longest wait (s)"),
+        ("sqai_learngroup", 3, 1, 20, 1, "Learning: how many then go in"),
+    ]),
+    ("How far weapons carry", [
+        ("sqai_nsstrict", True, "Stricter sound rules"),
+        ("sqai_nssmg", 15, 0, 300, 1, "SMG (m)"),
+        ("sqai_nspistol", 15, 0, 300, 1, "9mm pistol (m)"),
+        ("sqai_ns355", 25, 0, 300, 1, "Revolver (m)"),
+        ("sqai_nssaw", 30, 0, 300, 1, "Chainsaw (m)"),
+        ("sqai_nshunter", 50, 0, 300, 1, "Hunter (m)"),
+        ("sqai_nsslayer", 50, 0, 300, 1, "Slayer (m)"),
+        ("sqai_nszm66", 50, 0, 300, 1, "ZM66 (m)"),
+        ("sqai_nsbfg", 30, 0, 300, 1, "BFG9K shot (m)"),
+        ("sqai_nsbronto", 95, 0, 300, 1, "Brontornis (m)"),
+        ("sqai_nslib", 100, 0, 300, 1, "Liberator (m)"),
+        ("sqai_nsthunder", 130, 0, 300, 1, "Thunder Buster, detonator (m)"),
+        ("sqai_nsscatter", 30, 0, 300, 1, "Thunder Buster, scattershot (m)"),
+        ("sqai_nsrocket", 45, 0, 300, 1, "Rocket launcher (m)"),
+        ("sqai_nsvulc", 50, 0, 300, 1, "Vulcanette (m)"),
+        ("sqai_nsbfghit", 50, 0, 300, 1, "BFG9K ball going off (m)"),
+        ("sqai_nsboss", 100, 0, 300, 1, "Boss rifle (m)"),
+        ("sqai_nsblast", 45, 0, 300, 1, "Explosions (m)"),
+        ("sqai_nsother", 50, 0, 300, 1, "Everything else (m)"),
     ]),
     ("Babuins", [
         ("sqai_babscent", True, "Babuins track your blood"),
@@ -3523,7 +3565,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 32
+DEFAULTS_VERSION = 34
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3673,6 +3715,34 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_engevery': (60.0,),
 }, 32: {
     'sqai_imppouncecool': (8.0,),
+}, 33: {
+    'sqai_nssaw': (30,),
+    'sqai_nshunter': (60,),
+    'sqai_nsslayer': (60,),
+    'sqai_nszm66': (60,),
+    'sqai_nslib': (80,),
+    'sqai_nsthunder': (80,),
+    'sqai_nsrocket': (80,),
+    'sqai_nsbfg': (80,),
+    'sqai_nsboss': (90,),
+    'sqai_nsvulc': (90,),
+    'sqai_nsbronto': (120,),
+    'sqai_nsblast': (100,),
+    'sqai_nsother': (60,),
+}, 34: {
+    'sqai_nssmg': (5,),
+    'sqai_nspistol': (7,),
+    'sqai_nssaw': (40,),
+    'sqai_nsbfg': (50,),
+    'sqai_nsbronto': (50,),
+    'sqai_nslib': (60,),
+    'sqai_nsthunder': (60,),
+    'sqai_nsrocket': (60,),
+    'sqai_nsvulc': (60,),
+    'sqai_nsbfghit': (60,),
+    'sqai_nsboss': (80,),
+    'sqai_nsblast': (80,),
+    'sqai_ns355': (14,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -3710,6 +3780,29 @@ def shiny_lump():
 
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
 _TIPS = {
+    "sqai_nsstrict": "Locked doors, switch doors, walls that open later and high ledges count as open when the distance is measured, so enemies behind them only hear shots that carry that far. Off: they hear every shot whose sound reaches them. Enemies in closets you can never get into always do.",
+    "sqai_nssmg": "Straight distance at which enemies hear it, if the shot makes a noise at all. Enemies in places you can't walk to always hear it. 0 = no limit.",
+    "sqai_nspistol": "Straight distance at which enemies hear it, if the shot makes a noise at all. Enemies in places you can't walk to always hear it. 0 = no limit.",
+    "sqai_ns355": "Straight distance at which enemies hear it, if the shot makes a noise at all. Enemies in places you can't walk to always hear it. 0 = no limit.",
+    "sqai_nssaw": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nshunter": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsslayer": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nszm66": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nslib": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsthunder": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsscatter": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsrocket": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsbfg": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsboss": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsvulc": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsbfghit": "Walking distance from where the ball goes off. 0 = no limit.",
+    "sqai_nsblast": "Walking distance from the blast. Frags, rockets, launched grenades and door busters. 0 = no limit.",
+    "sqai_nsbronto": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
+    "sqai_nsother": "Walking distance. Guns from other mods, yells and all other noise of yours. A shorter limit of their own still counts. 0 = no limit.",
+    "sqai_learn": "Enemies stop walking into a place where others just died. They take another way in, or wait out of sight and go in as a group. Forgotten after 60 s without a death or once you move 15 m away. Babuins, Lost Souls, Revenants, Ninja Pirates, Cyberdemons, Masterminds and Chainsaw marines never learn.",
+    "sqai_learnn": "Deaths within 5 m and 60 s before the others stop walking in.",
+    "sqai_learnwait0 sqai_learnwait1": "How long they wait before the next group goes in. Starts over with every death there.",
+    "sqai_learngroup": "How many go in together after the wait.",
     # First sight
     "sqai_sight0 sqai_sight1": "How long a marine takes to shoot after it first sees you.",
     "sqai_heavysight": "Added to the reaction time of Vulcanette and Rocket marines.",
@@ -4778,7 +4871,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadImpHandler","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadMobLog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadImpHandler","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadNoise","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadMobLog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "".join(f"squad/{a} sounds/{b}.ogg\n$rolloff squad/{a} {near} 592\n$limit squad/{a} 4\n" for a, b, near in (("shadehum0", "sqshade", 220), ("shadehum1", "sqshade2", 220), ("shadehum2", "sqshade3", 220), ("shadecut", "sqshadec", 220)))  # gone by 16 m
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"
