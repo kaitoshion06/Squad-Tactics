@@ -314,7 +314,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//another marine standing 1.5 m to 16 m higher within 40 m; the platform budget and the ladder's one claim decide whether it can go now
 	bool SquadLadderAlly(){
-		if(squadselfish||level.time<squadladnoup)return false; //selfish: no joining teammates; just came down chasing
+		if(squadselfish||level.time<squadladnoup||SquadStaysPut())return false; //selfish or guarding an area: no joining teammates; just came down chasing
 		if(squadladchase){if(target&&target.health>0)return false;squadladchase=false;}
 		if(target&&target.health>0&&CheckSight(target))return false; //its target in view: fights first
 		double m=HDCONST_ONEMETRE;
@@ -335,7 +335,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//chase: its target 1 step to 16 m lower within 40 m and out of sight 10 s = ladder down after it
 	bool SquadLadderDown(){
 		let t=target;
-		if(!t||t.health<1||level.time<squadladnodown||IsFriend(t)||health<SpawnHealth()*3/4)return false; //under 3/4 health: holds its ledge
+		if(!t||t.health<1||level.time<squadladnodown||SquadStaysPut()||IsFriend(t)||health<SpawnHealth()*3/4)return false; //under 3/4 health: holds its ledge
 		if(level.time-squadgapsaw<10*TICRATE)return false; //saw it in the last 10 s: holds its height advantage
 		double dn=floorz-t.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*HDCONST_ONEMETRE||distance2d(t)>sqai_ladrange*HDCONST_ONEMETRE||CheckSight(t))return false;

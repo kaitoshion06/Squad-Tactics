@@ -48,27 +48,27 @@ class SquadEngiBurst:Actor{ //a HERP breaking (HD's own sounds, debris and smoke
 }
 mixin class SquadEngineer{
 	array<HERPBot> engherp; //his standing HERPs
-	array<int> enghp,enghurt,engbusy; //per HERP: health last seen, last time it was hit, last time it had a target
+	array<int> enghp,enghurt; //per HERP: health last seen, last time it was hit
 	array<int> engdue; //one per destroyed HERP not replaced yet: when he starts on the new one
 	int engnext; //next extra HERP, 0 = not alerted yet
-	int engph; //0 nothing, 1 to a HERP, 2 repairing, 3 setting one up, 4 walking back to his HERPs, 5 to a HERP to move, 6 picking it up, 7 carrying it, 8 smoke and off to another of his HERPs
+	int engph; //0 nothing, 1 to a HERP, 2 repairing, 3 setting one up, 4 walking back to his post, 8 smoke and off to another of his HERPs
 	int engt0,englast,engtry,engseen;
 	double engfix;
 	HERPBot engon;
 	vector2 engspot;
-	vector3 engput;double engputa,engputp;int engwhy; //for: 0 one more, 1 a destroyed one, 2 too far from the others, 3 the one he carries, 4 just found out about a player
+	vector3 engput;double engputa,engputp;int engwhy; //for: 0 one more, 1 a destroyed one, 2 too far from the others, 4 just found out about a player
 	int engmet;actor engmeet; //players he knows of (bits); the one his first HERP is still due for
-	bool engcarry;int engcarhp,engcarbat;int engcaram[3]; //HERP in his arms (a downed or busy engineer keeps it)
-	int engnoback; //no way back to his HERPs: free to go anywhere till then (level.time)
+	vector3 enghome;bool enghomeon; //his post: where he spawned
+	int engnoback; //no way back to his post: free to go anywhere till then (level.time)
 	bool enggo;int engsmkat,engsmkchk; //phase 8: the smoke hides him, on the walk; next smoke not before; next look
-	//Holds his ground: within sqai_engleash m of a HERP of his (or one is about to replace the last) he never rushes, flanks, hunts or searches. Farther off he walks
+	//Guards the place he spawned at: within sqai_engleash m of it he never rushes, flanks, hunts or searches. Farther off he walks
 	//back as soon as no player sees him; only when there is no way back does he fight like any other marine
 	override bool SquadStaysPut(){
 		if(sqai_engleash<=0||health<1||squadraised||SquadZed()||squadzerkend||squadkami)return false;
-		double d=SquadEngiFar();
-		if(d<0)return engdue.size()&&level.time<engdue[0]+TICRATE*5;
-		return d<=sqai_engleash*HDCONST_ONEMETRE||level.time>=engnoback;
+		return SquadEngiOff()<=sqai_engleash*HDCONST_ONEMETRE||level.time>=engnoback;
 	}
+	double SquadEngiOff(){return enghomeon?level.Vec2Diff(pos.xy,enghome.xy).length():0;}
+	bool SquadEngiHome(){return sqai_engleash<=0||level.time<engnoback||SquadEngiOff()<=sqai_engleash*HDCONST_ONEMETRE;} //HERPs go up here
 	override bool SquadSkips(int step){
 		switch(step){
 		case SKP_KAMIFRAG:return true; //never a suicide run, holding or not
@@ -130,19 +130,17 @@ mixin class SquadEngineer{
 		engderp.push(d);
 		SquadAILog.Mob(self,String.Format("engineer: %s, throws a DERP, %d working",dwhy,engderp.size()));
 	}
-	//dead: one broken HERP (the one he carries, else a spare), sqai_engderpdrop in 10 a working DERP; once, also if he is raised and killed again
+	//dead: one broken HERP, sqai_engderpdrop in 10 a working DERP; once, also if he is raised and killed again
 	void SquadEngiDrop(){
 		if(engdropped)return;
 		engdropped=true;
 		let fx=Spawn("SquadEngiBurst",pos+(0,0,24),NO_REPLACE);if(fx)fx.master=self;
-		if(!engcarry){engcarbat=20;for(int k=0;k<3;k++)engcaram[k]=51;}
-		engcarry=false;
 		let u=HERPUsable(Spawn("HERPUsable",pos+(0,0,24),ALLOW_REPLACE));
 		if(u){
 			u.angle=angle;u.vel=vel+(frandom(-1,1),frandom(-1,1),2);
 			u.weaponstatus[0]|=HERPF_BROKEN;
-			for(int k=0;k<3;k++)u.weaponstatus[HERP_MAG1+k]=engcaram[k]<0?-1:random(0,engcaram[k]+randompick(0,0,0,100)); //HD's wreck
-			u.weaponstatus[HERP_BATTERY]=min(engcarbat,random(-1,20));
+			for(int k=0;k<3;k++)u.weaponstatus[HERP_MAG1+k]=random(0,51+randompick(0,0,0,100)); //HD's wreck
+			u.weaponstatus[HERP_BATTERY]=random(-1,20);
 		}
 		if(!SquadAI.Roll(sqai_engderpdrop))return;
 		let d=DERPUsable(Spawn("DERPUsable",pos+(0,0,24),ALLOW_REPLACE));
@@ -151,18 +149,17 @@ mixin class SquadEngineer{
 			d.weaponstatus[0]&=~DERPF_BROKEN;d.weaponstatus[DERPS_AMMO]=15;
 		}
 	}
-	void SquadEngiOwn(HERPBot h){engherp.push(h);enghp.push(h.health);enghurt.push(-9999);engbusy.push(level.time);}
+	void SquadEngiOwn(HERPBot h){engherp.push(h);enghp.push(h.health);enghurt.push(-9999);}
 	static bool SquadEngiBroken(HERPBot h){
 		return h.health<h.SpawnHealth()||!h.bnobouncesound||h.battery<1||h.ammo[0]%100<1&&h.ammo[1]%100<1&&h.ammo[2]%100<1;
 	}
-	void SquadEngiForget(int i){engherp.delete(i);enghp.delete(i);enghurt.delete(i);engbusy.delete(i);}
+	void SquadEngiForget(int i){engherp.delete(i);enghp.delete(i);enghurt.delete(i);}
 	void SquadEngiCount(){
 		for(int i=engherp.size()-1;i>=0;i--){
 			let h=engherp[i];
 			if(h&&h.health>0&&h.bfriendly==bfriendly){
 				if(h.health<enghp[i])enghurt[i]=level.time;
 				enghp[i]=h.health;
-				if(h.target)engbusy[i]=level.time;
 				continue;
 			}
 			SquadEngiForget(i);
@@ -173,6 +170,7 @@ mixin class SquadEngineer{
 	}
 	override void Tick(){
 		super.Tick();
+		if(!enghomeon){enghomeon=true;enghome=pos;}
 		if(isFrozen())return;
 		if(health<1){
 			SquadEngiDrop();
@@ -201,8 +199,8 @@ mixin class SquadEngineer{
 		}
 		bool busy=squadraised||SquadZed()||SquadIsDown(self)||squadzerkend||squadkami||squadfleefrag||squadbev||squadladfly||squadgapfly;
 		if(engph!=3){
-			if(busy||engcarry||squadbustph||squadwph||squadnadeat||squadsmokeat||squadderpgo||squadwndstate==3||squadwndstate==4||SquadLadBusy()||abs(pos.z-floorz)>1||now<engduetry){
-				if(now>=engduetry)SquadEngiWait(SquadIsDown(self)?"down":squadfleefrag||squadbev?"runs from a blast":engcarry?"carries another":squadladfly||squadgapfly||SquadLadBusy()||abs(pos.z-floorz)>1?"on a ladder, in a jump or falling"
+			if(busy||squadbustph||squadwph||squadnadeat||squadsmokeat||squadderpgo||squadwndstate==3||squadwndstate==4||SquadLadBusy()||abs(pos.z-floorz)>1||now<engduetry){
+				if(now>=engduetry)SquadEngiWait(SquadIsDown(self)?"down":squadfleefrag||squadbev?"runs from a blast":squadladfly||squadgapfly||SquadLadBusy()||abs(pos.z-floorz)>1?"on a ladder, in a jump or falling"
 					:squadnadeat||squadsmokeat?"grenade wind-up":squadwndstate==3||squadwndstate==4?"uses a stim":squadbustph||squadwph?"door buster or tripwire":squadderpgo?"after a DERP or frag":"berserk or raised");
 				return;
 			}
@@ -259,11 +257,10 @@ mixin class SquadEngineer{
 			b.angle=b.startangle=engputa;b.pitch=b.startpitch=engputp;b.bfriendly=bfriendly;b.battery=20;for(int k=0;k<3;k++)b.ammo[k]=51; //HD fills these a tic later
 			b.A_StartSound("herp/beepready",CHAN_VOICE);
 			SquadEngiOwn(b);
-			if(engwhy==3){engcarry=false;b.health=engcarhp;b.battery=engcarbat<1?20:engcarbat;enghp[enghp.size()-1]=engcarhp;} //reloaded on the way
 			if(engwhy==1&&engdue.size())engdue.delete(0);
 			else if(!engwhy)engnext=SquadEngiNext();
 		}
-		SquadEngiStop(!b?"the HERP could not be placed":String.Format("%s HERP down at %d,%d,%d, %d standing, %s",engwhy==3?"moved":"new",int(engput.x),int(engput.y),int(engput.z),engherp.size(),
+		SquadEngiStop(!b?"the HERP could not be placed":String.Format("new HERP down at %d,%d,%d, %d standing, %s",int(engput.x),int(engput.y),int(engput.z),engherp.size(),
 			!target||target.health<1?"nobody to aim at":SquadEngiLine(target,target.height*0.5,engput+(0,0,9.5))?String.Format("clear line to its target at %.0f m",b.distance3d(target)/HDCONST_ONEMETRE):"no line to its target yet"));engtry=level.time;
 	}
 	int engduetry;
@@ -273,7 +270,7 @@ mixin class SquadEngineer{
 	void SquadEngiNoRoom(string what){SquadAILog.Every(self,"engroom",15,"engineer: no room here for "..what);}
 	void SquadEngiDue(){
 		int now=level.time;
-		if(!engdue.size()||now<engdue[0]||now<engduetry||engph==2||engph==3||engph==6||engph==7||engph==8||engcarry||!sqai_engplace||engherp.size()>=sqai_engmax)return;
+		if(!engdue.size()||now<engdue[0]||now<engduetry||engph==2||engph==3||engph==8||!sqai_engplace||!SquadEngiHome()||engherp.size()>=sqai_engmax)return;
 		if(!target||squadraised||SquadZed()||squadzerkend||squadkami||squadbustph||squadwph||squadnadeat||squadsmokeat||SquadLadBusy()||squadladfly||squadgapfly||squadderpgo
 			||squadwndstate||squadfleefrag||squadbev||now<squadpinfleetil||abs(pos.z-floorz)>1)return;
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return;
@@ -300,11 +297,12 @@ mixin class SquadEngineer{
 	}
 	//1 on the way, 2 there, -1 can't get there
 	int engnoway; //why the last walk gave up (AI log)
-	int SquadEngiWalk(int flags,double speedmult,bool fight=false){ //fight: faces his target and may shoot on the way
+	vector2 engshot; //where he last stopped to shoot on the way back to his post
+	int SquadEngiWalk(int flags,double speedmult,bool fight=false,bool shoot=true){ //fight: faces his target and, with shoot, HD's chase may shoot on the way
 		int r=SquadRwStep(SRW_ENGI,engspot,1.3);
 		if(!r||r==4){SquadRwGo(SRW_ENGI,engspot,1.3);r=1;}
 		else if(r==3){SquadRwAgain();r=1;}
-		if(r==1){if(fight)SquadWorkFight(flags,speedmult,targetinsight);else SquadWorkChase(flags,speedmult);}
+		if(r==1){if(fight)SquadWorkFight(flags,speedmult,shoot&&targetinsight);else SquadWorkChase(flags,speedmult);}
 		else{engnoway=r<0&&squadrw?squadrw.why:0;SquadRwEnd(SRW_ENGI);}
 		return r;
 	}
@@ -323,28 +321,6 @@ mixin class SquadEngineer{
 			engspot=v;return true;
 		}
 		return false;
-	}
-	//can he carry one at least 3 m nearer to your last spot from here? (else it would go straight back down)
-	bool SquadEngiNearer(){
-		if(SquadRwPlan(lasttargetpos.xy))return level.Vec2Diff(pos.xy,squadrwto).length()>3*HDCONST_ONEMETRE;
-		let h=SquadRouteHandler.Get();
-		if(!h||!h.done||squadrwd<=3*HDCONST_ONEMETRE)return false;
-		int sw=h.Walk(-1,-1,pos.xy,lasttargetpos.xy,radius,true);
-		return sw>=0&&!(sw&SquadRouteHandler.LK_DYN);
-	}
-	//is there really a way to carry one there? The walkable map only says the two places hang together, the route search itself can still find
-	//none (locked, one-way, full). Searched from beside the HERP (engspot), the way there can be one-way too. 1 yes, 0 still searching, -1 no
-	transient SquadRoute engask;int engmoveoff; //no moving HERPs till then
-	int SquadEngiWayOn(){
-		if(!engask||engask.cancel||level.time-engask.asked>TICRATE*20){
-			if(!SquadRwPlan(lasttargetpos.xy))return 1; //straight there
-			let h=SquadRouteHandler.Get();
-			engask=h.Ask(engspot,squadrwto);engask.step=h.StepOf(self);SquadWireRoute(engask);SquadRtAbility(engask);engask.gate=SquadRwElective(SRW_ENGI);
-			h.Now(engask);
-		}
-		if(engask.state<2)return 0;
-		int r=engask.state==2?1:-1;engask=null;
-		return r;
 	}
 	//where the new HERP goes: an arm's length off, looking at your last known spot, or the most open way on that side
 	bool SquadEngiPlace(bool spread){
@@ -377,6 +353,17 @@ mixin class SquadEngineer{
 		}
 		return false;
 	}
+	//on a walk he keeps up while you see him: is there someone to shoot at, turned to him if so
+	bool SquadEngiSees(){
+		squadrlskip=max(squadrlskip,level.time+TICRATE*3); //reloads on the way, no run back to cover for it
+		if(!target||target.health<1||!SquadFoe(target)||!checksight(target)||SquadSmoke.Blocks(self,target))return false;
+		if(!CheckTargetInSight()){ //not looking your way yet: turns to you first, else he'd shoot at where he last saw you
+			angle+=clamp(deltaangle(angle,angleto(target)),-40,40);
+			CheckTargetInSight();
+		}
+		return true;
+	}
+	bool SquadEngiShoots(){return targetinsight&&(SquadReactFirst("missile")||SquadFireUrge("missile"));}
 	override bool SquadOwnPlan(int flags,double speedmult){
 		if(engph==3&&engwhy==4)return true; //SquadEngiMeet runs it
 		if(super.SquadOwnPlan(flags,speedmult))return true;
@@ -392,10 +379,11 @@ mixin class SquadEngineer{
 		if(!engnext)engnext=SquadEngiNext();
 		bool seen=SquadPlayerSeesMe();
 		if(seen)engseen=now;
-		if(engph&&engph!=8&&now-englast>TICRATE){SquadEngiStop("cut short");engtry=now;} //first-sight shot, a hit: starts over at once
+		if(engph==4&&now-englast>TICRATE)engt0+=now-englast; //a shot on the way: the walk goes on after it
+		else if(engph&&engph!=8&&now-englast>TICRATE){SquadEngiStop("cut short");engtry=now;} //first-sight shot, a hit: starts over at once
 		englast=now;
 		bool quiet=now-engseen>=TICRATE;
-		if(engph&&engph!=3&&engph!=7&&engph!=8&&!quiet)SquadEngiStop("a player sees him"); //new HERPs go down even under your eyes
+		if(engph&&engph!=3&&engph!=4&&engph!=8&&!quiet)SquadEngiStop("a player sees him"); //new HERPs go down and he walks back to his post even under your eyes
 		if(engph==8){
 			if(!engon||engherp.find(engon)==engherp.size()){SquadEngiStop("the HERP he was off to is gone");return false;}
 			if(!enggo){ //stands and shoots till the cloud hides him
@@ -404,48 +392,14 @@ mixin class SquadEngineer{
 				enggo=true;squadsmokefriendly=SquadSmokePlanCloud(HDMobBase(self),engt0);engt0=now;
 				SquadAILog.Mob(self,"engineer: hidden by his smoke, walks to his other HERP");
 			}
-			squadrlskip=max(squadrlskip,now+TICRATE*3); //reloads on the way, no run back to cover for it
-			bool sees=target&&target.health>0&&SquadFoe(target)&&checksight(target)&&!SquadSmoke.Blocks(self,target); //you came through or round the smoke: fights back on the way
-			if(sees&&!CheckTargetInSight()){ //not looking your way yet: turns to you first, else he'd shoot at where he last saw you
-				angle+=clamp(deltaangle(angle,angleto(target)),-40,40);
-				CheckTargetInSight();
-			}
-			if(sees&&targetinsight&&(SquadReactFirst("missile")||SquadFireUrge("missile")))return true;
+			bool sees=SquadEngiSees(); //you came through or round the smoke: fights back on the way
+			if(sees&&SquadEngiShoots())return true;
 			int r=now-engt0>TICRATE*30?-1:SquadEngiWalk(flags,speedmult,sees);
 			if(r==1)return true;
 			SquadEngiStop(r<0?String.Format("can't get to his other HERP (%d)",engnoway):"at his other HERP");
 			return false;
 		}
-		if(engph==5||engph==6){
-			int i=engherp.find(engon);
-			if(!engon||i==engherp.size()||now-enghurt[i]<TICRATE*2){SquadEngiStop("the HERP is gone or under fire");return false;}
-			if(engph==5){
-				int r=now-engt0>TICRATE*30?-1:SquadEngiWalk(flags,speedmult);
-				if(r==1)return true;
-				if(r<0||distance2d(engon)>radius*4+engon.radius||!checksight(engon)){SquadEngiStop(String.Format("can't get to the HERP (%d, %.1f m off)",engnoway,distance2d(engon)/HDCONST_ONEMETRE));engtry=now+TICRATE*8;return false;}
-				engph=6;engt0=now;setstatelabel("engwork");
-			}
-			vel.xy*=0.5;frame=0;angle=AngleTo(engon);
-			if(now-engt0<TICRATE)return true;
-			engcarry=true;engcarhp=engon.health;engcarbat=engon.battery;
-			for(int k=0;k<3;k++)engcaram[k]=engon.ammo[k];
-			SquadEngiForget(i);engon.Destroy();
-			A_StartSound("misc/w_pkup",CHAN_WEAPONBODY,CHANF_OVERLAP);
-			engput=pos;SquadRwPlan(lasttargetpos.xy);engspot=squadrwto;
-			SquadEngiStop("");SquadEngiStart(7,"picked a HERP up, carries it toward your last spot");
-			setstatelabel("see");
-			return true;
-		}
-		if(engph==7){ //down where it looks at your last spot, or where the walk ends, or as soon as you see him
-			bool there=!quiet||now-engt0>TICRATE*20||level.Vec2Diff(engput.xy,pos.xy).length()>3*HDCONST_ONEMETRE&&SquadPointSeen(pos+(0,0,21.5),lasttargetpos+(0,0,32),self);
-			int r=there?2:SquadEngiWalk(flags,speedmult);
-			if(r==1)return true;
-			if(r<0){ //no way on after all: down here, and none is moved again for a while
-				engmoveoff=now+TICRATE*60;
-				SquadAILog.Mob(self,String.Format("engineer: can't carry the HERP on (%d), moves none for 60 s",engnoway));
-			}
-			SquadEngiStop("");engtry=now;
-		}
+		if(engph>4&&engph<8)SquadEngiStop(""); //a save from before: was carrying one
 		if(engph==1||engph==2){
 			int i=engherp.find(engon);
 			if(!engon||i==engherp.size()||!SquadEngiBroken(engon)){SquadEngiStop("nothing left to fix");return false;}
@@ -481,25 +435,22 @@ mixin class SquadEngineer{
 			SquadEngiDown();
 			return true;
 		}
-		bool away=sqai_engaway>0&&SquadEngiFar()>sqai_engaway*HDCONST_ONEMETRE&&sqai_engplace&&engherp.size()<sqai_engmax;
+		bool away=SquadEngiHome()&&sqai_engaway>0&&SquadEngiFar()>sqai_engaway*HDCONST_ONEMETRE&&sqai_engplace&&engherp.size()<sqai_engmax;
 		if(engph==4&&away){SquadEngiStop("");engtry=now;} //has one to spare: sets it up here instead of walking back
 		if(engph==4){
-			double d=SquadEngiFar();
-			if(d>=0&&d>sqai_engleash*HDCONST_ONEMETRE*0.5&&now-engt0<TICRATE*30){
-				int r=SquadEngiWalk(flags,speedmult);
+			if(SquadEngiOff()>sqai_engleash*HDCONST_ONEMETRE*0.5&&now-engt0<TICRATE*30){
+				bool sees=SquadEngiSees();
+				if(sees&&level.Vec2Diff(engshot,pos.xy).length()>2*HDCONST_ONEMETRE&&SquadEngiShoots()){engshot=pos.xy;return true;} //2 m between shots, else he never gets going
+				int r=SquadEngiWalk(flags,speedmult,sees,false);
 				if(r==1)return true;
-				if(r<0){SquadEngiStop("no way back to his HERPs");engnoback=now+TICRATE*30;engtry=now+TICRATE*8;return false;}
+				if(r<0){SquadEngiStop("no way back to his post");engnoback=now+TICRATE*30;engtry=now+TICRATE*8;return false;}
 			}
-			SquadEngiStop("back at his HERPs");
+			SquadEngiStop(now-engt0<TICRATE*30?"back at his post":"took too long back to his post");
 			return false;
 		}
-		if(!engph&&!engcarry&&SquadEngiSmoke())return true;
+		if(!engph&&SquadEngiSmoke())return true;
 		if(now<engtry)return false;
-		if(engcarry){
-			if(SquadEngiPlace(true)||SquadEngiPlace(false)){engwhy=3;SquadEngiStart(3,"sets the carried HERP down");return true;}
-			SquadEngiNoRoom("the carried HERP");engtry=now+TICRATE;return false;
-		}
-		if(sqai_engplace&&engherp.size()<sqai_engmax){
+		if(sqai_engplace&&engherp.size()<sqai_engmax&&SquadEngiHome()){
 			bool repl=engdue.size()&&now>=engdue[0];
 			bool more=!engdue.size()&&now>=engnext;
 			if(repl||away||more){
@@ -511,8 +462,8 @@ mixin class SquadEngineer{
 				SquadEngiNoRoom(repl?"the replacement HERP":"another HERP");engtry=now+TICRATE;
 			}
 		}
-		if(!quiet)return false;
-		if(sqai_engrepair){
+		if(!quiet&&SquadEngiHome())return false;
+		if(quiet&&sqai_engrepair){
 			HERPBot b=null;
 			for(int i=0;i<engherp.size();i++)if(engherp[i]&&SquadEngiBroken(engherp[i])&&now-enghurt[i]>=TICRATE*2&&(!b||distance2d(engherp[i])<distance2d(b)))b=engherp[i];
 			if(b){
@@ -521,25 +472,9 @@ mixin class SquadEngineer{
 				engtry=now+TICRATE*2;
 			}
 		}
-		if(sqai_engmove&&now>=engmoveoff&&target&&target.health>0){ //one that had nothing to shoot for a while and can't see your last spot: nearer the fight with it
-			HERPBot b=null;
-			for(int i=0;i<engherp.size();i++){
-				let h=engherp[i];
-				if(h&&now-engbusy[i]>=sqai_engmoveafter*TICRATE&&now-enghurt[i]>=TICRATE*3&&(!b||distance2d(h)<distance2d(b))&&!SquadHerpSees(h,lasttargetpos+(0,0,height*0.85)))b=h;
-			}
-			if(b){
-				int way=SquadEngiNearer()&&SquadEngiBeside(b)?SquadEngiWayOn():-2;
-				if(!way)return false; //the search is still running
-				if(way==-1){engmoveoff=now+TICRATE*30;SquadAILog.Every(self,"engnoway",30,"engineer: leaves his idle HERPs, no way to carry one nearer");}
-				if(way==1){engon=b;SquadEngiStart(5,"goes to pick up a HERP that sees nothing");return true;}
-				engtry=now+TICRATE*2;
-			}
-		}
-		if(sqai_engleash>0&&SquadEngiFar()>sqai_engleash*HDCONST_ONEMETRE){
-			HERPBot b=null;
-			for(int i=0;i<engherp.size();i++)if(engherp[i]&&(!b||distance2d(engherp[i])<distance2d(b)))b=engherp[i];
-			if(b&&SquadEngiBeside(b)){SquadEngiStart(4,"walks back to his HERPs");return true;}
-			engnoback=now+TICRATE*30;engtry=now+TICRATE*2;
+		if(!SquadEngiHome()){
+			engspot=enghome.xy;engshot=pos.xy;
+			SquadEngiStart(4,String.Format("walks back to his post, %.0f m off",SquadEngiOff()/HDCONST_ONEMETRE));return true;
 		}
 		return false;
 	}
