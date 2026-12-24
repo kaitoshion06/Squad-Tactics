@@ -132,7 +132,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 
 - SMG with an underbarrel grenade launcher
 - Super Shorty double-barrel that's much lighter and faster than the Slayer but more inaccurate and unwieldy
-- Smoke grenades: they pop 2 seconds after the spoon and the cloud blows downwind until a wall or shut door stops it. Monsters can't see you through it, thermal goggles can, and lasers glow in it. Marines may blindly fire at it
+- Smoke grenades: they pop 2 seconds after the spoon and the cloud spreads both ways, a bit farther downwind, until a wall or shut door stops it. Monsters can't see you through it, thermal goggles can, and lasers glow in it. Marines may blindly fire at it
 - Marines carry smoke too: to hide a retreat, cover a fleeing teammate, mask a rush or walk through it once it hides you from them. Snipers always carry smoke and throw it when you close in
 - Tear gas grenades: the cloud makes anyone breathing it cough, shoot wide and see less far. Monsters avoid it, but big ones don't care. Robots, skeletons, Lost Souls and ghosts aren't affected. In it your view goes blurry and you cough (monsters hear it); heavy doses wobble your aim and take your stamina. The radsuit protects you, and a stim clears its effects sooner
 - Marines carry tear gas too: they throw it at you when you camp, or toss a can through a door and shut it hoping to box you in

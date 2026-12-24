@@ -186,14 +186,15 @@ extend class HDMobBase{
 		let gh=SquadGasHandler.Get();if(gh&&gh.Pending(spot.xy,6*m))return "tear gas there already";
 		let sh=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		vector2 wd=AngleToVector(sh?sh.windang:0),wp=(wd.y,-wd.x);
-		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,max(15*m,len+5*m),false);
+		double wup=sqai_smokeold?3*m:max(3*m,len*SquadSmokeCloud.UPWIND);if(!sqai_smokeold)len*=1.-SquadSmokeCloud.UPWIND; //the gas spreads both ways
+		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,max(15*m,max(len,wup)+5*m),false);
 		while(it.Next()){
 			let a=it.thing;
 			if(a==self||a==target||a.health<1||!(a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)||!SquadGas.Breathes(a))continue;
 			vector2 o=level.Vec2Diff(spot.xy,a.pos.xy);
 			if(o.length()<15*m&&(o dot squadwfwd)<0)return "a teammate is within 15 m on the far side";
 			double u=o dot wd,s=abs(o dot wp);
-			if(u>-3*m&&u<len&&s<4*m+u*0.15)return "the wind would carry it onto a teammate";
+			if(u>-wup&&u<len&&s<4*m+abs(u)*0.15)return "the wind would carry it onto a teammate";
 		}
 		return "";
 	}

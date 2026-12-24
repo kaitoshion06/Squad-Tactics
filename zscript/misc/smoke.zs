@@ -1,7 +1,7 @@
 // Smoke grenade: thrown like HD's frag (same pin, cook, throw and roll; slot 0 next to frags). When the fuze runs
 // out (2 s after the spoon flies) the can pops and puffs smoke for sqai_smokesecs (60 s) in the colour picked with the
 // firemode key (default the player's own colour, or white/red/green/yellow/violet); the map's wind stretches it into a wall up to
-// sqai_smokesize long (25 m) downwind (see SquadSmokeCloud).
+// sqai_smokesize long (25 m) both ways, farther downwind (see SquadSmokeCloud).
 // Monsters can't see through it (hooks in HD's CheckTargetInSight -> SquadSmoke.Hides, noticing + target picking -> Screens): 1.5 m or more of the
 // line from their eyes to the target inside smoke = not seen. They still hear you and shoot at your last known spot.
 // Found like frags: a share of map-start frags (sqai_smokefind) become smoke grenades (dropped frags never do),
@@ -56,7 +56,7 @@ class SquadSmokeGrenades:HDGrenadeThrower{
 		string s=super.gethelptext();
 		if(!HasWire())s.Replace(LWPHELP_ZOOM..StringTable.Localize("$GRENWH_ZOOM"),""); //no tripwire with a smoke can
 		if(weaponstatus[0]&FRAGF_SPOONOFF||!HasColour())return s;
-		return s..LWPHELP_FIREMODE.."  Smoke colour ("..ColourName(weaponstatus[SMOKES_COLOUR])..")\n";
+		return s..LWPHELP_FIREMODE.."  Smoke colour\n";
 	}
 	virtual bool HasWire(){return false;}
 	override string,double getpickupsprite(){return "SQSGA0",0.6;}
@@ -241,14 +241,26 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 //a wall sqai_smokesize long (reached in DRIFT). Thickest and narrowest at the can, wider and thinner downwind.
 //A wall downwind cuts it short and the smoke piles up wider there. Under a roof (no sky) the air barely moves:
 //shorter and fatter. Every puff sits on the plume's shape (Spot), so what you see is what blocks sight.
-//When the can stops (sqai_smokesecs) no new smoke comes out: the tail drifts downwind and the wall goes with it.
+//Smoke spreads both ways from the can (both): UPWIND of the wall's length against the wind, the rest with it, half and half
+//under a roof. Every puff has its own spot, evenly spread over the wall (no holes): it flies there and hangs there.
+//When the can stops (sqai_smokesecs) no new smoke comes out: the wall drifts slowly downwind and shrinks from both ends,
+//gone in CLEAR2 (tear gas CLEARG).
+//sqai_smokeold: all of it goes downwind, and the tail follows at the same speed.
 class SquadSmokeCloud:Thinker{
 	const GROW=TICRATE*4; //the column at the can is full after 4 s
 	const DRIFT=TICRATE*15; //smoke takes 15 s from the can to the far end
+	const UPWIND=0.4; //share of the wall that spreads against the wind outdoors
+	const CLEAR2=TICRATE*50; //a burnt-out can's wall is gone after this
+	const CLEARG=TICRATE*30; //the same for tear gas
 	Actor can;
 	vector3 at; //can floor spot
 	vector2 wdir; //downwind
 	double len,r0,r1,hmax,speed; //wall length, radius at the can and at the far end, top half height, drift per tic (map units)
+	bool both; //spreads both ways; the four below are for its upwind side
+	double lu,ru,spu,clearu; //length, radius at the far end, spread per tic, middle line clear of walls up to here
+	double dspd; //drift per tic once the can is burnt out
+	int cores,coremax; //puffs that come and go round the can while it burns
+	int puffs,sent; //puffs with a spot of their own: how many in all, sent off so far
 	int age,emit,cap;
 	double spawnacc;
 	bool outside;
@@ -284,53 +296,69 @@ class SquadSmokeCloud:Thinker{
 		double wang=h?h.windang:0;
 		c.wdir=Actor.AngleToVector(wang);
 		c.outside=can.ceilingpic==skyflatnum;
+		c.both=!sqai_smokeold;
 		double l=max(4.,c.gas?sqai_gassize:sqai_smokesize)*m,wide=1;
 		if(!c.outside){l*=0.4;wide=1.6;}
 		if(c.sunk){l*=0.3+0.7*up;wide*=0.6+0.4*up;} //what bubbles up makes a smaller cloud
-		//downwind: a wall (or a step over 1 m) cuts it short and it piles up wider; doors and lifts across it are gates
-		//(gas stops at them while shut, flows on when open); one shut at the pop also piles it up wider
-		double wall=l,piled=l;
-		vector2 a=c.at.xy,b=a+c.wdir*l;
-		let it=BlockLinesIterator.CreateFromPos(((a+b)*0.5,c.at.z),1024,l*0.5+8);
+		double lup=c.both?l*UpShare(c.outside):0,w1,w2;
+		[c.len,w1,c.clear]=c.Arm(1,l-lup);
+		w1*=wide;c.r0=2*m*w1;
+		if(c.both){
+			[c.lu,w2,c.clearu]=c.Arm(-1,lup);
+			w2*=wide;c.r0=m*(w1+w2);
+			c.ru=(2*m+c.lu*0.08)*w2;
+			c.spu=c.lu/DRIFT;
+		}
+		c.r1=(2*m+c.len*0.08)*w1;
+		l=c.len+c.lu;
+		c.hmax=2.5*m*(c.sunk?0.5+0.5*up:1);
+		c.speed=c.len/DRIFT;
+		c.dspd=l*0.5/(c.gas?CLEARG:CLEAR2);
+		c.emit=left>0?left:int(max(1.,c.gas?sqai_gassecs:sqai_smokesecs)*TICRATE);
+		c.cap=clamp(int(20+l/m*2.5),20,100); //25 m = 82 puffs
+		if(c.sunk)c.cap=c.wet>0?max(6,int(c.cap*(0.4+0.6*up))):0;
+		if(c.both&&c.cap>0){c.puffs=int(c.cap*1.3);c.coremax=clamp(c.cap/10,2,8);}
+		if(h)h.clouds.push(c);
+		if(SquadAILog.LogOn()&&c.sunk)c.Say(String.Format("can pops under %.1f m of water: %s",c.sunk/m,c.wet>0?"it bubbles up, a thinner cloud comes out on the surface":"too deep, only bubbles reach the surface"));
+		if(SquadAILog.LogOn())c.Say(c.gas?String.Format("tear gas can pops: %s, wind toward %s, up to %.1f m long (%.1f m of it against the wind), hisses %.0f s",c.outside?"outdoors":"indoors",Compass(wang),l/m,c.lu/m,c.emit/35.):String.Format("can pops: %s%s, %s, wind toward %s, wall up to %.1f m long (%.1f m of it against the wind), puffs %.0f s",
+			SquadSmokeGrenades.ColourName(c.colmode),c.tint.a?String.Format(" (%02x%02x%02x)",c.tint.r,c.tint.g,c.tint.b):"",
+			c.outside?"outdoors":"indoors",Compass(wang),l/m,c.lu/m,c.emit/35.));
+		return c;
+	}
+	static double UpShare(bool outside){return outside?UPWIND:0.5;} //no wind to speak of under a roof
+	//one side of the wall (sg 1 downwind, -1 upwind), l long in the open: its length, how much wider it piles up, how far it is clear.
+	//A wall (or a step over 1 m) cuts it short and it piles up wider; doors and lifts across it are gates
+	//(gas stops at them while shut, flows on when open); one shut at the pop also piles it up wider
+	double,double,double Arm(double sg,double l){
+		double m=HDCONST_ONEMETRE,wall=l,piled=l,wide=1;
+		int first=gline.size();
+		vector2 dir=wdir*sg,a=at.xy,b=a+dir*l;
+		let it=BlockLinesIterator.CreateFromPos(((a+b)*0.5,at.z),1024,l*0.5+8);
 		while(it.Next()){
 			let ln=it.curline;
 			double t=LineHit(a,b,ln);
 			if(t<0)continue;
 			vector2 x=a+(b-a)*t;
-			if(!ln.backsector||IsGlass(ln)||max(ln.frontsector.floorplane.ZAtPoint(x),ln.backsector.floorplane.ZAtPoint(x))>c.at.z+m){wall=min(wall,t*l);continue;}
-			c.gline.push(ln);c.gx.push(x.x);c.gy.push(x.y);
+			if(!ln.backsector||IsGlass(ln)||max(ln.frontsector.floorplane.ZAtPoint(x),ln.backsector.floorplane.ZAtPoint(x))>at.z+m){wall=min(wall,t*l);continue;}
+			gline.push(ln);gx.push(x.x);gy.push(x.y);
 			bool open=Gap(ln,x)>0;
-			c.gopen.push(open);
-			if(!open){piled=min(piled,t*l);c.sgate.push(c.gline.size()-1);c.sfrom.push(0);c.still.push(-1);}
+			gopen.push(open);
+			if(!open){piled=min(piled,t*l);sgate.push(gline.size()-1);sfrom.push(0);still.push(-1);}
 		}
-		for(int i=c.gline.size()-1;i>=0;i--){ //gates past the wall don't matter
-			if((((c.gx[i],c.gy[i])-a) dot c.wdir)<wall)continue;
-			for(int j=c.sgate.size()-1;j>=0;j--){
-				if(c.sgate[j]==i){c.sgate.delete(j);c.sfrom.delete(j);c.still.delete(j);}
-				else if(c.sgate[j]>i)c.sgate[j]--;
+		for(int i=gline.size()-1;i>=first;i--){ //gates past the wall don't matter
+			if((((gx[i],gy[i])-a) dot dir)<wall)continue;
+			for(int j=sgate.size()-1;j>=0;j--){
+				if(sgate[j]==i){sgate.delete(j);sfrom.delete(j);still.delete(j);}
+				else if(sgate[j]>i)sgate[j]--;
 			}
-			c.gline.delete(i);c.gx.delete(i);c.gy.delete(i);c.gopen.delete(i);
+			gline.delete(i);gx.delete(i);gy.delete(i);gopen.delete(i);
 		}
-		c.clear=max(0.,wall-8);
-		double hit=min(wall,piled);
+		double hit=min(wall,piled),free=max(0.,wall-8);
 		if(hit<l){
 			double cut=max(3*m,hit-0.5*m);
-			if(cut<l){wide*=clamp(sqrt(l/cut),1.,2.);if(wall<l)l=max(cut,min(l,wall-0.5*m));}
+			if(cut<l){wide=clamp(sqrt(l/cut),1.,2.);if(wall<l)l=max(cut,min(l,wall-0.5*m));}
 		}
-		c.len=l;
-		c.r0=2*m*wide;
-		c.r1=(2*m+l*0.08)*wide;
-		c.hmax=2.5*m*(c.sunk?0.5+0.5*up:1);
-		c.speed=l/DRIFT;
-		c.emit=left>0?left:int(max(1.,c.gas?sqai_gassecs:sqai_smokesecs)*TICRATE);
-		c.cap=clamp(int(20+l/m*2.5),20,100); //25 m = 82 puffs
-		if(c.sunk)c.cap=c.wet>0?max(6,int(c.cap*(0.4+0.6*up))):0;
-		if(h)h.clouds.push(c);
-		if(SquadAILog.LogOn()&&c.sunk)c.Say(String.Format("can pops under %.1f m of water: %s",c.sunk/m,c.wet>0?"it bubbles up, a thinner cloud comes out on the surface":"too deep, only bubbles reach the surface"));
-		if(SquadAILog.LogOn())c.Say(c.gas?String.Format("tear gas can pops: %s, wind toward %s, up to %.1f m long, hisses %.0f s",c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.):String.Format("can pops: %s%s, %s, wind toward %s, wall up to %.1f m long, puffs %.0f s",
-			SquadSmokeGrenades.ColourName(c.colmode),c.tint.a?String.Format(" (%02x%02x%02x)",c.tint.r,c.tint.g,c.tint.b):"",
-			c.outside?"outdoors":"indoors",Compass(wang),l/m,c.emit/35.));
-		return c;
+		return l,wide,free;
 	}
 	//AI log only: compass word for a map angle, and a spot on the plume's middle line as "x,y (N m toward D)"
 	static string Compass(double a){
@@ -343,16 +371,21 @@ class SquadSmokeCloud:Thinker{
 	}
 	string Where(double u){
 		vector3 p=Spot(u,0,0);
-		return String.Format("%d,%d (%.1f m %s of the can)",int(p.x),int(p.y),u/HDCONST_ONEMETRE,Compass(atan2(wdir.y,wdir.x)));
+		return String.Format("%d,%d (%.1f m %s of the can)",int(p.x),int(p.y),abs(u)/HDCONST_ONEMETRE,Compass(atan2(wdir.y,wdir.x)+(u<0?180:0)));
 	}
+	double Far(double u){return u<0?(both?min(1.,-u/lu):0.):min(1.,u/len);} //0 at the can, 1 at the end of that side
 	double Rad(double u){
-		double r=r0+(r1-r0)*clamp(u/len,0.,1.);
-		return u<r0?r*min(1.,0.3+0.7*age/double(GROW)):r; //the column at the can swells for GROW
+		double r=r0+((u<0&&both?ru:r1)-r0)*Far(u);
+		return abs(u)<r0?r*min(1.,0.3+0.7*age/double(GROW)):r; //the column at the can swells for GROW
 	}
 	double Half(double u){return min(hmax,Rad(u)*0.8);}
-	double Thick(double u){return (1.-0.5*clamp(u/len,0.,1.))*wet;} //thinner downwind (and when it bubbled up through water)
-	double Front(){return min(len,speed*age);}
-	double Back(){return age>emit?speed*(age-emit)*Slow():-r0*0.5;}
+	double Thick(double u){return (1.-0.5*Far(u))*wet;} //thinner away from the can (and when it bubbled up through water)
+	double Gone(){return dspd*max(0,age-emit);} //both: how far the wind has carried the wall since the can burnt out
+	double Front(){return both?min(len-Gone(),speed*min(age,emit)+Gone()):min(len,speed*age);}
+	double Back(){
+		if(both)return Gone()-max(r0*0.5,min(lu,spu*min(age,emit)));
+		return age>emit?speed*(age-emit)*Slow():-r0*0.5;
+	}
 	double Slow(){return gas&&!outside&&age>emit?0.5:1;} //tear gas indoors: the tail hangs around twice as long
 	//a spot on the plume: u along the wind, f across (-1..1 of its radius), g up (0..1 of its height)
 	vector3 Spot(double u,double f,double g){
@@ -375,7 +408,7 @@ class SquadSmokeCloud:Thinker{
 		}
 		if(SquadAILog.LogOn()){
 			if(age==emit)Say(String.Format("can burnt out, the cloud drifts off toward %s",Compass(atan2(wdir.y,wdir.x))));
-			else if(!(age%(TICRATE*15)))Say(String.Format("drifted: front %s, tail %s, %d puffs",Where(Front()),Where(max(0.,Back())),live));
+			else if(!(age%(TICRATE*15)))Say(String.Format("drifted: front %s, tail %s, %d puffs",Where(Front()),Where(both?Back():max(0.,Back())),live));
 		}
 		if(age==1||!(age&3)){ //drawing only: puffs go almost clear for this PC's thermal view (checked every 4 tics)
 			let mo=players[consoleplayer].mo;
@@ -385,6 +418,11 @@ class SquadSmokeCloud:Thinker{
 		if(!(age%5))GateTick();
 		if(gas&&!(age%5))GasTick();
 		if(age>emit)return;
+		if(both){ //all sent off in GROW, those with the farthest way first
+			for(int i=0;i<10&&sent<puffs&&sent<puffs*age/GROW;i++)AddPuff();
+			if(cores<coremax&&!(age%10))AddPuff(true);
+			return;
+		}
 		spawnacc+=cap/double(DRIFT)*(age<GROW?2.:1.); //a thick first burst
 		while(spawnacc>=1){spawnacc--;AddPuff();}
 	}
@@ -396,25 +434,49 @@ class SquadSmokeCloud:Thinker{
 			gopen[i]=open;
 			if(!open){sgate.push(i);sfrom.push(age);still.push(-1);}
 			else for(int j=0;j<sgate.size();j++)if(sgate[j]==i&&still[j]<0)still[j]=age;
-			if(SquadAILog.LogOn())Say(String.Format("door %s across the cloud at %d,%d (%.1f m from the can)",open?"opened":"shut",int(gx[i]),int(gy[i]),GateU(i)/HDCONST_ONEMETRE));
+			if(SquadAILog.LogOn())Say(String.Format("door %s across the cloud at %d,%d (%.1f m from the can)",open?"opened":"shut",int(gx[i]),int(gy[i]),abs(GateU(i))/HDCONST_ONEMETRE));
 		}
 	}
 	double GateU(int i){return ((gx[i],gy[i])-at.xy) dot wdir;}
 	//the gas at u went past every gate nearer the can while that gate was open (gas already past a door when it shut stays)
 	bool GatesLet(double u){
+		if(both){ //out from the can to u0 while it burnt, waiting at each shut gate; then downwind to u
+			double d=Gone(),u0=u-d,sg=u0<0?-1:1,sp=u0<0?spu:speed,at0=0,t=0;
+			for(;;){
+				int nx=-1;double nd=abs(u0); //the next gate on the way
+				for(int i=0;i<gline.size();i++){double gd=GateU(i)*sg;if(gd>at0&&gd<nd){nd=gd;nx=i;}}
+				if(sp>0)t+=(nd-at0)/sp;
+				at0=nd;
+				if(nx<0)break;
+				for(int j=0;j<sgate.size();j++){ //a gate's shut periods are in order of time
+					if(sgate[j]!=nx||!ShutAt(j,t))continue;
+					if(still[j]<0)return false;
+					t=still[j];
+				}
+			}
+			if(t>min(age,emit)+1)return false;
+			if(d>0)for(int j=0;j<sgate.size();j++){
+				double gu=GateU(sgate[j]);
+				if(gu>u0&&gu<u&&ShutAt(j,age-(u-gu)/dspd))return false;
+			}
+			return true;
+		}
 		for(int j=0;j<sgate.size();j++){
 			double gu=GateU(sgate[j]);
 			if(gu>=u)continue;
 			double tc=age-(u-gu)/speed; //when the gas now at u went past the gate
-			if(tc>=sfrom[j]&&(still[j]<0||tc<still[j]))return false;
+			if(ShutAt(j,tc))return false;
 		}
 		return true;
 	}
+	bool ShutAt(int j,double t){return t>=sfrom[j]&&(still[j]<0||t<still[j]);} //shut period j covers age t
 	//a puff moving from u to nu: the first gate it would pass that is shut now (it waits there), else nu
 	double GateStop(double u,double nu){
 		for(int i=0;i<gline.size();i++){
 			if(gopen[i])continue;
-			double gu=GateU(i)-HDCONST_ONEMETRE*0.25;
+			double gu=GateU(i),near=HDCONST_ONEMETRE*0.25;
+			if(nu<u){if(u>=gu+near&&nu<gu+near)nu=gu+near;continue;} //on its way upwind
+			gu-=near;
 			if(u<=gu&&nu>gu)nu=max(u,gu);
 		}
 		return nu;
@@ -422,7 +484,7 @@ class SquadSmokeCloud:Thinker{
 	//gas from the plume's middle line can get to p round the side (no wall or shut door between)
 	bool Reaches(vector3 p){
 		vector2 o=p.xy-at.xy;
-		return Passes(at.xy+wdir*clamp(o dot wdir,0.,clear),p.xy);
+		return Passes(at.xy+wdir*clamp(o dot wdir,-clearu,clear),p.xy);
 	}
 	static bool IsGlass(Line ln){ //HD's window glass: a wall to gas
 		TextureID w=TexMan.CheckForTexture("HDWINDOW",TexMan.Type_Any);
@@ -458,9 +520,9 @@ class SquadSmokeCloud:Thinker{
 	//tear gas, every 5 tics: everyone whose eyes are in the plume breathes it (sqai_gasrate a second at the can, thinner downwind)
 	void GasTick(){
 		if(!sqai_gas||Back()>=Front())return;
-		double b=max(0.,Back()),f=Front(),u=(b+f)*0.5;
+		double b=both?Back():max(0.,Back()),f=Front(),u=(b+f)*0.5;
 		vector3 mid=Spot(u,0,0.5);
-		let it=BlockThingsIterator.CreateFromPos(mid.x,mid.y,at.z,2*hmax,(f-b)*0.5+r1+64,false);
+		let it=BlockThingsIterator.CreateFromPos(mid.x,mid.y,at.z,2*hmax,(f-b)*0.5+max(r1,ru)+64,false);
 		while(it.Next()){
 			let a=it.thing;
 			if(!SquadGas.Breathes(a))continue;
@@ -481,13 +543,29 @@ class SquadSmokeCloud:Thinker{
 			d.lastin=level.time;d.cloud=self;
 		}
 	}
-	void AddPuff(){
+	void AddPuff(bool core=false){
 		let pf=SquadSmokePuff(Actor.Spawn("SquadSmokePuff",at));
 		if(!pf)return;
 		pf.cloud=self;live++;
+		if(core){pf.core=random(TICRATE*8,TICRATE*14);cores++;}
 		if(tint.a){pf.A_SetRenderStyle(0,STYLE_TranslucentStencil);pf.SetShade(tint);} //coloured smoke: the puff's shape filled with it
-		pf.u=frandom(-0.4,0.6)*r0;pf.f=frandom(-0.75,0.75);pf.g=frandom(0.,0.75); //from the ground up, so legs are covered too
+		pf.f=frandom(-0.75,0.75);pf.g=frandom(0.,0.75); //from the ground up, so legs are covered too
 		pf.k=frandom(0.8,1.2);pf.sk=frandom(1.,1.4);
+		if(!both)pf.u=frandom(-0.4,0.6)*r0;
+		else if(core)pf.u=pf.seat=clamp(frandom(-1.,1.)*r0,-lu,len);
+		else{ //its spot: evenly along the wall, four heights in turn, both sides of the middle line
+			double part=1.-(sent+0.5)/puffs; //1 = an end of the wall, 0 = the can
+			double share=lu/max(1.,len+lu);
+			bool upw=int((sent+1)*share)>int(sent*share);
+			pf.seat=part*(upw?-lu:len);
+			int n=upw?int(sent*share):sent-int(sent*share); //counted on its own side
+			static const double hts[]={0.05,0.55,0.3,0.75};
+			pf.g=hts[n&3]+frandom(-0.05,0.05);
+			double gr=n*0.618034;pf.f=(gr-floor(gr))*1.5-0.75;
+			pf.u=clamp(pf.seat,-0.3*r0,0.3*r0)*frandom(0.,1.);
+			pf.k=frandom(0.95,1.05);pf.sk=frandom(1.3,1.6);
+			sent++;
+		}
 		pf.SetOrigin(Spot(pf.u,pf.f,pf.g),false);
 		double s=Rad(pf.u)*pf.sk/128.;
 		pf.scale=(s*randompick(-1,1),s);
@@ -512,7 +590,7 @@ class SquadSmokeCloud:Thinker{
 		vector2 pp=(wdir.y,-wdir.x);
 		double u0=o.xy dot wdir,s0=o.xy dot pp,z0=o.z;
 		double du=d.xy dot wdir,ds=d.xy dot pp,dz=d.z;
-		double rm=max(r0,r1)+1;
+		double rm=max(r0,max(r1,ru))+1;
 		double t0=0,t1=1;
 		[t0,t1]=Slab(u0,du,Back()-rm,Front()+rm,t0,t1);
 		[t0,t1]=Slab(s0,ds,-rm,rm,t0,t1);
@@ -542,6 +620,8 @@ class SquadSmokePuff:Actor{
 	SquadSmokeCloud cloud;
 	double u,f,g,k,sk; //place on the plume (SquadSmokeCloud.Spot), own drift speed and size
 	int age,fade;
+	double seat; //its own spot along the wall (both): flies there and hangs there till the can is burnt out
+	int core; //comes and goes round the can while it burns, this many tics; 0 = stays
 	double roof; //lowest ceiling under the sprite, checked every 8 tics
 	bool walled;double vis; //behind a wall from the plume's middle line (checked every 8 tics): fades out there
 	double RoofAt(vector2 c,double hw){
@@ -565,7 +645,7 @@ class SquadSmokePuff:Actor{
 	}
 	override void PostBeginPlay(){
 		super.PostBeginPlay();
-		frame=random(0,3);
+		frame=random(0,3)+(cloud&&!cloud.gas?4:0); //E-H = denser: nothing bright shows through smoke
 	}
 	override void Tick(){
 		if(isfrozen())return;
@@ -575,27 +655,31 @@ class SquadSmokePuff:Actor{
 			if(alpha<=0)Destroy();
 			return;
 		}
-		u=cloud.GateStop(u,u+cloud.speed*k*cloud.Slow()); //waits at a shut door
-		if(u>=cloud.len)fade++;
+		bool burnt=cloud.age>cloud.emit;
+		double nu=u+(!cloud.both?cloud.speed*k*cloud.Slow():burnt?cloud.dspd*k:clamp(seat-u,-cloud.spu*k,cloud.speed*k));
+		u=cloud.GateStop(u,nu); //waits at a shut door
+		if(cloud.both?fade>0||burnt&&(u>=cloud.Front()||u<cloud.Back()):u>=cloud.len)fade++; //both: the ends of the wall thin out
+		if(core&&age>core&&!burnt&&!fade)fade++; //swapped for a fresh one
 		if(fade>=70){Destroy();return;}
-		vector3 p=cloud.Spot(u,f,g);
+		double sw=cloud.both?1:0,ph=age*1.1+sk*3600; //hangs there, but never quite still
+		vector3 p=cloud.Spot(u+sw*6*sin(ph),f+sw*0.1*cos(ph*0.7),max(0.,g+sw*0.05*sin(ph*0.8)));
 		double s=cloud.Rad(u)*sk/128.;
 		//keep the whole sprite under the lowest ceiling round it: above a sky ceiling the engine's invisible sky walls
 		//slice the puff into upright strips that look like light shafts
-		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);if(cloud.gas)SetShade(SquadSmoke.GasTint(0.55*g+0.6*u/max(1.,cloud.len)+0.75*(k-1.)));}
+		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);if(cloud.gas)SetShade(SquadSmoke.GasTint(0.55*g+0.6*cloud.Far(u)+0.75*(k-1.)));}
 		vis=walled?max(0.,vis-0.05):min(1.,vis+0.05);
 		double room=roof-cloud.at.z;
 		if(s*128.>room)s=max(0.1,room/128.);
 		p.z=min(p.z,roof-s*64.);
 		SetOrigin(p,true);
 		scale=(scale.x<0?-s:s,s);
-		double a=0.75*min(1.,age/35.)*(1.-fade/70.)*(0.5+0.5*cloud.Thick(u))*vis;
+		double a=(cloud.gas?0.75:0.95)*min(1.,age/35.)*(1.-fade/70.)*(0.5+0.5*cloud.Thick(u))*vis;
 		if(cloud.gas)a*=0.6; //tear gas: thinner
 		if(cloud.therm)a*=0.08;
 		alpha=a;
 	}
 	override void OnDestroy(){
-		if(cloud)cloud.live--;
+		if(cloud){cloud.live--;if(core)cloud.cores--;}
 		super.OnDestroy();
 	}
 	states{
@@ -683,7 +767,7 @@ class SquadSmokeTrail:SquadSmokePuff{
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		bool outside=can.ceilingpic==skyflatnum;
 		pf.home=pf.pos;
-		pf.dv=(Actor.AngleToVector(h?h.windang:0,outside?1.2:0.3)+(frandom(-0.3,0.3),frandom(-0.3,0.3)),frandom(0.3,0.6));
+		pf.dv=(Actor.AngleToVector(h?h.windang:0,(outside?1.2:0.3)*(sqai_smokeold?1.:0.25))+(frandom(-0.3,0.3),frandom(-0.3,0.3)),frandom(0.3,0.6));
 		pf.s0=frandom(0.12,0.18);pf.s1=pf.s0*frandom(3.,4.); //about 0.5 m wide, 2 m when it fades
 		pf.amax=gas?0.35:0.6;pf.gas=gas;
 		pf.scale=(pf.s0*randompick(-1,1),pf.s0);
@@ -822,9 +906,16 @@ class SquadSmoke play{
 		bool outside=TexMan.GetName(sec.GetTexture(Sector.ceiling)).MakeUpper()=="F_SKY1";
 		double len=max(4.,sqai_smokesize)*m,wide=1;
 		if(!outside){len*=0.4;wide=1.6;}
-		double r0=2*m*wide,r1=(2*m+len*.08)*wide,hmax=2.5*m,speed=len/double(SquadSmokeCloud.DRIFT);
+		bool both=!sqai_smokeold;
+		double lu=both?len*SquadSmokeCloud.UpShare(outside):0,dspd=len*.5/SquadSmokeCloud.CLEAR2;len-=lu; //both ways, see SquadSmokeCloud
+		double r0=2*m*wide,r1=(2*m+len*.08)*wide,ru=(2*m+lu*.08)*wide,hmax=2.5*m,speed=len/double(SquadSmokeCloud.DRIFT);
 		int ag=int(age*TICRATE),emit=int(max(1.,sqai_smokesecs)*TICRATE);
 		double front=min(len,speed*ag),back=ag>emit?speed*(ag-emit):-r0*.5;
+		if(both){
+			double gone=dspd*max(0,ag-emit);
+			front=min(len-gone,speed*min(ag,emit)+gone);
+			back=gone-max(r0*.5,min(lu,lu*min(ag,emit)/SquadSmokeCloud.DRIFT));
+		}
 		if(front<=back)return false;
 		vector2 wdir=Actor.AngleToVector(h.windang),side=(wdir.y,-wdir.x);
 		double grow=min(1.,.3+.7*ag/double(SquadSmokeCloud.GROW));
@@ -836,10 +927,11 @@ class SquadSmoke play{
 			vector3 o=level.Vec3Diff(at,p);
 			double u=o.xy dot wdir,sd=o.xy dot side,z=o.z;
 			if(u<back||u>front)continue;
-			double r=r0+(r1-r0)*clamp(u/len,0.,1.);if(u<r0)r*=grow;
+			double fr=u<0?(both?min(1.,-u/lu):0.):min(1.,u/len);
+			double r=r0+((u<0&&both?ru:r1)-r0)*fr;if(abs(u)<r0)r*=grow;
 			double hh=min(hmax,r*.8);if(r<1||hh<1)continue;
 			if(sd*sd/(r*r)+(z-hh)*(z-hh)/(hh*hh)<=1){
-				inside+=step*(1.-.5*clamp(u/len,0.,1.));
+				inside+=step*(1.-.5*fr);
 				if(inside>=1.5*m)return true;
 			}
 		}
