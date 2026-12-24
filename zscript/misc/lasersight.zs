@@ -614,6 +614,13 @@ class SquadLaserHandler:EventHandler{
 			if(sqai_laserseen&&!((level.time+i)%8))Seen(p,dots[i]);
 		}
 	}
+	//UZDoom frees a canvas made in the middle of a garbage collection and then draws from the freed memory (crash, mostly after loading a save):
+	//storing it in a field here right away makes the collector keep it
+	transient ui Canvas skins[17];
+	ui Canvas Skin(int i){
+		if(!skins[i])skins[i]=TexMan.GetCanvas("SQLCAN"..i);
+		return skins[i];
+	}
 	//Custom laser colours: each player's beam skin (canvas texture SQLCAN<n>) painted in the colour this screen shows for them:
 	//your own = your sqai_lasercustom; others = your sqai_laserothercustom when that row is on Custom, else their own
 	override void RenderOverlay(RenderEvent e){
@@ -624,13 +631,13 @@ class SquadLaserHandler:EventHandler{
 			int pick=fixed?oc-1:CVar.GetCVar('sqai_lasercolor',players[i]).GetInt();
 			int rgb=fixed?CVar.GetCVar('sqai_laserothercustom',players[consoleplayer]).GetInt():CVar.GetCVar('sqai_lasercustom',players[i]).GetInt();
 			if(pick==SquadLaserDot.RAINBOW)rgb=SquadLaserDot.Hue(level.maptime+e.FracTic);
-			let cv=TexMan.GetCanvas("SQLCAN"..i);
+			let cv=Skin(i);
 			if(cv)cv.Clear(0,0,4,4,Color(255,(rgb>>16)&255,(rgb>>8)&255,rgb&255));
 		}
 		int sp=CVar.GetCVar('sqai_sncolor',players[consoleplayer]).GetInt(); //sniper marines' beam skin
 		if(sp>=SquadLaserDot.CUSTOM){
 			int rgb=sp==SquadLaserDot.RAINBOW?SquadLaserDot.Hue(level.maptime+e.FracTic):CVar.GetCVar('sqai_sncustom',players[consoleplayer]).GetInt();
-			let cv=TexMan.GetCanvas("SQLCAN16");
+			let cv=Skin(16);
 			if(cv)cv.Clear(0,0,4,4,Color(255,(rgb>>16)&255,(rgb>>8)&255,rgb&255));
 		}
 	}
