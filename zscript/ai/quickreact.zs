@@ -5,6 +5,8 @@
 #include "zscript/squad_moblatency.zs"
 #include "zscript/squad_mobledge.zs"
 #include "zscript/squad_monsterways.zs"
+#include "zscript/squad_mobclimb.zs"
+#include "zscript/squad_mapchange.zs"
 #include "zscript/squad_mobblood.zs"
 #include "zscript/squad_babuin.zs"
 #include "zscript/squad_painlord.zs"

@@ -702,6 +702,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		r.jpen=sqai_rtledge?(sqai_rtledgemax>=100?1e5:sqai_rtledgemax*m):0; //each one must save more than the walk-first margin (off: whichever is shorter)
 	}
 	override int SquadRtMove(int ph,SquadRouteHandler h,int j){
+		if(ph==4){squadrtj=j;return 0;} //the same jump, another number (mapchange.zs)
 		if(ph==0){ //stopped: a ladder not climbed yet is left (one being climbed: the ladder code finishes it), jumps finish in the air on their own
 			if(squadrtmv>=SquadRouteHandler.JK_LADUP&&squadladph&&squadladph<=2)SquadLadderQuit();
 			squadrtmv=0;return 0;

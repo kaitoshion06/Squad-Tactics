@@ -1142,8 +1142,11 @@ PAIN_LORD = [("\t\tBOSS H 12 bright A_SpawnProjectile(\"BelphBall\",34,0,0,2,pit
 # All HD monsters: a gun line blocked by the lip of their own ledge = step up to clear it (mobledge.zs)
 MOB_LEDGE = [("\t\t//consider doing a missile if no threat to flee\n\t\tif(\n\t\t\t!threat\n\t\t\t||bnofear\n\t\t){\n",
               "\t\t//consider doing a missile if no threat to flee\n\t\tif(\n\t\t\t!threat\n\t\t\t||bnofear\n\t\t){\n\t\t\tint sqml=SquadMobLedge(missilestate,flags,speedmult);if(sqml>1)return;if(sqml)missilestate=null; //Squad Tactics: steps up to shoot past its ledge (mobledge.zs)\n")]
+# All HD monsters: HD's own wall climb, not up to a dead end (mobclimb.zs)
+OWN_CLIMB = [("\tbool CheckClimb(){\n", "\tbool CheckClimb(){\n\t\tif(!SquadClimbOk())return false; //Squad Tactics: not up to a dead end (mobclimb.zs)\n")]
 # All HD monsters on foot: the way round to where they know the player to be (monsterways.zs)
-MOB_WAYS = [("\t\t//if the above fucks up, just brute-force *some* valid value\n",
+MOB_WAYS = [("\t\t\tbclimber\n\t\t\t&&CheckClimb()\n","\t\t\tbclimber\n\t\t\t&&SquadWayClimb(flags) //Squad Tactics: planned climbs too (mobclimb.zs)\n"),
+            ("\t\t//if the above fucks up, just brute-force *some* valid value\n",
              "\t\tif(!threatpresent)vecto=SquadWayDir(vecto,flags); //Squad Tactics: the way round obstacles (monsterways.zs)\n\t\t//if the above fucks up, just brute-force *some* valid value\n")]
 MOB_LEDGE_SPID = [("\tmissile:\n\t\tSPID # 0 A_StartSound(\"spider/walk\",CHAN_BODY);\n",
                    "\tmissile:\n\t\tSPID # 0 A_JumpIf(SquadMobLedgeBar(),\"see\"); //Squad Tactics: not into its own ledge (mobledge.zs)\n\t\tSPID # 0 A_StartSound(\"spider/walk\",CHAN_BODY);\n")]
@@ -1655,7 +1658,7 @@ PATCHES = {"zscript/tips.zs": TIPS_SHOW, "zscript/statusbar.zs": TIPS_DRAW, "zsc
            "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED + THERM_WEAPON, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
-           "zscript/mob.zs": SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
+           "zscript/mob.zs": OWN_CLIMB + SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_baron.zs": PAIN_LORD, "zscript/mob_ai.zs": PAIN_CHASE + NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + HEAR_FRESH + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + MOB_WAYS + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
@@ -3058,6 +3061,8 @@ AI_MENU = [
         ("sqai_mobwaywait", True, "Way round: they don't all start at once"),
         ("sqai_mobwayalt", True, "Way round: some take a second way in"),
         ("sqai_mobwayaltn", 4.0, 0, 10, 0.1, "Way round: chance for the second way (in 10)"),
+        ("sqai_mobwayclimb", True, "Way round: they climb ledges"),
+        ("sqai_mobwayclimbn", 4.0, 0, 10, 0.1, "Way round: chance to climb (in 10)"),
         ("sqai_mobledge", True, "Enemies step up to shoot past ledges"),
         ("sqai_mobblood", True, "Enemies follow your blood"),
         ("sqai_mobbloodm", 8.0, 2, 30, 0.1, "Enemies notice blood within (m)"),
@@ -4467,6 +4472,8 @@ _TIPS = {
     "sqai_mobwaywait": "After losing sight of you each enemy waits 0 to 4 seconds before it takes the way round, and moves as in HD until then.",
     "sqai_mobwayalt": "Some enemies take another way to you, if there is one that isn't much longer. One stuck behind others in a doorway tries it too. Off = all take the shortest way.",
     "sqai_mobwayaltn": "Chance for each enemy to go for the second way in from the start, rolled again when you turn up 15 m from there. 0 = never, 10 = always. One stuck behind others can still switch to it.",
+    "sqai_mobwayclimb": "Their way round can go up a ledge, for those that climb in HD and only as high as they can there. Each picks its own place along the ledge. Off = they only climb what is right in front of them, as in HD.",
+    "sqai_mobwayclimbn": "Chance for each enemy to climb when there is also a way without a climb, rolled again when you turn up 15 m from there. 0 = only if there is no other way, 10 = always if it is shorter.",
     "sqai_mobledge": "An enemy whose own ledge blocks its shot walks up to 3 m toward you to clear it. Marines always do. Off = HD's behaviour.",
     "sqai_mobblood": "Enemies that can't see you follow your blood from drop to drop. Marines and Babuins have their own settings. Revenants, Mancubi, Arachnotrons, Cyberdemons, Spider Masterminds and everything that flies never do. Needs Blood from wounds stays on the floor (Miscellanea > Items and map).",
     "sqai_mobbloodm": "Walls and shut doors hide it.",

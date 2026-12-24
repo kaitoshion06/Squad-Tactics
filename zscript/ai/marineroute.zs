@@ -89,8 +89,8 @@ class SquadRouteHandler:EventHandler{
 		ladct=-1;ladcs.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
-		ways.clear();wstage=0;banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikr.clear();
-		jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
+		ways.clear();wstage=0;clit=0;banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikx.clear();dynm.clear();dxl.clear();ikr.clear();ikw.clear();
+		jln.clear();jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
 		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
 		for(int i=0;i<level.vertexes.size();i++){vector2 v=level.vertexes[i].p;x0=min(x0,v.x);y0=min(y0,v.y);x1=max(x1,v.x);y1=max(y1,v.y);}
@@ -100,6 +100,7 @@ class SquadRouteHandler:EventHandler{
 		smove.clear();
 		for(int i=0;i<level.sectors.size();i++){let sc=level.sectors[i];smove.push(sc.CountTags()>0&&sc.GetTag(0)!=0);}
 		for(int i=0;i<level.lines.size();i++){let ln=level.lines[i];if(ln.special&&ln.backsector)smove[ln.backsector.Index()]=true;}
+		ShapeReset();
 	}
 	transient double work; //co-op work units used this slice
 	bool Over(){
@@ -110,7 +111,7 @@ class SquadRouteHandler:EventHandler{
 
 	override void WorldTick(){
 		if(stage<1&&!done)Start(32); //restored from a savegame: a local handler gets no WorldLoaded, its transient map is empty
-		if(done){tfree=!sqai_rttele;QTick();Searches();HearTick();WaysTick();return;}
+		if(done){tfree=!sqai_rttele;QTick();Searches();HearTick();WaysTick();ShapeTick();return;}
 		if(stage<1||stage>6)return;
 		t0=MSTimeF();work=0;buildtics++;
 		while(stage>=1&&stage<=6&&!Over()){
@@ -295,6 +296,9 @@ class SquadRouteHandler:EventHandler{
 	//can a marine walk from spot a in patch p to spot b in patch n: link flags, -1 = no
 	//far: a long straight walk (cells all along it, start sector by point); rad = wall clearance
 	transient array<int> wcell,cstamp;transient int cst,dynline; //dynline: first moving line the last Walk crossed (-1 none)
+	transient array<int> dynm,dynk,dxl; //dynm: the moving lines it crossed after that one (dynk: kept aside); dxl: the kept lists of them one after another, each ended by -1
+	int DynKeep(){if(!dynm.size())return 0;if(!dxl.size())dxl.push(-1);int k=dxl.size();for(int i=0;i<dynm.size();i++)dxl.push(dynm[i]);dxl.push(-1);return k;}
+	void DynLoad(int k){dynm.clear();if(k)for(;dxl[k]>=0;k++)dynm.push(dxl[k]);}
 	void CellsAlong(vector2 a,vector2 b,double pad){
 		if(cstamp.size()!=gw*gh){cstamp.resize(gw*gh);for(int i=0;i<gw*gh;i++)cstamp[i]=0;}
 		cst++;
@@ -325,6 +329,7 @@ class SquadRouteHandler:EventHandler{
 	}
 	//tallest step the walker asking right now can take: RT_STEP, less for a monster with a lower one (Pain Lords and most others 24). Set round a
 	//monster's own checks and searches only, always put back; what is kept per link holds the step itself, never a verdict
+	transient double wdrop,xdrop; //the same for the deepest fixed step down
 	transient double rstep,wrise,xrise; //wrise: tallest fixed step up of the last Walk, xrise: of the last Crossing
 	static double StepOf(Actor a){return a?min(a.maxstepheight,RT_STEP):RT_STEP;}
 	transient bool tfree; //teleporter setting off: teleporter lines are plain floor, neither used on purpose nor kept off. A marine's, set round everybody else's checks and put back, like rstep
@@ -332,9 +337,9 @@ class SquadRouteHandler:EventHandler{
 	int ReachAs(Actor who,vector2 from,double maxd,array<int> outp,array<double> outd,int cap=3000){bool tf=tfree;tfree=!TeleMay(who);rstep=StepOf(who);int f=Reach(from,maxd,outp,outd,cap);rstep=RT_STEP;tfree=tf;return f;}
 	transient bool rfall; //any height will do, up (still LK_CLIMB) or down: only while working out how far a player's noise carries (noise.zs)
 	int Walk(int p,int n,vector2 a,vector2 b,double rad=RT_RAD,bool far=false){
-		wrise=0;double hs=far?rstep:RT_STEP;
+		wrise=0;wdrop=0;double hs=far?rstep:RT_STEP;
 		array<int> xl;array<double> xt;
-		dynline=-1;wcell.clear();
+		dynline=-1;dynm.clear();wcell.clear();
 		if(far)CellsAlong(a,b,rad+16);
 		else{int ca=CellOf(a.x,a.y),cb=CellOf(b.x,b.y);if(ca>=0)wcell.push(ca);if(cb>=0&&cb!=ca)wcell.push(cb);}
 		for(int pass=0;pass<wcell.size();pass++){
@@ -371,17 +376,18 @@ class SquadRouteHandler:EventHandler{
 			vector2 w=a-ln.v1.p;
 			Sector far=(w.x*ln.delta.y-w.y*ln.delta.x>0)?ln.backsector:ln.frontsector; //a on the front (right) side: crossing into the back
 			double fz=far.floorplane.ZatPoint(m),fc=far.ceilingplane.ZatPoint(m);
-			if(Moves(far)||(lflag[li]&LF_MOVE)){fl|=LK_DYN;if(dynline<0)dynline=li;cz=fz;cc=fz+RT_H*10;continue;}
-			if((fz-cz>RT_CLIMB||cz-fz>RT_DROP)&&!rfall||min(cc,fc)-max(cz,fz)<RT_H){if(!(fl&LK_DYN)){why=4;whyline=li;return -1;}}
+			if(Moves(far)||(lflag[li]&LF_MOVE)){fl|=LK_DYN;if(dynline<0)dynline=li;else dynm.push(li);cz=fz;cc=Moves(far)?fz+RT_H*10:fc;continue;}
+			if((fz-cz>RT_CLIMB||cz-fz>RT_DROP)&&!rfall||min(cc,fc)-max(cz,fz)<RT_H){why=4;whyline=li;return -1;} //neither side of it moves, whatever was crossed before
 			else if(cz-fz>RT_STEP)fl|=LK_DROP;
 			else if(fz-cz>hs)fl|=LK_CLIMB;
+			if(!(fl&LK_DYN))wdrop=max(wdrop,cz-fz);
 			if(!(fl&LK_DYN))wrise=max(wrise,fz-cz); //after a moving floor the height is only its height now: not kept
 			cz=fz;cc=fc;
 		}
 		if(!xl.size()){ //same sector (or same flat floor): only a slope can differ
 			let sb=far?level.PointInSector(b):SecIn(n,b);double bz=sb.floorplane.ZatPoint(b);
 			if((bz-cz>RT_CLIMB||cz-bz>RT_DROP)&&!rfall||sb.ceilingplane.ZatPoint(b)-bz<RT_H&&!Moves(sb)){why=5;return -1;}
-			if(cz-bz>RT_STEP)fl|=LK_DROP;
+			wdrop=max(wdrop,cz-bz);if(cz-bz>RT_STEP)fl|=LK_DROP;
 			if(bz-cz>RT_STEP)fl|=LK_CLIMB;
 		}
 		return fl;
@@ -470,7 +476,7 @@ class SquadRouteHandler:EventHandler{
 	void AddJ(int k,int from,int to,vector2 m,vector2 a,vector2 b,double az,double bz,double w=0){
 		if(from<0||to<0||from==to)return;
 		for(int i=jline0;i<jfrom.size();i++)if(jfrom[i]==from&&jto[i]==to&&jkind[i]==k)return; //once per patch pair along one line
-		jfrom.push(from);jto.push(to);jkind.push(k);jmx.push(m.x);jmy.push(m.y);jax.push(a.x);jay.push(a.y);jbx.push(b.x);jby.push(b.y);jaz.push(az);jbz.push(bz);jw.push(w);
+		jln.push(jli);jfrom.push(from);jto.push(to);jkind.push(k);jmx.push(m.x);jmy.push(m.y);jax.push(a.x);jay.push(a.y);jbx.push(b.x);jby.push(b.y);jaz.push(az);jbz.push(bz);jw.push(w);
 		jnext.push(jhead[from]);jhead[from]=jfrom.size()-1;pflag[from]|=PF_JUMP;
 	}
 	void JumpsOf(int li){
@@ -480,7 +486,7 @@ class SquadRouteHandler:EventHandler{
 		vector2 u=ln.delta/len,nf=(u.y,-u.x); //toward the front side
 		double gmax=max(sqai_gap,max(sqai_gaplight,sqai_gapheavy))*HDCONST_ONEMETRE;
 		double g=level.gravity*0.00125;
-		jline0=jfrom.size();
+		jline0=jfrom.size();jli=li;
 		int ns=clamp(int(len/64),1,4);
 		for(int k=0;k<ns;k++){
 			vector2 m=ln.v1.p+u*(len*(k+0.5)/ns);
@@ -679,7 +685,7 @@ class SquadRouteHandler:EventHandler{
 			nlive++;nlivelinks+=lknum[p];
 			for(int k=lkfirst[p],e=lkfirst[p]+lknum[p];k<e;k++){if(lkflag[k]&LK_DROP)ndrop++;if(lkflag[k]&LK_DYN)ndyn++;if(lkflag[k]&LK_CLIMB)nclimb++;}
 		}
-		SquadAILog.Log(String.Format("route map %s: %d patches (%d in play), %d links, %d teleporters, %d switch/door lines, %d jumps/ladders/climbs, %d groups (%d in play), built in %.0f ms over %d tics, %d KB",
+		if(!shsrc)SquadAILog.Log(String.Format("route map %s: %d patches (%d in play), %d links, %d teleporters, %d switch/door lines, %d jumps/ladders/climbs, %d groups (%d in play), built in %.0f ms over %d tics, %d KB",
 			level.mapname,px.size(),nlive,lkto.size(),tlfrom.size(),tpline.size(),jfrom.size(),ngroups,nlivegrp,buildms,buildtics,MemKB()));
 	}
 	//---- route search ----
@@ -755,7 +761,7 @@ class SquadRouteHandler:EventHandler{
 	const RT_SNAGCOST=1500;
 	transient array<double> tgx,tgy,tgr,tgs;transient array<int> tgt;transient array<bool> tghard,tgm; //spot, body radius, how high the one it was measured for steps up, until when, measured; per cell: one is near
 	transient double tgdx,tgdy; //walking direction at the last one
-	transient bool bxdyn,bxopen;transient int bxline; //BoxHit touched a door or lift; one that monsters open or that comes by itself; the last one that doesn't
+	transient bool bxdyn,bxopen;transient int bxline,bxlift; //bxlift: a raised lift or floor. BoxHit touched a door or lift; one that monsters open or that comes by itself; the last one that doesn't
 	void TightAdd(vector2 v,double rad,bool hard,int tm=TICRATE*60){
 		for(int i=tgx.size()-1;i>=0;i--){
 			if(tgt[i]>level.time&&!(tghard[i]==hard&&tgs[i]==rstep&&(tgx[i]-v.x,tgy[i]-v.y).length()<6))continue;
@@ -786,7 +792,9 @@ class SquadRouteHandler:EventHandler{
 	}
 	//a body (square, half width rad, feet at z) at c would touch something it can't step over or pass under, as the map stands now
 	transient bool bxmon; //lines that stop only monsters count too (set round the monsters' own checks)
+	//Stairs: a wide body covers several short steps at once and stands on the highest. Edges no taller than one step never stop it, its head has to fit up there
 	bool BoxHit(vector2 c,double rad,double z,array<int> open){
+		double top=z,low=1e9;bool stairs=false;
 		int cx0=int((c.x-rad-ox)/RT_CELL),cx1=int((c.x+rad-ox)/RT_CELL),cy0=int((c.y-rad-oy)/RT_CELL),cy1=int((c.y+rad-oy)/RT_CELL);
 		for(int cy=max(cy0,0);cy<=min(cy1,gh-1);cy++)for(int cx=max(cx0,0);cx<=min(cx1,gw-1);cx++){
 			int cc=cy*gw+cx;if(cc>=ccount.size())continue;
@@ -799,10 +807,12 @@ class SquadRouteHandler:EventHandler{
 				if(!ln.backsector||mb||lflag[li]&LF_BLOCK)return true;
 				if(open.find(ln.frontsector.Index())<open.size()||open.find(ln.backsector.Index())<open.size())continue; //a door/lift it opens on the way
 				vector2 m=c+(a+b)*0.5;double hi=max(ln.frontsector.floorplane.ZatPoint(m),ln.backsector.floorplane.ZatPoint(m));
-				if(hi-z>rstep||min(ln.frontsector.ceilingplane.ZatPoint(m),ln.backsector.ceilingplane.ZatPoint(m))-max(hi,z)<RT_H){if(lflag[li]&LF_MOVE){bxdyn=true;if(ShutTight(ln))bxline=li;else bxopen=true;}return true;}
+				double cl=min(ln.frontsector.ceilingplane.ZatPoint(m),ln.backsector.ceilingplane.ZatPoint(m));top=max(top,hi);low=min(low,cl);
+				if(hi-z>rstep&&!(lflag[li]&LF_MOVE)&&abs(ln.frontsector.floorplane.ZatPoint(m)-ln.backsector.floorplane.ZatPoint(m))<=rstep){stairs=true;continue;}
+				if(hi-z>rstep||cl-max(hi,z)<RT_H){if(lflag[li]&LF_MOVE){bxdyn=true;if(ShutTight(ln))bxline=li;else if(hi-z>rstep&&(IsLift(ln.frontsector)||IsLift(ln.backsector)))bxlift=li;else bxopen=true;}return true;}
 			}
 		}
-		return false;
+		return stairs&&low-top<RT_H;
 	}
 	//a body beside c at q: fits, and no wall or pillar lies between the two
 	bool BesideOk(vector2 c,vector2 q,double rad,double z,array<int> open){
@@ -909,6 +919,7 @@ class SquadRouteHandler:EventHandler{
 	//cost of jump j for the asker (its own limits, SquadRtAbility): its distance + its time at run speed + the walk-first margin; -1 = can't
 	double JCost(int j,SquadRoute r){
 		int k=jkind[j];if(!(r.jm&k)||Banned(-1-j))return -1;
+		if(shpend.size()&&(abs(FloorAt((jax[j],jay[j]))-jaz[j])>8||abs(FloorAt((jbx[j],jby[j]))-jbz[j])>8))return -1; //its ledge moved, not updated yet (mapchange.zs)
 		if(k==JK_LADUP||k==JK_LADDN){
 			if(r.gate&&r.who&&r.who.squadcrowdtil>level.time&&r.who.squadcrowdgrp==pgrp[jto[j]])return -1; //it forgot this destination for now
 			if(!LadEdgeOpen(j))return -1; //one ladder per platform pair: only its own edge (elsewhere along the ledge) may be used
@@ -1028,7 +1039,7 @@ class SquadRouteHandler:EventHandler{
 		return -1;
 	}
 	//jin: the link the marine came in by (its entry spot is that crossing), -1 = entered another way; walks across a patch are fixed geometry, so they are kept per in/out link pair
-	transient array<int> ikk,ikf,ikd;transient array<double> ikr;
+	transient array<int> ikk,ikf,ikd,ikx;transient array<double> ikr,ikw;
 	//v moved a unit towards o: a crossing that ends right on a wall's line and the walk that starts there would both miss the wall
 	static vector2 InStep(vector2 v,vector2 o){vector2 d=o-v;double l=d.length();return l>1?v+d/l:v;}
 	bool InsideOk(int p,int n,vector2 ein,bool climb,int jin=-1){
@@ -1037,15 +1048,15 @@ class SquadRouteHandler:EventHandler{
 		if(jin>=0){int o=LinkIdx(p,n)-lkfirst[p];if(o>=0&&o<64)key=jin*64+o;}
 		if(key>=0){
 			hit=CacheSlot(ikk,key,slot);
-			if(hit>=0){f=ikf[hit];dynline=ikd[hit];wrise=ikr[hit];}
+			if(hit>=0){f=ikf[hit];dynline=ikd[hit];DynLoad(ikx[hit]);wrise=ikr[hit];wdrop=ikw[hit];}
 		}
 		if(hit<0){
 			vector2 a=ein,b=InStep(xo,xe);
 			if(jin>=0&&jin<wsrc.size()&&WayCross(jin)){a=InStep(ein,xs);Crossing(p,n);}
 			bool tf=tfree;tfree=true;f=Walk(p,p,a,b);tfree=tf; //kept for everybody: the flag tells
 			if(key>=0){
-				if(ikf.size()!=RT_CACHESZ){ikf.resize(RT_CACHESZ);ikd.resize(RT_CACHESZ);ikr.resize(RT_CACHESZ);}
-				ikk[slot]=key;ikf[slot]=f;ikd[slot]=dynline;ikr[slot]=wrise;
+				if(ikf.size()!=RT_CACHESZ){ikf.resize(RT_CACHESZ);ikd.resize(RT_CACHESZ);ikx.resize(RT_CACHESZ);ikr.resize(RT_CACHESZ);ikw.resize(RT_CACHESZ);}
+				ikk[slot]=key;ikf[slot]=f;ikd[slot]=dynline;ikx[slot]=DynKeep();ikr[slot]=wrise;ikw[slot]=wdrop;
 			}
 		}
 		if(f<0||f&LK_TLINE&&!tfree||f&LK_CLIMB&&!climb||rstep<RT_STEP&&wrise>rstep&&!climb)return false;
@@ -1053,25 +1064,41 @@ class SquadRouteHandler:EventHandler{
 	}
 	//door/lift crossed inside patch p (walk a-b, dynline set by Walk): 0 open or moving, -1 nothing usable, else 1 (xtrig = the line to use)
 	int InsideTrig(int p,vector2 a,vector2 b){
-		xtrig=-1;int li=dynline;if(li<0||LineOpen(li,a))return 0;
+		xtrig=-1;if(dynline<0)return 0;
+		int c=DynAll(a,b,p);return c<0?-1:xtrig>=0;
+	}
+	//every moving line the last walk from v to e crossed, not only the first (a flat edge can come right before a tall ledge): the dearest one's cost, -1 if one is
+	//shut for good. dynline and xtrig end up as the first one that isn't open and the line that opens it
+	int DynAll(vector2 v,vector2 e,int p){
+		if(!dynm.size()){int d=dynline,k=DynOne(d,v,e,p);dynline=d;return k;}
+		int fl=dynline,ft=-1,c=0;array<int> l;l.push(fl);l.Append(dynm); //the switch checks walk about themselves
+		for(int i=0;i<l.size();i++){
+			int k=DynOne(l[i],v,e,p);if(k<0){dynline=l[i];xtrig=-1;return -1;}
+			if(k&&!c){fl=l[i];ft=xtrig;}
+			c=max(c,k);
+		}
+		dynline=fl;xtrig=ft;return c;
+	}
+	int DynOne(int li,vector2 v,vector2 e,int p){
+		xtrig=-1;if(LineOpen(li,v))return 0;
 		let ln=level.lines[li];
 		Sector s0=Moves(ln.frontsector)?ln.frontsector:null,s1=ln.backsector&&Moves(ln.backsector)?ln.backsector:null;
-		if(s0&&Busy(s0)||s1&&Busy(s1))return 0;
-		int t=TrigBest(s0,s1,li,a,b,p);xtrig=t;return t<0?-1:1;
+		if(s0&&Busy(s0)||s1&&Busy(s1))return RT_WAITCOST;
+		int t=TrigBest(s0,s1,li,v,e,p);xtrig=t;return t<0?-1:tbcost;
 	}
 	//the stored crossing from patch p into n (same pick as LinksOf): xe = spot 8 inside n, xfl = link flags; sets dynline
 	transient vector2 xe,xs;transient int xfl; //xs: the same crossing's spot 8 inside p
 	int LinkIdx(int p,int n){for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++)if(lkto[j]==n)return j;return -1;}
 	//crossings are fixed geometry (door/lift lines only flag LK_DYN here): worked out once per link
-	transient array<int> xcst,xcfl,xcdl;transient array<double> xcxe,xcye,xcxs,xcys,xcri; //xcst: 0 not yet, 1 found, 2 none
+	transient array<int> xcst,xcfl,xcdl,xcdx;transient array<double> xcxe,xcye,xcxs,xcys,xcri,xcdr; //xcst: 0 not yet, 1 found, 2 none
 	bool Crossing(int p,int n){
 		int j=LinkIdx(p,n);if(j<0)return CrossingNow(p,n);
 		int nl=lkto.size();
-		if(xcst.size()!=nl){xcst.resize(nl);xcfl.resize(nl);xcdl.resize(nl);xcxe.resize(nl);xcye.resize(nl);xcxs.resize(nl);xcys.resize(nl);xcri.resize(nl);for(int i=0;i<nl;i++)xcst[i]=0;}
+		if(xcst.size()!=nl){xcst.resize(nl);xcfl.resize(nl);xcdl.resize(nl);xcdx.resize(nl);xcxe.resize(nl);xcye.resize(nl);xcxs.resize(nl);xcys.resize(nl);xcri.resize(nl);xcdr.resize(nl);for(int i=0;i<nl;i++)xcst[i]=0;}
 		if(xcst[j]==2)return false;
-		if(xcst[j]==1){xe=(xcxe[j],xcye[j]);xs=(xcxs[j],xcys[j]);xfl=xcfl[j];dynline=xcdl[j];xrise=xcri[j];return true;}
+		if(xcst[j]==1){xe=(xcxe[j],xcye[j]);xs=(xcxs[j],xcys[j]);xfl=xcfl[j];dynline=xcdl[j];DynLoad(xcdx[j]);xrise=xcri[j];xdrop=xcdr[j];return true;}
 		bool ok=CrossingNow(p,n);xcst[j]=ok?1:2;
-		if(ok){xcxe[j]=xe.x;xcye[j]=xe.y;xcxs[j]=xs.x;xcys[j]=xs.y;xcfl[j]=xfl;xcdl[j]=dynline;xcri[j]=xrise;}
+		if(ok){xcxe[j]=xe.x;xcye[j]=xe.y;xcxs[j]=xs.x;xcys[j]=xs.y;xcfl[j]=xfl;xcdl[j]=dynline;xcdx[j]=DynKeep();xcri[j]=xrise;xcdr[j]=xdrop;}
 		return ok;
 	}
 	bool CrossingNow(int p,int n){ //one clear of teleporter lines if there is any, as in LinksOf
@@ -1091,7 +1118,7 @@ class SquadRouteHandler:EventHandler{
 				if(PatchAt(m.x+nrm.x*0.5,m.y+nrm.y*0.5)!=n)continue;
 				vector2 b=m+nrm*min(psz[n]*0.5,8);
 				xfl=Walk(p,n,m-nrm*min(h,8),b);
-				if(xfl>=0){xrise=wrise;xe=b;xs=m-nrm*min(h,8);return true;}
+				if(xfl>=0){xrise=wrise;xdrop=wdrop;xe=b;xs=m-nrm*min(h,8);return true;}
 				if(why==3&&lflag[whyline]&LF_ONEWAY)tlseen=true;
 			}
 		}
@@ -1102,17 +1129,11 @@ class SquadRouteHandler:EventHandler{
 	int DynCost(int p,int n){
 		xtrig=-1;
 		if(!Crossing(p,n))return -1;
-		vector2 e=xe,v=xs;int li=dynline; //v: the crossing's start spot (a patch centre can lie on the far side of the door/lift line)
-		Sector s0=null,s1=null;
-		if(li<0){let sn=level.PointInSector(e);if(sn.ceilingplane.ZatPoint(e)-sn.floorplane.ZatPoint(e)>=RT_H)return 0;s0=sn;}
-		else{
-			if(LineOpen(li,v))return 0;
-			let ln=level.lines[li];
-			if(Moves(ln.frontsector))s0=ln.frontsector;
-			if(ln.backsector&&Moves(ln.backsector))s1=ln.backsector;
-		}
-		if(s0&&Busy(s0)||s1&&Busy(s1))return RT_WAITCOST;
-		int t=TrigBest(s0,s1,li,v,e,p);
+		vector2 e=xe,v=xs; //v: the crossing's start spot (a patch centre can lie on the far side of the door/lift line)
+		if(dynline>=0)return DynAll(v,e,p);
+		let sn=level.PointInSector(e);if(sn.ceilingplane.ZatPoint(e)-sn.floorplane.ZatPoint(e)>=RT_H)return 0;
+		if(Busy(sn))return RT_WAITCOST;
+		int t=TrigBest(sn,null,-1,v,e,p);
 		xtrig=t;return t<0?-1:tbcost;
 	}
 	static bool Busy(Sector s){return s.floordata||s.ceilingdata;} //moving, or pausing mid-cycle (a lift waiting at an end, a door waiting open): it moves on by itself
@@ -1306,13 +1327,13 @@ class SquadRouteHandler:EventHandler{
 				vector2 a=(qx[qx.size()-1],qy[qy.size()-1]);int fi=Walk(ch[i-1],ch[i-1],a,xsv);int di=-1,utr=-1;
 				if(fi<0)fi=Walk(ch[i-1],ch[i-1],a,xsv,0); //tight against a wall corner: heights still count (a drop here must stay marked)
 				if(fi<0)fi=0;
-				if(fi&LK_DYN){di=dynline;if(InsideTrig(ch[i-1],a,xsv)>0)utr=xtrig;}
+				if(fi&LK_DYN){if(InsideTrig(ch[i-1],a,xsv)>0)utr=xtrig;di=dynline;}
 				if(utr>=0&&PtSeg(xsv,level.lines[utr].v1.p,level.lines[utr].v2.p)>96)r.nswitch++;
 				qx.push(xsv.x);qy.push(xsv.y);qf.push(fi);qc.push(di);qu.push(utr);qj.push(-1);
 				if(!Crossing(ch[i-1],ch[i])){r.state=3;r.why=5;return;}
 				e=xe;f=xfl;dl=dynline;
 			}
-			if(f&LK_DYN&&DynCost(ch[i-1],ch[i])>=0)u=xtrig;
+			if(f&LK_DYN&&DynCost(ch[i-1],ch[i])>=0){u=xtrig;dl=dynline;}
 			if(u>=0&&PtSeg(e,level.lines[u].v1.p,level.lines[u].v2.p)>96)r.nswitch++;
 			qx.push(e.x);qy.push(e.y);qf.push(f);qc.push(dl);qu.push(u);qj.push(-1);
 		}
