@@ -314,7 +314,8 @@ class SquadBabReloadWatch:Thinker{
 	}
 }
 //---- flung off (sqai_babfling): each roll the player starts may throw off every Babuin or Lost Soul (lostsoul.zs) hanging on them, the way the player rolls,
-//whichever side it hangs on; hitting a wall hurts it by its speed, from sqai_babflingkill m/s up it can kill a healthy one ----
+//whichever side it hangs on; hitting a wall hurts it by its speed, from sqai_babflingkill m/s up it can kill a healthy one;
+//a Babuin also hurts and shoves the enemies it flies into (sqai_babflinghit, from sqai_babflinghitspd m/s up) ----
 extend class HDPlayerPawn{
 	void SquadRollFling(int amt){ //from ForwardRoll, once fallroll is set
 		if(fallroll!=amt||sqai_babfling<=0&&sqai_skullfling<=0)return; //only added to a roll already under way
@@ -467,6 +468,7 @@ extend class HDMobBase{
 class SquadBabFlight:Thinker{
 	HDMobBase b;actor by;vector2 was;int t; //its speed a tic ago
 	double spin;int way;bool landed; //a Lost Soul whirls round 3 to 5 times: degrees left, which way; done flying, only finishing its turns
+	vector3 from;array<actor> struck; //where it was a tic ago; enemies it already hit
 	bool air; //a Lost Soul with weight (sqai_skullweight) until this ends: falls and skids like a Babuin
 	static double Units(double ms){return ms*HDCONST_ONEMETRE/TICRATE;} //m/s to map units a tic
 	static void Fling(HDMobBase b,actor by,double a,double ms,string how){ //a: the way it flies, ms: m/s
@@ -475,7 +477,7 @@ class SquadBabFlight:Thinker{
 		b.SetStateLabel("pain");
 		b.vel=(Actor.AngleToVector(a,Units(ms)),frandom(3,5));
 		b.A_StartSound("weapons/smack",CHAN_BODY,CHANF_OVERLAP,volume:0.6);
-		let f=new("SquadBabFlight");f.b=b;f.by=by;f.was=b.vel.xy;if(b.SquadGripSkull()){f.spin=360*random(3,5);f.way=randompick(-1,1);}
+		let f=new("SquadBabFlight");f.b=b;f.by=by;f.was=b.vel.xy;f.from=b.pos;if(b.SquadGripSkull()){f.spin=360*random(3,5);f.way=randompick(-1,1);}
 		f.air=sqai_skullweight&&b.SquadGripSkull()&&b.bnogravity;if(f.air)b.bfloat=b.bnogravity=false;
 		SquadAILog.Mob(b,String.Format("flung off by %s at %.0f m/s",how,ms));
 	}
@@ -489,13 +491,44 @@ class SquadBabFlight:Thinker{
 		}
 		if(!landed){
 			double v=was.length(),now=b.vel.xy.length();
+			Strike(v,now<v*0.5);if(!b||b.health<1){Destroy();return;}
 			if(v>Units(5)&&now<v*0.5&&!b.SquadFlingClear(was/v)){landed=true;Hit(v);if(!b||b.health<1){Destroy();return;}}
 			else if(now<Units(5))landed=true;
 		}
 		if(landed&&spin<=0){Destroy();return;}
 		if(b.bnogravity)b.vel*=0.95; //a Lost Soul without weight drifts, slowing down like after its own charge
-		was=b.vel.xy;
+		was=b.vel.xy;from=b.pos;
 		b.tics=max(b.tics,2); //can't run or bite until it has slowed down
+	}
+	void Strike(double v,bool stopped){ //enemies on the stretch it flew this tic
+		double ms=v/Units(1);
+		if(sqai_babflinghit<=0||b.SquadGripSkull()||ms<max(1,sqai_babflinghitspd))return;
+		vector2 d=was/v,a=from.xy,go=level.Vec2Diff(a,b.pos.xy);
+		if(stopped)go+=d*b.radius; //it stops short of what is in its way
+		double len=go.length();if(len>v+b.radius*2)return; //teleported
+		int n=max(1,int(ceil(len/8)));double lo=min(from.z,b.pos.z),hi=max(from.z,b.pos.z)+b.height;
+		array<actor> hit;
+		let it=BlockThingsIterator.Create(b,len+128);
+		while(it.Next()){
+			let m=it.thing;
+			if(!m||m==b||m==by||m.player||!m.bismonster||!m.bshootable||m.health<1||m is "HDBarrel"||by&&m.IsFriend(by)||struck.Find(m)<struck.Size()||hit.Find(m)<hit.Size())continue;
+			let h=HDMobBase(m);if(h&&h.SquadGrip())continue; //still hangs on someone
+			if(m.pos.z>=hi||m.pos.z+m.height<=lo)continue;
+			vector2 o=level.Vec2Diff(a,m.pos.xy);double r=m.radius+b.radius+1;bool on=false;
+			for(int i=0;i<=n&&!on;i++){vector2 q=o-go*(double(i)/n);on=abs(q.x)<r&&abs(q.y)<r;}
+			if(on&&b.CheckSight(m))hit.Push(m);
+		}
+		for(int i=0;i<hit.Size()&&b;i++){
+			let m=hit[i];if(!m||m.health<1)continue;
+			struck.Push(m);
+			int dmg=max(1,int(sqai_babflinghit*(ms/25)**2*frandom(0.75,1.25))),hp=m.health;
+			b.A_StartSound("misc/punch",CHAN_BODY,CHANF_OVERLAP);
+			b.A_StartSound("weapons/smack",CHAN_BODY,CHANF_OVERLAP,volume:min(1.,ms/25));
+			if(!m.bdontthrust&&m.mass>0)m.vel.xy+=was*min(0.5,0.5*b.mass/m.mass);
+			string s=String.Format("flies into %s at %.0f m/s, %d damage",m.GetClassName(),ms,dmg);
+			m.DamageMobj(b,by,dmg,"falling",DMG_THRUSTLESS);
+			if(b)SquadAILog.Mob(b,s..(m?String.Format(", health %d to %d",hp,m.health):""));
+		}
 	}
 	void Hit(double v){
 		double ms=v/Units(1),k=ms/max(1,b.SquadGripSkull()?sqai_skullflingkill:sqai_babflingkill);

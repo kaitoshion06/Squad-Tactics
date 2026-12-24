@@ -3119,6 +3119,8 @@ AI_MENU = [
         ("sqai_babfling", 5.0, 0, 10, 0.1, "Chance a roll flings a Babuin off (in 10)"),
         ("sqai_babflingspd", 25.0, 5, 60, 0.1, "Babuins are flung off at (m/s)"),
         ("sqai_babflingkill", 16.0, 5, 60, 0.1, "Hitting a wall can kill a Babuin from (m/s)"),
+        ("sqai_babflinghit", 40, 0, 200, 1, "Damage to enemies a flung Babuin hits"),
+        ("sqai_babflinghitspd", 12.0, 5, 60, 0.1, "Flung Babuins hurt enemies from (m/s)"),
     ]),
     ("Imps", [
         "Healer",
@@ -4537,6 +4539,8 @@ _TIPS = {
     "sqai_babfling": "Rolled for every Babuin hanging on you, each time you start a roll. 0 = never.",
     "sqai_babflingspd": "It flies the way you roll, or straight away from you when you mash Use.",
     "sqai_babflingkill": "From this speed the impact can kill a healthy one, and the faster the likelier. Slower impacts only hurt it.",
+    "sqai_babflinghit": "Health an enemy loses at 25 m/s, more when it flies faster and less when slower. Enemies are shoved too. 0 = never hurts them.",
+    "sqai_babflinghitspd": "Slower than this it just bumps into them.",
     "sqai_scavenge": "Raised zombies and marines without a gun look around for one.",
     "sqai_dark": "Lamps, fires and glowing things near you light you up. Off = they see you in the dark as in daylight.",
     "sqai_darklit": "From this light level up, monsters see you as far as normal. Light runs from 0 (black) to 255 (full).",
