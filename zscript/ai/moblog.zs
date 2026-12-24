@@ -33,6 +33,7 @@ class SquadMobLog:StaticEventHandler{
 		case SquadImpPlan.PI_KEEP:return "keeping its distance";
 		case SquadImpPlan.PI_SIDE:return "coming from the side";
 		case SquadImpPlan.PI_STALK:return "stalking";
+		case SquadImpPlan.PI_FOLLOW:return "following a friend";
 		}
 		return "plan "..p.kind;
 	}

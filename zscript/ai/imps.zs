@@ -4,7 +4,7 @@
 // Healer: walks to corpses, stays behind a friend, throws shield balls in front of friends, hover balls round itself while it raises.
 // Fighter: pounce, step out of sight after a throw. Mage: keeps its distance, homing fireballs at where it last saw you with Fighters going round.
 class SquadImpPlan:SquadPainPlan{
-	enum ImpKind{PI_CORPSE=PN_OWN,PI_BEHIND,PI_HIDE,PI_POUNCE,PI_DUCK,PI_KEEP,PI_SIDE,PI_STALK}
+	enum ImpKind{PI_CORPSE=PN_OWN,PI_BEHIND,PI_HIDE,PI_POUNCE,PI_DUCK,PI_KEEP,PI_SIDE,PI_STALK,PI_FOLLOW}
 	int hp0,t0,seenat,fatigue;Actor body;HDMobBase frd;
 	vector2 dir;double v;bool shorted;
 	static SquadImpPlan Go(HDMobBase mo,Actor foe,int kind,double secs,double mps){
@@ -19,6 +19,7 @@ class SquadImpPlan:SquadPainPlan{
 	override int Chase(){
 		switch(kind){
 		case PI_CORPSE:case PI_SIDE:return 4;
+		case PI_FOLLOW:return mo&&mo.threat?0:4; //HD walks it away from danger
 		case PI_BEHIND:return ph==1&&random(0,5)?5:4; //throws now and then on the way
 		case PI_KEEP:return level.time<nextat?5:4;
 		case PI_DUCK:return 5;
@@ -31,7 +32,7 @@ class SquadImpPlan:SquadPainPlan{
 		if(!mo||mo.health<1||mo.bdormant){Finish("");return;}
 		if(mo.isFrozen()||level.isFrozen()){til++;return;}
 		if(kind!=PI_POUNCE){
-			if(mo.threat){Finish("plan dropped: something dangerous close by");return;}
+			if(mo.threat&&kind!=PI_FOLLOW){Finish("plan dropped: something dangerous close by");return;}
 			if(OnFire(mo)){Finish("plan dropped: on fire");return;}
 			if(level.time>=til){
 				if(kind==PI_STALK)NinjaPirate(mo).squadstno=level.time+TICRATE*8;
@@ -47,6 +48,7 @@ class SquadImpPlan:SquadPainPlan{
 		case PI_KEEP:Keep();break;
 		case PI_SIDE:Order();break;
 		case PI_STALK:Stalk();break;
+		case PI_FOLLOW:Follow();break;
 		}
 	}
 	bool Look(){ //back to the plain walking frames; false = busy with something else (throwing, in pain)
@@ -131,6 +133,57 @@ class SquadImpPlan:SquadPainPlan{
 			return;
 		}
 		mo.vel.xy*=0.6;Turn(mo.AngleTo(foe));
+	}
+	//others were sent after the player: 5.5 m behind one of them along the way it walked, until this one sees the player itself. ph 1 follows, 3 waits
+	array<double> trx,trz;int tri;
+	void FollowNew(HDMobBase f){
+		frd=f;trx.clear();trz.clear();tri=0;
+		if(f){trx.push(f.pos.x);trz.push(f.pos.y);ph=1;}
+	}
+	HDMobBase FollowPick(){
+		double r=sqai_healbackm*HDCONST_ONEMETRE;HDMobBase got=null;
+		let it=BlockThingsIterator.Create(mo,r);
+		while(it.Next()){
+			let f=HDMobBase(it.thing);if(!f||f==mo||!HealerImp.SquadCovers(f,mo))continue;
+			double d=f.Distance3D(mo);if(d<=r){r=d;got=f;}
+		}
+		return got;
+	}
+	void Stand(){mo.SquadRwEnd(HDMobBase.SRW_PAIN);mo.vel.xy*=0.6;}
+	void FollowWait(string why){
+		frd=null;ph=3;nextat=level.time+TICRATE*2;SquadAILog.Every(mo,"followwait",10,why);
+	}
+	void Follow(){
+		let hi=HealerImp(mo);double mt=HDCONST_ONEMETRE;
+		if(!foe||foe.health<1||mo.target&&mo.target!=foe){Finish("follows: over");return;}
+		if(mo.targetinsight){hi.squadbkchk=0;Finish("follows: sees the player");return;}
+		if(ph==1&&frd&&frd.health<1&&sqai_healbody){ //raises the one it followed if it can (SquadCorpsePick, once the body lies still), then follows it again
+			body=frd;hi.squadflbody=frd;hi.squadfltil=level.time+TICRATE*20;hi.squadhlchk=level.time+10;
+			SquadAILog.Mob(mo,"follows: the "..frd.GetClassName().." it followed died");
+			frd=null;ph=3;nextat=level.time+TICRATE*4;
+		}
+		if(ph==1&&(!frd||!HealerImp.SquadCovers(frd,mo))){
+			FollowNew(FollowPick());
+			if(!frd)FollowWait("follows: nobody left to follow, waits");
+			else SquadAILog.Mob(mo,"follows: now a "..frd.GetClassName());
+		}else if(ph==3&&level.time>=nextat){
+			nextat=level.time+TICRATE;let f=FollowPick();if(f)FollowNew(f);
+		}
+		if(frd){
+			int n=trx.size()-1;
+			if(level.Vec2Diff((trx[n],trz[n]),frd.pos.xy).length()>=48){trx.push(frd.pos.x);trz.push(frd.pos.y);}
+		}
+		if(mo.threat||!Look())return;
+		if(!frd){Stand();return;}
+		int n=trx.size()-1;double d=mo.Distance2D(frd);
+		if(d<5.5*mt&&abs(mo.pos.z-frd.pos.z)<96&&mo.CheckSight(frd)){tri=n;Stand();Turn(mo.AngleTo(frd));return;}
+		if(tri>=n&&d<3*mt){Stand();return;}
+		mps=d>8*mt?5.5:4.5;
+		let h=SquadRouteHandler.Get();
+		if(h&&h.done&&!(level.time%8)&&tri<n){int k=min(tri+4,n);if(h.WalkAs(mo,mo.pos.xy,(trx[k],trz[k]))==0)tri=k;}
+		int r=Move((trx[tri],trz[tri]));
+		if(r<0){FollowWait("follows: can't get there, waits");return;}
+		if(tri<n&&(r==2||level.Vec2Diff(mo.pos.xy,(trx[tri],trz[tri])).length()<32))tri++;
 	}
 	bool InView(){ //can the player's eyes see any of it; the same lines Hide() picks its spots by (CheckSight also counts the player's legs seen from here)
 		vector3 e=HDMobBase.SquadEyeOf(foe);vector2 u=level.Vec2Diff(mo.pos.xy,foe.pos.xy);if(u.length()<1)return true;
@@ -420,11 +473,47 @@ extend class FighterImp{
 }
 extend class HealerImp{
 	array<Actor> squadhlbad; //corpses it couldn't get to or raise
-	int squadhlchk,squadbkchk,squadbkno,squadshchk,squadshnext,squadshat,squadhvt;HDMobBase squadshfor;Actor squadshfoe;
+	int squadhlchk,squadbkchk,squadbkno,squadshchk,squadshnext,squadshat,squadhvt,squadfltil;HDMobBase squadshfor,squadflbody;Actor squadshfoe;
 	static bool SquadCovers(HDMobBase f,HDMobBase by){ //big enough to hide behind: a Fighter or something bigger
 		if(!f||f.health<1||f.bdormant||f.bfriendly!=by.bfriendly||!f.bismonster||f is "HealerImp"||f is "MageImp"||f is "HDBarrel"||f.IsHostile(by)||SquadIsDown(f))return false;
 		let n=NinjaPirate(f);if(n&&n.cloaked)return false;
 		return f is "FighterImp"||f.SpawnHealth()>=150&&!SquadLadder.IsMarine(f)&&!(f is "Babuin")&&f.height>=40;
+	}
+	static void SquadFollowCall(HDMobBase by,array<HDMobBase> sent,double reach){ //by has sent others after its target
+		array<HealerImp> hs;let it=BlockThingsIterator.Create(by,reach);
+		while(it.Next()){
+			let m=HealerImp(it.thing);
+			if(!m||m.health<1||m.bdormant||m.bambush||m.bfriendly!=by.bfriendly||m.squadpainp&&m.squadpainp.kind<SquadPainPlan.PN_OWN||m.targetinsight||!inpainablesequence(m)||m.Distance3D(by)>reach||hs.Find(m)<hs.size())continue;
+			hs.push(m);
+		}
+		for(int i=0;i<hs.size();i++){
+			let m=hs[i];HDMobBase f=null;double bd=1e9;
+			for(int j=0;j<sent.size();j++)if(sent[j]&&SquadCovers(sent[j],m)){double d=m.Distance3D(sent[j]);if(d<bd){bd=d;f=sent[j];}}
+			if(!f&&SquadCovers(by,m))f=by;
+			if(!f)continue;
+			m.target=by.target;m.lasttargetpos=by.target.pos;m.bouncecount=0;
+			let p=SquadImpPlan.Go(m,by.target,SquadImpPlan.PI_FOLLOW,20,4.5);p.FollowNew(f);
+			if(!m.squadpnshoved)m.SetStateLabel("see");
+			SquadAILog.Mob(m,"follows: stays behind a "..f.GetClassName().." sent after the player");
+		}
+	}
+	bool SquadShut(vector2 at,vector2 c){ //a Fighter or something bigger stands between at and c
+		vector2 u=level.Vec2Diff(at,c);double l=u.length();if(l<1)return false;u/=l;
+		let it=BlockThingsIterator.Create(self,sqai_healbodym*2*HDCONST_ONEMETRE);
+		while(it.Next()){
+			let f=HDMobBase(it.thing);if(!f||f==self||!SquadCovers(f,self))continue;
+			vector2 d=level.Vec2Diff(at,f.pos.xy);double al=d dot u;
+			if(al>0&&al<l&&abs(d.x*u.y-d.y*u.x)<2*HDCONST_ONEMETRE)return true;
+		}
+		return false;
+	}
+	bool SquadCompany(){ //any other living enemy of the player close by
+		double r=sqai_healbackm*HDCONST_ONEMETRE;let it=BlockThingsIterator.Create(self,r);
+		while(it.Next()){
+			let f=HDMobBase(it.thing);
+			if(f&&f!=self&&f.health>0&&f.bismonster&&!f.bdormant&&f.bfriendly==bfriendly&&!(f is "HDBarrel")&&!f.IsHostile(self)&&!SquadIsDown(f)&&Distance3D(f)<=r)return true;
+		}
+		return false;
 	}
 	void SquadCorpsePick(){
 		squadhlchk=level.time+TICRATE+random(0,10);
@@ -432,6 +521,7 @@ extend class HealerImp{
 		double r=sqai_healbodym*HDCONST_ONEMETRE;
 		array<int> op;array<double> od;
 		bool walked=false;Actor got=null;double gl=0;
+		let fp=SquadImpPlan(squadpainp);Actor want=fp&&fp.kind==SquadImpPlan.PI_FOLLOW?fp.body:null; //the one it followed comes first
 		array<Actor> cs;let it=BlockThingsIterator.Create(self,r);
 		while(it.Next()){
 			let c=it.thing;
@@ -439,15 +529,19 @@ extend class HealerImp{
 			cs.push(c);
 		}
 		if(!cs.size()||h.ReachAs(self,pos.xy,r*2,op,od)<0)return;
+		double nr=target&&SquadAI.Known(lasttargetpos)?sqai_healbodynear*HDCONST_ONEMETRE:0; //not close to where it knows the player, unless it is on its own
+		if(nr>0&&!SquadCompany())nr=0;
+		vector2 at=lasttargetpos.xy;double own=nr>0?level.Vec2Diff(at,pos.xy).length()-HDCONST_ONEMETRE:0;
 		for(int i=0;i<cs.size();i++){
 			let c=cs[i];
-			if(got&&(c.SpawnHealth()<got.SpawnHealth()))continue;
+			if(got&&(got==want||c!=want&&c.SpawnHealth()<got.SpawnHealth()))continue;
 			int p=h.Near(c.pos.xy);
 			if(p<0||h.rst[p]!=h.rid+1||abs(h.pz[p]-c.pos.z)>maxstepheight*2)continue;
-			if(got&&c.SpawnHealth()==got.SpawnHealth()&&h.rg[p]>=gl)continue;
+			if(got&&c!=want&&c.SpawnHealth()==got.SpawnHealth()&&h.rg[p]>=gl)continue;
 			bool taken=false;let ti=ThinkerIterator.Create("SquadImpPlan");SquadImpPlan q;
 			while(q=SquadImpPlan(ti.Next()))if(q.kind==SquadImpPlan.PI_CORPSE&&q.body==c&&q.mo&&q.mo!=self){taken=true;break;}
 			if(taken)continue;
+			if(nr>0&&(level.Vec2Diff(at,c.pos.xy).length()<nr||h.ReachNear(p,at,min(nr,own)))&&!SquadShut(at,c.pos.xy)){SquadAILog.Every(self,"corpsenear",15,"corpse: leaves a dead "..c.GetClassName()..", too close to the player");continue;}
 			got=c;gl=h.rg[p];
 		}
 		if(!got)return;
@@ -549,10 +643,17 @@ extend class HealerImp{
 		if(level.time<squadhvt)vel.xy=(0,0);
 		int k=SquadImpPlan.Of(self);
 		bool sees=SquadImpHunts()&&targetinsight,up=SquadImpUp()&&!InStateSequence(curstate,FindState("heal"))&&level.time>=squadhvt;
-		if(sees&&up&&sqai_healback&&(k<0||k==SquadImpPlan.PI_CORPSE)&&level.time>=squadbkchk&&!InStateSequence(curstate,FindState("missile"))&&!InStateSequence(curstate,FindState("missile2"))&&!InStateSequence(curstate,FindState("melee")))SquadBackPick();
+		if(sees&&up&&sqai_healback&&(k<0||k==SquadImpPlan.PI_CORPSE||k==SquadImpPlan.PI_FOLLOW)&&level.time>=squadbkchk&&!InStateSequence(curstate,FindState("missile"))&&!InStateSequence(curstate,FindState("missile2"))&&!InStateSequence(curstate,FindState("melee")))SquadBackPick();
+		if(squadflbody){
+			if(level.time>=squadfltil||sees)squadflbody=null;
+			else if(!squadpainp&&up&&squadflbody.health>0&&target&&SquadCovers(squadflbody,self)){
+				let q=SquadImpPlan.Go(self,target,SquadImpPlan.PI_FOLLOW,20,4.5);q.FollowNew(squadflbody);
+				SquadAILog.Mob(self,"follows: the "..squadflbody.GetClassName().." again");squadflbody=null;
+			}
+		}
 		let p=SquadImpPlan(squadpainp);
-		if(sqai_healshield&&level.time>=squadshnext&&level.time>=squadshchk&&up&&(!squadpainp||p&&(p.kind==SquadImpPlan.PI_BEHIND&&p.ph==2||p.kind==SquadImpPlan.PI_CORPSE)))SquadShieldPick();
-		if(sqai_healbody&&up&&!squadpainp&&!targetinsight&&(!target||SquadIsPlayer(target))&&!(bambush&&!target)&&level.time>=squadhlchk)SquadCorpsePick();
+		if(sqai_healshield&&level.time>=squadshnext&&level.time>=squadshchk&&up&&(!squadpainp||p&&(p.kind==SquadImpPlan.PI_BEHIND&&p.ph==2||p.kind==SquadImpPlan.PI_CORPSE||p.kind==SquadImpPlan.PI_FOLLOW)))SquadShieldPick();
+		if(sqai_healbody&&up&&(!squadpainp||p&&p.kind==SquadImpPlan.PI_FOLLOW&&p.ph==3)&&!targetinsight&&(!target||SquadIsPlayer(target))&&!(bambush&&!target)&&level.time>=squadhlchk)SquadCorpsePick();
 	}
 }
 extend class MageImp{

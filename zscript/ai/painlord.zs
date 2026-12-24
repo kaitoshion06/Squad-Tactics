@@ -484,7 +484,7 @@ extend class PainMonster{
 				let it=BlockThingsIterator.Create(self,bd);
 				while(it.Next()){
 					let m=HDMobBase(it.thing);
-					if(!m||m==self||m.health<1||m.bdormant||m.bambush||m.bfriendly!=bfriendly||m.squadpainp&&m.squadpainp.kind<SquadPainPlan.PN_OWN||m.targetinsight||!(k?m is "FighterImp"||m is "Babuin":m is "Knave")||!inpainablesequence(m)||got.find(m)<got.size())continue;
+					if(!m||m==self||m.health<1||m.bdormant||m.bambush||m.bfriendly!=bfriendly||m.squadpainp&&m.squadpainp.kind<SquadPainPlan.PN_OWN||m.targetinsight||m is "HealerImp"&&sqai_healback||!(k?m is "FighterImp"||m is "Babuin":m is "Knave")||!inpainablesequence(m)||got.find(m)<got.size())continue;
 					double d=Distance3D(m);if(d<=bd){bd=d;best=m;}
 				}
 				if(!best)break;
@@ -503,6 +503,7 @@ extend class PainMonster{
 			if(!m.squadpnshoved)m.SetStateLabel("see"); //one being shoved finishes its slide first
 			SquadAILog.Mob(m,p.ph==1?"Pain order: comes from the side":"Pain order: goes straight there");
 		}
+		if(sqai_healback)HealerImp.SquadFollowCall(self,got,reach);
 	}
 	override void Tick(){
 		super.Tick();
