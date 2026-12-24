@@ -2010,22 +2010,27 @@ class SquadRouteWalker:Thinker{
 //A marine walking a route is at most RT_H tall (the headroom the route checked): back to its own height once the walk stops pushing it and there's room.
 //HD keeps a mob's height at liveheight every tic, so that is capped too.
 class SquadHeightCap:Thinker{
-	HDMobBase mo;double full;int held;
-	static SquadHeightCap Cap(HDMobBase mo){
-		let c=new("SquadHeightCap");c.mo=mo;c.full=mo.liveheight;c.held=level.time;
-		mo.liveheight=SquadRouteHandler.RT_H;
-		if(mo.height>SquadRouteHandler.RT_H)mo.A_SetSize(-1,SquadRouteHandler.RT_H);
+	HDMobBase mo;double full,cut;int held; //its own height; the height it is cut to; kept at least until (level.time)
+	//one per mob: asked again for less, it is cut further, its own height stays known
+	static SquadHeightCap Cap(HDMobBase mo,double h=SquadRouteHandler.RT_H){
+		let c=mo.squadhcap;
+		if(c){if(h>=c.cut)return c;}
+		else{c=new("SquadHeightCap");c.mo=mo;c.full=mo.liveheight;c.held=level.time;mo.squadhcap=c;}
+		c.cut=h;mo.liveheight=h;
+		if(mo.height>h)mo.A_SetSize(-1,h);
 		return c;
 	}
 	override void Tick(){
 		if(!mo){Destroy();return;}
-		bool up=mo.health>0&&abs(mo.height-SquadRouteHandler.RT_H)<0.01; //standing at the cap (not dead, downed or getting up)
+		if(!cut)cut=SquadRouteHandler.RT_H; //from an older save
+		bool up=mo.health>0&&abs(mo.height-cut)<0.01; //standing at the cap (not dead, downed or getting up)
 		if(up&&level.time-held<=1)return;
-		if(abs(mo.liveheight-SquadRouteHandler.RT_H)>0.01){Destroy();return;} //resized by something else meanwhile
+		if(abs(mo.liveheight-cut)>0.01){Destroy();return;} //resized by something else meanwhile
 		if(up&&!mo.A_SetSize(-1,full,true))return; //no room (low ceiling, another body against it): stays short, tries again next tic
 		mo.liveheight=full;Destroy(); //downed or dead: HD grows it back to this at its own pace
 	}
 }
+extend class HDMobBase{SquadHeightCap squadhcap;}
 
 //Shared route walk: one walk per marine at a time, owned by the behaviour that started it (SRW_*). Starting one ends any other.
 //The owner calls SquadRwStep each tic it wants the walk to go on (the walker moves the marine only while it does) and runs HD's chase
