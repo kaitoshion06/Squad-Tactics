@@ -145,6 +145,19 @@ class ChainsawMarine:HDHumanoid{
 		if(SquadAI.Roll(sqai_kickkill))d.DamageMobj(self,self,d.health+1,"bashing",DMG_FORCED|DMG_NO_FACTOR|DMG_NO_ARMOR);
 		SquadKickFly.Away(d,self);
 	}
+	//heard a player use Second Flesh (sqai_fleshhear m; always, no roll) or go down (sqai_exec, sqai_exechear m) (SquadRushHandler.Heard):
+	//runs to where it heard them. Never leaves a live main target for it (SquadSawMain: held till dead or unseen for 10 s)
+	override void SquadHeardFlesh(actor p){SawHeard(p,"use Second Flesh");}
+	override void SquadHeardDown(actor p){if(sqai_exec)SawHeard(p,"go down");}
+	void SawHeard(actor p,string what){
+		if(health<1||squadraised||!SquadFoe(p)||p.health<1)return;
+		if(sawmain&&sawmain!=p&&sawmain.health>0)return;
+		if(target&&target!=p&&target.health>0&&checksight(target))return;
+		lastheard=p;target=p;lasttargetpos=p.pos;
+		sawmain=p;sawmainpos=p.pos;sawseen=level.time;
+		SquadAILog.Mob(self,String.Format("heard you %s at %.0f m, goes for you",what,distance3d(p)/HDCONST_ONEMETRE));
+		if(SquadAsleep()||SquadInIdle("roam"))setstatelabel("see"); //mid-leap, mid-rev, hurt or down: that finishes first
+	}
 	void A_SawChase(){
 		if(squadfumbled)SawBare(); //saw knocked out of its hands (SquadFumble): bare-handed from now on
 		SquadSelfishShove();
@@ -331,13 +344,17 @@ class ChainsawMarine:HDHumanoid{
 		vel=(AngleToVector(angle,leapdist/10.),GetGravity()*5.);
 		airtics=0;
 	}
-	//HD's chainsaw (Lumberjack, its own full battery) drops the moment he dies; HD's later deathdrop() adds nothing
+	//HD's chainsaw (Lumberjack) drops the moment he dies, its battery at 1-20 of 20; HD's later deathdrop() adds nothing.
+	//Sawing never drains it, and a saw he picks up again keeps its charge
 	bool sawdropped;
+	int sawcharge; //0 = not rolled yet
 	void A_DropSaw(){
 		A_StopSound(SAWIDLE);
 		if(sawdropped)return;
 		sawdropped=true;
-		DropNewWeapon("Lumberjack");
+		if(sawcharge<1)sawcharge=random(1,20);
+		let w=DropNewWeapon("Lumberjack");
+		if(w)w.weaponstatus[CSAWS_BATTERY]=sawcharge;
 	}
 	//bare-handed: no saw in hand, ALY1 art (forced sprite), no idle/rev sound, HD's humanoid melee at berserk strength
 	void SawBare(){
@@ -358,6 +375,7 @@ class ChainsawMarine:HDHumanoid{
 		if(!g||g.owner||g==sawgaveup||g.weaponstatus[CSAWS_BATTERY]<1){sawseek=null;return false;} //no battery in it or a drained one: useless, left alone
 		if(distance3d(g)>5*HDCONST_ONEMETRE){sawseek=null;return false;}
 		if(distance2d(g)<radius+g.radius+12&&abs(g.pos.z-pos.z)<height){
+			sawcharge=g.weaponstatus[CSAWS_BATTERY];
 			g.Destroy();sawseek=null;sawless=false;sawdropped=false;squadlost=null;squadskinspr=0;sawtics=0;
 			sprite=GetSpriteIndex("ALY7"); //squadskinspr forced ALY1; the engine keeps the sprite field when newstate and prevstate are both ALY7 (the spawn sprite): put the saw art back by hand
 			return false;

@@ -191,8 +191,9 @@ mixin class SquadGap{ //every marine class mixes this in
 		}
 		if(level.time<squadfumtil){vel.xy*=0.5;if(target)A_FaceTarget(10,10);return true;}
 		if(distance2d(g)<radius+g.radius+12&&abs(g.pos.z-pos.z)<height){
-			g.Destroy();squadfumbled=false;squadfum=null;
 			let cs=ChainsawMarine(self);
+			if(cs)cs.sawcharge=g.weaponstatus[CSAWS_BATTERY];
+			g.Destroy();squadfumbled=false;squadfum=null;
 			if(cs)cs.sawdropped=false;else{bhasdropped=false;squadfumgone=false;}
 			return false;
 		}

@@ -3747,7 +3747,7 @@ _TIPS = {
     "sqai_shovecd0 sqai_shovecd1": "Wait between shoves.",
     "sqai_shovepunch": "Chance it punches you if you get close again before it can shove. Otherwise it shoves anyway.",
     "sqai_fleshhear": "How far away marines hear you use Second Flesh.",
-    "sqai_fleshchance": "Chance a marine that hears you use Second Flesh rushes you.",
+    "sqai_fleshchance": "Chance a marine that hears you use Second Flesh rushes you. Chainsaw marines always do.",
     "sqai_exec": "A marine that sees or hears you go down runs in and shoots you up close, if nothing else threatens it.",
     "sqai_exechear": "How far away marines hear you go down.",
     "sqai_downaim": "A marine that sees you down takes longer to aim, then puts every bullet into your body.",
