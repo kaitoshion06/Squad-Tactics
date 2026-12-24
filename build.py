@@ -3088,8 +3088,11 @@ AI_MENU = [
         ("sqai_imppounceopen", 5.0, 0, 10, 0.1, "Leap when you reload or look away (in 10)"),
         ("sqai_imppouncein", 2.0, 0, 10, 0.1, "Leap at any other time (in 10)"),
         ("sqai_imppounceevery", 2.0, 0.5, 20, 0.1, "Rolls for other leaps every (s)"),
+        ("sqai_imppouncem", 14.0, 5, 30, 0.1, "Leap at you within (m)"),
+        ("sqai_imppouncespd", 16.0, 5, 30, 0.1, "Speed of a leap (m/s)"),
+        ("sqai_imppounceturn", 300, 0, 720, 10, "Turn after you in the air (degrees/s)"),
         ("sqai_imppouncewarn", 0.4, 0.1, 2, 0.1, "Hisses before a leap for (s)"),
-        ("sqai_imppouncecool", 8.0, 1, 60, 0.1, "Time between leaps of one Fighter (s)"),
+        ("sqai_imppouncecool", 4.0, 1, 60, 0.1, "Time between leaps of one Fighter (s)"),
         ("sqai_impduck", True, "Fighters step out of sight after a throw"),
         ("sqai_impduckin", 6.0, 0, 10, 0.1, "Chance they do (in 10)"),
         ("sqai_impduckm", 4.0, 1, 15, 0.1, "They step out of sight within (m)"),
@@ -3513,7 +3516,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 31
+DEFAULTS_VERSION = 32
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3661,6 +3664,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_shadehphi': (130.0,),
 }, 31: {
     'sqai_engevery': (60.0,),
+}, 32: {
+    'sqai_imppouncecool': (8.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4341,9 +4346,12 @@ _TIPS = {
     "sqai_healcover": "Shield balls float beside them while they raise a corpse. Each one stops the shot that hits it.",
     "sqai_healcoverin": "Rolled for each corpse. 0 = never.",
     "sqai_healhovern": "Fewer where there is no room.",
-    "sqai_imppounce": "From 4 to 8 m away. They hiss first and jump at where you stood, so step aside. A hit does the same damage as their claws.",
+    "sqai_imppounce": "They hiss first, then jump and turn after you in the air. A hit does the same damage as their claws.",
     "sqai_imppounceopen": "Rolled once each time you start a reload or look away. 0 = never.",
-    "sqai_imppouncein": "Rolled again and again while you are 4 to 8 m away. 0 = never.",
+    "sqai_imppouncein": "Rolled again and again while you are in range. 0 = never.",
+    "sqai_imppouncem": "Never closer than 4 m.",
+    "sqai_imppouncespd": "Faster leaves you less time to get away.",
+    "sqai_imppounceturn": "0 = they jump straight at where you stood.",
     "sqai_imppounceevery": "How often they roll for a leap while you neither reload nor look away.",
     "sqai_imppouncewarn": "They stand still with their arms raised. Hurt them now and they don't jump.",
     "sqai_imppouncecool": "Several Fighters can still leap at the same time.",

@@ -6,7 +6,7 @@
 class SquadImpPlan:SquadPainPlan{
 	enum ImpKind{PI_CORPSE=PN_OWN,PI_BEHIND,PI_HIDE,PI_POUNCE,PI_DUCK,PI_KEEP,PI_SIDE,PI_STALK,PI_FOLLOW}
 	int hp0,t0,seenat,fatigue;Actor body;HDMobBase frd;
-	vector2 dir;double v;bool shorted;
+	vector2 dir;double v;bool shorted,loose; //loose: no steering any more, just falls
 	static SquadImpPlan Go(HDMobBase mo,Actor foe,int kind,double secs,double mps){
 		if(mo.squadpainp)mo.squadpainp.Finish("");
 		let p=new("SquadImpPlan");
@@ -208,6 +208,17 @@ class SquadImpPlan:SquadPainPlan{
 	}
 	//---- Fighter ----
 	void Hold(int f){if(Seq("see")){mo.frame=f;mo.tics=max(mo.tics,2);}} //stands in that picture
+	void Steer(FighterImp fi){ //turns after its target in the air and stretches the jump to reach it; spot = the last place of it with floor all the way
+		double mt=HDCONST_ONEMETRE;
+		if(sqai_imppounceturn>0&&foe&&foe.health>0&&(level.time-t0)*v<sqai_imppouncem*1.5*mt&&foe.pos.z-foe.floorz<=24&&foe.pos.z-seen.z<=64&&mo.CheckSight(foe)&&fi.SquadLeapWay(foe))spot=foe.pos.xy;
+		vector2 d=level.Vec2Diff(mo.pos.xy,spot);double l=d.length();
+		if(l<1||(d dot dir)<=0){loose=true;return;} //went past
+		double a=atan2(dir.y,dir.x),m=sqai_imppounceturn/TICRATE;
+		a+=clamp(Actor.deltaangle(a,atan2(d.y,d.x)),-m,m);
+		dir=Actor.AngleToVector(a);mo.angle=a;
+		double t=max(l/v,1);
+		mo.vel.z=(mo.GetZAt(spot.x,spot.y,0,GZF_ABSOLUTEPOS)-mo.pos.z)/t+fi.squadlpg*t*0.5;
+	}
 	void Pounce(){
 		double mt=HDCONST_ONEMETRE;let fi=FighterImp(mo);
 		switch(ph){
@@ -217,35 +228,37 @@ class SquadImpPlan:SquadPainPlan{
 			if(mo.threat){Finish("pounce: called off, something dangerous close by");return;}
 			Hold(4);mo.vel.xy*=0.5;Turn(mo.AngleTo(foe),20);
 			if(level.time<nextat)return;
-			if(mo.Distance2D(foe)>9*mt||!mo.CheckSight(foe)||!fi.SquadLeapOk(foe)){Finish("pounce: no way to jump any more");return;}
+			if(mo.Distance2D(foe)>(sqai_imppouncem+2)*mt||!mo.CheckSight(foe)||!fi.SquadLeapOk(foe)){Finish("pounce: no way to jump any more");return;}
 			dir=level.Vec2Diff(mo.pos.xy,foe.pos.xy).unit();v=fi.squadlpv;
 			mo.angle=atan2(dir.y,dir.x);
 			mo.bnodropoff=false;mo.vel=(dir*v,fi.squadlpz);
-			ph=2;t0=level.time;hp0=mo.health;
+			ph=2;t0=level.time;hp0=mo.health;spot=foe.pos.xy;seen=mo.pos;
 			mo.A_StartSound(mo.meleesound,CHAN_BODY,CHANF_OVERLAP,0.6);
 			SquadAILog.Mob(mo,String.Format("pounce: jumps, %.1f m",mo.Distance2D(foe)/mt));
 			return;
 		case 2: //in the air
 			Hold(4);
-			if(!shorted&&mo.health<hp0){shorted=true;v*=0.2;SquadAILog.Mob(mo,"pounce: hurt in the air, drops short");}
+			if(!shorted&&mo.health<hp0){shorted=loose=true;v*=0.2;mo.vel.xy=dir*v;SquadAILog.Mob(mo,"pounce: hurt in the air, drops short");}
+			bool stopped=!shorted&&level.time-t0>1&&mo.vel.xy.length()<v*0.5; //ran into something
 			if(foe&&!shorted&&foe.health>0){
-				vector3 d=level.Vec3Diff(mo.pos,foe.pos);double r=mo.radius+foe.radius+8;
+				vector3 d=level.Vec3Diff(mo.pos,foe.pos);double r=mo.radius+foe.radius+(stopped?max(v,8):8);
 				if(abs(d.x)<r&&abs(d.y)<r&&d.z<mo.height&&d.z>-foe.height){
 					mo.angle=mo.AngleTo(foe);mo.pitch=0;
 					mo.A_FireballerScratch("HDImpBall",random(10,30)); //HD's own claw
 					if(!mo)return;
-					mo.vel.xy*=0.2;ph=3;nextat=level.time+10;stage=6;
+					mo.vel=(mo.vel.xy*0.2,min(mo.vel.z,-4));ph=3;nextat=level.time+3;stage=6;
 					SquadAILog.Mob(mo,"pounce: hits");return;
 				}
 			}
+			if(stopped)loose=true;
 			if(level.time-t0>4&&(mo.pos.z<=mo.floorz||mo.bonmobj)||level.time-t0>TICRATE*3){
 				mo.vel.xy*=0.3;
 				vector2 q=mo.pos.xy+dir*mt;
 				if(mo.GetZAt(q.x,q.y,0,GZF_ABSOLUTEPOS)<mo.pos.z-mo.maxstepheight)mo.vel.xy=(0,0); //no sliding on over a ledge
-				ph=3;nextat=level.time+25;stage=0;
-				if(!shorted)SquadAILog.Mob(mo,"pounce: misses");
+				Finish(shorted?"":"pounce: misses"); //back on its feet at once
 				return;
 			}
+			if(!loose)Steer(fi);
 			mo.vel.xy=dir*v;
 			return;
 		case 3:
@@ -410,17 +423,23 @@ extend class FighterImp{
 		SquadImpTick();
 	}
 	int squadpcnext,squadpccool,squadpcrel,squadffwas,squaddkat,squadpcopen;string squadpcwhy;bool squadpcin,squadpcaway,squadpcload; //pounce: next plain roll, no leap before, reload key last down; throws seen; duck starts
-	double squadlpv,squadlpz;
-	bool SquadLeapOk(Actor foe){ //can it jump there: walkable all the way (no ledge, no gap), nothing in the way of its body
+	double squadlpv,squadlpz,squadlpg; //leap: speed, lift-off, its own gravity (long leaps stay about a metre high)
+	bool SquadLeapWay(Actor foe){ //floor all the way to where it touches foe, who may stand closer to a wall than its body fits
 		let h=SquadRouteHandler.Get();if(!h||!h.done)return false;
+		vector2 d=level.Vec2Diff(pos.xy,foe.pos.xy);double l=d.length(),s=radius+foe.radius;
+		if(l<=s)return true;
+		vector2 to=pos.xy+d*(1-s/l);
+		if(abs(GetZAt(to.x,to.y,0,GZF_ABSOLUTEPOS)-foe.floorz)>maxstepheight)return false;
+		int f=h.WalkAs(self,pos.xy,to);
+		return f>=0&&!(f&(SquadRouteHandler.LK_DYN|SquadRouteHandler.LK_CLIMB|SquadRouteHandler.LK_DROP));
+	}
+	bool SquadLeapOk(Actor foe){ //can it jump there: walkable all the way (no ledge, no gap), nothing in the way of its body
 		vector2 d=level.Vec2Diff(pos.xy,foe.pos.xy);double l=d.length();if(l<1||abs(foe.pos.z-pos.z)>64||abs(foe.pos.z-foe.floorz)>24)return false;
-		int f=h.WalkAs(self,pos.xy,foe.pos.xy);
-		if(f<0||f&(SquadRouteHandler.LK_DYN|SquadRouteHandler.LK_CLIMB|SquadRouteHandler.LK_DROP))return false;
-		double g=max(getgravity(),0.1);
-		squadlpv=9*HDCONST_ONEMETRE/TICRATE;
-		double t=l/squadlpv;squadlpz=(foe.pos.z-pos.z)/t+g*t*0.5;
+		if(!SquadLeapWay(foe))return false;
+		squadlpv=sqai_imppouncespd*HDCONST_ONEMETRE/TICRATE;
+		double t=l/squadlpv,g=min(max(getgravity(),0.1),8*48/(t*t));squadlpg=g;squadlpz=(foe.pos.z-pos.z)/t+g*t*0.5;
 		vector2 u=d/l;double zb=pos.z;bool ok=true,nd=bnodropoff;bnodropoff=false;
-		for(double k=2;ok&&k<t;k+=2){
+		for(double k=1;ok&&k<t;k++){
 			SetZ(max(zb,zb+squadlpz*k-g*k*k*0.5));
 			blockingmobj=null;
 			if(!CheckMove(pos.xy+u*squadlpv*k)){ok=blockingmobj==foe;break;}
@@ -430,7 +449,7 @@ extend class FighterImp{
 	}
 	void SquadPounceTick(){
 		double d=target?Distance2D(target)/HDCONST_ONEMETRE:0;
-		if(!sqai_imppounce||!SquadImpHunts()||d<4||d>8||!targetinsight&&!CheckSight(target)){squadpcin=false;return;} //targetinsight alone drops out whenever it turns while zigzagging
+		if(!sqai_imppounce||!SquadImpHunts()||d<4||d>sqai_imppouncem||!targetinsight&&!CheckSight(target)){squadpcin=false;return;} //targetinsight alone drops out whenever it turns while zigzagging
 		let p=target.player;
 		bool away=absangle(target.angle,target.AngleTo(self))>60,load=false;
 		if(p){
