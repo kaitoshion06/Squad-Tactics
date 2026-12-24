@@ -96,7 +96,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Chainsaw marines are selfish maniacs that can quickly close the distance. Raised without their chainsaw they get up bare-handed, punching as hard as a berserk marine, and only go back for the saw if it lies within 5 m
 - BFG marines laugh maniacally to themselves and hardly hesitate to sacrifice their own to take you down
 - Sniper marines keep their distance, settle a red laser on you for a careful Boss rifle shot, and hip-fire when you get close
-- Engineer marines wear orange, spawn next to HERPs, map weapons, keys and key doors, repair HERPs and keep putting down new ones until you kill them. They guard the area they spawned in and may throw DERPs when in trouble
+- Engineer marines wear orange, spawn next to HERPs, map weapons, keys and key doors, repair HERPs and keep putting down new ones until you kill them. They guard the area they spawned in and may throw DERPs when in trouble. Their HERPs are orange and can't be hacked or used by you
 
 ---
 

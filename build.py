@@ -239,6 +239,15 @@ DERP = [
 ]
 
 HERP = [
+    # HERPs put down by engineers are locked for the player (engineer.zs)
+    ("\t\t\thu.angle=angle;\n", "\t\t\thu.angle=angle;\n\t\t\tif(squaddrm)hu.weaponstatus[0]|=HERPUsable.SQUADDRM; //Squad Tactics: an engineer's HERP stays locked (engineer.zs)\n"),
+    ("\taction void A_DeployHERP(){\n", "\taction void A_DeployHERP(){\n\t\tif(A_SquadDRM()){setweaponstate(\"nope\");return;} //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
+    ("A_JumpIf(pressingzoom(),\"raisetofire\")", "A_JumpIf(pressingzoom()&&!A_SquadDRM(justpressed(BT_ZOOM)),\"raisetofire\")"),
+    ("\n\tunload:\n", "\n\tunload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
+    ("\n\treload:\n", "\n\treload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
+    ("\n\taltreload:\n", "\n\taltreload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
+    ("\n\taltunload:\n", "\n\taltunload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
+    ("\t\t\t\tmo.master!=owner\n", "\t\t\t\tmo.master!=owner\n\t\t\t\t&&!mo.squaddrm //Squad Tactics: an engineer's HERP can't be hacked (engineer.zs)\n"),
     # vertical missile scan: a thin slice at the sweep's angle, floor to ceiling, before the visible 5-line scan
     ("\t\tif(!random(0,8192))battery--;\n\t\tA_ClearTarget();\n",
      "\t\tif(!random(0,8192))battery--;\n\t\tA_ClearTarget();\n"
@@ -1376,7 +1385,7 @@ for _f in "DL":  # L/M = HD's one-shell frames (never on Doom 2): same as D/E
     TEXTURES += f'sprite optional SSHG{_f}0,240,63{{\n\toffset -45,-125\n\tpatch SHT2E0,0,0{{}}\n}}\n'
 for _f in "EM":
     TEXTURES += f'sprite optional SSHG{_f}0,88,51{{\n\toffset -120,-117\n\tpatch SHT2F0,0,0{{}}\n}}\n'
-LANGUAGE = ('[enu]\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWORN="insulated armor (worn)";\n'
+LANGUAGE = ('[enu]\nSQUAD_HERPDRM="Its DRM protection is too strong... can\'t use it.";\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWORN="insulated armor (worn)";\n'
             'PICKUP_SQUADINSULATED="Picked up the insulated armor.";\n'
             '[en enc eng eni ena enz default]\nTAG_SQUADINSULATED="insulated armour";\nTAG_SQUADINSULATEDWORN="insulated armour (worn)";\n'
             'PICKUP_SQUADINSULATED="Picked up the insulated armour.";\n')

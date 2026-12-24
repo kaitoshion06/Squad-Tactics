@@ -256,6 +256,7 @@ mixin class SquadEngineer{
 		if(b){
 			b.angle=b.startangle=engputa;b.pitch=b.startpitch=engputp;b.bfriendly=bfriendly;b.battery=20;for(int k=0;k<3;k++)b.ammo[k]=51; //HD fills these a tic later
 			b.A_StartSound("herp/beepready",CHAN_VOICE);
+			b.squaddrm=true;b.A_SetTranslation("WhiteEngineer"); //the orange of his suit; picked up, it keeps it
 			SquadEngiOwn(b);
 			if(engwhy==1&&engdue.size())engdue.delete(0);
 			else if(!engwhy)engnext=SquadEngiNext();
@@ -662,5 +663,16 @@ extend class SquadMarineCapHandler{
 			return a;
 		}
 		return null;
+	}
+}
+//HERPs an engineer puts down are locked: the player can pick one up, never deploy, fire or hack it or take its magazines or battery out.
+//A bit in weaponstatus[0], so it stays through pickup, dropping and backpacks. The broken one he drops when he dies is a normal one
+extend class HERPBot{bool squaddrm;}
+extend class HERPUsable{
+	const SQUADDRM=1<<10;
+	action bool A_SquadDRM(bool say=true){
+		if(!(invoker.weaponstatus[0]&SQUADDRM))return false;
+		if(say)A_Log(Stringtable.Localize("$SQUAD_HERPDRM"),true);
+		return true;
 	}
 }
