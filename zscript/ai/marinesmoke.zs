@@ -104,7 +104,7 @@ mixin class SquadSmokeUse{
 		if(reach<2*m){SquadAILog.Every(self,"nosmoke2",10,String.Format("no smoke screen: the threat is too close to the next leg (%d,%d)",int(dest.x),int(dest.y)));return false;}
 		toward=toward.unit();
 		array<double> sxx,syy,sz;array<int> sg;
-		for(int i=1;i<=8;i++){
+		for(int i=why==4?0:1;i<=8;i++){ //sniper: where it stands too, it only sets off once hidden there (a leg to the side doesn't share that line)
 			double f=i/8.;
 			vector2 p=a+dv*f;
 			double z=level.PointInSector(p).floorplane.ZAtPoint(p)+mover.height*0.5;
@@ -322,10 +322,22 @@ mixin class SquadSmokeUse{
 		if(adv<2*m)return false;
 		for(int i=0;i<3;i++){
 			double f=i==0?1.:i==1?.7:.45;vector2 q=pos.xy+unit*adv*f;
-			if(!SquadStepOk(q)||!SquadStepOk((pos.xy+q)*.5))continue;
+			if(!SquadSmokeWay(q))continue;
 			if(SquadSmokePlanLeg(HDMobBase(self),target,3,20,0,true,q))return true;
 		}
 		return false;
+	}
+	//the straight walk to q, step by step: no wall, drop or climb anywhere on it
+	bool SquadSmokeWay(vector2 q){
+		vector3 p0=pos;double mdoh=maxdropoffheight,l=(q-p0.xy).length();maxdropoffheight=maxstepheight;
+		int steps=max(1,int(ceil(l/(radius+8))));bool ok=true;vector2 p=p0.xy;
+		for(int i=1;i<=steps&&ok;i++){
+			vector2 np=p0.xy+(q-p0.xy)*(double(i)/steps);
+			setxyz((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)));
+			ok=SquadStepOk(np);p=np;
+		}
+		setxyz(p0);maxdropoffheight=mdoh;
+		return ok;
 	}
 	bool SquadSmokeSniperSpot(){
 		double m=HDCONST_ONEMETRE;vector2 away=level.Vec2Diff(target.pos.xy,pos.xy);
@@ -335,9 +347,9 @@ mixin class SquadSmokeUse{
 			double off=di==0?10*m:di==1?6*m:4*m;
 			for(int ai=0;ai<5;ai++){
 				int si=ai==0?0:(ai%2?1:-1);double as=si*((ai+1)/2)*30;
-				vector2 q=pos.xy+AngleToVector(a0+as*3.141592653589793/180.)*off;
+				vector2 q=pos.xy+AngleToVector(a0+as)*off;
 				if(level.Vec2Diff(q,target.pos.xy).length()<distance2d(target)+2*m)continue;
-				if(!SquadStepOk(q)||!SquadStepOk((pos.xy+q)*.5))continue;
+				if(!SquadSmokeWay(q))continue;
 				if(SquadSmokePlanLeg(HDMobBase(self),target,4,10,0,true,q))return true;
 			}
 		}
