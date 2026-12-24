@@ -751,6 +751,105 @@ class SquadRouteHandler:EventHandler{
 		sst[s]=sid;sg[s]=0;spar[s]=-1;svia[s]=-1;HeapPush(hp,hf,s,0);
 		return true;
 	}
+	//---- spots a body can't get through: narrower than its box (measured when a route is found), or where a walker got stuck (props, bodies) ----
+	const RT_SNAGCOST=1500;
+	transient array<double> tgx,tgy,tgr,tgs;transient array<int> tgt;transient array<bool> tghard,tgm; //spot, body radius, how high the one it was measured for steps up, until when, measured; per cell: one is near
+	transient double tgdx,tgdy; //walking direction at the last one
+	transient bool bxdyn,bxopen;transient int bxline; //BoxHit touched a door or lift; one that monsters open or that comes by itself; the last one that doesn't
+	void TightAdd(vector2 v,double rad,bool hard,int tm=TICRATE*60){
+		for(int i=tgx.size()-1;i>=0;i--){
+			if(tgt[i]>level.time&&!(tghard[i]==hard&&tgs[i]==rstep&&(tgx[i]-v.x,tgy[i]-v.y).length()<6))continue;
+			if(tgt[i]>level.time)rad=min(rad,tgr[i]);
+			TightDel(i);
+		}
+		if(tgx.size()>=256)TightDel(0);
+		tgx.push(v.x);tgy.push(v.y);tgr.push(rad);tgs.push(rstep);tgt.push(level.time+tm);tghard.push(hard);
+		if(tgm.size()!=gw*gh){tgm.resize(gw*gh);for(int i=0;i<tgm.size();i++)tgm[i]=false;}
+		int cx=int((v.x-ox)/RT_CELL),cy=int((v.y-oy)/RT_CELL);
+		for(int y=max(0,cy-2);y<=min(gh-1,cy+2);y++)for(int x=max(0,cx-2);x<=min(gw-1,cx+2);x++)tgm[y*gw+x]=true;
+	}
+	void TightDel(int i){tgx.Delete(i);tgy.Delete(i);tgr.Delete(i);tgs.Delete(i);tgt.Delete(i);tghard.Delete(i);}
+	static double RadOf(SquadRoute r){return r.who?r.who.radius:0;}
+	//link p-n passes through such a spot: 2 = the asker's body doesn't fit, 1 = someone got stuck there, 0 = clear
+	int TightLink(int p,int n,SquadRoute r){
+		int pc0=CellOf(px[p],py[p]);if(pc0<0||pc0>=tgm.size()||!tgm[pc0])return 0;
+		double rad=RadOf(r);int got=0;
+		for(int i=0;i<tgx.size();i++){
+			if(tgt[i]<=level.time||rad<tgr[i]-0.25||tghard[i]&&tgr[i]>0&&rstep>tgs[i])continue;
+			vector2 v=(tgx[i],tgy[i]);double m=psz[p]+psz[n]+16;
+			if(abs(v.x-px[p])>m||abs(v.y-py[p])>m||!Crossing(p,n))continue;
+			if(PtSeg(v,(px[p],py[p]),xs)>=12&&PtSeg(v,xs,xe)>=12&&PtSeg(v,xe,(px[n],py[n]))>=12)continue;
+			if(tghard[i])return 2;
+			got=1;
+		}
+		return got;
+	}
+	//a body (square, half width rad, feet at z) at c would touch something it can't step over or pass under, as the map stands now
+	transient bool bxmon; //lines that stop only monsters count too (set round the monsters' own checks)
+	bool BoxHit(vector2 c,double rad,double z,array<int> open){
+		int cx0=int((c.x-rad-ox)/RT_CELL),cx1=int((c.x+rad-ox)/RT_CELL),cy0=int((c.y-rad-oy)/RT_CELL),cy1=int((c.y+rad-oy)/RT_CELL);
+		for(int cy=max(cy0,0);cy<=min(cy1,gh-1);cy++)for(int cx=max(cx0,0);cx<=min(cx1,gw-1);cx++){
+			int cc=cy*gw+cx;if(cc>=ccount.size())continue;
+			for(int k=cstart[cc],e=cstart[cc]+ccount[cc];k<e;k++){
+				int li=clines[k];let ln=level.lines[li];bool mb=bxmon&&ln.flags&WAY_BMF;if(rstep>=RT_STEP&&!mb&&!(lflag[li]&(LF_HARD|LF_MOVE)))continue;
+				vector2 a=ln.v1.p-c,b=ln.v2.p-c;
+				if(min(a.x,b.x)>=rad||max(a.x,b.x)<=-rad||min(a.y,b.y)>=rad||max(a.y,b.y)<=-rad)continue;
+				vector2 d=b-a;double off=a.x*d.y-a.y*d.x; //the line's distance from the centre against the box's reach that way
+				if(abs(off)>=rad*(abs(d.x)+abs(d.y)))continue;
+				if(!ln.backsector||mb||lflag[li]&LF_BLOCK)return true;
+				if(open.find(ln.frontsector.Index())<open.size()||open.find(ln.backsector.Index())<open.size())continue; //a door/lift it opens on the way
+				vector2 m=c+(a+b)*0.5;double hi=max(ln.frontsector.floorplane.ZatPoint(m),ln.backsector.floorplane.ZatPoint(m));
+				if(hi-z>rstep||min(ln.frontsector.ceilingplane.ZatPoint(m),ln.backsector.ceilingplane.ZatPoint(m))-max(hi,z)<RT_H){if(lflag[li]&LF_MOVE){bxdyn=true;if(ShutTight(ln))bxline=li;else bxopen=true;}return true;}
+			}
+		}
+		return false;
+	}
+	//a body beside c at q: fits, and no wall or pillar lies between the two
+	bool BesideOk(vector2 c,vector2 q,double rad,double z,array<int> open){
+		if(BoxHit(q,rad,z,open))return false;
+		if(q==c)return true;
+		int f=Walk(-1,-1,c,q,0,true);return f>=0&&!(f&(LK_CLIMB|LK_DROP));
+	}
+	//measures the legs of a found route that pass close to walls: the first place where the asker's body doesn't fit even shifted sideways is noted (TightAdd)
+	bool Squeeze(SquadRoute r){
+		double rad=RadOf(r);if(rad<=RT_RAD)return false;
+		array<int> open;
+		for(int i=0;i<r.wcross.size();i++)if(r.wcross[i]>=0){
+			let l=level.lines[r.wcross[i]];
+			if(Moves(l.frontsector))open.push(l.frontsector.Index());
+			if(l.backsector&&Moves(l.backsector))open.push(l.backsector.Index());
+		}
+		vector2 a=r.from;array<int> ii;array<double> ix,iy; //spots to add: beside a corner its body would catch on
+		for(int i=0;i<r.wx.size();i++){
+			vector2 b=(r.wx[i],r.wy[i]),d=b-a;double len=d.length();
+			if(r.wcross[i]>=0&&len>1&&!(r.wflag[i]&(LK_TELE|LK_TELEOUT|LK_JTAKE|LK_JUMP|LK_CLIMB))){ //through a door: a ledge right behind it, too deep to drop down
+				double was=0;bool have=false;vector2 u=d/len;
+				for(double o=0;o<=len+16;o+=4){
+					vector2 q=a+u*o;let qs=level.PointInSector(q);
+					if(IsLift(qs)||qs.Get3DFloorCount()){have=false;continue;}
+					double f=qs.floorplane.ZatPoint(q);
+					if(have&&was-f>RT_DROP){TightAdd(q,0,true,TICRATE*3600);tgdx=0;tgdy=0;return true;}
+					was=f;have=true;
+				}
+			}
+			if(!(r.wflag[i]&(LK_TELE|LK_TELEOUT|LK_JTAKE|LK_JUMP|LK_CLIMB))&&len>1&&Walk(-1,-1,a,b,rad*1.42,true)<0){
+				d/=len;vector2 sd=(-d.y,d.x);double was=-99;int ws=0;
+				for(double o=0;o<=len;o+=6){
+					vector2 c=a+d*o;
+					if((c-r.from).length()<8||(c-r.to).length()<HDCONST_ONEMETRE*1.2)continue; //where it stands now / close enough to the end
+					let cs=level.PointInSector(c);if(Moves(cs)&&(IsLift(cs)||cs.ceilingplane.ZatPoint(c)-cs.floorplane.ZatPoint(c)<RT_H))continue; //on a lift or in a shut door
+					double z=cs.floorplane.ZatPoint(c);int k=0;bxdyn=false;
+					for(;k<21&&!BesideOk(c,c+sd*(((k+1)/2)*2*(k%2?1:-1)),rad,z,open);k++);
+					if(k>20){TightAdd(c,rad,true,bxdyn?TICRATE*60:TICRATE*3600);tgdx=d.x;tgdy=d.y;return true;}
+					int sh=((k+1)/2)*2*(k%2?1:-1);
+					if(sh&&!r.wflag[i]&&r.wcross[i]<0&&(o-was>24||abs(sh-ws)>3)&&ii.size()<64){vector2 q=c+sd*sh;ii.push(i);ix.push(q.x);iy.push(q.y);was=o;ws=sh;}
+				}
+			}
+			a=b;
+		}
+		for(int k=ii.size()-1;k>=0;k--){int i=ii[k];r.wx.Insert(i,ix[k]);r.wy.Insert(i,iy[k]);r.wflag.Insert(i,0);r.wcross.Insert(i,-1);r.wuse.Insert(i,-1);r.wjump.Insert(i,-1);}
+		return false;
+	}
 	double Hx(int p,SquadRoute r){double h=(px[p]-r.to.x,py[p]-r.to.y).length()*1.1;return r.darkdisc>0?h*(1.-r.darkdisc/100.):h;} //a little greedy: faster, routes a bit less than shortest (dark flank routes: scaled with their discount so A* stays admissible)
 	void Expand(SquadRoute r){
 		if(r.cancel){cur=null;return;}
@@ -761,7 +860,15 @@ class SquadRouteHandler:EventHandler{
 			int p=HeapPop(hp,hf);
 			if(sclo[p]==sid)continue;
 			sclo[p]=sid;r.nexp++;
-			if(p==sgoal){Build(r,p);cur=null;return;}
+			if(p==sgoal){
+				Build(r,p);
+				if(r.state==2&&Squeeze(r)){ //a gap on it its body doesn't fit through: closed for bodies that wide, searched again
+					if(++r.ntight>24){r.state=3;r.why=3;cur=null;return;}
+					r.wx.clear();r.wy.clear();r.wflag.clear();r.wcross.clear();r.wuse.clear();r.wjump.clear();r.ntele=0;r.njump=0;r.nswitch=0;
+					if(Begin(r))return;
+				}
+				cur=null;return;
+			}
 			if(r.nexp>RT_MAXEXP){r.state=3;r.why=4;cur=null;return;}
 			vector2 ein;bool edge;[edge,ein]=EntryOf(p,spar[p],svia[p],r.from);int jin=edge&&svia[p]==-1&&spar[p]>=0?LinkIdx(spar[p],p):-1;
 			for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++){
@@ -772,9 +879,11 @@ class SquadRouteHandler:EventHandler{
 				int wl=wcx0.size()?WireLink(p,n,r):0;
 				if(wl==2)continue; //a set tripwire it knows across it (marinewire.zs)
 				if(zcx.size()&&ZapLink(p,n,r))continue; //a fresh Thunder Buster blast it keeps out of (misc/thunderzone.zs)
+				int tg=tgx.size()?TightLink(p,n,r):0;if(tg==2)continue; //a gap too narrow for its body
 				double c=(px[n]-px[p],py[n]-py[p]).length();
 				if(r.darkdisc>0)c*=SquadDarkHandler.PrefBand(SquadDarkHandler.PatchBand(self,n),r.darkdisc); //dark flank route: dark sectors cost less (darkness.zs)
 				if(wl==1)c+=WIRE_HOPCOST; //hops it
+				if(tg==1)c+=RT_SNAGCOST; //someone got stuck there lately
 				if(f&LK_DYN){int d=DynCost(p,n);if(d<0)continue;c+=d;}
 				if(f&LK_DROP)c+=32;
 				double ng=sg[p]+c;
@@ -920,6 +1029,8 @@ class SquadRouteHandler:EventHandler{
 	}
 	//jin: the link the marine came in by (its entry spot is that crossing), -1 = entered another way; walks across a patch are fixed geometry, so they are kept per in/out link pair
 	transient array<int> ikk,ikf,ikd;transient array<double> ikr;
+	//v moved a unit towards o: a crossing that ends right on a wall's line and the walk that starts there would both miss the wall
+	static vector2 InStep(vector2 v,vector2 o){vector2 d=o-v;double l=d.length();return l>1?v+d/l:v;}
 	bool InsideOk(int p,int n,vector2 ein,bool climb,int jin=-1){
 		if(!Crossing(p,n))return false;
 		vector2 xo=xs;int f=0,key=-1,slot=-1,hit=-1;
@@ -929,7 +1040,9 @@ class SquadRouteHandler:EventHandler{
 			if(hit>=0){f=ikf[hit];dynline=ikd[hit];wrise=ikr[hit];}
 		}
 		if(hit<0){
-			bool tf=tfree;tfree=true;f=Walk(p,p,ein,xo);tfree=tf; //kept for everybody: the flag tells
+			vector2 a=ein,b=InStep(xo,xe);
+			if(jin>=0&&jin<wsrc.size()&&WayCross(jin)){a=InStep(ein,xs);Crossing(p,n);}
+			bool tf=tfree;tfree=true;f=Walk(p,p,a,b);tfree=tf; //kept for everybody: the flag tells
 			if(key>=0){
 				if(ikf.size()!=RT_CACHESZ){ikf.resize(RT_CACHESZ);ikd.resize(RT_CACHESZ);ikr.resize(RT_CACHESZ);}
 				ikk[slot]=key;ikf[slot]=f;ikd[slot]=dynline;ikr[slot]=wrise;
@@ -1117,6 +1230,7 @@ class SquadRouteHandler:EventHandler{
 	//crossing lift line li from v starts on the sector trigger u moves = the marine has to ride it: that sector, else null
 	Sector RideSec(int u,int li,vector2 v){
 		if(li<0)return null;let ln=level.lines[li];Sector ns=level.PointOnLineSide(v,ln)==0?ln.frontsector:ln.backsector;
+		if(ns&&ns.CenterCeiling()-ns.CenterFloor()<RT_H)return null; //a shut door it stands in front of, not a lift
 		return ns==TrigSector(u,li)&&(ns==ln.frontsector||ns==ln.backsector)&&HasTrig(ns,u)?ns:null;
 	}
 	bool HasTrig(Sector s,int u){for(int q=tfirst[s.Index()];q>=0;q=tpnext[q])if(tpline[q]==u)return true;return false;}
@@ -1265,11 +1379,11 @@ class SquadRouteQ play{
 		for(int k=0;k<8;k++)if(level.PointInSector(p+Actor.AngleToVector(k*45,r))==s)return true;
 		return false;
 	}
-	bool On(Actor m,double pad=0){return BodyOn(level.sectors[sec],m.pos.xy,m.radius+pad);}
+	bool On(Actor m,double pad=0){return m&&BodyOn(level.sectors[sec],m.pos.xy,m.radius+pad);}
 	bool Group(){for(int i=0;i<st.size();i++)if(st[i]==1)return true;return false;}
 	bool Clear(){for(int i=0;i<st.size();i++)if(st[i]==2&&On(mo[i]))return false;return true;} //no rider of the last trip still on it
 	int Owner(){for(int i=0;i<st.size();i++)if(st[i]==1&&level.time-seen[i]<=2)return i;return -1;} //group member that sends the lift (first in line still walking its route)
-	bool AllAboard(){for(int i=0;i<st.size();i++)if(st[i]==1&&(mo[i].pos.xy-(sx[i],sy[i])).length()>10)return false;return true;}
+	bool AllAboard(){for(int i=0;i<st.size();i++)if(st[i]==1&&mo[i]&&(mo[i].pos.xy-(sx[i],sy[i])).length()>10)return false;return true;}
 	//nobody in line stands half on it: a body over its edge gets lifted under the ceiling beside it and the lift bounces back
 	bool NoLip(){if(idlip)return false;for(int i=0;i<mo.size();i++)if(st[i]!=2&&Lip(mo[i]))return false;return true;}
 	bool Lip(Actor m){ //part of its body over the lift's edge
@@ -1282,7 +1396,7 @@ class SquadRouteQ play{
 	bool Nearest(SquadRouteWalker k,Line l){ //teleporters: the one waiting closest to the line goes (they queue up in front of it: anyone else would have to push past)
 		int b=-1;double bd=1e9;
 		for(int i=0;i<w.size();i++){
-			if(st[i]||!w[i])continue;
+			if(st[i]||!w[i]||!mo[i])continue;
 			double dl=SquadRouteHandler.PtSeg(mo[i].pos.xy,l.v1.p,l.v2.p);
 			if(dl<bd){bd=dl;b=i;}
 		}
@@ -1322,6 +1436,7 @@ class SquadRouteQ play{
 	int cap; //most marines per trip: one per 2 x 2 m of its floor (fewer than fit: bodies jostle, one over the edge makes it bounce)
 	array<int> fidx;array<double> vx,vy; //vx/vy: spots kept free for latecomers while comparing packings
 	void Form(){
+		for(int i=mo.size()-1;i>=0;i--)if(!mo[i])Del(i); //removed from the game since the last tic
 		Sector s=level.sectors[sec];gz=z;gat=level.time;aboardat=0;
 		if(!cap){ //floor area from a 4-unit grid
 			double ar=0;Box((0,0));
@@ -1486,6 +1601,7 @@ class SquadRouteQ play{
 
 //one route request; the handler fills it over the next tics
 class SquadRoute{
+	int ntight; //gaps too narrow for the asker found on the way
 	vector2 from,to;bool climb,cancel,notrig;int ntele,nswitch; //teleporters taken, switches away from their door/lift used
 	int state,why; //state 0 queued, 1 searching, 2 found, 3 none; why (3): 1 off the route map, 2 cut off (other group), 3 no way, 4 search too long, 5 map changed
 	array<double> wx,wy;array<int> wflag,wcross,wuse,wjump; //waypoints; link flags on the leg into each; moving line crossed on that leg + the line that opens it (-1 none); jump (LK_JTAKE/LK_JUMP)
@@ -1538,6 +1654,8 @@ class SquadRouteWalker:Thinker{
 	int progwi,progat;double progd;
 	bool ladmoved; //re-planned because the ladder for the pair stands at another edge: no way after that = forget the destination
 	vector2 stuckspot;bool stuckonce; //where its last re-plan for being stuck happened: stuck again within 1.5 m = the same snag, gives up at once
+	int detside; //the side it last went round something by (1 left, -1 right): kept till it is past, turned round when that got it nowhere
+	int detfree;
 	int lasti,frz,badmask,propside,propstick;vector2 lastpos; //a push that doesn't move it (the engine refuses a step the check allowed): that way is skipped till it moves //progress check: 1 m closer to the current waypoint every 3 s, else re-plan (catches running in place)
 	int ping,idle; //idle > 0: only moves it while the caller set ping within that many tics (its own AI took over meanwhile)
 	bool nbm; //the marine's own +noblockmonst, put back when the walk ends or its own AI moves it
@@ -1555,6 +1673,8 @@ class SquadRouteWalker:Thinker{
 	}
 	override void OnDestroy(){if(rt)rt.cancel=true;JumpStop();if(mo)mo.SquadLadClaimDrop("walk ended");Pass(false);super.OnDestroy();}
 	bool SameSnag(){ //stuck where it got stuck before the last re-plan: the same route would snag the same way
+		detside=-detside;
+		let h=SquadRouteHandler.Get();if(h&&rt&&wi<rt.wx.size()){vector2 d=level.Vec2Diff(mo.pos.xy,(rt.wx[wi],rt.wy[wi]));double l=d.length();h.TightAdd(mo.pos.xy+(l>1?d/l*min(l,mo.radius):(0,0)),mo.radius,false);} //the next route goes another way if there is one
 		bool same=stuckonce&&level.Vec2Diff(stuckspot,mo.pos.xy).length()<1.5*HDCONST_ONEMETRE;
 		stuckonce=true;stuckspot=mo.pos.xy;
 		return same;
@@ -1606,7 +1726,8 @@ class SquadRouteWalker:Thinker{
 		if(h.CrossesBlock(mo.pos.xy,mo.pos.xy+d*(mo.radius+8),tele,tele>=0?0:mo.radius)){dbgmask|=2<<(i*2);return false;} //never steps over a teleporter (but the one it is taking)
 		if(offlift){Sector ls=level.sectors[offlift-1];if(!SquadRouteQ.BodyOn(ls,mo.pos.xy,mo.radius)&&SquadRouteQ.BodyOn(ls,mo.pos.xy+d*max(v,4),mo.radius)&&h.LiftTaken(offlift-1,mo)){dbgmask|=2<<(i*2);return false;}}
 		vector2 a=mo.pos.xy+d*(mo.radius+8),m=mo.pos.xy+d*(mo.radius*0.5+4);
-		double low=mo.pos.z-(drop||!i?SquadRouteHandler.RT_DROP:mo.maxstepheight); //straight along its leg: the route already checked that line (drops up to RT_DROP); detours only step down
+		double low=mo.pos.z-(drop&&!i?SquadRouteHandler.RT_DROP*1.5:drop||!i?SquadRouteHandler.RT_DROP:mo.maxstepheight); //a drop leg down two ledges close together: its body hangs over both
+		// //straight along its leg: the route already checked that line (drops up to RT_DROP); detours only step down
 		if(min(mo.GetZAt(a.x,a.y,0,GZF_ABSOLUTEPOS),mo.GetZAt(m.x,m.y,0,GZF_ABSOLUTEPOS))<low){dbgmask|=3<<(i*2);return false;}
 		return true;
 	}
@@ -1954,6 +2075,7 @@ class SquadRouteWalker:Thinker{
 				if(mo.squadbustph==1||!mv&&!nopress&&mo.SquadBustAt(self,li,dk)){h.Q(dk).Leave(self);Hold();return;} //busts it instead (marinebust.zs): never opened till its own think ends this walk
 				if(!mv&&level.time>=doorat&&!nopress){
 					doorat=level.time+TICRATE*2;
+					if(trip&&dk==tripkey){trip=false;goal=maingoal;h.Ban(tripli);doorwait=0;Replan();if(++replans>3)Fail(11);return;} //the switch lies behind the very door or lift it opens
 					int u=rt.wuse[wi];
 					if(u>=0&&(h.Banned(u)||!SquadRouteHandler.TrigKind(level.lines[u])))u=-1;
 					if(u<0){u=h.FindTrig(li,mo.pos.xy);rt.wuse[wi]=u;}
@@ -1982,14 +2104,15 @@ class SquadRouteWalker:Thinker{
 		if(lasti>=0&&(mo.pos.xy-lastpos).length()<0.5){if(++frz>=4){badmask|=1<<lasti;frz=0;if(badmask==127)badmask=0;}}else{frz=0;badmask=0;}
 		if(!drop&&mo.SquadBarge(to,v)){mo.vel.xy=to*min(v,l);lasti=-1;lastpos=mo.pos.xy;if(face)mo.angle+=clamp(Actor.deltaangle(mo.angle,atan2(to.y,to.x)),-20,20);return;} //a charge goes straight through the small ones (painlord.zs)
 		vector2 dir=to;bool ok=false;lasti=-1;dbgmask=0;blk=null;
-		vector2 base=to,alt=to;bool round=false; //a solid prop (torch, pillar, barrel) straight ahead: the route map doesn't know it, so it steers round its edge
+		vector2 base=to,alt=to,awp=to;bool round=false;actor prop=null; //a solid prop (torch, pillar, barrel) straight ahead: the route map doesn't know it, so it steers round its edge
 		if(rt.hop&&mo.SquadWireAhead(to)){Hold();return;} //a tripwire it knows just ahead: hops it (marinewire.zs)
 		if(!mo.checkmove(mo.pos.xy+to*max(v,4))){let b=mo.BlockingMobj;if(b is "SquadWireBlock"&&rt.hop&&mo.SquadWireBump(b,to)==2){Hold();return;} /*a tripwire it knows: hops it*/if(b is "SquadWireBlock"&&rt.asked<=SquadWireBlock(b).made){Replan();if(++replans>3)Fail(10);return;} /*a tripwire set after this route was found*/if(b&&!b.bISMONSTER&&!b.player&&b.bSOLID&&!(b is "SquadWireBlock")){
 			vector2 aw=level.Vec2Diff(b.pos.xy,mo.pos.xy);double al=aw.length();
 			if(al>0.01){aw/=al;vector2 t1=Actor.RotateVector(aw,90),t2=Actor.RotateVector(aw,-90);double d1=t1 dot to,d2=t2 dot to;
-				if((abs(d1-d2)<0.2||level.time<propstick)&&propside)base=propside>0?t1:t2;else{base=d1>=d2?t1:t2;propside=d1>=d2?1:-1;}alt=propside>0?t2:t1;round=true;}
+				if((abs(d1-d2)<0.2||level.time<propstick)&&propside)base=propside>0?t1:t2;else{base=d1>=d2?t1:t2;propside=d1>=d2?1:-1;}alt=propside>0?t2:t1;round=true;prop=b;awp=aw;}
 		}}
-		for(int i=0;i<7&&!ok;i++){ //straight, then 30/60/90 degrees either way round whatever is in the way
+		for(int n7=0;n7<7&&!ok;n7++){ //straight, then 30/60/90 degrees either way round whatever is in the way; once it goes round one side it stays with that side
+			int i=n7;if(!round&&detside&&n7)i=(n7<4)==(detside>0)?(n7<4?n7*2-1:n7*2-7):(n7<4?n7*2:n7*2-6);
 			if(badmask&(1<<i))continue;
 			vector2 d=!i?to:round?Actor.RotateVector(base,(i/2)*(i%2?-30.:30.)):Actor.RotateVector(to,((i+1)/2)*(i%2?30.:-30.));
 			if(StepOk(h,d,v,drop,teleok?li:-1,i)){dir=d;ok=true;lasti=i;}
@@ -1998,6 +2121,8 @@ class SquadRouteWalker:Thinker{
 			vector2 d=Actor.RotateVector(alt,(i/2)*(i%2?-30.:30.));
 			if(StepOk(h,d,v,drop,teleok?li:-1,i)){dir=d;ok=true;lasti=-1;propside=-propside;propstick=level.time+TICRATE;}
 		}
+		if(!ok&&prop)mo.SquadWayShove(prop,awp); //shut on both sides: pushes it away (monsterways.zs)
+		if(!round){if(ok&&lasti>0){detside=lasti%2?1:-1;detfree=0;}else if(ok&&!lasti&&++detfree>12)detside=0;}
 		lastpos=mo.pos.xy;
 		if(lasti!=0)MakeWay(to);else{blk=null;blkn=0;}
 		if(ok){

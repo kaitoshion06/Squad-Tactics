@@ -457,7 +457,7 @@ mixin class SquadQuickReact{
 		double sm=sqai_pinfleespeed; //full run whatever pace the chase state asks (shotgun roam2 asks 0.6)
 		vector2 to=level.Vec2Diff(c.xy,pos.xy);double l=to.length();
 		to=l>0?to/l:AngleToVector(angle);
-		bool straight=CheckMove(pos.xy+to*(radius+8))||l<=radius+HDCONST_ONEMETRE*0.5;
+		bool straight=CheckMove(pos.xy+to)&&CheckMove(pos.xy+to*(radius+8))||l<=radius+HDCONST_ONEMETRE*0.5; //the first unit too: touching a corner, it has room farther on but can't make the small moves
 		if(!straight){
 			if(!squadfrghas||level.time>=squadfrgnext){squadfrghas=SquadFragRouteGoal(c,far);squadfrgnext=level.time+TICRATE;}
 			if(squadfrghas){
@@ -475,7 +475,7 @@ mixin class SquadQuickReact{
 			bool veer=false;
 			for(int k=1;k<=3&&!veer;k++)for(int sg=-1;sg<=1&&!veer;sg+=2){
 				vector2 v=AngleToVector(VectorAngle(to.x,to.y)+sg*k*40,1);
-				if(CheckMove(pos.xy+v*(radius+8))&&level.Vec2Diff(c.xy,pos.xy+v*(radius+8)).length()>l){to=v;veer=true;}
+				if(CheckMove(pos.xy+v)&&CheckMove(pos.xy+v*(radius+8))&&level.Vec2Diff(c.xy,pos.xy+v*(radius+8)).length()>l){to=v;veer=true;}
 			}
 			if(!veer){super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,sm);threat=null;return true;}
 		}else{
