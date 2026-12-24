@@ -4309,7 +4309,7 @@ _TIPS = {
     "sqai_gascough": "Monsters within 15 m can hear you cough.",
     "sqai_gasaim": "Extra spread on a monster's shots at a full dose.",
     "sqai_smokesize": "How far the smoke drifts downwind. Shorter and wider indoors or against a wall.",
-    "sqai_laserweapon": "Chance a gun found in the map already has a laser sight mounted. Rolled for each gun at map start.",
+    "sqai_laserweapon": "Chance a gun found in the map already has a laser sight mounted. Rolled for each gun at map start. Guns from other mods get one lying next to them instead.",
     "sqai_laserammo": "Rolled for each Ammo Box at map start.",
     "sqai_slayertoggle": "Tap firemode to switch between one and both barrels. Off = hold firemode, like HD.",
     "sqai_shorty": "Rolled for each Slayer on the map.",

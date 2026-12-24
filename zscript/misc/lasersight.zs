@@ -397,7 +397,7 @@ class SquadLaserDot:Actor{
 	}
 }
 
-//the laser sight drawn on top of a loose gun that has one; follows the gun, goes when it is picked up or the laser comes off
+//the laser sight drawn on a loose gun that has one; follows the gun, goes when it is picked up or the laser comes off
 class SquadLaserMark:Actor{
 	default{+nointeraction +noblockmap +notonautomap radius 1;height 1;scale 0.4;}
 	SpriteID mine,base; //the gun's sprite with the laser built in, and HD's sprite it replaced (drawing only)
@@ -409,7 +409,15 @@ class SquadLaserMark:Actor{
 		super.OnDestroy();
 	}
 	static int LensCol(HDWeapon w){int c=SquadLaserSight.Col(w);return c==SquadLaserSight.LENSRAINBOW?SquadLaserSight.LensNow():c;}
-	//swap the gun's floor sprite for the same frame with the laser built in (laserart.py), else show the laser on top
+	//is there a picture of this gun with the laser built in? Other mods' guns have none
+	static bool Drawn(HDWeapon w){
+		TextureID tex;if(w.curstate)tex=w.curstate.GetSpriteTexture(0,0,(0,0),w.sprite,w.frame);
+		if(!tex.IsValid())return false;
+		string sn=TexMan.GetName(tex).Left(4).MakeUpper();
+		for(int i=0;i<SquadLaserGunSprites.BASES.size();i++)if(sn==SquadLaserGunSprites.BASES[i])return true;
+		return false;
+	}
+	//swap the gun's floor sprite for the same frame with the laser built in (laserart.py), else show the laser at its bottom right
 	void Swap(HDWeapon w){
 		if(mine&&w.sprite==mine)return;
 		mine=0;
@@ -434,11 +442,21 @@ class SquadLaserMark:Actor{
 		binvisible=mine&&w.sprite==mine;
 		frame=lc;
 		if(binvisible)return;
-		//top of the gun's current sprite: its top offset times its scale
-		double top=4;
+		Seat(w);
+	}
+	//a gun without a picture of its own with the laser: the full size laser sight, at the bottom right of whatever
+	//sprite the gun shows. Scripts can't see where a barrel ends, so its height goes by the gun's shape: long guns and
+	//handguns have the underside of the barrel just above the middle, bulky ones (under 2.7 times as wide as high) lower
+	const LASW=24;const LASH=11; //the laser sight's picture in pixels, its origin at the bottom middle
+	void Seat(HDWeapon w){
+		SetOrigin(w.pos,true);
 		TextureID tex;if(w.curstate)tex=w.curstate.GetSpriteTexture(0,0,(0,0),w.sprite,w.frame);
-		if(tex.IsValid()){vector2 so=TexMan.GetScaledOffset(tex);top=max(so.y*w.scale.y,1);}
-		SetOrigin(w.pos+(0,0,top-1),true);
+		if(!tex.IsValid()){spriteoffset=(0,0);return;}
+		vector2 sz=TexMan.GetScaledSize(tex),so=TexMan.GetScaledOffset(tex);
+		vector2 ws=(abs(w.scale.x),abs(w.scale.y));
+		double down=sz.x>=35&&sz.x<sz.y*2.7?0.68:0.42;
+		double right=(w.bXFLIP?so.x:sz.x-so.x)*ws.x;
+		spriteoffset=w.spriteoffset+(right-LASW*0.5*scale.x,LASH*scale.y-(so.y-sz.y*down)*ws.y); //y counts downward
 	}
 	states{spawn:SQLS A -1;stop;}
 }
@@ -460,7 +478,7 @@ class SquadLaserHandler:EventHandler{
 	}
 	SquadLaserDot dots[MAXPLAYERS];
 	array<SquadLaserMark> marks; //one per loose gun with a laser sight on it
-	array<HDWeapon> mapguns; //guns placed in the map: some have a laser sight mounted (checked once they had a tic to be picked up)
+	array<HDWeapon> mapguns; //guns placed in the map: some have a laser sight mounted, other mods' guns one next to them (checked once they had a tic to be picked up)
 	array<HDAmBox> mapboxes; //ammo boxes placed in the map: a laser sight next to some (checked once they had a tic to be picked up)
 	//smoke puffs for lasers in smoke (SquadSmokeSpans), built at most once a tic and only when a beam asks (lasers off =
 	//no work): HD's smoke (HDSmoke + gun/rocket smoke, own thinker list), HD's puffs showing the smoke sprite (flames
@@ -582,12 +600,18 @@ class SquadLaserHandler:EventHandler{
 		for(int k=0;k<SquadLaserHandler.RELOADFIRE.size();k++)if(InSeq(w,st,SquadLaserHandler.RELOADFIRE[k]))return false;
 		return was;
 	}
+	//a loose laser sight next to something lying in the map, slid out a random way
+	static void Beside(actor a,double vmin,double vmax){
+		let s=Actor.Spawn("SquadLaserSight",a.pos,ALLOW_REPLACE);
+		if(s){s.angle=frandom(0,360);s.vel.xy=Actor.AngleToVector(s.angle,frandom(vmin,vmax));}
+	}
 	override void WorldTick(){
 		if(mapguns.size()&&level.maptime>=2){
 			for(int i=0;i<mapguns.size();i++){
 				let w=mapguns[i];
 				if(!w||w.owner||!sqai_laser||!SquadAI.Roll(sqai_laserweapon))continue;
-				w.weaponstatus[HDWEP_MODFLAGS]|=SquadLaserSight.MOUNTED|SquadLaserSight.LIT;
+				if(SquadLaserMark.Drawn(w))w.weaponstatus[HDWEP_MODFLAGS]|=SquadLaserSight.MOUNTED|SquadLaserSight.LIT;
+				else Beside(w,2,3); //another mod's gun: a loose one next to it, clear of the gun's picture
 			}
 			mapguns.clear();
 		}
@@ -595,8 +619,7 @@ class SquadLaserHandler:EventHandler{
 			for(int i=0;i<mapboxes.size();i++){
 				let b=mapboxes[i];
 				if(!b||b.bnosector||b.binvisible||!sqai_laser||!SquadAI.Roll(sqai_laserammo))continue;
-				let s=Actor.Spawn("SquadLaserSight",b.pos,ALLOW_REPLACE);
-				if(s){s.angle=frandom(0,360);s.vel.xy=Actor.AngleToVector(s.angle,frandom(1,2));}
+				Beside(b,1,2);
 			}
 			mapboxes.clear();
 		}
