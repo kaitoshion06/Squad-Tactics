@@ -820,6 +820,18 @@ class SquadRouteHandler:EventHandler{
 		if(q==c)return true;
 		int f=Walk(-1,-1,c,q,0,true);return f>=0&&!(f&(LK_CLIMB|LK_DROP));
 	}
+	//the same, or reached from g, where the body fitted last: the planned line can shave a corner, c then lies in the wall
+	bool BesideFrom(vector2 g,vector2 c,vector2 q,double rad,double z,array<int> open){
+		if(BesideOk(c,q,rad,z,open))return true;
+		if(q==c||BoxHit(q,rad,z,open))return false;
+		int f=Walk(-1,-1,g,q,0,true);return f>=0&&!(f&LK_CLIMB);
+	}
+	//feet height of a body o along the leg from a: coming off a ledge it can walk down, it stays on the upper floor till its whole box is past the edge
+	double EdgeZ(vector2 c,vector2 a,vector2 d,double o,double rad){
+		double z=level.PointInSector(c).floorplane.ZatPoint(c),top=z,back=min(o,rad*(abs(d.x)+abs(d.y))+6);
+		for(double k=3;k<=back;k+=3){vector2 q=c-d*k;let s=level.PointInSector(q);double f=s.floorplane.ZatPoint(q);if(!Moves(s)&&f-z<=RT_DROP)top=max(top,f);}
+		return top;
+	}
 	//measures the legs of a found route that pass close to walls: the first place where the asker's body doesn't fit even shifted sideways is noted (TightAdd)
 	bool Squeeze(SquadRoute r){
 		double rad=RadOf(r);if(rad<=RT_RAD)return false;
@@ -843,15 +855,15 @@ class SquadRouteHandler:EventHandler{
 				}
 			}
 			if(!(r.wflag[i]&(LK_TELE|LK_TELEOUT|LK_JTAKE|LK_JUMP|LK_CLIMB))&&len>1&&Walk(-1,-1,a,b,rad*1.42,true)<0){
-				d/=len;vector2 sd=(-d.y,d.x);double was=-99;int ws=0;
+				d/=len;vector2 sd=(-d.y,d.x),g=a;double was=-99;int ws=0; //g: the last place its body fitted
 				for(double o=0;o<=len;o+=6){
 					vector2 c=a+d*o;
 					if((c-r.from).length()<8||(c-r.to).length()<HDCONST_ONEMETRE*1.2)continue; //where it stands now / close enough to the end
 					let cs=level.PointInSector(c);if(Moves(cs)&&(IsLift(cs)||cs.ceilingplane.ZatPoint(c)-cs.floorplane.ZatPoint(c)<RT_H))continue; //on a lift or in a shut door
-					double z=cs.floorplane.ZatPoint(c);int k=0;bxdyn=false;
-					for(;k<21&&!BesideOk(c,c+sd*(((k+1)/2)*2*(k%2?1:-1)),rad,z,open);k++);
+					double z=EdgeZ(c,a,d,o,rad);int k=0;bxdyn=false;
+					for(;k<21&&!BesideFrom(g,c,c+sd*(((k+1)/2)*2*(k%2?1:-1)),rad,z,open);k++);
 					if(k>20){TightAdd(c,rad,true,bxdyn?TICRATE*60:TICRATE*3600);tgdx=d.x;tgdy=d.y;return true;}
-					int sh=((k+1)/2)*2*(k%2?1:-1);
+					int sh=((k+1)/2)*2*(k%2?1:-1);g=c+sd*sh;
 					if(sh&&!r.wflag[i]&&r.wcross[i]<0&&(o-was>24||abs(sh-ws)>3)&&ii.size()<64){vector2 q=c+sd*sh;ii.push(i);ix.push(q.x);iy.push(q.y);was=o;ws=sh;}
 				}
 			}
