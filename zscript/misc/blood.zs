@@ -40,6 +40,7 @@ class SquadBloodHandler:EventHandler{
 		if(level.time%TICRATE)return;
 		for(int i=pools.size()-1;i>=0;i--)if(!pools[i])pools.delete(i);
 		for(int i=trail.size()-1;i>=0;i--)if(!trail[i])trail.delete(i);
+		if(trail.size()){let it=ThinkerIterator.Create("Baron");Baron m;while(m=Baron(it.Next()))m.SquadBlIdle();} //mobblood.zs
 		int over=-max(0,sqai_bloodmax);for(int i=0;i<pools.size();i++)if(pools[i].til>level.time)over++; //drops still holding over the limit
 		for(int i=0;over>0&&i<pools.size();i++)if(pools[i].til>level.time){pools[i].FadeNow();over--;}
 	}

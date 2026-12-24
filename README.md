@@ -108,6 +108,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Mage Imps keep their distance, and flush you out with homing fireballs if you hide for too long
 - Cloaked Ninja Pirates sneak around behind you and wait for you to shoot, reload or get busy with something else
 - Babuins track your blood, circle you while something else has your attention and eat corpses. One hanging on you forces your weapon down until you mash Use or roll it off
+- Most other monsters on foot follow your fresh blood too
 - Pain Lords and Knaves may charge when their shield breaks, blast the corner you hide behind and command nearby lesser demons to rally and chase after you
 - Smaller demons may panic when a Pain Lord or Knave dies
 - Some Revenants have jetpacks. They fly in short hops to strafe or get to you, and fire missiles from the air

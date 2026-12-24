@@ -406,6 +406,7 @@ extend class HDMobBase{
 	SquadMobWay squadmw;int squadmwno; //0 not looked at yet, 1 can use the map of ways, 2 never
 	//from A_HDChase once it chose its direction (build.py MOB_WAYS): the way round to its target if it needs one, else v as it was. Wandering counts too: Pain Lords stroll like that while their target is out of sight
 	vector2 SquadWayDir(vector2 v,int flags){
+		vector2 bl=SquadBloodDir(flags);if(bl!=(0,0))return bl; //follows blood (mobblood.zs)
 		if(
 			squadmwno>1||!sqai_mobways||!target||!target.player||target.health<1||goal
 			||bfriendly||bfrightened||threat||squadpainp||target.bfrightening||flags&(CHF_FLEE|CHF_DONTMOVE|CHF_DONTCHANGEMOVEPOS)
