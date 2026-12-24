@@ -40,7 +40,7 @@ mixin class SquadSmokeUse{
 			&&!squadgapfly&&!SquadLadBusy()&&pos.z<=floorz+2&&!InStateSequence(curstate,ResolveState("squadgrab"))&&!InStateSequence(curstate,ResolveState("squadnadekick"))
 			&&SquadHas("SquadSmokeGrenadeAmmo")>0;
 	}
-	static const string SQSMWHY[]={"","while fleeing","to cover a fleeing teammate","before a rush","as you close in on it"};
+	static const string SQSMWHY[]={"","while fleeing","to cover a fleeing teammate","before a rush","as you close in on it","for a move to his other HERP"};
 	override vector3 SquadSmokeLeg(){ //where the current flight is actually taking it
 		actor th=squadwndfrom&&squadwndfrom.health>0?squadwndfrom:target;
 		double now=th?level.Vec2Diff(pos.xy,th.pos.xy).length():0;
@@ -237,8 +237,8 @@ mixin class SquadSmokeUse{
 	bool SquadSmokeStep(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
 		if(squadsmokeat){
 			//the shot is possible now: drop the wind-up (the can goes back in the pocket) and shoot. The pre-rush
-			//smoke and the sniper's own toss keep their plan.
-			if(squadsmokewhy!=3&&squadsmokewhy!=4&&SquadSmokeShotFirst(missilestate)){
+			//smoke, the sniper's and the engineer's own toss keep their plan.
+			if(squadsmokewhy<3&&SquadSmokeShotFirst(missilestate)){
 				squadsmokeat=0;SquadShowSmoke(false);
 				SquadSmokePlanDrop("first shot takes priority");
 				SquadAILog.Mob(self,"smoke wind-up dropped: first shot takes priority");
@@ -355,15 +355,20 @@ mixin class SquadSmokeUse{
 		}
 		return false;
 	}
+	//its target in sight within range m and coming toward it: how far off it was a moment before, else -1
+	double SquadSmokeCloser(double range){
+		double m=HDCONST_ONEMETRE,d=Distance2D(target);
+		if(level.time>=squadsnsmkt+TICRATE){squadsnsmkprev=squadsnsmkt?squadsnsmkp:target.pos;squadsnsmkp=target.pos;squadsnsmkt=level.time;}
+		double was=level.Vec2Diff(pos.xy,squadsnsmkprev.xy).length();
+		return d>=range*m||d>was-0.5*m||!checksight(target)||SquadSmoke.Blocks(self,target)?-1:was;
+	}
 	//0. sniper marines: only this one. It sees you within sqai_snsmokerange m, coming toward it (you moved 0.5 m+ closer to where
 	//it stands now over the last 1-2 s: its own steps don't count): a screen for a move to another shooting spot,
 	//sqai_snsmokecd before the second can. It does not throw if there is nowhere to relocate to.
 	bool SquadSmokeSniper(){
 		if(!sqai_snsmoke||!SquadFoe(target)||target.health<1)return false;
-		double m=HDCONST_ONEMETRE,d=Distance2D(target);
-		if(level.time>=squadsnsmkt+TICRATE){squadsnsmkprev=squadsnsmkt?squadsnsmkp:target.pos;squadsnsmkp=target.pos;squadsnsmkt=level.time;}
-		double was=level.Vec2Diff(pos.xy,squadsnsmkprev.xy).length();
-		if(d>=sqai_snsmokerange*m||d>was-0.5*m||!checksight(target)||SquadSmoke.Blocks(self,target)||!SquadSmokeOK(true))return false;
+		double m=HDCONST_ONEMETRE,d=Distance2D(target);double was=SquadSmokeCloser(sqai_snsmokerange);
+		if(was<0||!SquadSmokeOK(true))return false;
 		if(!SquadSmokeSniperSpot()){SquadAILog.Every(self,"nosmoke5",10,"no smoke as you close in: no useful relocation spot");return false;}
 		SquadAILog.Mob(self,String.Format("sniper: you closed in to %.1f m (%.1f m a moment before): smoke for a move, %d left after it",d/m,was/m,SquadHas("SquadSmokeGrenadeAmmo")-1));
 		return true;
@@ -455,7 +460,7 @@ mixin class SquadSmokeUse{
 		if(!blk)return false;
 		bool hunt=sqai_smokehunt&&target.player&&SquadSmoke.Wounded(target)&&(level.time-squadsmkwsaw<=TICRATE*10||SquadSmokeWoundHit());
 		if(!hunt&&level.time-squadsmksaw>TICRATE*5)return false;
-		bool walker=!(self is "SniperMarine"||self is "BFGMarine"); //these hold their ground
+		bool walker=!(self is "SniperMarine"||self is "BFGMarine"||SquadStaysPut()); //these hold their ground
 		if(hunt&&walker)return SquadSmkWalkGo(2,meleestate,missilestate,flags,speedmult);
 		int mood=SquadMood();
 		if(mood<=1&&walker&&level.time>=squadsmkroll){

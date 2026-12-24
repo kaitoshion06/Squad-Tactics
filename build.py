@@ -2885,7 +2885,8 @@ AI_MENU = [
         ("sqai_engfirst", 0.7, 0, 5, 0.1, "First HERP when he finds you, within (s)"),
         ("sqai_engreplacelo", 6.0, 1, 120, 0.1, "Replaces a lost HERP in, fastest (s)"),
         ("sqai_engreplace", 9.0, 1, 120, 0.1, "Replaces a lost HERP in, slowest (s)"),
-        ("sqai_engevery", 60.0, 10, 600, 0.1, "Adds another HERP every (s)"),
+        ("sqai_engeverylo", 12.0, 1, 600, 0.1, "Adds another HERP after, fastest (s)"),
+        ("sqai_engevery", 20.0, 1, 600, 0.1, "Adds another HERP after, slowest (s)"),
         ("sqai_engaway", 16.0, 0, 100, 0.1, "Adds one when this far from his HERPs (m)"),
         ("sqai_engmove", True, "Engineers move idle HERPs closer to you"),
         ("sqai_engmoveafter", 30.0, 5, 300, 0.1, "A HERP is idle after (s)"),
@@ -2894,7 +2895,10 @@ AI_MENU = [
         ("sqai_engderpmax", 2, 0, 10, 1, "Most working DERPs per engineer"),
         ("sqai_engderpdrop", 3.0, 0, 10, 0.1, "Killed engineer drops a DERP (in 10)"),
         ("sqai_engsetup", 2.0, 1, 15, 0.1, "Setting up a HERP takes (s)"),
-        ("sqai_engleash", 15.0, 0, 100, 0.1, "Stays within this of his HERPs (m)"),
+        ("sqai_engleash", 15.0, 0, 100, 0.1, "Holds his ground within this of a HERP (m)"),
+        ("sqai_engsmoke", True, "Engineers smoke and move to another HERP"),
+        ("sqai_engsmokerange", 12.0, 0, 50, 0.1, "Smoke when you close in within (m)"),
+        ("sqai_engsmokecd", 60.0, 0, 300, 0.1, "Waits before his next smoke (s)"),
     ]),
     # adapt.zs: each level measures how you play, later levels' marines answer it. Values = at full strength, marine mix = one slider per report level;
     # X() scales multipliers up from 1, Mix() picks the level's slider, Add() adds to chances but leaves 0 (off) off, so the other pages' settings still rule
@@ -3310,7 +3314,7 @@ PRESETS = [
         "sqai_zmgl": 0.0, "sqai_smggl": 0.0,
         "sqai_campfragchance": 0.0,
         "sqai_smokecarry": 0.0, "sqai_smokecarrysmg": 0.0, "sqai_smokegroup": 0,
-        "sqai_gasmarines": False, "sqai_snsmoke": False,
+        "sqai_gasmarines": False, "sqai_snsmoke": False, "sqai_engsmoke": False,
         "sqai_tbkami": 0.0, "sqai_kamichance": 0.0, "sqai_blurnade": 0.0,
     }, "Rifle, SMG, shotgun and Vulcanette marines only: no heavy or special marines, grenade launchers, frags, smoke or tear gas. Marine minimum 30%, no Adaptive Tactics."),
     ("Veteran", {
@@ -3509,7 +3513,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 30
+DEFAULTS_VERSION = 31
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3648,9 +3652,15 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_engreplacelo': (4.0,),
     'sqai_engreplace': (6.0,),
     'sqai_engmax': (4,),
+}, 28: {
+    'sqai_engsmokerange': (18.0,),
+}, 29: {
+    'sqai_engevery': (60.0,),
 }, 30: {
     'sqai_shadehplo': (100.0,),
     'sqai_shadehphi': (130.0,),
+}, 31: {
+    'sqai_engevery': (60.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4173,7 +4183,8 @@ _TIPS = {
     "sqai_engfirst": "The first time he sees or hears you, he puts a HERP down aimed right at you before he shoots. Not if he already has one, like the one he spawned next to. 0 = off.",
     "sqai_engreplacelo": "Counted from when it was destroyed, setting the new one up included. Random between fastest and slowest each time. He does this even while you see him, unless he is busy staying alive.",
     "sqai_engreplace": "Counted from when it was destroyed, setting the new one up included. Random between fastest and slowest each time.",
-    "sqai_engevery": "Starts once the engineer is alerted. He does this even while you see him, unless he is busy staying alive.",
+    "sqai_engeverylo": "Random between fastest and slowest each time, until he has the most HERPs he may have standing.",
+    "sqai_engevery": "Starts once the engineer is alerted. Random between fastest and slowest each time. He does this even while you see him, unless he is busy staying alive.",
     "sqai_engaway": "Pushed or lured this far from his nearest HERP, he sets up another right there. 0 = never.",
     "sqai_engmove": "He picks one up, carries it to where it can see your last known spot and reloads it on the way.",
     "sqai_engmoveafter": "It had nothing to shoot for this long and can't see your last known spot.",
@@ -4182,7 +4193,10 @@ _TIPS = {
     "sqai_engderpdrop": "A working one you can pick up. 0 = never. He always drops one broken HERP.",
     "sqai_engmax": "At this many, the engineer only replaces destroyed ones.",
     "sqai_engsetup": "Killing or driving off the engineer during this stops it.",
-    "sqai_engleash": "Once he loses sight of you, he goes back to his nearest HERP and holds there. 0 = goes anywhere.",
+    "sqai_engleash": "He guards this area and never rushes, flanks, hunts or searches for you. He still runs from danger, helps downed teammates and carries idle HERPs closer to you. 0 = goes anywhere.",
+    "sqai_engsmoke": "When you close in, he throws smoke between you and goes to another of his HERPs that is farther from you. Without one he stays where he is. He carries 2 smokes. Needs smoke grenades on.",
+    "sqai_engsmokerange": "Only when he sees you coming closer than this.",
+    "sqai_engsmokecd": "Wait between his smoke grenades when you close in.",
     "sqai_cellpilerange": "Cells this close together count as one pile.",
     "sqai_cellmax": "The size of an area is set below.",
     "sqai_cellarea": "Used by the limit above.",

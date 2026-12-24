@@ -48,6 +48,7 @@ virtual void SquadLoneTick(){} //alone in cover: hides till it finds its courage
 virtual void SquadSupNear(){} //one of your bullets passed or landed near it (marinemorale.zs BulletSeg): pinned-down meter (marinecover.zs)
 virtual void SquadSupTick(){} //pinned down + won't step into your view while you fire (marinecover.zs)
 virtual void SquadHuntWatch(){} //per-tic hurt/hit sight record for the hurt-player door hunt (marinebust.zs)
+virtual bool SquadStaysPut(){return false;} //guards an area (engineer.zs): never rushes, hunts, flanks or searches for you
 virtual bool SquadHuntCanJoin(actor pl){return false;} //may be recruited into a hurt-player hunt group (marinebust.zs)
 virtual bool SquadLofHeld(){return false;}
 	virtual bool SquadFightsYou(actor pl){return false;} //after pl and fighting (not fleeing, healing, falling back or downed): a fleeing teammate leaves the shooting to it (marinecover.zs)
@@ -165,7 +166,7 @@ mixin class SquadQuickReact{
 		if(squadhunttil)SquadHuntStop("sees you",0);
 	}
 	override bool SquadHuntCanJoin(actor pl){ //a nearby gun marine the leader may bring along: awake, free, not already hunting
-		if(health<1||SquadZed()||SquadIsDown(self)||SquadAsleep()||squadhunttil>level.time||squadhuntg)return false;
+		if(health<1||SquadZed()||SquadIsDown(self)||SquadAsleep()||squadhunttil>level.time||squadhuntg||SquadStaysPut())return false;
 		if(target&&target!=pl)return false;
 		if(target==pl&&checksight(pl))return false; //already fighting it
 		if(squadbustph||squadwph||squadwndstate||squadfb||squadzerkend||squadfleefrag||squadlone||squadsupon||SquadHolding()||squadgapfly||SquadLadBusy()||SquadRtBusy()||SquadSmokeShy()||squadbev||squadnadeat||squadheld||squadnadekickg||squadderpgo)return false;
@@ -406,7 +407,7 @@ mixin class SquadQuickReact{
 		SquadRwEnd();
 	}
 	//running for its life or past caring: a rush, which ranks below all of these, can't start now
-	bool SquadNoRush(){return squadfleefrag||squadbev||squadwndstate||squadfb||squadzerkend||squadkami;}
+	bool SquadNoRush(){return SquadStaysPut()||squadfleefrag||squadbev||squadwndstate||squadfb||squadzerkend||squadkami;}
 	void SquadFragClean(){
 		squadfrgclean=false;
 		SquadDropPlans(DRP_FRAG,"frag near");
@@ -497,9 +498,9 @@ mixin class SquadQuickReact{
 		//near enough: rolls once per pin (chance by morale, sqai_mrpinrush0/2/3), lost = runs away; fearless ones always rush, one already rushing keeps at it
 		bool near=distance3d(p)<=sqai_pinrush*HDCONST_ONEMETRE,sure=thrown||bNOFEAR||level.time<squadpingo;
 		bool dying=SquadWndMustHeal(); //heals first
-		bool go=!squadselfish&&!dying&&(sure||near&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")));
+		bool go=!squadselfish&&!dying&&!SquadStaysPut()&&(sure||near&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")));
 		if(SquadAILog.LogOn()&&!(go&&level.time<squadpingo))SquadAILog.Every(self,"pin",near?2:15,String.Format("your pin at %.0f m: %s",distance3d(p)/HDCONST_ONEMETRE,
-			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):dying?"no rush (bleeding to death)":squadselfish?"runs (never rushes a pin)":!near?"too far to rush, runs"
+			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):dying?"no rush (bleeding to death)":squadselfish||SquadStaysPut()?"runs (never rushes a pin)":!near?"too far to rush, runs"
 			:String.Format("%s (%.1f in 10, %s morale)",go?"rushes you":"rolled no rush, runs",SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush"),SquadAILog.MoodName(SquadMood()))));
 		if(go){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);squadpingo=squadderpgotil;squadpingosaw=false;return;}
 		if(bNOFEAR)return; //fearless: rushes at any range, never runs from a pin
@@ -1391,6 +1392,14 @@ mixin class SquadQuickChase{
 	void SquadWorkChase(int flags,double speedmult){
 		super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,speedmult*1.7);squadwndknown=lasttargetpos;squadworkat=level.time;
 	}
+	//the same, backing off with its target in sight: faces it, HD's chase may shoot
+	void SquadWorkFight(int flags,double speedmult,bool shoot=true){
+		state before=curstate;double was=angle;
+		statelabel ms="missile";if(!shoot)ms=null;
+		super.A_HDChase("squadnomelee",ms,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;squadworkat=level.time;
+		if(shoot)SquadHoldPose(before);
+		else if(curstate==before){frame=4;angle=was;} //still turning to its target: not back to where it last saw it
+	}
 	void SquadChaseBody(
 		statelabel meleestate,
 		statelabel missilestate,
@@ -1462,7 +1471,7 @@ mixin class SquadQuickChase{
 		if(SquadOwnShot(missilestate,false))return; //BFG and sniper: own shot rhythm
 		if(act&&SquadCampNade())return;
 		}
-		if(SquadGapJump(SquadHolding()))return; //gap jump (also blocks the chase mid-air)
+		if(SquadGapJump(SquadHolding()||SquadStaysPut()))return; //gap jump (also blocks the chase mid-air)
 		if(!SquadSkips(SKP_RUSH))speedmult=SquadRush(speedmult);
 		bool hold=SquadHolding(),away=(own&(SOWN_BACK|SOWN_FLEE))!=0; //away: its gun has it backing off
 		if(hold)away=(own&SOWN_FLEE)!=0; //the BFG's back-off waits while it holds

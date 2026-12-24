@@ -199,7 +199,7 @@ class SquadHeavy play{
 		int n=rh.aimees.size();
 		for(int k=1;k<=n;k++){
 			int i=(t.probePos+k)%n;let m=rh.aimees[i];
-			if(m&&m.health>0&&m.target==p&&InStance(m)&&!m.squadhvmoving&&m.squadhvnosortie<=level.time){t.probePos=i+1;return m;}
+			if(m&&m.health>0&&m.target==p&&InStance(m)&&!m.squadhvmoving&&m.squadhvnosortie<=level.time&&!m.SquadStaysPut()){t.probePos=i+1;return m;}
 		}
 		return null;
 	}

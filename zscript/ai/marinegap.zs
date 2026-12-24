@@ -20,7 +20,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//(default maxdropoffheight, as HD: 64, Vulcanette/Rocket/BFG 48), room on top (the engine's move check at ledge height, as HD)
 	bool SquadClimbWall(){
 		let t=target;
-		if(SquadRouteBack())return false; //falling back / walking a route: never climbs toward you on the way
+		if(SquadStaysPut()||SquadRouteBack())return false; //guarding an area / falling back / walking a route: never climbs toward you on the way
 		if(health<1||squadladph||!t||t.health<1||IsFriend(t)||absangle(angle,AngleTo(t))>70||(t.pos.z<=pos.z+maxstepheight&&CheckSight(t)))return false;
 		double e,top;
 		for(e=radius;e<=radius*HDCONST_SQRTTWO+1;e+=2){top=GetZAt(e);if(top>pos.z+maxstepheight)break;}

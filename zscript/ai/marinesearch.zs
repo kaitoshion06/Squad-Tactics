@@ -321,7 +321,7 @@ mixin class SquadSearch{
 		SquadAILog.Mob(self,stay?"search over: stays put":"search over: walks back to where it lost you");
 	}
 	override bool SquadSrRecruitOk(){
-		if(health<1||bfriendly||SquadZed()||squadraised||SquadIsDown(self))return false;
+		if(health<1||bfriendly||SquadZed()||squadraised||SquadIsDown(self)||SquadStaysPut())return false;
 		if(SquadSrOther())return false; //busy with another enemy: left to it
 		if(squadsrph==SSR_STAY||squadsrph==SSR_WAIT)return true;
 		if(squadsrph||SquadSrFoe())return false;
