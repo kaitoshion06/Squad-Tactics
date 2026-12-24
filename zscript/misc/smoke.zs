@@ -257,7 +257,7 @@ class SquadSmokeCloud:Thinker{
 	int colmode; //the firemode colour pick (AI log only)
 	int live; //puffs alive
 	array<Actor> walled; //AI log only: who already got the "a wall holds the gas back" line
-	bool gas; //tear gas cloud (teargas.zs): thinner, grey-yellow, doses whoever breathes it
+	bool gas; //tear gas cloud (teargas.zs): thinner, dusty amber to cream, doses whoever breathes it
 	double wet; //1 = dry can; a can under water: the share of its smoke that bubbles up (0 = none), the cloud sits on the surface
 	double sunk; //water over the can (map units), 0 = dry
 	double clear; //the middle line is clear of walls up to here (Reaches)
@@ -280,7 +280,7 @@ class SquadSmokeCloud:Thinker{
 		}
 		if(SquadSmokeRoller(can)){c.tint=SquadSmokeRoller(can).tint;c.colmode=SquadSmokeRoller(can).colmode;}
 		c.gas=can is "SquadGasRoller";
-		if(c.gas)c.tint=color(255,0xE8,0xE8,0xD0);
+		if(c.gas)c.tint=SquadSmoke.GasTint(0.5);
 		double wang=h?h.windang:0;
 		c.wdir=Actor.AngleToVector(wang);
 		c.outside=can.ceilingpic==skyflatnum;
@@ -582,7 +582,7 @@ class SquadSmokePuff:Actor{
 		double s=cloud.Rad(u)*sk/128.;
 		//keep the whole sprite under the lowest ceiling round it: above a sky ceiling the engine's invisible sky walls
 		//slice the puff into upright strips that look like light shafts
-		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);}
+		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);if(cloud.gas)SetShade(SquadSmoke.GasTint(0.55*g+0.6*u/max(1.,cloud.len)+0.75*(k-1.)));}
 		vis=walled?max(0.,vis-0.05):min(1.,vis+0.05);
 		double room=roof-cloud.at.z;
 		if(s*128.>room)s=max(0.1,room/128.);
@@ -678,7 +678,7 @@ class SquadSmokeTrail:SquadSmokePuff{
 		let pf=SquadSmokeTrail(Actor.Spawn("SquadSmokeTrail",can.pos+(0,0,4)));
 		if(!pf)return;
 		bool gas=can is "SquadGasRoller";
-		color t=gas?color(255,0xE8,0xE8,0xD0):can.tint;
+		color t=gas?SquadSmoke.GasTint(frandom(0.,0.6)):can.tint;
 		if(t.a){pf.A_SetRenderStyle(0,STYLE_TranslucentStencil);pf.SetShade(t);}
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		bool outside=can.ceilingpic==skyflatnum;
@@ -710,6 +710,11 @@ class SquadSmokeTrail:SquadSmokePuff{
 }
 
 class SquadSmoke play{
+	//tear gas colour: 0 = dusty amber (low, near the can), 1 = pale cream (high up, far downwind)
+	static color GasTint(double t){
+		t=clamp(t,0.,1.);
+		return color(255,int(212+28*t),int(166+62*t),int(66+116*t));
+	}
 	//marines don't fear a smoke can: drop HD's Frighten threat on it (the thrower stays their target)
 	static void Unscare(Actor can){
 		if(!can)return;

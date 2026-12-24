@@ -1,4 +1,4 @@
-// Tear gas grenade: thrown like the smoke grenade (slot 0, pops 2 s after the spoon), the can hisses a thin grey-yellow
+// Tear gas grenade: thrown like the smoke grenade (slot 0, pops 2 s after the spoon), the can hisses a thin amber-yellow
 // cloud for sqai_gassecs (30 s) that the map's wind stretches up to sqai_gassize downwind (same plume as smoke.zs,
 // thinner: 3 m of gas on a line hides what 1.5 m of smoke does). Indoors it hangs around twice as long.
 // Breathing it builds a dose (SquadGasDose, 0-100). You: watery, blurry, darker view (never fully shut), coughing that
