@@ -120,7 +120,7 @@ class SquadHeavyHandler:EventHandler{
 		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return;
 		//Each marine learns only what it personally sees. The firing web below spreads the knowledge.
 		if(level.time%15==0)for(int j=0;j<rh.aimees.size();j++){
-			let m=rh.aimees[j];if(!m||m.health<1||m.bfriendly||m.target==null||!m.target.player||!m.checksight(m.target))continue;
+			let m=rh.aimees[j];if(!m||m.health<1||m.bfriendly||m.target==null||!m.target.player||!m.SquadSees(m.target))continue;
 			let p=m.target;int kind=-1;let w=p.player.readyweapon;
 			if(w is "ThunderBuster")kind=0;else if(w is "Vulcanette")kind=1;else if(w is "BFG9K")kind=2;
 			Learn(m,p,kind);
@@ -133,7 +133,7 @@ class SquadHeavyHandler:EventHandler{
 				let m=rh.aimees[j];if(!m||m.health<1||m.bfriendly||m.target!=t.p)continue;
 				let k=K(m,t.p,false);if(!ActiveK(k))continue;
 				n++;
-				if(m.checksight(t.p))seen=true;
+				if(m.SquadSees(t.p))seen=true;
 				if(m.squadhvcue>=level.time-15*TICRATE||k.lastCue>=level.time-15*TICRATE)heard=m;
 			}
 			if(!n){t.advancing=false;continue;}

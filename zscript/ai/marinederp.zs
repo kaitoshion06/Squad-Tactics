@@ -90,9 +90,9 @@ mixin class SquadDerp{
 			let d=h.derps[i];
 			if(!d||d.health<1||SquadAI.DerpDry(d)||d.bfriendly==bfriendly)continue;
 			double dd=distance3d(d);
-			if(dd<bd&&checksight(d)){best=d;bd=dd;}
+			if(dd<bd&&SquadSees(d)){best=d;bd=dd;}
 		}
-		bool pseen=p&&checksight(p);
+		bool pseen=p&&SquadSees(p);
 		double pd=p?distance3d(p):0;
 		if(target is "DERPBot"){
 			if(SquadAI.DerpDry(target)&&!best){target=p;if(p)lasttargetpos=p.pos;squaddprev=null;} //out of ammo: back on you (no one = HD's look finds someone)

@@ -26,7 +26,7 @@ mixin class SquadNades{
 		if(
 			SquadZed()||health<1||health>=spawnhealth()*sqai_kamihealth/10||level.time<squadkamiroll
 			||!SquadFoe(target)||target.health<1||distance3d(target)>sqai_kamirange*HDCONST_ONEMETRE
-			||SquadHas("HDFragGrenadeAmmo")<1||!checksight(target)
+			||SquadHas("HDFragGrenadeAmmo")<1||!SquadSees(target)
 		)return false;
 		squadkamiroll=level.time+int(sqai_kamiroll*TICRATE);
 		if(!SquadAI.Roll(SquadLatComp.Kamichance(target)*(bfriendly?1:SquadAdapt.BoomUse())))return false;
@@ -89,7 +89,7 @@ mixin class SquadNades{
 			else{squadcampspot=target.pos;squadcampsince=level.time;squadnadeknew=0;}
 			if(osince){squadcampold=os;squadcampoldsince=osince;squadcampoldknew=oknew;squadcampoldf=of;squadcampleft=level.time;}else squadcampleft=0;
 		}
-		if(!squadnadeknew&&(checksight(target)||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
+		if(!squadnadeknew&&(SquadSees(target)||level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m)){squadnadeknew=level.time;squadnadef=frandom(0,1);}
 	}
 	bool SquadCampNade(){
 		if(!squadnadeat&&SquadSkips(SKP_CAMPNADE))return false;
@@ -97,7 +97,7 @@ mixin class SquadNades{
 		if(SquadZed()||!SquadFoe(target)||target.health<1||!(squadnadeat?(squadnadegas?gs:fr):fr||gs)){squadnadeat=0;SquadShowFrag(false);return false;}
 		double m=HDCONST_ONEMETRE;
 		SquadCampTrack();
-		bool seen=checksight(target);
+		bool seen=SquadSees(target);
 		if(squadnadeat){
 			if(level.time>squadnadeat+10){squadnadeat=0;squadnadecut=level.time;SquadShowFrag(false);return false;} //chase stopped running (pain, death, a state change): frag back in the pocket (hurt = SquadNadeHurt drops it)
 			if(level.time<squadnadeat){
@@ -541,7 +541,7 @@ mixin class SquadNades{
 	}
 	vector3 SquadBackSpot(){ //the thrower if it sees them, else where it last knew its target was
 		let p=squadheldby;
-		if(p&&checksight(p)&&SquadArcClear(p.pos))return p.pos; //a prop in the arc: open line instead
+		if(p&&SquadSees(p)&&SquadArcClear(p.pos))return p.pos; //a prop in the arc: open line instead
 		return SquadFarSpot(target?VectorAngle(lasttargetpos.x-pos.x,lasttargetpos.y-pos.y):angle);
 	}
 	//thrower out of sight: the most open line of 16 around it (up to 15 m), the one nearest 'pref' (last known spot or facing) on ties
@@ -590,7 +590,7 @@ mixin class SquadNades{
 		v*=HDCONST_ONEMETRE/TICRATE;
 		double up=frandom(15,25);
 		let p=squadheldby;
-		if(!scuff&&p&&checksight(p)){ //aimed at its body, about chest height (12% of them head height)
+		if(!scuff&&p&&SquadSees(p)){ //aimed at its body, about chest height (12% of them head height)
 			double d=level.Vec2Diff(g.pos.xy,p.pos.xy).length(),gr=max(g.GetGravity(),0.01);
 			double h=p.pos.z+p.height*(0.55+(frandom(-1,1)+frandom(-1,1))*0.2)-g.pos.z;
 			if(d<sqai_nadekickd0*HDCONST_ONEMETRE){ //closer than the shortest kick: only as hard as it takes to reach that point

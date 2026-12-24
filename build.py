@@ -611,7 +611,7 @@ SCAV_FIELDS = """
 		}
 		bool armed=squadgun&&!SquadDry();
 		//a gun with rounds (or reloads) left: shoot whenever it can see its target, never punch (squadfire reloads or goes dry)
-		if(armed&&target&&target.health>0&&checksight(target)){
+		if(armed&&target&&target.health>0&&SquadSeesBlurred(target)){
 			setstatelabel("squadmissile");
 			return;
 		}
@@ -621,7 +621,7 @@ SCAV_FIELDS = """
 			&&target
 			&&target.health>0
 			&&distance3d(target)<5*HDCONST_ONEMETRE
-			&&checksight(target) //behind a wall: fetch the gun instead of chasing round the corner
+			&&SquadSees(target) //behind a wall or smoke: fetch the gun instead of chasing round the corner
 			&&(!squadgoal||(squadgoal!=squadknocked&&distance3d(squadgoal)>=distance3d(target))) //a gun or ammo nearer than the target comes first
 		){
 			A_HDChase("melee",null);
@@ -900,7 +900,7 @@ SCAV_STATES = """		stop; //ends HD's standup chain: walking with a picked-up gun
 		#### E 1 A_SquadAfterShot();
 		#### E 0 A_JumpIf(squadburst>0,"squadfire");
 		#### E 0 A_JumpIf(squadmag<1,"squadreload");
-		#### E 0 A_JumpIf(random(0,2)&&target&&checksight(target),"squadaim");
+		#### E 0 A_JumpIf(random(0,2)&&target&&SquadSeesBlurred(target),"squadaim");
 		---- A 0 setstatelabel("squadsee");
 	squadreload:
 		#### A 0 A_JumpIf(squadkind!=squadorig&&squadspare.size()<1,"squaddry");
@@ -2574,7 +2574,8 @@ AI_MENU = [
         ("sqai_smokewalk0", 8.0, 0, 10, 0.1, "High morale walks through smoke (in 10)"),
         ("sqai_smokewalk1", 4.0, 0, 10, 0.1, "Normal morale walks through smoke (in 10)"),
         ("sqai_smokeboom", 6.0, 0, 10, 0.1, "Shaken/broken: explosives into smoke (in 10)"),
-        ("sqai_smokeshot", 1.5, 0, 10, 0.1, "Shots at your last spot in smoke (in 10/s)"),
+        ("sqai_smokeshot", 1.0, 0, 10, 0.1, "Shots at your last spot in smoke (in 10/s)"),
+        ("sqai_smokeshothear", 3.5, 0, 10, 0.1, "Same when it just heard you (in 10/s)"),
         ("sqai_smokehunt", True, "Wounded you: everyone walks through smoke"),
         "Flushing you out",
         ("sqai_camprad", 6.0, 0, 20, 0.1, "Camping means staying within (m)"),
@@ -3570,7 +3571,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 34
+DEFAULTS_VERSION = 35
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3748,6 +3749,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_nsboss': (80,),
     'sqai_nsblast': (80,),
     'sqai_ns355': (14,),
+}, 35: {
+    'sqai_smokeshot': (1.5,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4099,6 +4102,7 @@ _TIPS = {
     "sqai_smokewalk0 sqai_smokewalk1": "Chance a marine that lost you in smoke walks through it after you. Rolled every 5 s. Shaken and broken marines never do.",
     "sqai_smokeboom": "Chance shaken and broken marines that lost you in smoke fire a grenade or rocket, or throw a frag, at your last known spot. Rolled every 3 s.",
     "sqai_smokeshot": "Chance per second that a marine fires a blind burst into the smoke at your last known spot.",
+    "sqai_smokeshothear": "Same chance for 2 s after a marine heard your footsteps or shots. Used when it is higher than the one above.",
     "sqai_smokehunt": "While you are bleeding or under half health, marines that saw you hurt in the last 10 s walk through smoke after you at any morale.",
     "sqai_smokegroup sqai_smokegroupr": "At map start, a group of at least this many marines always has one smoke grenade. 0 = off.",
     "sqai_fragdropn1": "Only frags it hasn't thrown.",

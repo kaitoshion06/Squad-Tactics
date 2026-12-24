@@ -250,7 +250,7 @@ mixin class SquadEngineer{
 	void SquadEngiDown(){ //setting up done: the HERP stands
 		if(engwhy!=4){ //a clear line to you: right at you, else the way SquadEngiPlace picked
 			engputp=0;
-			if(target&&target.health>0&&checksight(target)&&SquadEngiLine(target,target.height*0.5,engput+(0,0,9.5)))SquadEngiAim(target);
+			if(target&&target.health>0&&SquadSees(target)&&SquadEngiLine(target,target.height*0.5,engput+(0,0,9.5)))SquadEngiAim(target);
 		}
 		let b=HERPBot(Spawn("EnemyHERP",engput,NO_REPLACE));
 		if(b){

@@ -48,7 +48,7 @@ class BFGMarine:HDOperator{
 	bool SquadBfgCrowd(int flags,double speedmult){
 		if(!target||target.health<1){bfgfleetil=0;return false;}
 		if(!bfgfleetil){
-			if(abs(wep)!=HDMW_BFG||gunloaded<1||!checksight(target)||sqai_bfgcrowd<1||SquadBfgLineMarines()<sqai_bfgcrowd)return false;
+			if(abs(wep)!=HDMW_BFG||gunloaded<1||!SquadSees(target)||sqai_bfgcrowd<1||SquadBfgLineMarines()<sqai_bfgcrowd)return false;
 			bfgfleetil=level.time+TICRATE*2;bfgfleeend=level.time+TICRATE*5;squadcovert=0;squadhascover=false;
 		}
 		if(level.time>=bfgfleetil||!checksight(target)){bfgfleetil=0;return false;} //hidden (or gave up): HD's AI again, the line is checked again before any shot
@@ -117,7 +117,7 @@ class BFGMarine:HDOperator{
 	override bool SquadOwnPlan(int flags,double speedmult){return SquadBfgCrowd(flags,speedmult);} //2+ marines in the ball's line: cover instead of shooting
 	//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off
 	override bool SquadOwnShot(out statelabel missilestate,bool early){
-		if(abs(wep)!=HDMW_BFG||gunloaded<1||level.time<bfgnext||!target||target.health<1||!checksight(target))return false;
+		if(abs(wep)!=HDMW_BFG||gunloaded<1||level.time<bfgnext||!target||target.health<1||!SquadSeesBlurred(target))return false;
 		if(early&&!CanDoMissile(true,distance3d(target),missilestate))return false;
 		lasttargetpos=target.pos;
 		wep=HDMW_BFG;

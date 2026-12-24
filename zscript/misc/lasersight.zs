@@ -671,11 +671,11 @@ class SquadLaserHandler:EventHandler{
 		if(!h)return;
 		for(int i=0;i<h.aimees.size();i++){
 			let m=h.aimees[i];
-			if(!m||m.health<1||!m.SquadFoe(p)||(m.target==p&&m.CheckSight(p)))continue;
-			bool spied=d.landed&&m.Distance3D(d)<50*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(d)))<70&&m.CheckSight(d,SF_IGNOREVISIBILITY); //how it's drawn on this screen (alpha 0 under thermal or to its owner) must not matter: co-op machines differ
+			if(!m||m.health<1||!m.SquadFoe(p)||(m.target==p&&m.SquadSees(p)))continue;
+			bool spied=d.landed&&m.Distance3D(d)<50*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(d)))<70&&m.CheckSight(d,SF_IGNOREVISIBILITY)&&!SquadSmoke.Blocks(m,d); //how it's drawn on this screen (alpha 0 under thermal or to its owner) must not matter: co-op machines differ
 			for(int k=0;!spied&&k<d.beam.size();k+=4){
 				let b=d.beam[k];
-				spied=b&&m.Distance3D(b)<15*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(b)))<70&&m.CheckSight(b,SF_IGNOREVISIBILITY);
+				spied=b&&m.Distance3D(b)<15*HDCONST_ONEMETRE&&abs(Actor.deltaangle(m.angle,m.AngleTo(b)))<70&&m.CheckSight(b,SF_IGNOREVISIBILITY)&&!SquadSmoke.Blocks(m,b);
 			}
 			if(!spied)continue;
 			if(m.SquadAsleep()){m.SquadWake(p,p.pos,"saw your laser");continue;}

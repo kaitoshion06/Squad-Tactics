@@ -46,7 +46,7 @@ mixin class SquadHerp{
 				p&&p.bfriendly!=bfriendly&&p.health>0
 				&&distance3d(p)<sqai_herpsee*HDCONST_ONEMETRE*SquadAdapt.X(SquadAdapt.SA_ROBOT,sqai_adherpsee1,sqai_adherpsee2,sqai_adherpsee)
 				&&abs(deltaangle(angle,AngleTo(p)))<=90
-				&&checksight(p)
+				&&SquadSees(p)
 			){squadherp=p;return;}
 		}
 	}

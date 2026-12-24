@@ -92,13 +92,17 @@ virtual bool SquadLofHeld(){return false;}
 		t.ChangeStatNum(Thinker.STAT_ACTORMOVER);
 	}
 }
+//what a marine or monster acts on when it aims at someone's real place: a clear line, and no smoke, gas in its eyes or darkness between
+extend class HDMobBase{
+	bool SquadSees(actor t){return t&&checksight(t)&&!SquadSmoke.Blocks(self,t);}
+}
 //sight of someone using a Blur Sphere (or HD's other cloaks): the odds of HD's own CheckTargetInSight, rolled per look. Plain
 //checksight passes 1 in 5 against a fully invisible target and always when it flickers. Not blurred = plain checksight
 extend class HDMobBase{
 	bool SquadBlurred(actor t){return t&&(t.bshadow||t.bspecialfiredamage);}
 	bool SquadSeesBlurred(actor t){
-		if(!SquadBlurred(t))return t&&checksight(t);
-		if(!checksight(t,SF_IGNOREVISIBILITY))return false;
+		if(!SquadBlurred(t))return t&&checksight(t)&&!SquadSmoke.Blocks(self,t); //smoke, gassed eyes and darkness hide it, as in HD's own look (smoke.zs)
+		if(!checksight(t,SF_IGNOREVISIBILITY)||SquadSmoke.Blocks(self,t))return false;
 		double d=level.Vec3Diff(pos,lasttargetpos).length()-t.radius;
 		if(bnoblurgaze||bseeinvisible||(t.bspawnsoundsource&&d<HDCONST_MOBSOUNDRANGE))return true; //noise this close gives it away
 		double off=absangle(angle,AngleTo(t))+d*0.1;
@@ -541,7 +545,7 @@ mixin class SquadQuickReact{
 	bool SquadExecSafe(){
 		let p=target;
 		if(!SquadFoe(p)||!SquadIsDown(p)||p.health<1||!sqai_exec||SquadZed()||squadselfish||squadzerkend||health<1||self is "BFGMarine"){squadexecat=0;squadexecgo=0;return false;}
-		if(checksight(p))squadexecat=level.time;
+		if(SquadSees(p))squadexecat=level.time;
 		if(!squadexecat)return false;
 		if(sqai_mrexec&&SquadMood()>1)return false; //shaken or broken: no sprint in, fights from where it is (frags come from the camping rule)
 		bool safe=true;
@@ -719,7 +723,7 @@ mixin class SquadQuickReact{
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		actor p=squadbarrel?squadbarrelp:SquadIsPlayer(target)?target:null;
 		if(!h||!p)return;
-		if(!squadbarrel&&!checksight(p))return; //starts only on you in view (it knows where you stand)
+		if(!squadbarrel&&!SquadSees(p))return; //starts only on you in view (it knows where you stand)
 		double r=(sqai_barrelr+0.5)*HDCONST_ONEMETRE;
 		actor best=null;double bd=r;
 		for(int i=0;i<h.barrels.size();i++){
@@ -848,7 +852,7 @@ mixin class SquadQuickReact{
 	bool SquadRLSafeShot(statelabel missilestate){
 		if(!missilestate||!(HDOperator(self)&&HDOperator(self).SquadRL())||!target||!SquadFoe(target)||target.health<1)return false;
 		double d=distance3d(target);
-		bool insight=checksight(target);
+		bool insight=SquadSeesBlurred(target);
 		if(d<=HDCONST_ONEMETRE*8){
 			squadrlclose=level.time;
 			if(d<=HDCONST_ONEMETRE*6)squadrlzonein=squadrlaimfrom=0; //pistol range
@@ -1092,7 +1096,7 @@ mixin class SquadQuickChase{
 		bool ton=k.tAt>0&&level.time-k.tAt<=SquadHeavy.MemTics(),von=k.vAt>0&&level.time-k.vAt<=SquadHeavy.MemTics(),bon=k.bAt>0&&level.time-k.bAt<=SquadHeavy.MemTics();
 		if(!ton&&!von&&!bon)return 0;
 		let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!rh)return 0;
-		bool seen=checksight(pl);
+		bool seen=SquadSees(pl);
 		vector3 eye=seen?SquadEyeOf(pl):lasttargetpos+(0,0,lasttargetheight*0.8);
 		vector3 cand=(spot,z+height*0.7);int n=0;
 		for(int i=0;i<rh.aimees.size();i++){
@@ -1125,7 +1129,7 @@ mixin class SquadQuickChase{
 		int cur=SquadHeavyBundle(pl,pos.xy,pos.z);if(cur<=0)return false;
 		double curgap=SquadHeavyGap(pos.xy,pos.z);
 		double curpl=level.Vec2Diff(pos.xy,pl.pos.xy).length();
-		vector3 aim=checksight(pl)?pl.pos+(0,0,pl.height*0.67):lasttargetpos+(0,0,lasttargetheight*0.67);
+		vector3 aim=SquadSees(pl)?pl.pos+(0,0,pl.height*0.67):lasttargetpos+(0,0,lasttargetheight*0.67);
 		vector3 p0=pos,gp=SquadGunPos();double gy=gp.z;
 		int bestn=cur;double bestgap=curgap;vector2 bestv=(0,0);bool got=false,bestline=false;
 		int tried=0,total=0,lowest=cur;double far=0;
@@ -1211,7 +1215,7 @@ mixin class SquadQuickChase{
 		let hh=SquadHeavyHandler.Get();if(!hh)return false;
 		let th=hh.FindRecord(target);
 		if(!th||th.pending!=self)return false;
-		if(checksight(target)&&level.Vec2Diff(target.pos.xy,squadnadespot.xy).length()<6*HDCONST_ONEMETRE){
+		if(SquadSees(target)&&level.Vec2Diff(target.pos.xy,squadnadespot.xy).length()<6*HDCONST_ONEMETRE){
 			squadnadeat=0;SquadShowFrag(false);th.pending=null;
 			SquadAILog.Mob(self,"advance frag: called off, you entered the danger area");
 			return false;

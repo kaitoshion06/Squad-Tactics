@@ -542,7 +542,7 @@ mixin class SquadCover{
 	}
 	//in cover with the player in view: left hand if only that gun line is clear, or if the wall it uses is on its right and its left is open
 	bool SquadCoverLeft(){
-		if(!squadgunpxv||!target||!checksight(target))return false;
+		if(!squadgunpxv||!target||!SquadSees(target))return false;
 		vector3 at=target.pos+(0,0,target.height*0.6),g=pos+(0,0,gunheight);
 		actor sb=squadblocker; //the line checks overwrite it
 		bool rc=SquadLineFrom(g+(SquadGunAt(pos.xy,at,false),0),at,target)!=2,lc=SquadLineFrom(g+(SquadGunAt(pos.xy,at,true),0),at,target)!=2;
@@ -561,7 +561,7 @@ mixin class SquadCover{
 	//gun offset standing at a spot facing a point (the hand asked for, not the current peek's)
 	clearscope vector2 SquadGunAt(vector2 at,vector3 look,bool left=false){double s=SquadGunSide(left);if(!s)return (0,0);vector2 d=level.Vec2Diff(at,look.xy);return angletovector(VectorAngle(d.x,d.y)-90,s);}
 	bool SquadGunClear(){
-		vector3 at=checksight(target)?target.pos+(0,0,target.height*0.6):lasttargetpos+(0,0,lasttargetheight*0.7);
+		vector3 at=SquadSees(target)?target.pos+(0,0,target.height*0.6):lasttargetpos+(0,0,lasttargetheight*0.7);
 		return SquadLineFrom(pos+SquadGunPos(),at,target)==0;
 	}
 	//nearest spot within 3 m of the cover (8 ways, HD's step check) with a clear line from its gun to where it last knew the player's head:
@@ -2019,7 +2019,7 @@ mixin class SquadCover{
 		if(squadflburst){squadflgive+=level.time-squadflburst;squadflburst=0;} //back from a burst: the time it spent shooting doesn't count
 		if(ms&&squadfl&&sqai_flankshoot>0&&level.time>=squadflroll&&!squadflblind){ //on the run: about once a second a roll to stop for a burst at you (clear line on your chest), then on round
 			squadflroll=level.time+TICRATE;
-			if(SquadAI.Roll(sqai_flankshoot)&&checksight(target)&&SquadFpChest()&&CanDoMissile(true,distance3d(target),ms)){
+			if(SquadAI.Roll(sqai_flankshoot)&&SquadSeesBlurred(target)&&SquadFpChest()&&CanDoMissile(true,distance3d(target),ms)){
 				squadflburst=level.time;lasttargetpos=target.pos;
 				SquadAILog.Mob(self,"flank: stops for a burst at you on the way");
 				setstatelabel(ms);
@@ -2081,7 +2081,7 @@ mixin class SquadCover{
 		if(
 			!attacking||SquadZed()||health<1||self is "BFGMarine"||level.time<squadzerkroll
 			||health>=spawnhealth()*sqai_zerkhp/10||!SquadFoe(target)||target.health<1
-			||distance3d(target)>sqai_zerkrange*HDCONST_ONEMETRE||!HDBleedingWound.findbiggest(self)||!checksight(target)
+			||distance3d(target)>sqai_zerkrange*HDCONST_ONEMETRE||!HDBleedingWound.findbiggest(self)||!SquadSees(target)
 		)return false;
 		squadzerkroll=level.time+int(sqai_zerkroll*TICRATE);
 		let op=HDOperator(self);
@@ -2565,7 +2565,7 @@ extend class HDMobBase{
 	}
 	bool squadhose,squadhoseon;double squadhoseval;
 	bool SquadHoseRoll(){squadhoseval=frandom(0,10);return true;} //kept: morale moves the bar (sqai_hose at normal)
-	bool SquadHoseOk(bool ammo){return squadhose&&squadhoseval<SquadMoodV(sqai_hose,"sqai_mrhose")&&!squadzerkend&&ammo&&!threat&&target&&target.health>0&&checksight(target)&&!SquadHoseStop();}
+	bool SquadHoseOk(bool ammo){return squadhose&&squadhoseval<SquadMoodV(sqai_hose,"sqai_mrhose")&&!squadzerkend&&ammo&&!threat&&target&&target.health>0&&SquadSees(target)&&!SquadHoseStop();}
 	void SquadHosePause(bool ammo){
 		squadhoseon=SquadHoseOk(ammo);
 		if(squadhoseon)A_SetTics(max(1,SquadAI.Secs(sqai_hose0,sqai_hose1)));

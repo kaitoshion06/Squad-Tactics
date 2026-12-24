@@ -459,31 +459,50 @@ mixin class SquadSmokeUse{
 		}
 		if(!blk)return false;
 		bool hunt=sqai_smokehunt&&target.player&&SquadSmoke.Wounded(target)&&(level.time-squadsmkwsaw<=TICRATE*10||SquadSmokeWoundHit());
-		if(!hunt&&level.time-squadsmksaw>TICRATE*5)return false;
+		bool heard=SquadSmokeHeard(),late=!hunt&&level.time-squadsmksaw>TICRATE*5; //late: only the noise you make still draws blind shots
+		if(late&&!heard)return false;
 		bool walker=!(self is "SniperMarine"||self is "BFGMarine"||SquadStaysPut()); //these hold their ground
 		if(hunt&&walker)return SquadSmkWalkGo(2,meleestate,missilestate,flags,speedmult);
 		int mood=SquadMood();
-		if(mood<=1&&walker&&level.time>=squadsmkroll){
+		if(!late&&mood<=1&&walker&&level.time>=squadsmkroll){
 			squadsmkroll=level.time+TICRATE*5;
 			if(SquadAI.Roll(mood?sqai_smokewalk1:sqai_smokewalk0))return SquadSmkWalkGo(1,meleestate,missilestate,flags,speedmult);
 			SquadAILog.Mob(self,String.Format("won't walk into the smoke: rolled no (%.1f in 10, again in 5 s)",mood?sqai_smokewalk1:sqai_smokewalk0));
 		}
-		if(mood>=2&&level.time>=squadsmkboom){
+		if(!late&&mood>=2&&level.time>=squadsmkboom){
 			squadsmkboom=level.time+TICRATE*3;
 			if(!SquadAI.Roll(sqai_smokeboom))SquadAILog.Every(self,"nosmoke14",10,String.Format("no explosive into the smoke: rolled no (%.1f in 10, again in 3 s)",sqai_smokeboom));
 			else if(SquadSmokeBoom())return true;
 		}
 		if(level.time>=squadsmkshot&&!(self is "BFGMarine")){
 			squadsmkshot=level.time+TICRATE;
-			if(SquadAI.Roll(sqai_smokeshot)&&SquadCfLine()){ //covering fire's shot: at your last spot, sprayed round it
+			if(SquadAI.Roll(heard?max(sqai_smokeshot,sqai_smokeshothear):sqai_smokeshot)&&SquadCfLine()){ //covering fire's shot: at your last spot, sprayed round it
 				A_FaceLastTargetPos(180,gunheight,lasttargetheight*0.7);
 				A_ThrowOffAim(3);
-				SquadAILog.Mob(self,"bursts into the smoke at your last spot");
+				SquadAILog.Mob(self,heard?"bursts into the smoke at where it heard you":"bursts into the smoke at your last spot");
 				SquadBlindShot(missilestate);
 				return true;
 			}
 		}
 		return false;
+	}
+	int squadsmkheard,squadsmkear; //last noise of yours it heard through the smoke; next listen
+	//heard you in the last 2 s: a footstep, or a shot whose sound carries this far (which also tells it about where you are, as a footstep does)
+	bool SquadSmokeHeard(){
+		if(!target||!target.player)return false;
+		squadsmkheard=max(squadsmkheard,squadstepat);
+		let n=SquadNoise.Get();int pl=target.PlayerNumber();
+		if(n&&level.time>=squadsmkear&&n.noted[pl]>squadsmkheard){
+			squadsmkear=level.time+7;
+			bool no=squadnsno;int nw=squadnsw; //HD's own look keeps its count
+			int r=n.Hears(self,target,false,max(squadsmkheard,level.time-TICRATE*2)),i=n.heard;
+			squadnsno=no;squadnsw=nw;
+			if(r==1&&i>=0&&level.Vec2Diff((n.ex[i],n.ey[i]),(n.ox[i],n.oy[i])).length()<111){ //made where you stood, not a blast elsewhere
+				squadsmkheard=n.et[i];
+				lasttargetpos=(n.ox[i]+frandom(-1,1)*SQUAD_FOOT_JITTER,n.oy[i]+frandom(-1,1)*SQUAD_FOOT_JITTER,n.oz[i]);
+			}
+		}
+		return squadsmkheard>0&&level.time-squadsmkheard<=TICRATE*2;
 	}
 	bool SquadSmokeWoundHit(){let h=SquadMoraleHandler.Get();return h&&h.pwoundmar&&level.time-h.pwoundmar<=TICRATE*20;} //a marine's hit wounded you lately
 	bool SquadSmkWalkGo(int why,statelabel meleestate,statelabel missilestate,int flags,double speedmult){

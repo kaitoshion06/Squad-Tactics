@@ -80,7 +80,7 @@ class ChainsawMarine:HDHumanoid{
 		if(sawmain&&(sawmain.health<1||level.time-sawseen>10*TICRATE)){let lost=sawmain;sawmain=null;SquadToNearestPlayer(lost);} //lost: nearest player in view, else HD's own targeting
 		if(!sawmain&&target&&target.health>0&&checksight(target))sawmain=target;
 		if(sawmain){
-			if(checksight(sawmain))sawseen=level.time;
+			if(SquadSees(sawmain))sawseen=level.time;
 			if(target!=sawmain){target=sawmain;lasttargetpos=sawmainpos;} //HD's chase or a hit turned it: back on its main
 			sawmainpos=lasttargetpos;sawregen=0;
 			return;
@@ -168,14 +168,14 @@ class ChainsawMarine:HDHumanoid{
 		if(SquadSawDown())return; //target below a ledge: safe jump down (marinegap.zs)
 		if(SquadSawUp())return; //target up a ledge: jump up onto it
 		if(target&&target.health>0){
-			if(!screamat&&SquadIsPlayer(target)&&checksight(target))screamat=level.time+9; //250 ms
+			if(!screamat&&SquadIsPlayer(target)&&SquadSees(target))screamat=level.time+9; //250 ms
 			double d=distance3d(target);
 			if(d>(sqai_sawleaprange+1)*HDCONST_ONEMETRE)leaprolled=false;
 			else if(
 				d<sqai_sawleaprange*HDCONST_ONEMETRE
 				&&!leaprolled
 				&&floorz>=pos.z
-				&&checksight(target)
+				&&SquadSees(target)
 				&&(abs(target.floorz-floorz)<=maxstepheight||!SquadWalkFirst()) //off or up a ledge at it: only with no walking route there (marineroute.zs)
 			){
 				leaprolled=true;
@@ -185,7 +185,7 @@ class ChainsawMarine:HDHumanoid{
 				}
 			}
 			//in sight: straight at it, never HD's keep-your-distance chase; HD's pathing only when blocked or out of sight
-			if(floorz>=pos.z&&checksight(target)){
+			if(floorz>=pos.z&&SquadSees(target)){
 				//sawless: HD's humanoid punch line is meleerange long (the saw's reach is longer): close in before swinging
 				if(d<(sawless?meleerange+target.radius-4:meleerange+radius+target.radius)){angle=AngleTo(target);setstatelabel("melee");return;}
 				if(!SquadChWalking()){ //walking round a ledge/gap instead of jumping (SquadWalkFirst): the walker steers

@@ -210,7 +210,7 @@ class SquadImpPlan:SquadPainPlan{
 	void Hold(int f){if(Seq("see")){mo.frame=f;mo.tics=max(mo.tics,2);}} //stands in that picture
 	void Steer(FighterImp fi){ //turns after its target in the air and stretches the jump to reach it; spot = the last place of it with floor all the way
 		double mt=HDCONST_ONEMETRE;
-		if(sqai_imppounceturn>0&&foe&&foe.health>0&&(level.time-t0)*v<sqai_imppouncem*1.5*mt&&foe.pos.z-foe.floorz<=24&&foe.pos.z-seen.z<=64&&mo.CheckSight(foe)&&fi.SquadLeapWay(foe))spot=foe.pos.xy;
+		if(sqai_imppounceturn>0&&foe&&foe.health>0&&(level.time-t0)*v<sqai_imppouncem*1.5*mt&&foe.pos.z-foe.floorz<=24&&foe.pos.z-seen.z<=64&&mo.SquadSees(foe)&&fi.SquadLeapWay(foe))spot=foe.pos.xy;
 		vector2 d=level.Vec2Diff(mo.pos.xy,spot);double l=d.length();
 		if(l<1||(d dot dir)<=0){loose=true;return;} //went past
 		double a=atan2(dir.y,dir.x),m=sqai_imppounceturn/TICRATE;
@@ -228,7 +228,7 @@ class SquadImpPlan:SquadPainPlan{
 			if(mo.threat){Finish("pounce: called off, something dangerous close by");return;}
 			Hold(4);mo.vel.xy*=0.5;Turn(mo.AngleTo(foe),20);
 			if(level.time<nextat)return;
-			if(mo.Distance2D(foe)>(sqai_imppouncem+2)*mt||!mo.CheckSight(foe)||!fi.SquadLeapOk(foe)){Finish("pounce: no way to jump any more");return;}
+			if(mo.Distance2D(foe)>(sqai_imppouncem+2)*mt||!mo.SquadSees(foe)||!fi.SquadLeapOk(foe)){Finish("pounce: no way to jump any more");return;}
 			dir=level.Vec2Diff(mo.pos.xy,foe.pos.xy).unit();v=fi.squadlpv;
 			mo.angle=atan2(dir.y,dir.x);
 			mo.bnodropoff=false;mo.vel=(dir*v,fi.squadlpz);
@@ -305,7 +305,7 @@ class SquadImpPlan:SquadPainPlan{
 			SquadAILog.Mob(mo,other?"duck: comes out on the other side":"duck: comes out where it went in");
 			return;
 		}
-		if(InView()&&mo.CheckSight(foe)){
+		if(InView()&&mo.SquadSees(foe)){
 			let m=mo;Finish("duck: sees you, throws again");
 			m.lasttargetpos=foe.pos;m.SetStateLabel("missile");return;
 		}
@@ -449,7 +449,7 @@ extend class FighterImp{
 	}
 	void SquadPounceTick(){
 		double d=target?Distance2D(target)/HDCONST_ONEMETRE:0;
-		if(!sqai_imppounce||!SquadImpHunts()||d<4||d>sqai_imppouncem||!targetinsight&&!CheckSight(target)){squadpcin=false;return;} //targetinsight alone drops out whenever it turns while zigzagging
+		if(!sqai_imppounce||!SquadImpHunts()||d<4||d>sqai_imppouncem||!targetinsight&&!SquadSees(target)){squadpcin=false;return;} //targetinsight alone drops out whenever it turns while zigzagging
 		let p=target.player;
 		bool away=absangle(target.angle,target.AngleTo(self))>60,load=false;
 		if(p){

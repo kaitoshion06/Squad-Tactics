@@ -41,7 +41,7 @@ class ThunderMarine:HDOperator{
 			&&SquadIsPlayer(target)
 			&&target.health>0
 			&&distance3d(target)<sqai_tbkamirange*HDCONST_ONEMETRE
-			&&checksight(target)
+			&&SquadSees(target)
 		){
 			tbkamiroll=level.time+140;
 			tbkamikaze=SquadAI.Roll(SquadLatComp.Tbkami(target));

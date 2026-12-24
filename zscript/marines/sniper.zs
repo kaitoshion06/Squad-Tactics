@@ -333,7 +333,7 @@ class SniperMarine:HDOperator{
 	}
 	void SnHipAim(double turn){
 		if(!target)return;
-		if(SquadSeesBlurred(target)||!snblind&&!SquadBlurred(target))snspot=target.pos; //blurred: swings to the last glimpse only
+		if(SquadSeesBlurred(target)||!snblind&&!SquadBlurred(target)&&!SquadSmoke.Blocks(self,target))snspot=target.pos; //blurred or hidden by smoke, gas or darkness: swings to the last glimpse only
 		vector2 w=SnWant();
 		snang+=clamp(deltaangle(snang,w.x+snhipa),-turn,turn);
 		snpitch+=clamp(w.y+snhipp-snpitch,-turn,turn);
