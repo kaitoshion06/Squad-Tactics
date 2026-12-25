@@ -156,6 +156,17 @@ mixin class SquadEngineer{
 		return h.health<h.SpawnHealth()||!h.bnobouncesound||h.battery<1||h.ammo[0]%100<1&&h.ammo[1]%100<1&&h.ammo[2]%100<1;
 	}
 	void SquadEngiForget(int i){engherp.delete(i);enghp.delete(i);enghurt.delete(i);}
+	override void SquadKeepOut(SquadKeep k){
+		super.SquadKeepOut(k);
+		k.eng=true;k.herp.Copy(engherp);k.hp.Copy(enghp);k.hurt.Copy(enghurt);k.due.Copy(engdue);k.derp.Copy(engderp);
+		k.engnext=engnext;k.engmet=engmet;k.engsmkat=engsmkat;k.home=enghome;k.homeon=enghomeon;k.selfish=squadselfroll;
+	}
+	override void SquadKeepIn(SquadKeep k){
+		super.SquadKeepIn(k);
+		if(!k.eng)return;
+		engherp.Copy(k.herp);enghp.Copy(k.hp);enghurt.Copy(k.hurt);engdue.Copy(k.due);engderp.Copy(k.derp);
+		engnext=k.engnext;engmet=k.engmet;engsmkat=k.engsmkat;enghome=k.home;enghomeon=k.homeon;squadselfish=squadselfroll=k.selfish;
+	}
 	void SquadEngiCount(){
 		for(int i=engherp.size()-1;i>=0;i--){
 			let h=engherp[i];

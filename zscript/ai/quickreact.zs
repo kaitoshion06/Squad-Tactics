@@ -648,6 +648,19 @@ mixin class SquadQuickReact{
 		return true;
 	}
 	override bool SquadTough(){return true;} //half stun, quick pain (build.py TOUGH_*)
+	//marinebecome.zs: what goes along when he changes type, and when he can't right now
+	override void SquadKeepOut(SquadKeep k){
+		k.qr=squadqr;k.forcehp=squadforcehp;k.react=squadreact;k.spotted=squadspotted;k.anchor=squadanchor;k.anchorsaw=squadanchorsaw;k.sawsince=squadsawsince;
+		k.stims=squadwndstims;k.wndnext=squadwndnext;k.wndhp=squadwndhp;k.wndbl=squadwndbl;k.wndhurt=squadwndhurt;k.wndsaw=squadwndsaw;k.wndheard=squadwndheard;k.regen=squadwndregen;
+		squadwndregen=null;SquadRwEnd();
+	}
+	override void SquadKeepIn(SquadKeep k){
+		if(!k.spotted&&!k.qr)return; //he had no such memory (chainsaw marine)
+		squadqr=k.spotted?2:k.qr;squadforcehp=k.forcehp;squadreact=k.react;squadspotted=k.spotted;squadanchor=k.anchor;squadanchorsaw=k.anchorsaw;squadsawsince=k.sawsince;
+		squadwndstims=k.stims;squadwndnext=k.wndnext;squadwndhp=k.wndhp;squadwndbl=k.wndbl;squadwndhurt=k.wndhurt;squadwndsaw=k.wndsaw;squadwndheard=k.wndheard;squadwndregen=k.regen;
+	}
+	override void SquadDriedUp(){if(squadsmokeat||squadsmokeplan||squadsmokeintentth||squadbustph||squadwph)SquadDropPlans(DRP_BLAST,"ran dry");} //its smoke throw or wire would never be finished
+	override bool SquadBecomeBusy(){return squadwndstate||squadkami||squadfleefrag||squadderpgo||squadnadeat||squadsmokeat||squadbustph;}
 	//raised from death = plain scavenger; a marine that ran dry scavenges under squadraised too but stays a marine
 	bool SquadZed(){return squadraised&&!squaddried;}
 	//dry marine walking for ammo or scavenging (build.py A_SquadResupply/A_SquadChase): its reactions still run there
@@ -1695,6 +1708,7 @@ class SquadRushHandler:EventHandler{
 	}
 	override void WorldThingRevived(WorldEvent e){let am=HDMobBase(e.Thing);if(am&&am.SquadTough()&&aimees.find(am)>=aimees.size())aimees.push(am);} //raised marines: back on the list
 	override void WorldTick(){
+		BecomeTick(); //dry marines with a loaded gun again (marinebecome.zs)
 		if(!(level.time%4))SoundFade();
 		if(!(level.time%TICRATE))for(int i=0;i<aimees.size();i++){ //friendly revived marine with a loaded gun its own code fires: a marine again (allies.zs)
 			let hm=HDHumanoid(aimees[i]);

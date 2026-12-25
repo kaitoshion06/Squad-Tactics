@@ -615,6 +615,7 @@ SCAV_FIELDS = """
 		//once per tic: a blocked shot (A_TurnToAim -> see -> squadsee) lands back here the same tic and recursed till the game crashed
 		if(squadchasetic==level.time)return;
 		squadchasetic=level.time;
+		if(SquadBecome())return; //a loaded gun in hand: a full marine again (marinebecome.zs)
 		if(SquadDryReact())return; //dry marine: stims, frags, kamikaze, grenade flee/throw-back, DERP kicks (quickreact.zs)
 		if(!target)A_HDLook(LOF_NOJUMP); //walking to an item while idle: still notice players
 		if(squadgoal&&Inventory(squadgoal)&&Inventory(squadgoal).owner)squadgoal=null;
@@ -954,7 +955,7 @@ SCAV_MOB = [
      "\tint squadorig; //ammo kind of the first gun it dropped (HDHumanoid.SHK_*)\n"
      "\tint squadorigtype; //type of that gun (HDHumanoid.SHG_*): top of its pickup priority list\n"
      "\tHDWeapon DropNewWeapon(class<hdweapon> type){\n\t\tlet www=HDWeapon(DropNewItem(type,256));\n"
-     "\t\tif(www){\n\t\t\tsquadlost=www;\n"
+     "\t\tif(www){\n\t\t\tsquadlost=www;SquadKeptGun(www);\n"
      "\t\t\tif(!squadorig){\n\t\t\t\tsquadorigtype=HDHumanoid.SquadGunType(www);\n"
      "\t\t\t\tsquadorig=HDHumanoid.SquadAmmoKind(squadorigtype);\n\t\t\t}\n\t\t}\n"),
     ("\tbool jammed;\n", "\tbool jammed;\n" + SCAV_FIELDS),
@@ -1032,7 +1033,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_herplaser.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_marinebecome.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_herplaser.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
 # of the GL grenade / rocket spot = gun, else pistol, else no shot
@@ -1376,8 +1377,12 @@ for _k in range(1, 9):  # thermal heat key (misc/thermal.zs, shaders/squadtherma
     TRNSLATE += f'SqHeat{_k}="0:255=%[{0.25 + 0.45 * _k / 8:.3f},0,1]:[{0.25 + 0.75 * _k / 8:.3f},0,1]"\n'
     for _b in range(8):  # 640-class sensor (sqai_thermsensor 0): range band 0-7 from the wearer in green, 0.012 per band
         TRNSLATE += f'SqHeat{_k}_{_b}="0:255=%[{0.25 + 0.45 * _k / 8:.3f},{0.012 * (_b + 1):.3f},1]:[{0.25 + 0.75 * _k / 8:.3f},{0.012 * (_b + 1):.3f},1]"\n'
-TEXTURES = "".join(f'sprite {n},35,22{{\n\toffset {o}\n\tpatch ARMSA0,0,0{{translation "{TINT}"}}\n}}\n'
-                   for n, o in (("ARMFA0", "18,22"), ("ARMFB0", "0,-8")))  # same tint for the HUD icons (no translation param there)
+def insulated_icons(w, h, ox, oy):  # same tint for the HUD icons (no translation param there)
+    return "".join(f'sprite {n},{w},{h}{{\n\toffset {o}\n\tpatch ARMSA0,0,0{{translation "{TINT}"}}\n}}\n'
+                   for n, o in (("ARMFA0", f"{ox},{oy}"), ("ARMFB0", "0,-8")))
+TEXTURES = insulated_icons(35, 22, 18, 22)
+# Doom's own armour picture is smaller. Must match HD's ARMER0: drawbar fills a black box at the screen corner when the sizes differ
+TEXTURES_ID = insulated_icons(31, 17, 15, 17)
 # Super Shorty in hand (SSHG): HD's Doom 2 layout of the Slayer frames, drawn only from the IWAD's SHT2 pictures;
 # A/K moved left so the barrel tips sit where the Slayer's do (screen x 159-160; SHT2A0's own offset puts them at 163-164)
 # SQSHCLN = SHT2A0 without its stray orange pixel (column 8, row 21): put together from four crops that skip it
@@ -1832,6 +1837,7 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 	void SquadScavenge(){
 		squadraised=true;
 		squaddried=true;
+		SquadDriedUp();
 		squadhurry=false;
 		squadneeds.clear();
 		squadgoal=null;
@@ -4924,6 +4930,7 @@ def main():
         out.writestr("MODELDEF", SNBEAM_MODELDEF)
         lt = os.path.join(here, "laser_textures.txt")  # laserart.py: floor guns with the laser built in (HD sprite + laser patch)
         out.writestr("TEXTURES", TEXTURES + (open(lt).read() if os.path.exists(lt) else ""))
+        out.writestr("filter/doom.id/textures.squadarmour", TEXTURES_ID)  # loaded after the root TEXTURES
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())

@@ -10,7 +10,6 @@ extend class HDPlayerPawn{
 		if(!c||!c.GetBool())return false;
 		squadtip=s;
 		usegametip(s);
-		A_Log(SquadTips.Named(s),true);
 		return true;
 	}
 }
@@ -105,11 +104,6 @@ class SquadTips{
 		array<int> fit;
 		for(int i=0;i<SquadTips.TIP.size();i++)if(Fits(i))fit.push(i);
 		return "\crSQUAD TACTICS: \cu"..SquadTips.TIP[fit[random[squadtip](0,fit.size()-1)]];
-	}
-	static clearscope string Named(string s){ //for the console: the actions' names
-		s.Replace("<laser off>","Use + Mag Manager");s.Replace("<laser>","Zoom + Mag Manager");
-		s.Replace("<use>","Use");s.Replace("<zoom>","Zoom");s.Replace("<fire mode>","Firemode");s.Replace("<altfire>","Altfire");
-		return s;
 	}
 	static ui string Key(string cmd,string nm){
 		int a,b;[a,b]=Bindings.GetKeysForCommand(cmd);

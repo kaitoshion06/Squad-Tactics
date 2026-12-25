@@ -41,6 +41,7 @@ extend class HDOperator{
 	bool SquadRL(){return !squadraised&&abs(wep)==HDMW_ROCKET&&(self is "RocketMarine"||squadally);} //rocket marine range rules: our rocket marine + allied rocket launcher operators
 	//Squad Tactics pistol carriers: 3 in 10 on death (build.py OPERATOR hook at HD's HDPistol drop). Not a death = HD's drop as before.
 	bool SquadDeathPistolDrop(){
+		if(squadnopistol)return false;
 		if(health>0||!SquadLadder.IsMarine(self))return true;
 		return SquadAI.Roll(3);
 	}
@@ -181,7 +182,7 @@ extend class HDOperator{
 		class<HDAmmo> m=SquadMainAmmo();
 		if(abs(wep)!=HDMW_BFG&&!SquadNoMain()&&gunloaded<1&&SquadHas(m)<1&&squadneeds.find(m)==squadneeds.size())squadneeds.push(m);
 		class<HDAmmo> p="HD9mMag15";
-		if(pistolloaded<1&&SquadHas(p)<1&&squadneeds.find(p)==squadneeds.size())squadneeds.push(p);
+		if(!squadnopistol&&pistolloaded<1&&SquadHas(p)<1&&squadneeds.find(p)==squadneeds.size())squadneeds.push(p);
 		class<HDAmmo> r="HDRocketAmmo";
 		if(abs(wep)<HDMW_ROCKET&&!SquadNoMain()&&!glloaded&&!squadnogl&&SquadHas(r)<1&&squadneeds.find(r)==squadneeds.size())squadneeds.push(r);
 		if(squadneeds.size()&&(SquadAllDry()||!SquadTargetInView())){

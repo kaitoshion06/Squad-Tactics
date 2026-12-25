@@ -77,7 +77,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	override bool SquadNoMain(){return squadfumgone;}
 	//HD's own death drop (the gun keeps its rounds), the marine's own state put back; returns the main gun.
 	//keep: everything else stays on the floor (death), else it goes (fall: only the gun leaves its hands)
-	HDWeapon SquadDropSplit(bool keep){
+	HDWeapon SquadDropSplit(bool keep,bool any=false){ //any: the boss rifle counts as the gun too
 		HDWeapon g=null;
 		array<actor> had,extra;
 		let it=BlockThingsIterator.Create(self,128);
@@ -92,12 +92,20 @@ mixin class SquadGap{ //every marine class mixes this in
 		while(it.next()){
 			let mo=it.thing;
 			if(had.find(mo)<had.size()||!(mo is "Inventory"||mo is "RandomSpawner")||(Inventory(mo)&&Inventory(mo).owner))continue;
-			if(!g&&(mo is "ZM66AssaultRifle"||mo is "HDSMG"||mo is "Hunter"||mo is "Slayer"||mo is "HDRL"||mo is "ThunderBuster"||mo is "BFG9K"||mo is "Vulcanette"))g=HDWeapon(mo);
+			if(!g&&(mo is "ZM66AssaultRifle"||mo is "HDSMG"||mo is "Hunter"||mo is "Slayer"||mo is "HDRL"||mo is "ThunderBuster"||mo is "BFG9K"||mo is "Vulcanette"||any&&mo is "BossRifle"))g=HDWeapon(mo);
 			else extra.push(mo);
 		}
 		if(!keep)for(int i=0;i<extra.size();i++)if(extra[i])extra[i].Destroy();
 		return g;
 	}
+	//marinebecome.zs: the empty gun he still had slung falls at his feet, the loaded one stays in his hands
+	override void SquadDropOldGun(){
+		if(bhasdropped||self is "ChainsawMarine")return;
+		bool sh=bshadow;bshadow=false; //a ShellShade marine keeps his Blur Sphere
+		SquadDropSplit(false,true);
+		bshadow=sh;
+	}
+	override void SquadMainGone(bool gone){squadfumgone=gone;squadfumbled=false;squadfum=null;}
 	//10% on death or incapacitation (always mid-reload): one spare for the gun in hand falls out of the pockets, fullest mag first
 	//(shells: 5-7 spilled loose, rocket grenades: 1); never the BFG or chainsaw marine
 	bool squaddiedreload; //killed or incapacitated mid-reload: the spare always drops
@@ -142,6 +150,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//dies with its gun knocked away: everything a death drops except a second gun (pistol, battery, handgun drop...)
 	override void SquadDeathDrop(){
 		super.SquadDeathDrop();
+		SquadSphereDrop();
 		SquadSpareDrop();
 		SquadBustDrop(); //unused door buster (marinebust.zs)
 		bnodeathdrop=false; //set below on an earlier death
