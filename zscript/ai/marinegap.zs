@@ -286,7 +286,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	override void SquadLadderIdle(){
 		if(health<1||SquadRtOn()||!(InStateSequence(curstate,SpawnState)||InStateSequence(curstate,FindState("idle"))))return;
 		if(squadfumbled){setstatelabel("see");return;} //its gun on the floor: go get it (chase hook)
-		if(squadselfish)return; //selfish: no ladders (chainsaw: no reload either)
+		if(squadselfish&&!SquadLoner())return; //selfish: no ladders (chainsaw: no reload either)
 		let op=HDOperator(self); //lost its target with an empty gun (e.g. after fetching mags up a ladder): HD reloads only in its chase
 		if(op&&op.gunloaded<1&&!threat&&level.time>=squadrestil&&op.ReloadNow(2048)){setstatelabel("reload");return;}
 		if(SquadRwOf(SRW_LEDGE)){setstatelabel("see");return;} //walking round to a teammate: its chase drives the walk
@@ -299,7 +299,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//scavenging/resupply hook (SquadWalk): goal on a higher or lower platform = ladder up/down to it
 	override bool SquadLadderWalk(actor dest){
-		if(squadselfish)return false; //selfish: no ladders
+		if(squadselfish&&!SquadLoner())return false; //selfish: no ladders
 		if(SquadRtOn()){SquadRwKeep();return true;} //a route's jump/ladder/climb under way
 		if(SquadRwOf(SRW_LEDGE))return SquadLedgeStep(); //walking round to it instead of a ladder
 		if(squadladph)return SquadLadderGo();
@@ -364,7 +364,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//a ledge hides the floor below it: items 1 step to 16 m lower are looked for from the edge (it leans over), the ladder or a jump down fetches them
 	override bool SquadSeeBelow(actor mo){
-		if(squadselfish||pos.z>floorz+1)return false;
+		if(squadselfish&&!SquadLoner()||pos.z>floorz+1)return false;
 		double m=HDCONST_ONEMETRE,dn=floorz-mo.floorz;
 		if(dn<=maxstepheight||dn>sqai_ladheight*m)return false;
 		vector2 d=level.Vec2Diff(pos.xy,mo.pos.xy);
@@ -417,7 +417,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//with the route map: the walking-only platform group (pgrp) pair is the key, any distance along the ledge. Before it is built: height + 40 m.
 	bool SquadLadderPlan(vector3 at){
 		squaddownt=null;
-		if(squadselfish)return false; //ShellShade marine: no ladders, no planned jump-downs
+		if(squadselfish&&!SquadLoner())return false; //ShellShade marine: no ladders, no planned jump-downs
 		bool down=at.z<floorz;
 		double m=HDCONST_ONEMETRE,pz=down?floorz:at.z,gz=down?at.z:floorz; //platform / ground heights
 		vector2 hp=down?pos.xy:at.xy; //a spot on the platform
@@ -690,11 +690,11 @@ mixin class SquadGap{ //every marine class mixes this in
 		r.gapmax=SquadGapMax();if(r.gapmax>0)r.jm|=SquadRouteHandler.JK_GAP;
 		r.climbmax=default.maxdropoffheight;r.jm|=SquadRouteHandler.JK_CLIMB; //64, Vulcanette/Rocket/BFG 48 (SquadClimbWall)
 		if(saw&&sqai_sawjump>0){r.sawmax=sqai_sawjump*m;r.jm|=SquadRouteHandler.JK_SAWUP;}
-		if(!squadselfish&&sqai_ladheight>0){
+		if((!squadselfish||SquadLoner())&&sqai_ladheight>0){
 			r.ladmax=min(sqai_ladheight,16.)*m; //SquadLadderPlan's own limit
 			if(SquadCarriesLadder())r.jm|=SquadRouteHandler.JK_LADUP|SquadRouteHandler.JK_LADDN;
 		}
-		if(saw||!squadselfish){ //ShellShade: no planned jumps down (SquadLadderPlan); the drop must leave it over a quarter of its health (SquadJumpPlan)
+		if(saw||!squadselfish||SquadLoner()){ //ShellShade: no planned jumps down (SquadLadderPlan); the drop must leave it over a quarter of its health (SquadJumpPlan)
 			double mx=(saw?sqai_sawjumpmax:sqai_jumpmax)*m;
 			while(mx>0&&!SquadSafeDrop(mx+maxstepheight))mx-=16;
 			if(mx>0){r.dnmax=mx;r.jm|=SquadRouteHandler.JK_DROP;}

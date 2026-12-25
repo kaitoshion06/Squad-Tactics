@@ -21,13 +21,16 @@ class SquadSmokeGrenades:HDGrenadeThrower{
 	}
 	const SMOKES_COLOUR=5; //weaponstatus slot: smoke colour picked with the firemode key (0 = the player's own colour)
 	const SMOKE_COLOURS=7; //last = Custom: the thrower's sqai_smokecustom picker colour
+	const SNIPER_GREY=7; //sniper marines only, not in the firemode pick
 	const FUZE_START=70; //HD's frag fuze runs to 140: starting it at 70 pops the can 2 s after the spoon flies
 	clearscope static string ColourName(int i){
+		if(i==SNIPER_GREY)return "Grey";
 		static const string names[]={"Your colour","White","Red","Green","Yellow","Violet","Custom"};
 		return names[clamp(i,0,SMOKE_COLOURS-1)];
 	}
 	//fill colour for the puffs; alpha byte 0 = plain white smoke (drawn as is)
 	clearscope static color ColourOf(int i,Actor who){
+		if(i==SNIPER_GREY)return color(255,92,92,96);
 		static const int rgb[]={0,0,0xC83228,0x3CA046,0xE6C83C,0x9646BE,0};
 		i=clamp(i,0,SMOKE_COLOURS-1);
 		if(i==1)return 0;
@@ -139,16 +142,18 @@ class SquadSmokeGrenade:HDFragGrenade{
 		obituary "%o was hit by %k's smoke can.";
 	}
 	color tint;bool tintset;int colmode;
+	Actor sniper; //the sniper marine that threw it: aims through its own smoke
 	override void tick(){
 		if(!isfrozen()&&!tintset){
 			tintset=true;
 			if(fuze<SquadSmokeGrenades.FUZE_START)fuze=SquadSmokeGrenades.FUZE_START; //2 s from the spoon
 			let th=target?SquadSmokeGrenades(target.FindInventory("SquadSmokeGrenades")):null;
-			colmode=th?th.weaponstatus[SquadSmokeGrenades.SMOKES_COLOUR]:target&&target.player?0:1; //marines throw white smoke
+			colmode=th?th.weaponstatus[SquadSmokeGrenades.SMOKES_COLOUR]:target&&target.player?0:target is "SniperMarine"&&!(self is "SquadGasGrenade")?SquadSmokeGrenades.SNIPER_GREY:1; //marines throw white smoke, snipers grey
+			if(colmode==SquadSmokeGrenades.SNIPER_GREY)sniper=target;
 			tint=SquadSmokeGrenades.ColourOf(colmode,target);
 		}
 		if(!isfrozen()&&bmissile&&fuze>=140&&inthesky){destroy();return;} //lost in the sky: no blast
-		color t=tint;int cm=colmode;vector3 p=pos;
+		color t=tint;int cm=colmode;Actor sn=sniper;vector3 p=pos;
 		if(bmissile&&!isfrozen())SquadSmoke.Sink(self);
 		super.tick();
 		//HD's tick/death state spawns the roller right here: hand it the colour (only once it landed or its fuze ran out)
@@ -156,7 +161,7 @@ class SquadSmokeGrenade:HDFragGrenade{
 		let it=ThinkerIterator.Create("SquadSmokeRoller");
 		SquadSmokeRoller r;
 		while(r=SquadSmokeRoller(it.Next())){
-			if(!r.tinted&&level.Vec3Diff(p,r.pos).length()<64){r.tint=t;r.colmode=cm;r.tinted=true;SquadSmoke.Unscare(r);} //HD's landing Frighten
+			if(!r.tinted&&level.Vec3Diff(p,r.pos).length()<64){r.tint=t;r.colmode=cm;r.sniper=sn;r.tinted=true;SquadSmoke.Unscare(r);} //HD's landing Frighten
 		}
 	}
 	states{
@@ -183,6 +188,7 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 	bool popped;
 	SquadSmokeCloud cloud;
 	int smokeleft; //kicked away while burning: tics of smoke left for a new cloud where it stops
+	Actor sniper; //thrown by this sniper marine
 	color tint;bool tinted;int colmode; //the thrown can's smoke colour (handed over by SquadSmokeGrenade.tick)
 	bool sunk; //burning under water: muffled burble and bubbles instead of the hiss
 	double watertop;
@@ -267,6 +273,7 @@ class SquadSmokeCloud:Thinker{
 	bool therm; //this PC's player looks through thermal goggles (drawing only)
 	color tint; //smoke colour fill for the puffs, alpha 0 = plain white
 	int colmode; //the firemode colour pick (AI log only)
+	Actor sniper; //its thrower when that is a sniper marine
 	int live; //puffs alive
 	array<Actor> walled; //AI log only: who already got the "a wall holds the gas back" line
 	bool gas; //tear gas cloud (teargas.zs): thinner, dusty amber to cream, doses whoever breathes it
@@ -290,7 +297,7 @@ class SquadSmokeCloud:Thinker{
 			c.sunk=top-can.pos.z;up=clamp(1.-c.sunk/reach,0.,1.);
 			c.wet=up*(1.-(gas?0.5:0.3)*min(1.,c.sunk/(0.5*m)));c.at.z=top; //a few cm of water barely matter, from half a metre it soaks up its share
 		}
-		if(SquadSmokeRoller(can)){c.tint=SquadSmokeRoller(can).tint;c.colmode=SquadSmokeRoller(can).colmode;}
+		if(SquadSmokeRoller(can)){c.tint=SquadSmokeRoller(can).tint;c.colmode=SquadSmokeRoller(can).colmode;c.sniper=SquadSmokeRoller(can).sniper;}
 		c.gas=can is "SquadGasRoller";
 		if(c.gas)c.tint=SquadSmoke.GasTint(0.5);
 		double wang=h?h.windang:0;
@@ -840,7 +847,8 @@ class SquadSmoke play{
 		return uw,top;
 	}
 	//true = target hidden from looker by smoke: 1.5 m or more of the line from its eyes inside clouds (thinner smoke counts less)
-	static bool Hides(Actor looker,Actor target,bool log=true){
+	//scoped: a sniper aiming, its own smoke doesn't count (sniper.zs)
+	static bool Hides(Actor looker,Actor target,bool log=true,bool scoped=false){
 		if(!looker||!target)return false;
 		if(SquadGas.SightCut(looker,target,log))return true; //gassed eyes see less far (teargas.zs)
 		if(SquadDarkHandler.Hides(looker,target,log))return true; //you stand in the dark (darkness.zs)
@@ -849,7 +857,7 @@ class SquadSmoke play{
 		if(!h||!h.clouds.size())return false;
 		vector3 a=looker.player?(looker.pos.xy,looker.player.viewz):looker.pos+(0,0,looker.height*0.8);
 		bool full=log&&SquadAILog.LogOn(); //the log line prints the full amount
-		double inside=Through(h,a,target.pos+(0,0,target.height*0.5),full?0:1.5*HDCONST_ONEMETRE);
+		double inside=Through(h,a,target.pos+(0,0,target.height*0.5),full?0:1.5*HDCONST_ONEMETRE,scoped?looker:null);
 		bool hid=inside>=1.5*HDCONST_ONEMETRE;
 		if(log&&hid&&SquadAILog.LogOn())h.LogHidden(looker,target,inside);
 		return hid;
@@ -865,19 +873,20 @@ class SquadSmoke play{
 		return Through(h,a,target.pos+(0,0,target.height*0.5),1.5*HDCONST_ONEMETRE)>=1.5*HDCONST_ONEMETRE;
 	}
 	//our own "does it see me" checks (quickreact.zs/marinecover.zs/marinesmoke.zs): same rule, no log line
-	static bool Blocks(Actor looker,Actor target){return Hides(looker,target,false);}
+	static bool Blocks(Actor looker,Actor target,bool scoped=false){return Hides(looker,target,false,scoped);}
 	static bool BlocksPt(vector3 a,vector3 b){
 		if(!sqai_smoke&&!sqai_gas)return false;
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		if(!h||!h.clouds.size())return false;
 		return Through(h,a,b,1.5*HDCONST_ONEMETRE)>=1.5*HDCONST_ONEMETRE;
 	}
-	static double Through(SquadSmokeHandler h,vector3 a,vector3 b,double need=0){ //need>0 = stop once that much is found
+	static double Through(SquadSmokeHandler h,vector3 a,vector3 b,double need=0,Actor own=null){ //need>0 = stop once that much is found; own = leaves out this sniper's clouds
 		vector3 d=level.Vec3Diff(a,b);
 		double inside=0;
 		for(int i=0;i<h.clouds.size();i++){
 			let c=h.clouds[i];
 			if(c&&(c.gas?!sqai_gas:!sqai_smoke))continue;
+			if(own&&c&&c.sniper==own)continue;
 			if(c)inside+=c.Through(a,d,need>0?need-inside:0);
 			if(need>0&&inside>=need)break;
 		}

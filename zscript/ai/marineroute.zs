@@ -619,14 +619,14 @@ class SquadRouteHandler:EventHandler{
 		array<actor> seen;
 		let it=ThinkerIterator.Create("HDMobBase");HDMobBase m;
 		while(m=HDMobBase(it.Next())){
-			if(m.health<1||!SquadLadder.IsMarine(m)||m.squadselfish||m.pos.z>m.floorz+1)continue;
+			if(m.health<1||!SquadLadder.IsMarine(m)||m.squadselfish&&!m.SquadLoner()||m.pos.z>m.floorz+1)continue;
 			if(CrowdGroup(m.pos.xy)!=g)continue; //on the floor of a patch in this walking group
 			if(seen.find(m)<seen.size())continue;
 			seen.push(m);cnPres++;
 		}
 		let wi=ThinkerIterator.Create("SquadRouteWalker");SquadRouteWalker w;
 		while(w=SquadRouteWalker(wi.Next())){
-			let rm=HDMobBase(w.mo);if(!rm||rm.health<1||!SquadLadder.IsMarine(rm)||rm.squadselfish)continue;
+			let rm=HDMobBase(w.mo);if(!rm||rm.health<1||!SquadLadder.IsMarine(rm)||rm.squadselfish&&!rm.SquadLoner())continue;
 			if(w.status<0||w.status>=2)continue; //not given up, not arrived: waiting for its route or walking it
 			if(!w.rt||(w.rt.state!=1&&w.rt.state!=2))continue; //its route was accepted (searching or found); a queued/refused ask is not a commitment
 			vector2 dst=w.trip?w.maingoal:w.goal; //a door/lift switch trip is on the way to its real goal
@@ -638,7 +638,7 @@ class SquadRouteHandler:EventHandler{
 		while(l=SquadLadder(li.Next())){
 			let ar=l.claimant; //the one marine walking to it, setting it up or climbing it
 			let rm=HDMobBase(ar);
-			if(rm&&rm.health>0&&!rm.squadselfish&&SquadLadder.IsMarine(rm)){
+			if(rm&&rm.health>0&&(!rm.squadselfish||rm.SquadLoner())&&SquadLadder.IsMarine(rm)){
 				int dg=l.down?l.grpFoot:l.grpTop;
 				if(dg==g&&seen.find(rm)==seen.size()){seen.push(rm);cnClimb++;}
 			}

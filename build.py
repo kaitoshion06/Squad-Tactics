@@ -2821,8 +2821,16 @@ AI_MENU = [
         ("sqai_snarc", 25.0, 0, 180, 0.1, "Open view wedge at least this wide (degrees)"),
         ("sqai_snmove", 15.0, 0, 40, 0.1, "Bad spot: looks for a better one within (m)"),
         ("sqai_snhand", True, "Bad spot: another spawn on the map takes it"),
+        ("sqai_snselfish", 10.0, 0, 10, 0.1, "Snipers are selfish (in 10)"),
+        ("sqai_snpost", 12.0, 0, 50, 0.1, "Stays within this far of its post (m)"),
+        ("sqai_snsprint", 6.0, 2, 10, 0.1, "Sprints to a new post at (m/s)"),
+        ("sqai_snrunchance", 3.0, 0, 10, 0.1, "Quick shot each second it sprints (in 10)"),
+        ("sqai_snrunm", 25.0, 0, 50, 0.1, "Quick shot on the run within (m)"),
+        ("sqai_snrunoff", 8.0, 0, 20, 0.1, "Quick shot on the run off by up to (degrees)"),
         ("sqai_snsmoke", True, "Carries 2 smoke grenades instead of frags"),
-        ("sqai_snsmokerange", 18.0, 0, 50, 0.1, "Smoke when you close in within (m)"),
+        ("sqai_snthru", True, "Aims through its own grey smoke"),
+        ("sqai_snthruadd", 0.65, 0, 5, 0.05, "Aiming through it takes longer by (s)"),
+        ("sqai_snsmokerange", 18.0, 0, 50, 0.1, "Smoke and move when you are within (m)"),
         ("sqai_snsmokecd", 60.0, 0, 300, 0.1, "Waits before its second smoke (s)"),
         ("sqai_snsmokedrop1", 5.0, 0, 10, 0.1, "Drops one smoke grenade on death (in 10)"),
         ("sqai_snsmokedrop2", 2.5, 0, 10, 0.1, "Drops two smoke grenades on death (in 10)"),
@@ -3581,7 +3589,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 35
+DEFAULTS_VERSION = 36
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3761,6 +3769,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_ns355': (14,),
 }, 35: {
     'sqai_smokeshot': (1.5,),
+}, 36: {
+    'sqai_snrunoff': (5.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4262,7 +4272,15 @@ _TIPS = {
     "sqai_snview": "A sniper needs a view at least this long from its spot, else it becomes another marine type.",
     "sqai_snmove": "How far a sniper in a bad starting spot can be moved to a better one. 0 = off.",
     "sqai_snsmoke": "It only throws smoke when it sees you closing in. Needs smoke grenades on.",
-    "sqai_snsmokerange": "It throws smoke between you when it sees you coming closer than this.",
+    "sqai_snthru": "Only for its careful shots, never the quick hip ones. Smoke from you, other marines or other snipers still hides you from it, and so does tear gas.",
+    "sqai_snthruadd": "Added to the time it holds the laser on you whenever its own smoke is between you.",
+    "sqai_snsmokerange": "When it sees you coming closer than this it throws smoke over its way out, if it has one ready, and sprints to a new spot farther from you.",
+    "sqai_snselfish": "Rolled when it spawns. Selfish ones do no teamwork: they don't help or cover teammates, don't pass on where you are, and get no help up either.",
+    "sqai_snpost": "Its post is where it spawned, or the last spot it moved to when you closed in. It changes places around it and never chases you. 0 = it hunts you like other marines.",
+    "sqai_snsprint": "Your own healthy sprint is about 6 m/s.",
+    "sqai_snrunchance": "Rolled every second while it sprints to a new post. It fires if you are in its sight, without slowing down. 0 = never.",
+    "sqai_snrunm": "Farther away than this it only runs.",
+    "sqai_snrunoff": "Fired from the hip. 8 degrees is about 1.4 m to any side at 10 m. 0 = dead on.",
     "sqai_snsmokedrop1": "Even if it threw its own.",
     "sqai_snsmokedrop2": "Even if it threw its own. It drops one or two, never three.",
     "sqai_snsmokecd": "Wait between its two smoke grenades.",

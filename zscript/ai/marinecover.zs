@@ -987,7 +987,7 @@ mixin class SquadCover{
 			squadwndnext=level.time+int(sqai_wndcool*TICRATE); //menu: time between wound rolls (a light hit doesn't use one up)
 			bool brave=SquadBrave(); //enough teammates close: no flee roll, only the stim-and-fight roll
 			bool fearstim=bNOFEAR&&squadwndstims<sqai_stims&&SquadAI.Roll(sqai_wndfearstim); //fearless: own stim roll first, else the usual rolls
-			bool flee=!fearstim&&!squadselfish&&!brave&&SquadAI.Roll(sqai_wndflee);
+			bool flee=!fearstim&&(!squadselfish||SquadLoner())&&!brave&&SquadAI.Roll(sqai_wndflee);
 			squadwndout=flee?2:4;
 			if(fearstim){squadwndout=3;SquadWndStim();}
 			else if(flee&&SquadFbOk()&&SquadFbStart(squadwndfrom,1,true))squadwndout=6; //shaken/broken: a fighting walk back to cover, stim there
@@ -1738,7 +1738,7 @@ mixin class SquadCover{
 	state squadrlback; //reload state to go on from
 	bool squadrlin; //chase calls inside this reload already checked
 	bool SquadReloadDuck(){
-		if(squadselfish||sqai_reloadcover<=0||level.time<squadrlskip||squadraised||health<1||squadwndstate||!SquadFoe(target)||target.health<1||!SquadPlayerSeesMe())return false;
+		if(squadselfish&&!SquadLoner()||sqai_reloadcover<=0||level.time<squadrlskip||squadraised||health<1||squadwndstate||!SquadFoe(target)||target.health<1||!SquadPlayerSeesMe())return false;
 		squadrlskip=level.time+TICRATE*2;
 		double rr=max(sqai_reloadcover,SquadMoodV(0,"sqai_mrrl"))*HDCONST_ONEMETRE;
 		SquadCrStop();
@@ -2547,7 +2547,7 @@ extend class HDMobBase{
 	int squadshoveat;
 	//selfish: a teammate standing in its path within touching distance slides 1-1.5 m sideways off it (once per 0.5 s); called at the top of its chase
 	void SquadSelfishShove(){
-		if(!squadselfish||health<1||level.time<squadshoveat)return;
+		if(!squadselfish||SquadLoner()||health<1||level.time<squadshoveat)return;
 		vector2 fwd=AngleToVector(angle);
 		let it=BlockThingsIterator.Create(self,radius+64);
 		while(it.next()){
@@ -2590,7 +2590,7 @@ class SquadZerkTimer:Thinker{
 	HDMobBase mob;int yell;
 	override void Tick(){
 		if(!mob)Destroy();
-		else if(mob.health<1){mob.squadzerkend=0;mob.bnopain=mob.default.bnopain;mob.squadselfish=mob is "ShellShadeMarine";Destroy();}
+		else if(mob.health<1){mob.squadzerkend=0;mob.bnopain=mob.default.bnopain;mob.squadselfish=mob is "ShellShadeMarine"||mob.SquadLoner();Destroy();}
 		else if(level.time>=mob.squadzerkend){
 			int blood=mob.maxbloodloss>0?mob.maxbloodloss:mob.spawnhealth();
 			mob.DamageMobj(null,null,max(mob.health,blood-mob.bloodloss)+1,"bleedout",DMG_FORCED|DMG_NO_ARMOR|DMG_THRUSTLESS); //HD's bleed-out death, no last-second incap

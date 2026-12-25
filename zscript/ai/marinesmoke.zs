@@ -256,7 +256,7 @@ mixin class SquadSmokeUse{
 			}
 		}
 		if(squadsmokeplan&&!squadsmokeat&&SquadSmokePlanStep(meleestate,missilestate,flags,speedmult))return true;
-		if(self is "SniperMarine"){if(level.time>=squadsnsmkchk){squadsnsmkchk=level.time+5;return SquadSmokeSniper();}return false;}
+		if(self is "SniperMarine"){if(SquadStaysPut())return false;if(level.time>=squadsnsmkchk){squadsnsmkchk=level.time+5;return SquadSmokeSniper();}return false;}
 		if(missilestate&&level.time>=squadsmokecvchk){
 			if(SquadSmokeShotFirst(missilestate))return true; //don't cover a teammate while its own first shot is ready
 			squadsmokecvchk=level.time+10;if(SquadSmokeCover())return true;
@@ -313,7 +313,7 @@ mixin class SquadSmokeUse{
 		SquadShowSmoke(false);
 		if(!SquadSmokeSpend("hurt mid smoke throw: drops the can at its feet"))return;
 		let r=SquadSmokeRoller(spawn("SquadSmokeRoller",at,ALLOW_REPLACE));
-		if(r){r.target=self;r.fuze=SquadSmokeGrenades.FUZE_START;r.tinted=true;r.colmode=1;r.vel=vel;}
+		if(r){r.target=self;r.fuze=SquadSmokeGrenades.FUZE_START;r.tinted=true;r.colmode=1;r.vel=vel;if(self is "SniperMarine"){r.colmode=SquadSmokeGrenades.SNIPER_GREY;r.tint=SquadSmokeGrenades.ColourOf(r.colmode,self);r.sniper=self;}}
 	}
 	bool SquadSmokeRushSpot(){
 		double m=HDCONST_ONEMETRE;vector2 dv=level.Vec2Diff(pos.xy,lasttargetpos.xy);double d=dv.length();

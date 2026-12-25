@@ -3,7 +3,7 @@
 // Laser sight: while aiming, a red beam from the rifle to where it points and a dot where it lands. It settles on the target,
 // stays on it sqai_snlocknear s (15 m or closer) to sqai_snlock s (100 m or more), fires one 7.76 round and works the bolt. Within sqai_snclose m: quick hip shots, laser still on
 // (it shows where the shot goes, spread included).
-// Holds its spot while it sees the target (never leaves it for cover, a flank or a hunt).
+// Guards a post: holds its spot while it sees the target, never chases; smoke and a sprint to a new post when the target closes in.
 // Map start: closer than sqai_sndist m to a player, or no open wedge (every line in sqai_snarc degrees side by side reaches sqai_snview m) = another marine of the mix.
 class SniperMarine:HDOperator{
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
@@ -32,7 +32,10 @@ class SniperMarine:HDOperator{
 	double snlong; //longest line
 	double sndist; //distance to the nearest player at the spawn check
 	int snmix; //which spawn's marine mix it came from (SquadMarineCapHandler.MixPick)
+	bool squadselfroll; //rolled selfish at spawn
+	override bool SquadLoner(){return squadselfroll&&!squadzerkend;}
 	override void beginplay(){
+		squadselfish=squadselfroll=SquadAI.Roll(sqai_snselfish); //no teamwork
 		super.beginplay();
 		if(sqai_smoke&&sqai_snsmoke){SquadPocket("SquadSmokeGrenadeAmmo",2,true);squadsmokecarrier=true;} //2 smokes, no frags (marinesmoke.zs SquadSmokeSniper)
 		else SquadStockFrags();
@@ -45,11 +48,13 @@ class SniperMarine:HDOperator{
 			if(bdestroyed)return;
 		}
 		super.Tick();
+		if(!snposton&&getage()>=2){snpost=pos;snposton=true;}
 		if(snlaser){
-			if(health<1||!(InStateSequence(curstate,ResolveState("snipe"))||InStateSequence(curstate,ResolveState("snipefire"))||InStateSequence(curstate,ResolveState("snipehip"))))snlaser=false;
+			if(health<1||!(InStateSequence(curstate,ResolveState("snipe"))||InStateSequence(curstate,ResolveState("snipefire"))||InStateSequence(curstate,ResolveState("snipehip"))||SnRunning()))snlaser=false;
 			else if(!isfrozen())SnDraw();
 		}
 		if(!snlaser&&snbeam.size())SnBeamOff();
+		SnRunTick();
 	}
 	//map-start spot: far from every player and a long open view. Bad spot: a better one within sqai_snmove m it can walk to,
 	//else another Zombieman / Shotgun Guy / Chaingunner spawn on the map that has one takes the sniper (sqai_snhand);
@@ -283,8 +288,18 @@ class SniperMarine:HDOperator{
 		SnBeamOff();
 		super.OnDestroy();
 	}
+	//Aims through its own smoke (grey, smoke.zs), nobody else's: only for the careful shot, and that aim takes sqai_snthruadd s longer.
+	//To start one it has to be looking the right way: you within SNTHRUDEG degrees of where it last knew you
+	const SNTHRUDEG=10;
+	bool snthru; //its own smoke was in the way during this aim
+	bool SnScope(bool aiming=false){
+		if(!sqai_snthru||!target||abs(wep)!=HDMW_BOSS||gunloaded<1||SquadNoMain()||squadraised||squadzerkend||distance3d(target)<sqai_snclose*HDCONST_ONEMETRE)return false;
+		if(aiming)return true;
+		vector2 v=level.Vec2Diff(pos.xy,lasttargetpos.xy);
+		return absangle(AngleTo(target),VectorAngle(v.x,v.y))<=SNTHRUDEG;
+	}
 	void SnStart(){
-		snblind=false;
+		snblind=false;snthru=false;
 		if(!target||target.health<1){setstatelabel("see");return;}
 		snspot=SquadBlurred(target)?lasttargetpos:target.pos;
 		if(sqai_snclose>0&&distance3d(target)<sqai_snclose*HDCONST_ONEMETRE){setstatelabel("snipehip");return;}
@@ -300,11 +315,11 @@ class SniperMarine:HDOperator{
 		double d=target?distance3d(target)/HDCONST_ONEMETRE:100;
 		double k=d<=30?0.75*max(0,d-15)/15:0.75+0.25*min(70,d-30)/70;
 		double near=SquadLatComp.Snlocknear(target);
-		return near+(SquadLatComp.Snlock(target)-near)*k;
+		return near+(SquadLatComp.Snlock(target)-near)*k+(snthru?sqai_snthruadd:0.);
 	}
 	void SnTick(){
 		if(!target||target.health<1){snlaser=false;setstatelabel("see");return;}
-		if(!SquadSeesBlurred(target)){
+		if(!SquadSeesBlurred(target,SnScope(true))){
 			if(++snlost>17){
 				SquadAILog.Every(self,"snlost",3,String.Format("sniper: lost sight of you %s%s",snlocked?String.Format("%.1f s into the hold",snlocktics/double(TICRATE)):"while lining up",SquadBlurred(target)?" (blurred)":""));
 				snlaser=false;setstatelabel("see");
@@ -313,6 +328,9 @@ class SniperMarine:HDOperator{
 		}
 		snlost=0;
 		lasttargetpos=snspot=target.pos;
+		squadsmksaw=snquiet=level.time;
+		if(!snthru&&SquadSmoke.Blocks(self,target)){snthru=true;SquadAILog.Every(self,"snthru",5,String.Format("sniper: aims at you through its own smoke, %.2f s longer",sqai_snthruadd));}
+		if(!snlocked&&SnClosing()){snmvchk=0;snlaser=false;setstatelabel("see");return;} //moves first
 		if(sqai_snclose>0&&distance3d(target)<sqai_snclose*HDCONST_ONEMETRE){setstatelabel("snipehip");return;}
 		vector2 w=SnWant();
 		double da=deltaangle(snang,w.x),dp=w.y-snpitch;
@@ -338,6 +356,52 @@ class SniperMarine:HDOperator{
 		snang+=clamp(deltaangle(snang,w.x+snhipa),-turn,turn);
 		snpitch+=clamp(w.y+snhipp-snpitch,-turn,turn);
 		angle=snang;
+	}
+	//Quick shot on the run: sprinting to a new post with you in sight within sqai_snrunm m, it swings the rifle round and fires.
+	//Rolled anew every second of the sprint (sqai_snrunchance): won = fires once its line is clear in that second.
+	//The walk goes on at full pace all through (pinged every tic) and the bolt is worked while running
+	bool snrunshot; //won this second's roll, not fired yet
+	int snrunroll,snrunchk,snboltat; //next roll; next look; the bolt opens then
+	bool SnRunning(){return InStateSequence(curstate,ResolveState("sniperun"));}
+	bool SnRunSees(){return target&&target.health>0&&SquadSees(target)&&SquadLineFrom(pos+SquadGunPos(),target.pos+(0,0,target.height*0.6),target)==0;}
+	bool SnRunReady(){
+		if(level.time>=snrunroll){snrunroll=level.time+TICRATE;snrunshot=SquadAI.Roll(sqai_snrunchance);}
+		if(!snrunshot||level.time<snrunchk||squadsmokeat||!SnCanSnipe()||abs(pos.z-floorz)>1)return false;
+		let w=squadrw;if(!w||w.status!=1||w.trip||w.doorwait||w.jgo)return false; //at a door, switch, jump or ladder: that first
+		snrunchk=level.time+3;
+		return target&&distance3d(target)<=sqai_snrunm*HDCONST_ONEMETRE&&SquadSeesBlurred(target)&&SnRunSees();
+	}
+	void SnRunStart(){ //from the hip: a wide throw-off picked now, the laser shows it
+		SnHipStart();
+		snhipa=frandom(-sqai_snrunoff,sqai_snrunoff);snhipp=frandom(-sqai_snrunoff,sqai_snrunoff);
+	}
+	void SnRunAim(double turn){
+		if(snmv==1)SquadRwStep(SRW_ENGI,snto,SnPace(sqai_snsprint)); //keeps running
+		squadworkat=level.time;
+		if(!SnRunSees()){snlaser=false;snrunchk=level.time+10;setstatelabel("see");return;} //out of sight, or someone in the line: just runs on
+		SnHipAim(turn);
+	}
+	void SnRunFire(){
+		if(snmv==1)SquadRwStep(SRW_ENGI,snto,SnPace(sqai_snsprint));
+		if(gunloaded<1||!target)return;
+		SquadAILog.Mob(self,String.Format("sniper: quick shot on the run at %.0f m",distance3d(target)/HDCONST_ONEMETRE));
+		snrunshot=false;snboltat=level.time+8;
+		SnFire(true);
+	}
+	void SnRunTick(){
+		if(squadrw&&squadrwby==SRW_ENGI)squadrw.face=!SnRunning(); //the walk doesn't turn it back while it aims
+		if(isfrozen())return;
+		if((snmv==1||snmv==3)&&health>0){let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see");} //sprinting: never stops to look round (HD's unseen-target search)
+		if(snmv==1&&health>0&&InStateSequence(curstate,ResolveState("reloadboss"))){ //reloads on the run
+			int r=SquadRwStep(SRW_ENGI,snto,SnPace(sqai_snsprint));
+			if(!r||r==4)SquadRwGo(SRW_ENGI,snto,SnPace(sqai_snsprint)); //the reload dropped its walk
+		}
+		if(!snboltat)return;
+		if(health<1){snboltat=0;return;}
+		if(level.time==snboltat){
+			A_StartSound("weapons/boltback",8);
+			A_SpawnItemEx("HDSpent7mm",0,-4,gunheight-4,frandom(-1,1),frandom(-4,-2),frandom(2,4),0,SXF_NOCHECKPOSITION);
+		}else if(level.time>=snboltat+10){snboltat=0;A_StartSound("weapons/boltfwd",8);}
 	}
 	void SnFire(bool hip){
 		if(gunloaded<1||!target)return;
@@ -365,19 +429,174 @@ class SniperMarine:HDOperator{
 		if(r>0)SquadPocket("HD7mClip",r*101);
 		else HDMagAmmo.SpawnMag(self,"HD7mClip",0);
 	}
+	//Guards a post, the spot it spawned at: never chases, hunts, flanks or searches. Without you in sight it changes places within
+	//sqai_snpost m of it now and then. You close in within sqai_snsmokerange m: smoke between you (if it has one ready) and a sprint
+	//to a new spot farther off, which is its post from then on. Nowhere to go = stands and shoots
+	vector3 snpost;bool snposton;
+	int snmv,snmvat,snmvnext,snmvchk; //0 on its spot, 1 sprinting to a new post, 2 changing places, 3 back to its post; started; none before; next look
+	vector2 snto;int snquiet,snroamat; //where to; last tic it saw you; next change of places
+	const SNREST=3; //s at a new post before it moves again
+	override bool SquadStaysPut(){return sqai_snpost>0&&snposton&&health>0&&!squadraised&&!SquadZed()&&!squadzerkend&&!squadkami;}
+	void SnMoveStop(string why){
+		if(!snmv)return;
+		SquadAILog.Mob(self,"sniper: "..(snmv==1?"move to a new post":snmv==2?"change of places":"way back to its post").." ends, "..why);
+		SquadRwEnd(SRW_ENGI);
+		if(snmv==1){snpost=pos;snmvnext=level.time+SNREST*TICRATE;}
+		snmv=0;snroamat=level.time+SquadAI.Secs(8,15);
+		SquadReanchor();
+	}
+	bool SnClosing(){ //you come at it, in its sight
+		if(!SquadStaysPut()||snmv==1||level.time<snmvnext||level.time<snmvchk||!SquadFoe(target)||target.health<1)return false;
+		snmvchk=level.time+5;
+		if(SquadSmokeCloser(sqai_snsmokerange)>=0)return true;
+		return distance2d(target)<min(sqai_snclose,sqai_snsmokerange)*HDCONST_ONEMETRE&&SquadSees(target);
+	}
+	//best spot by walking within maxw. flee: farther from you, never past you on the way, with a view of where you are if there is one.
+	//else within sqai_snpost m of its post, with a view of where it last knew you
+	bool SnPick(double maxw,bool flee){
+		let h=SquadRouteHandler.Get();
+		if(!h||!h.done||!target)return false;
+		array<int> ps;array<double> ds;
+		if(h.Reach(pos.xy,maxw,ps,ds)<0||!ps.size())return false;
+		double m=HDCONST_ONEMETRE;
+		vector3 at=flee?target.pos:lasttargetpos,p0=pos,eye=at+(0,0,target.height*0.85);
+		double d=level.Vec2Diff(pos.xy,at.xy).length(),best=-1e9;int bp=-1;
+		int step=max(1,ps.size()/150);
+		for(int i=random(0,step-1);i<ps.size();i+=step){
+			int p=ps[i];vector2 v=(h.px[p],h.py[p]);
+			double far=level.Vec2Diff(v,at.xy).length();
+			if(ds[i]<(flee?8:3)*m)continue;
+			if(flee?far<d+5*m||h.ReachNear(p,at.xy,d*0.7):far<sqai_snsmokerange*m||level.Vec2Diff(v,snpost.xy).length()>sqai_snpost*m)continue;
+			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
+			double sc=flee?min(far/m,40)-ds[i]/m*0.4:frandom(0,8);
+			if(sc+12<=best)continue;
+			if(SquadPointSeen(eye,(v,z+height*0.85),target))sc+=12;
+			if(sc<=best||SquadWireAvoid((v,z)))continue;
+			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+			if(!fits)continue;
+			best=sc;snto=v;bp=p;
+		}
+		if(bp<0)return false;
+		if(flee){ //the way there, for its smoke
+			array<int> w;for(int p=bp;p>=0;p=h.rpar[p])w.push(p);
+			snwx.clear();snwy.clear();snwd.clear();
+			vector2 a=pos.xy;
+			for(int i=w.size()-2;i>=0;i--){vector2 b=(h.px[w[i]],h.py[w[i]]);SnWayPush(a,b);a=b;} //the first patch is the one it stands on
+		}
+		return true;
+	}
+	array<double> snwx,snwy,snwd; //the way to its new post, 1 m apart; walked so far
+	void SnWayPush(vector2 a,vector2 b){
+		double l=level.Vec2Diff(a,b).length(),m=HDCONST_ONEMETRE,was=snwd.size()?snwd[snwd.size()-1]:0;
+		int n=max(1,int(ceil(l/m)));
+		for(int i=1;i<=n;i++){vector2 v=a+(b-a)*(double(i)/n);snwx.push(v.x);snwy.push(v.y);snwd.push(was+l*i/n);}
+	}
+	//over the way it is about to run: where the cloud hides it from you for most of the run and its first 3 s there, each metre at
+	//the time it gets to it (the can pops about 2 s after the throw), right on the way before a little to your side of it
+	bool SnThrowSmoke(){
+		if(!sqai_snsmoke||!SquadSmokeOK(true)||!SquadSees(target)||!snwd.size())return false;
+		double m=HDCONST_ONEMETRE,v=max(1.,sqai_snsprint*m);int last=snwd.size()-1;
+		vector3 eye=SquadEyeOf(target);
+		array<double> px,py,pz,pt; //spots in your view once the can has popped
+		for(int i=0;i<=last+3;i++){
+			int k=min(i,last);
+			double ag=snwd[k]/v+max(0,i-last)-2.;
+			if(ag<=0)continue;
+			double z=level.PointInSector((snwx[k],snwy[k])).floorplane.ZAtPoint((snwx[k],snwy[k]))+height*0.6;
+			if(!SquadPointSeen(eye,(snwx[k],snwy[k],z),target))continue;
+			px.push(snwx[k]);py.push(snwy[k]);pz.push(z);pt.push(ag);
+		}
+		double best=-1e9;vector2 at;int hid=0;
+		for(int i=0;i<=last;i+=2)for(int o=0;o<3;o++){
+			vector2 c=(snwx[i],snwy[i]),u=level.Vec2Diff(c,eye.xy);double l=u.length();
+			if(l<(o*2+2)*m||level.Vec2Diff(pos.xy,c).length()<2*m)continue;
+			c+=u/l*(o*2*m);
+			vector3 sp=(c,level.PointInSector(c).floorplane.ZAtPoint(c));
+			double sc=-o*0.5-abs(snwd[i]-v*2.)/m*0.05; //nothing to hide: about where it is when the can pops
+			if(sc+px.size()<=best||!SquadArcClear(sp))continue;
+			vector2 pp=SquadSmokePopPoint(c,sp,squadlobang);
+			vector3 pl=(pp,level.PointInSector(pp).floorplane.ZAtPoint(pp));
+			int n=0;for(int k=0;k<px.size();k++)if(SquadSmoke.ForecastBlocks(eye,(px[k],py[k],pz[k]),pl,pt[k]))n++;
+			if(sc+n>best){best=sc+n;at=c;hid=n;}
+		}
+		if(best<-1e8)return false;
+		SquadAILog.Mob(self,String.Format("sniper: smoke over its way, %.0f m off, should hide %d of %d m in your view",level.Vec2Diff(pos.xy,at).length()/m,hid,px.size()));
+		return SquadSmokeAim(at,4,10);
+	}
+	double SnPace(double ms){return ms*HDCONST_ONEMETRE/TICRATE/max(speed*0.29,1.);} //m/s as the route walk's pace
+	void SnMoveStart(int kind,string what){
+		SquadDropPlans(DRP_FALLBACK,"sniper move");
+		snlaser=false;snmv=kind;snmvat=level.time;
+		snrunshot=false;snrunroll=0;
+		SquadAILog.Mob(self,String.Format("sniper: %s, %.0f m off",what,level.Vec2Diff(pos.xy,snto).length()/HDCONST_ONEMETRE));
+	}
+	override bool SquadOwnPlan(int flags,double speedmult){
+		if(!SquadStaysPut()){SnMoveStop("other plan");return false;}
+		int now=level.time;double m=HDCONST_ONEMETRE;
+		if(SquadLadBusy()){
+			if(snmv&&SquadRwOf(SRW_ENGI)&&squadrw.jgo)SquadRwStep(SRW_ENGI,snto); //a ladder on its way: the ladder code moves it
+			else SnMoveStop("other plan");
+			return false;
+		}
+		if(squadbustph||squadwph||squadnadeat){SnMoveStop("other plan");return false;}
+		bool sees=SnSees();
+		if(sees){snquiet=now;snroamat=now+SquadAI.Secs(8,15);if(snmv>1)SnMoveStop("sees you");}
+		if(SnClosing()){
+			if(SnPick(40*m,true)){
+				SnMoveStop("you close in");
+				SnMoveStart(1,String.Format("you closed in to %.1f m: sprints to a new post",distance2d(target)/m));
+				if(SnThrowSmoke())return true;
+			}else{snmvnext=now+TICRATE;SquadAILog.Every(self,"snstay",10,"sniper: you close in, nowhere to go, stands and shoots");}
+		}
+		if(!snmv&&!sees&&now-snquiet>=3*TICRATE){
+			double off=level.Vec2Diff(pos.xy,snpost.xy).length();
+			if(off>sqai_snpost*m){
+				if(level.Vec2Diff(lasttargetpos.xy,snpost.xy).length()<sqai_snsmokerange*m)snpost=pos; //you are there now: stays here instead
+				else{snto=snpost.xy;SnMoveStart(3,"back to its post");}
+			}else if(!snroamat)snroamat=now+SquadAI.Secs(8,15);
+			else if(now>=snroamat){
+				if(SnPick(sqai_snpost*2*m,false))SnMoveStart(2,"changes places");
+				else snroamat=now+SquadAI.Secs(8,15);
+			}
+		}
+		if(!snmv)return false;
+		if(!squadsmokefriendly&&snmv==1)squadsmokefriendly=SquadSmokePlanCloud(HDMobBase(self),snmvat); //its own screen
+		double pace=SnPace(snmv==2?2.:sqai_snsprint);
+		squadrlskip=max(squadrlskip,now+TICRATE*3);
+		int r=now-snmvat>TICRATE*30?-1:SquadRwStep(SRW_ENGI,snto,pace);
+		if(!r||r==4){SquadRwGo(SRW_ENGI,snto,pace);r=1;}
+		else if(r==3){SquadRwAgain();r=1;}
+		if(r==1){
+			if(snmv==1&&SnRunReady()){SnRunStart();setstatelabel("sniperun");return true;}
+			SquadWorkChase(flags,speedmult);return true;
+		}
+		if(r<0&&snmv==3)snpost=pos;
+		SnMoveStop(r<0?"can't get there":"there");
+		return false;
+	}
 	//exceptions to the shared decision list (quickreact.zs SquadChaseBody)
 	override bool SquadSkips(int step){
 		switch(step){
 		case SKP_URGE:return level.time<snnext; //bolt still cycling
 		case SKP_ZERK:case SKP_KAMIFRAG:case SKP_EXEC:case SKP_PUNCH:case SKP_HERPBOOM:case SKP_REGROUP:case SKP_CAMPNADE:case SKP_RUSH:case SKP_SCAVENGING:return true;
+		case SKP_SMOKEFACE:return !targetinsight&&SnSees(); //aims through its own smoke instead of blind shots
+		case SKP_FLANK:case SKP_FIREPOS:return SquadStaysPut();
 		}
 		return false;
 	}
-	bool SnSees(){return target&&target.health>0&&SquadSeesBlurred(target);}
+	bool SnSees(){return target&&target.health>0&&SquadSeesBlurred(target,SnScope());}
 	override int SquadOwnMode(out statelabel meleestate,out statelabel missilestate,out int flags,out double speedmult){
 		bool sees=SnSees();
 		snholding=sees&&!SquadHolding();
 		if(!SquadAllDry())meleestate="squadnomelee"; //no punching while any ammo is left
+		if(SquadStaysPut()){
+			squadrushtil=0;squadhitat=0;
+			if(squadsrph)SquadSrStop(5);
+			if(squadfl)SquadFlStop();
+			if(squadfpon)SquadFpStop(0);
+			if(!squadwndstate&&!squadfb)squadtc=0;
+			return SOWN_HOLD;
+		}
 		return sees?SOWN_HOLD:0; //sees you: stays on its spot
 	}
 	override bool SquadOwnShot(out statelabel missilestate,bool early){
@@ -437,6 +656,12 @@ class SniperMarine:HDOperator{
 			A_SpawnItemEx("HDSpent7mm",0,-4,gunheight-4,frandom(-1,1),frandom(-4,-2),frandom(2,4),0,SXF_NOCHECKPOSITION);
 		}
 		#### E 8 A_StartSound("weapons/boltfwd",8);
+		goto see;
+	sniperun: //on the run to a new post: legs keep going, one shot from the hip, never raises the rifle to aim
+		#### AAABBBCCC 1 SnRunAim(20); //about a third of a second in all
+		#### DDD 1 SnRunAim(90);
+		#### F 2 bright light("SHOT") SnRunFire();
+		#### A 0{snlaser=false;}
 		goto see;
 	reloadboss: //bolt open, rounds stripped in from a clip, bolt shut
 		#### A 4 A_StartSound("weapons/boltback",8);

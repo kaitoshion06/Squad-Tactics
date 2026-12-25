@@ -51,6 +51,7 @@ virtual void SquadLoneTick(){} //alone in cover: hides till it finds its courage
 virtual void SquadSupNear(){} //one of your bullets passed or landed near it (marinemorale.zs BulletSeg): pinned-down meter (marinecover.zs)
 virtual void SquadSupTick(){} //pinned down + won't step into your view while you fire (marinecover.zs)
 virtual void SquadHuntWatch(){} //per-tic hurt/hit sight record for the hurt-player door hunt (marinebust.zs)
+virtual bool SquadLoner(){return false;} //selfish (snipers, engineers), but still looks after itself: flees wounded, reloads in cover, hides from HERPs, uses ladders, shoves nobody
 virtual bool SquadStaysPut(){return false;} //guards an area (engineer.zs): never rushes, hunts, flanks or searches for you
 virtual bool SquadHuntCanJoin(actor pl){return false;} //may be recruited into a hurt-player hunt group (marinebust.zs)
 virtual bool SquadLofHeld(){return false;}
@@ -100,9 +101,9 @@ extend class HDMobBase{
 //checksight passes 1 in 5 against a fully invisible target and always when it flickers. Not blurred = plain checksight
 extend class HDMobBase{
 	bool SquadBlurred(actor t){return t&&(t.bshadow||t.bspecialfiredamage);}
-	bool SquadSeesBlurred(actor t){
-		if(!SquadBlurred(t))return t&&checksight(t)&&!SquadSmoke.Blocks(self,t); //smoke, gassed eyes and darkness hide it, as in HD's own look (smoke.zs)
-		if(!checksight(t,SF_IGNOREVISIBILITY)||SquadSmoke.Blocks(self,t))return false;
+	bool SquadSeesBlurred(actor t,bool scoped=false){ //scoped: a sniper aiming sees through its own smoke
+		if(!SquadBlurred(t))return t&&checksight(t)&&!SquadSmoke.Blocks(self,t,scoped); //smoke, gassed eyes and darkness hide it, as in HD's own look (smoke.zs)
+		if(!checksight(t,SF_IGNOREVISIBILITY)||SquadSmoke.Blocks(self,t,scoped))return false;
 		double d=level.Vec3Diff(pos,lasttargetpos).length()-t.radius;
 		if(bnoblurgaze||bseeinvisible||(t.bspawnsoundsource&&d<HDCONST_MOBSOUNDRANGE))return true; //noise this close gives it away
 		double off=absangle(angle,AngleTo(t))+d*0.1;
@@ -1440,7 +1441,7 @@ mixin class SquadQuickChase{
 		if(act&&!SquadSkips(SKP_PINFLEE)&&SquadPinFlee(flags,speedmult))return; //heard a pin pulled past 8 m
 		if(SquadSkips(SKP_BLASTRUN)){if(squadbev)SquadBlastCancel();}
 		else if(SquadBlastRun(meleestate,missilestate,flags,speedmult))return; //real explosions: run far from the player and into cover (marinecover.zs)
-		if(act&&!squadselfish&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
+		if(act&&(!squadselfish||SquadLoner())&&SquadHerpHide(flags,speedmult))return; //heard a player HERP and it sees it: get out of its view (before wound care)
 		if(act&&!SquadSkips(SKP_EXEC)&&SquadExecRun(missilestate,flags,speedmult))return; //you are down and it feels safe: rush in, shoot from 2 m
 		own=SquadOwnMode(meleestate,missilestate,flags,speedmult);
 		if(act&&SquadWounded(flags,speedmult))return;
