@@ -5,6 +5,7 @@ extend class HDMobBase{
 	int squadcrushat;bool squadcrushgo,squadcrushsoon; //hit by a crusher or about to be (level.time); running out from under it; not hit yet
 	vector2 squadcrushto,squadcrushsafe;bool squadcrushhas,squadcrushsafeok;int squadcrushpick; //the spot out, last spot it stood clear of crushers, next look for a spot
 	SquadRouteWalker squadcrushw;
+	int squadcrwsec,squadcrwn,squadcrwt; //planned walks: the crusher it waits at (sector + 1), tics waited so far, last one
 	bool SquadCrushSpot(vector2 v,double r=0){return SquadCrushHandler.Crushed(v,(r?r:radius)+8);} //no place to stop at or to put anything down
 	//a post under a crusher: the nearest spot clear of it he can walk to from there, else the post as it is
 	vector3 SquadPostClear(vector3 post){
