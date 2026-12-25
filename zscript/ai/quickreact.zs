@@ -780,6 +780,7 @@ mixin class SquadQuickReact{
 			return true;
 		}
 		if(op.wep==HDOperator.HDMW_ROCKET?op.gunloaded<1:!op.glloaded)return false;
+		if(op.SquadRL()&&level.Vec2Diff(pos.xy,lasttargetpos.xy).length()<=SQUAD_RLMIN)return false; //the launcher never fires within 6 m
 		if(SquadBlastTeam(lasttargetpos,sqai_teamgl*HDCONST_ONEMETRE))return false; //teammate near the spot: no blind grenade
 		setstatelabel("shootgl");
 		return true;
@@ -804,6 +805,7 @@ mixin class SquadQuickReact{
 		squadwndheard=level.time; //wound care: no quiet moment
 		if(!squadspotted)squadspotted=level.time;
 		if(level.time-squadspotted<squadreact){ //reacting: hold and turn to the player
+			let rm=RocketMarine(self);if(rm&&rm.SquadRL()&&rm.SquadRLBacking()&&rm.SquadRLNear())rm.SquadRLStepBack(4); //too close for its launcher: reacts walking backwards
 			A_Face(target,(SquadIsReality()&&sqai_realturn)?40:20,0); //Reality: 40 deg a tic (about-face in 0.13 s); other difficulties 20
 			return true;
 		}
@@ -858,31 +860,31 @@ mixin class SquadQuickReact{
 		setstatelabel(missilestate);
 		return true;
 	}
-	//rocket marine range rules (CanDoMissile pick: RocketMarine.SquadRocketPick): within 6 m pistol; 6-8 m launcher up and aimed at you while it backs off,
-	//holding fire, pistol after 2 s stuck there; past 8 m again (within 10 s, a reload run out of sight in between still counts) with a clear line = rocket at once,
-	//no aiming wait when it had you in sight in the 6-8 m band for the aim time
+	//rocket marine range rules (CanDoMissile pick: RocketMarine.SquadRocketPick): within 4 m pistol; 4-6 m launcher up and aimed at you while it backs off,
+	//holding fire, pistol after 2 s stuck there; past 6 m again (within 10 s, a reload run out of sight in between still counts) with a clear line = rocket at once,
+	//no aiming wait when it had you in sight in the 4-6 m band for the aim time
 	int squadrlupat; //tic the launcher came into view (RocketMarine.Tick); the instant shot needs it up for the aim time, so it never appears and fires at once
-	int squadrlclose,squadrlsafeat,squadrlzonein,squadrlaimfrom; //last tic within 8 m; last safe-range shot (AI log); tic it entered 6-8 m; tic its aim on you began there
-	bool squadrlpistol; //stuck in 6-8 m: pistol till past 8 m (AI log)
+	int squadrlclose,squadrlsafeat,squadrlzonein,squadrlaimfrom; //last tic within 6 m; last safe-range shot (AI log); tic it entered 4-6 m; tic its aim on you began there
+	bool squadrlpistol; //stuck in 4-6 m: pistol till past 6 m (AI log)
 	bool SquadRLSafeShot(statelabel missilestate){
 		if(!missilestate||!(HDOperator(self)&&HDOperator(self).SquadRL())||!target||!SquadFoe(target)||target.health<1)return false;
 		double d=distance3d(target);
 		bool insight=SquadSeesBlurred(target);
-		if(d<=HDCONST_ONEMETRE*8){
+		if(d<=SQUAD_RLMIN){
 			squadrlclose=level.time;
-			if(d<=HDCONST_ONEMETRE*6)squadrlzonein=squadrlaimfrom=0; //pistol range
+			if(d<=SQUAD_RLPISTOL)squadrlzonein=squadrlaimfrom=0; //pistol range
 			else{
 				if(!squadrlzonein)squadrlzonein=level.time;
 				if(level.time-squadrlzonein>=TICRATE*2)squadrlpistol=true;
 				if(!insight)squadrlaimfrom=0;else if(!squadrlaimfrom)squadrlaimfrom=level.time;
 			}
 			let rm=HDOperator(self);
-			if((d<=HDCONST_ONEMETRE*6||squadrlpistol)&&rm.pistolloaded<1&&rm.SquadHas("HD9mMag15")>0){setstatelabel("reload");return true;} //pistol picked but empty: HD only reloads it with the pistol selected, its chase keeps re-picking the loaded launcher
+			if((d<=SQUAD_RLPISTOL||squadrlpistol)&&rm.pistolloaded<1&&rm.SquadHas("HD9mMag15")>0){setstatelabel("reload");return true;} //pistol picked but empty: HD only reloads it with the pistol selected, its chase keeps re-picking the loaded launcher
 			return false;
 		}
 		squadrlzonein=0;squadrlpistol=false;
-		if(!insight)squadrlaimfrom=0; //aim kept past 8 m till it fires or loses sight
-		bool aimed=squadrlaimfrom&&squadrlupat&&level.time-max(squadrlaimfrom,squadrlupat)>=TICRATE*0.6; //HD's turn + aim + our 300 ms extra
+		if(!insight)squadrlaimfrom=0; //aim kept past 6 m till it fires or loses sight
+		bool aimed=squadrlaimfrom&&squadrlupat&&level.time-max(squadrlaimfrom,squadrlupat)>=TICRATE*0.3; //HD's turn + aim
 		if(HDOperator(self).gunloaded<1||level.time-squadrlclose>TICRATE*10||!insight)return false;
 		lasttargetpos=target.pos;
 		lasttargetdist=d;
@@ -895,7 +897,7 @@ mixin class SquadQuickReact{
 		if(aimed)setstatelabel("shootrl");else setstatelabel(missilestate);
 		return true;
 	}
-	//6-8 m band with you in sight: launcher kept on you while it backs off (RocketMarine.Tick, after HD's chase turned it)
+	//4-6 m band with you in sight: launcher kept on you while it backs off (RocketMarine.Tick, after HD's chase turned it)
 	void SquadRLFace(){if(squadrlaimfrom&&target&&!squadraised&&health>0)A_Face(target,15,0);}
 	//crossfire: HD's TryShoot won't fire through a monster on its side but then the marine just stands there.
 	//Ally in the line: step sideways (1.5-3.5 m, away from the ally's side first) to a spot with a clear line, then HD's chase shoots
@@ -1483,7 +1485,7 @@ mixin class SquadQuickChase{
 		if(act&&!squadraised&&!SquadSkips(SKP_PUNCH)&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), no waiting for HD's own reach check
 		if(act&&!SquadSkips(SKP_HERPBOOM)&&SquadHerpBoom())return; //enemy HERP it knows of (or a DERP picked for explosives): explosives at it first
 		if(SquadLadderStep(SquadHolding()||squadfpon))return; //marine ladder: to it, setting it up, climbing (marinegap.zs)
-		if(SquadRLSafeShot(missilestate))return; //rocket marine just backed out past its 8 m hold-fire range: rocket now
+		if(SquadRLSafeShot(missilestate))return; //rocket marine just backed out past its 6 m hold-fire range: rocket now
 		if(act&&SquadTacReload())return; //quiet moment: part-used mag swapped for a fuller one (marinecover.zs)
 		if(SquadReactFirst(missilestate))return;
 		if(!SquadSkips(SKP_URGE)&&SquadFireUrge(missilestate))return; //seen too long without a shot: fire now

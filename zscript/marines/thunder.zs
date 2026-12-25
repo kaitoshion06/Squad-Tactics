@@ -20,7 +20,7 @@ class ThunderMarine:HDOperator{
 	int tbheat; //like the gun's own heat: no zap above 20, cools 1 per tic
 	int tbclosesince; //level.time the target first came within 3.3 m; kept till the Thunder Buster is back out (no reset by stepping out)
 	int tbfleefire; //backing off within 3.3 m: next pistol shot allowed at this level.time
-	bool tbpistol; //pistol out (within 3.3 m: backs off 2.5 s shooting it, then stands)
+	bool tbpistol; //pistol out (within 3.3 m: backs off 4 s shooting it, then stands)
 	int tbpistoltil; //pistol stays out at least till then
 	int shovedtil; //after a shove: no walking closer till then
 	int lastshove; //level.time of the last shove that landed
@@ -58,7 +58,7 @@ class ThunderMarine:HDOperator{
 		}
 		//backing off within 3.3 m: HD's pistol fire stands still, so keep stepping back (~2.5 m/s) between and during shots
 		if(
-			tbpistol&&tbclosesince&&level.time-tbclosesince<88
+			tbpistol&&tbclosesince&&level.time-tbclosesince<SQUAD_BACKOFF
 			&&target&&pos.z<=floorz
 			&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol")))
 		){
@@ -133,10 +133,10 @@ class ThunderMarine:HDOperator{
 				||!SquadPistolOK()
 			)
 		){tbpistol=false;tbclosesince=0;} //Thunder Buster back out: next time up close backs off again
-		if(close&&SquadPistolOK()){ //within 3.3 m: pistol out, back away for 2.5 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
+		if(close&&SquadPistolOK()){ //within 3.3 m: pistol out, back away for 4 s shooting it, then stand (pistol spent = no running away, SquadKamikaze)
 			if(!tbpistol)SquadPistolOut();
 			if(!tbclosesince)tbclosesince=level.time;
-			if(level.time-tbclosesince<88){
+			if(level.time-tbclosesince<SQUAD_BACKOFF){
 				flags|=CHF_FLEE;
 				speedmult=max(speedmult,1.);
 				if(level.time<tbfleefire)missilestate=null; //shots 0.5-1 s apart, running in between
@@ -199,7 +199,7 @@ class ThunderMarine:HDOperator{
 			lastshove=level.time;
 			//the shove made the space: pistol out and shoot now, no more running away
 			if(SquadPistolOK())SquadPistolOut();
-			tbclosesince=level.time-88; //space made: no more backing off, stand and shoot
+			tbclosesince=level.time-SQUAD_BACKOFF; //space made: no more backing off, stand and shoot
 			if(level.time>=squadmshotcd){ //quick shot: first round 0.35-0.5 s after the push, then 3-4.5 s before the next quick one
 				squadmshot=level.time+random(13,17);
 				squadmshotcd=level.time+random(105,158);

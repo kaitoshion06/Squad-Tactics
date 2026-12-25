@@ -2,7 +2,7 @@
 //The engine marks every open connected area whatever the distance, and HD's look reads those marks. Here each noise a player makes is
 //noted with its reach, and an enemy only acts on the mark if one of them carries as far as it by walking distance. Whoever stands
 //where the player could not walk to (closets, areas behind walls that open later) always hears it, or it would sleep there for good;
-//in a closet with teleporters out it counts from where those come out.
+//with sqai_nstele on, in a closet with teleporters out it counts from where those come out.
 class SquadHearMap{ //walking distance from one place outward over the walkable map, the way a player goes
 	vector3 at;bool strict;double lim; //lim: searched no farther than this, 0 = everywhere
 	int goalp,made,used,state; //its patch; 0 searching, 1 all of it done

@@ -1009,7 +1009,7 @@ OPERATOR = [
     ("\t\tif(messagetimer>0)messagetimer--;\n", "\t\tif(messagetimer>0)messagetimer--;\n\t\tSquadSprTick(); //Squad Tactics\n"),
     # a scavenger has nothing of its own to reload, no rocket range rule, and shoots whatever it picked up
     ("\t\tif(!threat){\n", "\t\tif(!threat&&!squadraised){\n"),
-    ("\t\tif(wep==HDMW_ROCKET)meleethreshold=-800;\n", "\t\tif(wep==HDMW_ROCKET&&!squadraised)meleethreshold=SquadRL()?-HDCONST_ONEMETRE*8:-800; //Squad Tactics: rocket launcher marine backs off and holds fire within 8 m (HD: 800 units, ~22 m)\n"),
+    ("\t\tif(wep==HDMW_ROCKET)meleethreshold=-800;\n", "\t\tif(wep==HDMW_ROCKET&&!squadraised)meleethreshold=SquadRL()?-SQUAD_RLMIN:-800; //Squad Tactics: rocket launcher marine backs off and holds fire within 6 m (HD: 800 units, ~22 m)\n"),
     ("\t\tout statelabel missilestate\n\t){\n",
      "\t\tout statelabel missilestate\n\t){\n\t\tif(squadraised)return super.CanDoMissile(targsight,targdist,missilestate);\n"),
     # raised, it goes back for its main gun, not the pistol dropped after it (rocket launcher: not usable, pistol stays)
@@ -1038,6 +1038,7 @@ OPERATOR += [
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
 # of the GL grenade / rocket spot = gun, else pistol, else no shot
 OPERATOR += [
+    ("\t\t\t\t&&lasttargetdist<random(100,200)\n", "\t\t\t\t&&!rlcommit&&lasttargetdist<random(100,200) //Squad Tactics: a rocket marine that began this shot from far enough finishes it\n"),
     ("\tshootrl:\n", "\tshootrl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
     ("\tshootgl:\n", "\tshootgl:\n\t\t#### E 0 SquadNoBoom(); //Squad Tactics\n"),
 ]
@@ -1049,13 +1050,10 @@ OPERATOR += [
      "\t\t#### E 0 SquadRLGrenEnd(); //Squad Tactics\n\t\t#### E 0 A_CheckKeepShooting(\"shootgl\");\n"),
 ]
 # Rocket launcher marine = its own hostile class RocketMarine (Rocketeer subclass, HD's Rocketeers stay vanilla):
-# rocket mode (straight shot, never lobbed; grenade mode only through Adaptive Tactics, above), 300 ms more aim, HD's own brown Rocketeer suit
+# rocket mode (straight shot, never lobbed; grenade mode only through Adaptive Tactics, above), HD's own brown Rocketeer suit
 OPERATOR += [
     ("\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0)\n",
      "\t\t\t\t\t(wep==HDMW_ROCKET&&gunloaded>0&&!(self is \"RocketMarine\")) //Squad Tactics: rocket launcher marine never lobs, rocket mode only\n"),
-    ("\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n\t\t//fallthrough to shoot\n",
-     "\t\t\tinaccuracy:max(8+timesdied,(spawnhealth()-health)>>2)\n\t\t);\n"
-     "\t\t#### E 0 A_SetTics(wep==HDMW_ROCKET&&!squadraised&&(self is \"RocketMarine\")?11:0); //Squad Tactics: rocket launcher marine aims 300 ms longer\n\t\t//fallthrough to shoot\n"),
     ("\t\tif(abs(wep)==HDMW_ROCKET){\n", "\t\tif(!missilestate&&SquadRL())return false; //Squad Tactics: reload chase calls (no missile state) keep the gun in hand: a launcher pick mid pistol reload dropped a pistol mag and refilled the launcher\n\t\tif(abs(wep)==HDMW_ROCKET){\n"),
     ("\t\t\telse wep=-HDMW_ROCKET;\n", "\t\t\telse wep=-HDMW_ROCKET;\n\t\t\tif(SquadRocketPick(targdist))return false; //Squad Tactics: rocket launcher marine range rules (operator.zs)\n"),
     # our marines: 12% battle armour instead of garrison, same as HD's operators; chainsaw marine 50% in chainsaw.zs
@@ -3157,7 +3155,7 @@ AI_MENU = [
     ]),
     ("How far weapons carry", [
         ("sqai_nsstrict", True, "Stricter sound rules"),
-        ("sqai_nstele", True, "Teleporter closets hear from their exit"),
+        ("sqai_nstele", False, "Teleporter closets hear from their exit"),
         ("sqai_nssmg", 15, 0, 300, 1, "SMG (m)"),
         ("sqai_nspistol", 15, 0, 300, 1, "9mm pistol (m)"),
         ("sqai_ns355", 25, 0, 300, 1, "Revolver (m)"),
@@ -3656,7 +3654,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 40
+DEFAULTS_VERSION = 41
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3852,6 +3850,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_fleshhear': (15.0,),
     'sqai_exechear': (20.0,),
     'sqai_pinhear': (15.0,),
+}, 41: {
+    'sqai_nstele': (True,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4342,7 +4342,7 @@ _TIPS = {
     # Special marines
     "sqai_tbkami": "Chance a Thunder Buster marine runs at you and blows itself up.",
     "sqai_tbkamirange": "It only does it while you are this close.",
-    "sqai_shove0 sqai_shove1": "Wait between shoves for Thunder Buster and BFG marines.",
+    "sqai_shove0 sqai_shove1": "Wait between shoves for Thunder Buster, BFG and rocket marines.",
     "sqai_bfgcrowd": "It takes cover instead while this many teammates are in the ball's path. 0 = always fires.",
     "sqai_bfgnext0 sqai_bfgnext1": "Wait between BFG shots.",
     "sqai_sawleap": "Chance a chainsaw marine leaps at you.",

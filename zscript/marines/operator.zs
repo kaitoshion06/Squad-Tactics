@@ -37,6 +37,7 @@ extend class HDOperator{
 		SquadWildShell();
 		return random(4,6);
 	}
+	virtual void SquadRLRoom(){} //rocket marine up close, every tic (RocketMarine)
 	virtual bool SquadRocketPick(double d){return false;} //rocket launcher pick in CanDoMissile (build.py), SquadRocketRules classes
 	bool SquadRL(){return !squadraised&&abs(wep)==HDMW_ROCKET&&(self is "RocketMarine"||squadally);} //rocket marine range rules: our rocket marine + allied rocket launcher operators
 	//Squad Tactics pistol carriers: 3 in 10 on death (build.py OPERATOR hook at HD's HDPistol drop). Not a death = HD's drop as before.
@@ -103,7 +104,22 @@ extend class HDOperator{
 		squadrllob=false;
 		if(!A_CheckKeepShooting("shootrl"))setstatelabel("see");
 	}
+	//began readying the launcher with its target over 6 m away: finishes that one rocket, however close the target comes meanwhile
+	bool rlcommit;int rlcommitgun;
+	void SquadRLCommitTick(){
+		static const statelabel S[]={"missile","aiming","shoot","shootrl"};
+		bool on=false;
+		if(wep==HDMW_ROCKET&&gunloaded>0&&target)for(int i=0;i<S.size()&&!on;i++)on=InStateSequence(curstate,ResolveState(S[i]));
+		if(!on){rlcommit=false;rlcommitgun=0;return;}
+		if(rlcommitgun==gunloaded)return; //the same shot
+		rlcommitgun=gunloaded;
+		rlcommit=level.Vec3Diff(pos,checksight(target)?target.pos:lasttargetpos).length()>SQUAD_RLMIN;
+	}
 	void SquadNoBoom(){
+		if(wep==HDMW_ROCKET&&SquadRL()&&!rlcommit&&level.Vec3Diff(pos,target&&checksight(target)?target.pos:lasttargetpos).length()<=SQUAD_RLMIN){ //too close from the start: pistol
+			if(pistolloaded>0){wep=-wep;setstatelabel("shootpistol");}else setstatelabel("see");
+			return;
+		}
 		if(!SquadBlastTeam(lasttargetpos,sqai_teamgl*HDCONST_ONEMETRE))return;
 		if(gunloaded>0&&wep==HDMW_ZM66)setstatelabel("shootzm66");
 		else if(gunloaded>0&&wep==HDMW_SMG)setstatelabel("shootsmg");
@@ -196,12 +212,116 @@ extend class HDOperator{
 	}
 }
 
-//rocket launcher marine: rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's brown Rocketeer suit (Rocketeer checks in mob_operator.zs)
+//rocket launcher marine: rocket mode only (straight shot, never lobbed), HD's brown Rocketeer suit (Rocketeer checks in mob_operator.zs)
+const SQUAD_RLMIN=HDCONST_ONEMETRE*6; //rocket marines never fire the launcher within this (6 m)
+const SQUAD_RLPISTOL=HDCONST_ONEMETRE*4; //pistol within this; between the two: launcher up, no shot
+const SQUAD_BACKOFF=140; //Rocket and Thunderbuster marines: back off this long (4 s) from a target too close for their gun, then stand
 class RocketMarine:Rocketeer{ //(summon)
 	default{-friendly; maxdropoffheight 48; health 130; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
-	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; //attack first on sight (quickreact.zs)
+	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
 	mixin SquadRocketRules; //range rules, shared with allied rocket marines
 	override void beginplay(){super.beginplay();SquadStockFrags();}
+	//up close as the Thunderbuster marine (thunder.zs), with the launcher's 6 m: backs off 4 s, then stands; shoves whoever is in reach, no punching while it has ammo
+	int rlclosesince; //level.time the target first came within 6 m; kept till it is past 6 m or out of sight, 0.5 s longer than the backing off at least
+	int rlclosetil; //kept at least till then
+	int rlfleefire; //backing off: next pistol shot allowed at this level.time
+	int shovedtil; //after a shove: no walking closer till then
+	int lastshove; //level.time of the last shove that landed
+	bool shovepunch; //2 shoves within 2 s (no room): punches till the target is over 2 m away
+	bool SquadRLNear(){return target&&target.health>0&&distance3d(target)<SQUAD_RLMIN&&checksight(target);}
+	//launcher or rockets left: room is worth making. No pistol ammo: keeps backing off
+	bool SquadRLBacking(){return rlclosesince&&(gunloaded>0||SquadHas("HDRocketAmmo")>0)&&(level.time-rlclosesince<SQUAD_BACKOFF||!SquadRLPistolOK());}
+	void SquadRLStepBack(double sp){
+		if(pos.z>floorz)return;
+		double a=target.angleto(self);
+		for(int i=0;i<5;i++){ //blocked behind: slanting back, else sideways round it
+			vector2 dir=AngleToVector(a+(i==0?0:i==1?45:i==2?-45:i==3?90:-90));
+			if(SquadStepOk(pos.xy+dir*(radius+8),0)){vel.xy=dir*max(sp,vel.xy.length());return;}
+		}
+	}
+	bool SquadBusy(){
+		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootrl","shootgl","reload","reloadmag","reloadrl","reloadrlloop","squadshoveshot","squadreloadrun"};
+		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
+		return false;
+	}
+	override void SquadRLRoom(){
+		if(squadzerkend)return;
+		bool close=SquadRLNear(); //here, not in the chase: a first attack can come from standing or roaming
+		if(!close&&level.time>=rlclosetil)rlclosesince=0;
+		if(close&&!rlclosesince){rlclosesince=level.time;rlclosetil=level.time+SQUAD_BACKOFF+17;}
+		//HD's pistol fire stands still: keeps stepping back during the shots
+		if(close&&SquadRLBacking()&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol")))){vel.xy=(0,0);SquadRLStepBack(2.5);}
+		if(shovepunch&&(!target||target.health<1||distance3d(target)>2*HDCONST_ONEMETRE))shovepunch=false;
+		if(
+			HDMobBase.inpainablesequence(self)
+			&&!InStateSequence(curstate,ResolveState("squadshove"))
+			&&SquadShove.InReach(self)
+			&&!SquadAllDry()
+			&&!shovepunch
+			&&!SquadBusy() //let the shot or reload finish
+		)setstatelabel("squadshove");
+	}
+	override bool SquadSkips(int step){return step==SKP_PUNCH&&SquadRL()&&!SquadAllDry();}
+	override int SquadOwnMode(out statelabel meleestate,out statelabel missilestate,out int flags,out double speedmult){
+		if(!SquadRL()||meleestate==NULL)return 0; //reloading: HD's reload walk
+		if(!SquadAllDry()&&!shovepunch)meleestate="squadnomelee"; //no such state: HD's chase skips melee but still reads "not reloading"
+		if(!SquadRLBacking()||!SquadRLNear())return 0;
+		flags|=CHF_FLEE;
+		speedmult=max(speedmult,1.);
+		if(level.time<rlfleefire)missilestate=null; //shots 0.5-1 s apart, running in between
+		return SOWN_FLEE;
+	}
+	override void SquadOwnHunt(){SquadReanchor();}
+	override void SquadOwnAfter(int own,state before){
+		if(!target||!SquadRL())return;
+		if(own&&curstate!=before)rlfleefire=level.time+random(18,35); //went to shoot: runs 0.5-1 s before the next
+		else if(own)SquadRLStepBack(4); //HD's flee only turns away now and then: straight off instead (walls: HD's own sidestep)
+		//after a shove, and while it stands within 6 m: no step toward the target; sideways/away is fine
+		if(level.time<shovedtil||!squadrushtil&&!SquadAllDry()&&SquadRLNear()){
+			vector2 to=level.Vec2Diff(pos.xy,target.pos.xy);
+			if(to!=(0,0)){
+				to=to.unit();
+				double c=vel.xy dot to;
+				if(c>0)vel.xy-=to*c;
+			}
+		}
+	}
+	states{
+	squadshove:
+		#### CD 2 A_FaceTarget(30,30);
+		#### E 4{
+			if(!SquadShove.Push(self))return;
+			shovedtil=level.time+SquadAI.Secs(sqai_shove0,sqai_shove1);
+			if(lastshove&&level.time-lastshove<=70)shovepunch=true;
+			lastshove=level.time;
+			//the shove made the space: pistol out, stands and shoots
+			if(SquadRLPistolOK())wep=-abs(wep);
+			rlclosesince=level.time-SQUAD_BACKOFF;rlclosetil=level.time+105;
+			if(level.time>=squadmshotcd){ //quick shot: first round 0.35-0.5 s after the push, then 3-4.5 s before the next quick one
+				squadmshot=level.time+random(13,17);
+				squadmshotcd=level.time+random(105,158);
+			}
+		}
+		#### E 3;
+		#### E 0 A_JumpIf(squadmshot&&level.time-lastshove<11,"squadshoveshot");
+		#### E 0 A_JumpIf(level.time-lastshove<11&&pistolloaded>0,"missile"); //<11 tics = this shove landed
+		goto see;
+	squadshoveshot: //aim held on the shoved target till the quick shot is due
+		#### E 1 A_FaceTarget(15,15);
+		#### E 0 A_JumpIf(level.time<squadmshot,"squadshoveshot");
+		#### E 0{
+			squadmshot=0;
+			if(!target||target.health<1||pistolloaded<1){setstatelabel("see");return;}
+			A_FaceTarget(0,0);
+			wep=-abs(wep); //never a rocket this close
+			A_AvoidArmour();
+			setstatelabel("firepistol");
+		}
+		goto see;
+	melee: //also gates HD's A_Watch (roam2), which punches anything in reach without going through A_HDChase
+		#### A 0 A_JumpIf(!squadraised&&!SquadAllDry()&&!shovepunch,"see");
+		goto super::melee;
+	}
 }
 //ZM66 marine: 1 in 5 has the grenade launcher; fire: 1 in 5 the gun's 3-round burst, rest auto bursts of 3 (half), 5 (3 in 8) or 10 (1 in 8) rounds, never semi
 class ZM66Marine:HDOperator{ //(summon)
@@ -236,17 +356,19 @@ mixin class SquadRocketRules{
 	//CanDoMissile hook (build.py): HD's launcher/pistol pick replaced by the range rules (quickreact.zs SquadRLSafeShot); true = hold fire
 	override bool SquadRocketPick(double d){
 		if(!SquadRL())return false; //HD's pick
-		if(d>HDCONST_ONEMETRE*8){wep=HDMW_ROCKET;return false;}
-		if((d<=HDCONST_ONEMETRE*6||squadrlpistol)&&SquadRLPistolOK()){wep=-HDMW_ROCKET;meleethreshold=0;return false;} //pistol: no launcher hold-fire gate
+		if(d>SQUAD_RLMIN){wep=HDMW_ROCKET;return false;}
+		if((d<=SQUAD_RLPISTOL||squadrlpistol)&&SquadRLPistolOK()){wep=-HDMW_ROCKET;meleethreshold=0;return false;} //pistol: no launcher hold-fire gate
 		wep=HDMW_ROCKET;
-		return true; //launcher never fires within 8 m
+		return true; //launcher never fires within 6 m
 	}
-	bool SquadRLPistolOK(){return pistolloaded>0||SquadHas("HD9mMag15")>0;} //no pistol ammo at all = launcher held, backs off to 8 m
+	bool SquadRLPistolOK(){return pistolloaded>0||SquadHas("HD9mMag15")>0;} //no pistol ammo at all = launcher held, backs off to 6 m
 	override void Tick(){
 		super.Tick();
 		if(isfrozen()||health<1||!SquadRL())return;
 		if(sprite!=squadspr[5])squadrlupat=0;else if(!squadrlupat)squadrlupat=level.time; //launcher in view since
+		SquadRLCommitTick();
 		SquadRLFace();
-		if(squadrlclose&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))SquadRLSafeShot("missile"); //past 8 m mid pistol burst: rocket now
+		SquadRLRoom();
+		if(squadrlclose&&(InStateSequence(curstate,ResolveState("shootpistol"))||InStateSequence(curstate,ResolveState("firepistol"))))SquadRLSafeShot("missile"); //past 6 m mid pistol burst: rocket now
 	}
 }
