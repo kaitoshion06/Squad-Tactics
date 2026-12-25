@@ -48,6 +48,7 @@ class SquadEngiBurst:Actor{ //a HERP breaking (HD's own sounds, debris and smoke
 }
 mixin class SquadEngineer{
 	array<HERPBot> engherp; //his standing HERPs
+	SquadEngiTag engtag; //on every HERP he puts down: whose it is
 	array<int> enghp,enghurt; //per HERP: health last seen, last time it was hit
 	array<int> engdue; //one per destroyed HERP not replaced yet: when he starts on the new one
 	int engnext; //next extra HERP, 0 = not alerted yet
@@ -151,6 +152,7 @@ mixin class SquadEngineer{
 			d.weaponstatus[0]&=~DERPF_BROKEN;d.weaponstatus[DERPS_AMMO]=15;
 		}
 	}
+	SquadEngiTag SquadEngiMark(){if(!engtag){engtag=new("SquadEngiTag");engtag.eng=self;}return engtag;}
 	void SquadEngiOwn(HERPBot h){h.squadengi=true;engherp.push(h);enghp.push(h.health);enghurt.push(-9999);}
 	static bool SquadEngiBroken(HERPBot h){
 		return h.health<h.SpawnHealth()||!h.bnobouncesound||h.battery<1||h.ammo[0]%100<1&&h.ammo[1]%100<1&&h.ammo[2]%100<1;
@@ -159,13 +161,14 @@ mixin class SquadEngineer{
 	override void SquadKeepOut(SquadKeep k){
 		super.SquadKeepOut(k);
 		k.eng=true;k.herp.Copy(engherp);k.hp.Copy(enghp);k.hurt.Copy(enghurt);k.due.Copy(engdue);k.derp.Copy(engderp);
-		k.engnext=engnext;k.engmet=engmet;k.engsmkat=engsmkat;k.home=enghome;k.homeon=enghomeon;k.selfish=squadselfroll;
+		k.engnext=engnext;k.engmet=engmet;k.engsmkat=engsmkat;k.home=enghome;k.homeon=enghomeon;k.selfish=squadselfroll;k.engtag=engtag;
 	}
 	override void SquadKeepIn(SquadKeep k){
 		super.SquadKeepIn(k);
 		if(!k.eng)return;
 		engherp.Copy(k.herp);enghp.Copy(k.hp);enghurt.Copy(k.hurt);engdue.Copy(k.due);engderp.Copy(k.derp);
 		engnext=k.engnext;engmet=k.engmet;engsmkat=k.engsmkat;enghome=k.home;enghomeon=k.homeon;squadselfish=squadselfroll=k.selfish;
+		engtag=k.engtag;if(engtag)engtag.eng=self; //his HERPs are still his
 	}
 	void SquadEngiCount(){
 		for(int i=engherp.size()-1;i>=0;i--){
@@ -269,7 +272,7 @@ mixin class SquadEngineer{
 		if(b){
 			b.angle=b.startangle=engputa;b.pitch=b.startpitch=engputp;b.bfriendly=bfriendly;b.battery=20;for(int k=0;k<3;k++)b.ammo[k]=51; //HD fills these a tic later
 			b.A_StartSound("herp/beepready",CHAN_VOICE);
-			b.squaddrm=true;b.A_SetTranslation("WhiteEngineer"); //the orange of his suit; picked up, it keeps it
+			b.squaddrm=true;b.squadtag=SquadEngiMark();b.A_SetTranslation("WhiteEngineer"); //the orange of his suit; picked up, it keeps it
 			SquadEngiOwn(b);
 			if(engwhy==1&&engdue.size())engdue.delete(0);
 			else if(!engwhy)engnext=SquadEngiNext();
@@ -759,6 +762,7 @@ extend class SquadMarineCapHandler{
 //A bit in weaponstatus[0], so it stays through pickup, dropping and backpacks. The broken one he drops when he dies is a normal one
 extend class HERPBot{
 	bool squaddrm;
+	SquadEngiTag squadtag;
 	bool squadengi; //an engineer's: put down by one, or he spawned beside it
 	bool squadholdfire; //holds its fire: an engineer is in the way
 	array<HDMobBase> squadengis;int squadengiat; //the engineers on its side, looked up once a second
@@ -794,6 +798,17 @@ extend class HERPBot{
 }
 extend class HERPUsable{
 	const SQUADDRM=1<<10;
+	SquadEngiTag squadtag;
+	//picked up while the engineer who put it down lives: it blows up on the player instead of staying with him
+	override void actualpickup(actor other,bool silent){
+		let e=squadtag?squadtag.eng:null;
+		if(sqai_engboom<=0||!e||e.health<1||!other||!other.player||!e.IsHostile(other)){super.actualpickup(other,silent);return;}
+		HDPickup.LogPickupMessage(other,pickupmessage());
+		other.A_StartSound(pickupsound,CHAN_AUTO);
+		let b=Spawn("SquadHerpBoom",other.pos,NO_REPLACE);
+		if(b){b.target=e;b.tracer=other;}
+		Destroy();
+	}
 	action bool A_SquadDRM(bool say=true){
 		if(!(invoker.weaponstatus[0]&SQUADDRM))return false;
 		if(say)A_Log(Stringtable.Localize("$SQUAD_HERPDRM"),true);
@@ -804,6 +819,41 @@ extend class HERPUsable{
 	void SquadOrange(){if(weaponstatus[0]&SQUADDRM)A_SetTranslation("WhiteEngineer");}
 	override void PostBeginPlay(){super.PostBeginPlay();if(!owner)SquadOrange();}
 	override void DetachFromOwner(){super.DetachFromOwner();SquadOrange();}
+}
+class SquadEngiTag play{HDMobBase eng;} //shared by an engineer and his HERPs, handed on when he changes bodies
+class SquadHerpBoom:Actor{ //on the player who took it: beeps faster, higher and louder for 2 s like something overloading, then it goes off
+	default{+nointeraction +noblockmap}
+	int fusetics,fusenext;double fusegap;
+	void Fuse(){
+		Follow();fusetics++;
+		//from the player himself, over his other sounds; clear of the pickup sound
+		if(fusetics==1){fusenext=10;fusegap=12;}
+		if(tracer&&fusetics>=fusenext){
+			double k=fusetics/(TICRATE*2.);
+			tracer.A_StartSound("herp/beepready",23,0,0.7+0.3*k,ATTN_NORM,0.9+0.9*k*k);
+			fusenext=fusetics+int(max(2,fusegap));fusegap*=0.82;
+		}
+		if(fusetics>=TICRATE*2+2)SetStateLabel("boom");
+	}
+	void Follow(){if(tracer)SetOrigin(tracer.pos+(0,0,tracer.height*0.6),true);}
+	void Boom(){
+		Follow();
+		let x=Spawn("HDExplosion",pos,ALLOW_REPLACE);if(x&&tracer)x.vel=tracer.vel;
+		DistantQuaker.Quake(self,4,20,256,10);
+		for(int i=0;i<24;i++)A_SpawnItemEx("HugeWallChunk",frandom(-6,6),frandom(-6,6),frandom(0,6),frandom(-6,6),frandom(-6,6),frandom(1,8),0,SXF_NOCHECKPOSITION|SXF_ABSOLUTEMOMENTUM);
+		if(!tracer||tracer.health<1)return;
+		SquadAILog.Mob(HDMobBase(target),"engineer: a player took one of his HERPs, it blew up");
+		tracer.A_Log(Stringtable.Localize("$SQUAD_HERPBOOM"),true);
+		tracer.DamageMobj(self,target?target:Actor(self),sqai_engboom,"hot",DMG_NO_ARMOR); //it is under his armour
+	}
+	states{
+	spawn:
+		TNT1 A 1 nodelay Fuse();
+		loop;
+	boom:
+		TNT1 A 1 Boom();
+		stop;
+	}
 }
 //the same orange for its pictures on the screen of the player who carries it
 class SquadHerpInk{

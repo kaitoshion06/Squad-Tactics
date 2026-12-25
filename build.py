@@ -243,7 +243,7 @@ HERP = [
     ("\t\t}else bnogravity=pos.z-floorz<=12;\n\t\tif(bnogravity)vel.xy*=getfriction();\n\t\tsuper.tick();\n",
      "\t\t}else bnogravity=pos.z-floorz<=12;\n\t\tif(bnogravity)vel.xy*=getfriction();\n\t\tsuper.tick();\n\t\tif(!bdestroyed)SquadLaserTick(); //Squad Tactics: laser sight (herplaser.zs)\n"),
     # HERPs put down by engineers are locked for the player (engineer.zs)
-    ("\t\t\thu.angle=angle;\n", "\t\t\thu.angle=angle;\n\t\t\tif(squaddrm)hu.weaponstatus[0]|=HERPUsable.SQUADDRM; //Squad Tactics: an engineer's HERP stays locked (engineer.zs)\n"),
+    ("\t\t\thu.angle=angle;\n", "\t\t\thu.angle=angle;\n\t\t\tif(squaddrm){hu.weaponstatus[0]|=HERPUsable.SQUADDRM;hu.squadtag=squadtag;} //Squad Tactics: an engineer's HERP stays locked (engineer.zs)\n"),
     ("\taction void A_DeployHERP(){\n", "\taction void A_DeployHERP(){\n\t\tif(A_SquadDRM()){setweaponstate(\"nope\");return;} //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
     ("A_JumpIf(pressingzoom(),\"raisetofire\")", "A_JumpIf(pressingzoom()&&!A_SquadDRM(justpressed(BT_ZOOM)),\"raisetofire\")"),
     ("\n\tunload:\n", "\n\tunload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
@@ -1404,7 +1404,7 @@ for _f in "DL":  # L/M = HD's one-shell frames (never on Doom 2): same as D/E
     TEXTURES += f'sprite optional SSHG{_f}0,240,63{{\n\toffset -45,-125\n\tpatch SHT2E0,0,0{{}}\n}}\n'
 for _f in "EM":
     TEXTURES += f'sprite optional SSHG{_f}0,88,51{{\n\toffset -120,-117\n\tpatch SHT2F0,0,0{{}}\n}}\n'
-LANGUAGE = ('[enu]\nSQUAD_HERPDRM="Its DRM protection is too strong... can\'t use it.";\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWORN="insulated armor (worn)";\n'
+LANGUAGE = ('[enu]\nSQUAD_HERPDRM="Its DRM protection is too strong... can\'t use it.";\nSQUAD_HERPBOOM="The HERP blew up! Its engineer is still alive.";\nTAG_SQUADINSULATED="insulated armor";\nTAG_SQUADINSULATEDWORN="insulated armor (worn)";\n'
             'PICKUP_SQUADINSULATED="Picked up the insulated armor.";\n'
             '[en enc eng eni ena enz default]\nTAG_SQUADINSULATED="insulated armour";\nTAG_SQUADINSULATEDWORN="insulated armour (worn)";\n'
             'PICKUP_SQUADINSULATED="Picked up the insulated armour.";\n')
@@ -2990,6 +2990,7 @@ AI_MENU = [
         ("sqai_engevery", 20.0, 1, 600, 0.1, "Adds another HERP after, slowest (s)"),
         ("sqai_engaway", 16.0, 0, 100, 0.1, "Adds one when this far from his HERPs (m)"),
         ("sqai_engmax", 3, 1, 10, 1, "Most HERPs standing per engineer"),
+        ("sqai_engboom", 30, 0, 100, 1, "His HERP blows up when taken, damage"),
         ("sqai_engderp", 5.0, 0, 10, 0.1, "Engineers throw a DERP in trouble (in 10)"),
         ("sqai_engderpmax", 2, 0, 10, 1, "Most working DERPs per engineer"),
         ("sqai_engderpdrop", 3.0, 0, 10, 0.1, "Killed engineer drops a DERP (in 10)"),
@@ -4413,6 +4414,7 @@ _TIPS = {
     "sqai_engeverylo": "Random between fastest and slowest each time, until he has the most HERPs he may have standing.",
     "sqai_engevery": "Starts once the engineer is alerted. Random between fastest and slowest each time. He does this even while you see him, unless he is busy staying alive.",
     "sqai_engaway": "This far from his nearest HERP but still in the area he guards, he sets up another right there. 0 = never.",
+    "sqai_engboom": "Pick up a HERP an engineer put down while he is alive and it explodes on you. Armour does not help. Kill him first and it is safe to take. 0 = never explodes.",
     "sqai_engderp": "Each time he starts running away, goes on the defensive against a heavy weapon or goes to help a downed teammate.",
     "sqai_engderpmax": "Destroyed, taken and empty ones don't count.",
     "sqai_engderpdrop": "A working one you can pick up. 0 = never. He always drops one broken HERP.",

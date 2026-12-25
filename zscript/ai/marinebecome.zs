@@ -7,7 +7,7 @@ class SquadKeep{ //what the marine mixins remember, handed from the old body to 
 	int qr,forcehp,react,spotted,anchorsaw,sawsince,stims,wndnext,wndhp,wndbl,wndhurt,wndsaw,wndheard;
 	vector2 anchor;SquadStimRegen regen;
 	array<HERPBot> herp;array<int> hp,hurt,due;array<DERPBot> derp;
-	int engnext,engmet,engsmkat;vector3 home;bool eng,homeon,selfish;
+	int engnext,engmet,engsmkat;vector3 home;bool eng,homeon,selfish;SquadEngiTag engtag;
 }
 extend class HDMobBase{
 	virtual void SquadKeptGun(HDWeapon w){} //a gun it drops, before its rounds are set (build.py SCAV_MOB)
