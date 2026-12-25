@@ -13,7 +13,23 @@ extend class SquadRouteHandler{
 	transient int shscan,shlast,shfirst,shn0,shtics,shdone;transient double shms,shworst;
 	transient array<int> jln;transient int jli; //per jump: its ledge line
 
+	//lines that block or let through since the map was made: a window shot or blown out, a wall a script opens or shuts
+	const SH_LINES=3; //a line that keeps switching is left as blocking after this many openings
+	transient array<bool> shlb;transient array<int> shln,shlc;transient int shls,shlp; //per line: blocks, times it opened; changed ones not in the map yet, next one to look at
+	static bool ShBlocks(Line l){return l.flags&(Line.ML_BLOCKING|Line.ML_BLOCKEVERYTHING|Line.ML_3DMIDTEX);}
+	void ShLineTick(){
+		int n=min(shlb.size(),level.lines.size());
+		for(int k=min(n,128);k>0;k--){
+			if(shls>=n)shls=0;
+			int i=shls++;let l=level.lines[i];bool b=ShBlocks(l);
+			if(b==shlb[i]||!l.backsector)continue;
+			if(!b&&++shlc[i]>SH_LINES)continue;
+			if(!shpend.size()&&!shln.size())shfirst=level.time;
+			shlb[i]=b;shln.push(i);shlast=level.time;
+		}
+	}
 	void ShapeReset(){ //end of Start: what is known of fixed floors goes into the new map
+		shlb.clear();shlc.clear();shln.clear();shls=0;shlp=0;for(int i=0;i<level.lines.size();i++){shlb.push(ShBlocks(level.lines[i]));shlc.push(0);}
 		shz.clear();shc.clear();shscan=0;shlast=level.time;shfirst=level.time;shn=null;
 		for(int i=0;i<level.sectors.size();i++){let s=level.sectors[i];shz.push(s.CenterFloor());shc.push(s.CenterCeiling());}
 		for(int i=shset.size()-1;i>=0;i--){
@@ -31,16 +47,17 @@ extend class SquadRouteHandler{
 			if(shn.stage==9)ShapeAdopt();
 			return;
 		}
+		ShLineTick();
 		int ns=level.sectors.size();
 		for(int k=min(ns,256);k>0;k--){
 			if(shscan>=ns)shscan=0;
 			int i=shscan++;
 			if(!smove[i]||!ShMoved(i)||Busy(level.sectors[i])||shpend.Find(i)<shpend.size()||ShWorked(i))continue;
-			if(!shpend.size())shfirst=level.time;
+			if(!shpend.size()&&!shln.size())shfirst=level.time;
 			shpend.push(i);shlast=level.time;
 		}
-		if(!shpend.size())return;
-		int rest=0;
+		if(!shpend.size()&&!shln.size())return;
+		int rest=shln.size();
 		for(int i=shpend.size()-1;i>=0;i--){
 			int s=shpend[i];if(Busy(level.sectors[s])){shlast=level.time;continue;}
 			if(ShWorked(s)){shpend.Delete(i);shz[s]=level.sectors[s].CenterFloor();shc[s]=level.sectors[s].CenterCeiling();continue;}
@@ -73,14 +90,15 @@ extend class SquadRouteHandler{
 	//cells sector s lies in or borders, and those up to r cells round them
 	void ShMark(int s,array<bool> m,int r){
 		let sc=level.sectors[s];
-		for(int k=0;k<sc.lines.size();k++){
-			let ln=sc.lines[k];vector2 a=ln.v1.p,b=ln.v2.p;
-			int cx0=max(0,int((min(a.x,b.x)-1-ox)/RT_CELL)),cx1=min(gw-1,int((max(a.x,b.x)+1-ox)/RT_CELL));
-			int cy0=max(0,int((min(a.y,b.y)-1-oy)/RT_CELL)),cy1=min(gh-1,int((max(a.y,b.y)+1-oy)/RT_CELL));
-			for(int cy=cy0;cy<=cy1;cy++)for(int cx=cx0;cx<=cx1;cx++){
-				double x0=ox+cx*RT_CELL,y0=oy+cy*RT_CELL;
-				if(SegBox(a,b,x0-1,y0-1,x0+RT_CELL+1,y0+RT_CELL+1))ShRing(cx,cy,m,r);
-			}
+		for(int k=0;k<sc.lines.size();k++)ShMarkLine(sc.lines[k],m,r);
+	}
+	void ShMarkLine(Line ln,array<bool> m,int r){
+		vector2 a=ln.v1.p,b=ln.v2.p;
+		int cx0=max(0,int((min(a.x,b.x)-1-ox)/RT_CELL)),cx1=min(gw-1,int((max(a.x,b.x)+1-ox)/RT_CELL));
+		int cy0=max(0,int((min(a.y,b.y)-1-oy)/RT_CELL)),cy1=min(gh-1,int((max(a.y,b.y)+1-oy)/RT_CELL));
+		for(int cy=cy0;cy<=cy1;cy++)for(int cx=cx0;cx<=cx1;cx++){
+			double x0=ox+cx*RT_CELL,y0=oy+cy*RT_CELL;
+			if(SegBox(a,b,x0-1,y0-1,x0+RT_CELL+1,y0+RT_CELL+1))ShRing(cx,cy,m,r);
 		}
 	}
 	void ShRing(int cx,int cy,array<bool> m,int r){for(int y=max(0,cy-r);y<=min(gh-1,cy+r);y++)for(int x=max(0,cx-r);x<=min(gw-1,cx+r);x++)m[y*gw+x]=true;}
@@ -90,7 +108,8 @@ extend class SquadRouteHandler{
 		n.shset.Copy(shset);array<int> c;
 		for(int i=0;i<shpend.size();i++)if(!Busy(level.sectors[shpend[i]])){c.push(shpend[i]);n.shset.push(shpend[i]);}
 		n.Start(minsz);
-		n.shsrc=self;n.shn0=c.size();shn=n;shms=0;shworst=0;shtics=0;
+		n.shln.Move(shln);
+		n.shsrc=self;n.shn0=c.size()+n.shln.size();shn=n;shms=0;shworst=0;shtics=0;
 		n.ccount.Copy(ccount);n.cstart.Copy(cstart);n.clines.Copy(clines);n.pfirst.Copy(pfirst);n.pnum.Copy(pnum);
 		n.px.Copy(px);n.py.Copy(py);n.pz.Copy(pz);n.pc.Copy(pc);n.psz.Copy(psz);n.psec.Copy(psec);n.pflag.Copy(pflag);
 		int nc=gw*gh;n.shdc.resize(nc);n.shdj.resize(nc);for(int i=0;i<nc;i++){n.shdc[i]=false;n.shdj[i]=false;}
@@ -101,6 +120,7 @@ extend class SquadRouteHandler{
 	transient array<int> shl;transient array<bool> shchg;transient int shr,shpi,shpp,shlk; //the update's changed sectors, and how far its setup is
 	bool ShPrep(){ //what has to be made anew, over several tics: true = done
 		for(;shpi<shl.size();){int s=shl[shpi++];shchg[s]=true;ShMark(s,shdc,1);ShMark(s,shdj,shr);if(Over())return false;}
+		while(shlp<shln.size()){let l=level.lines[shln[shlp++]];ShMarkLine(l,shdc,1);ShMarkLine(l,shdj,shr);if(Over())return false;}
 		while(shpp<px.size()){
 			int p=shpp++;pflag[p]&=~(PF_JUMP|PF_TELE|PF_TELEIN);
 			if(shchg[psec[p]]){
@@ -187,6 +207,7 @@ extend class SquadRouteHandler{
 	}
 	void ShapeAdopt(){
 		let n=shn;shn=null;int nre=0;
+		let srh=SquadSearchHandler.Get();if(srh){srh.deads.clear();srh.smalls.clear();} //dead ends and small rooms: looked at again
 		//walkers: jump numbers carried over, a new route where the old one goes through what changed
 		array<SquadRouteWalker> again;
 		let wi=ThinkerIterator.Create("SquadRouteWalker");SquadRouteWalker w;
@@ -237,7 +258,7 @@ extend class SquadRouteHandler{
 		for(int i=0;i<drop.size();i++)if(drop[i])drop[i].SquadLadClaimDrop("the floors changed");
 		shdone++;n.shsrc=null;
 		ShapeWake(); //moved again while the update was made
-		SquadAILog.Log(String.Format("route map updated: %d floors/ceilings settled, %d fixed so far, %d waiting, %d jumps/ladders/climbs, %d groups (%d in play), %d routes asked again, %.0f ms over %d tics, worst %.1f",
+		SquadAILog.Log(String.Format("route map updated: %d floors/ceilings/blocking lines settled, %d fixed so far, %d waiting, %d jumps/ladders/climbs, %d groups (%d in play), %d routes asked again, %.0f ms over %d tics, worst %.1f",
 			n.shn0,shset.size(),shpend.size(),jfrom.size(),ngroups,nlivegrp,nre,shms,shtics,shworst));
 	}
 }

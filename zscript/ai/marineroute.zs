@@ -89,6 +89,7 @@ class SquadRouteHandler:EventHandler{
 		ladct=-1;ladcs.clear();
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
+		hears.clear();hstep=null;for(int i=0;i<MAXPLAYERS;i++)hroom[i]=null; //walking distances over the old map
 		ways.clear();wstage=0;clit=0;banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikx.clear();dynm.clear();dxl.clear();ikr.clear();ikw.clear();
 		jln.clear();jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
