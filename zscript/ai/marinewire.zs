@@ -19,7 +19,7 @@ extend class HDMobBase{
 	const WIRE_RUNHID=TICRATE*2; //running away: you out of its sight this long
 	int squadwph; //0 none, 1 to the first wall, 2 gum going on, 3 across with the string, 4 frag going on
 	int squadwend; //last end: 1 set, 2 saw you, 3 string broken, 4 stuck, 5 interrupted
-	int squadwt0,squadwchk,squadwseen,squadwkind,squadwcovat,squadwrunat;
+	int squadwt0,squadwchk,squadwseen,squadwcovat,squadwrunat;
 	vector2 squadwpa,squadwpb,squadwsa,squadwsb,squadwcovpos,squadwrunpos,squadwfwd;double squadwz;
 	bool squadwgas; //this wire gets the tear gas can (no frags left)
 	vector2 squadwout,squadwstpos;int squadwstat; //stepping clear of a known frag (squadwph 10): to there; standing-still check
@@ -173,7 +173,7 @@ extend class HDMobBase{
 			string why=SquadWireGasSkip();
 			if(why!=""){SquadAILog.Mob(self,String.Format("tripwire: no tear gas wire (%s): %s",ks,why));return false;}
 		}
-		squadwph=1;squadwkind=kind;squadwt0=level.time;squadwgum=null;
+		squadwph=1;squadwt0=level.time;squadwgum=null;
 		SquadAILog.Mob(self,String.Format("tripwire: sets one%s (%s), %.1f m across",squadwgas?" with tear gas":"",ks,(squadwpa-squadwpb).length()/HDCONST_ONEMETRE));
 		return true;
 	}

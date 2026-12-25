@@ -242,7 +242,7 @@ mixin class SquadCover{
 	//Fighting from cover: player in sight = scoot (gun up, HD's chase still shoots on the way) to the nearest spot within 16 m
 	//(one turn allowed) the player can't see, nearer to them or not (not within 4 m of them), then stay within 3 m of it (SquadLeash).
 	//Hidden 1-3 s = peek: step out (up to 3 m) to the nearest spot with a line to where it last knew the player, shoot, scoot back.
-	//Player sees the spot (flanked) = scoot to another, none = HD's AI till one turns up. Leaves cover after 35-60 s without seeing or hearing the player.
+	//Player sees the spot (flanked) = scoot to another, none = HD's AI till one turns up. Leaves cover sqai_coverforget* s (by morale) after it last saw or heard the player.
 	int squadtc; //0 none, 1 running to cover, 2 at cover, 3 peeking
 	vector2 squadtcpeekspot,squadtcpeeklast;bool squadtchaspeek; //last peek spot: shaken/broken marines peek from somewhere else next time if they can
 	int squadtcnext; //next peek (level.time)
@@ -1526,7 +1526,7 @@ mixin class SquadCover{
 	//shaken/broken meanwhile burst from cover at where they showed (sqai_mrfpburst).
 	vector3 squadfppt; //the point it aims at (squadfpon, squadfpspot: HDMobBase, teammates read them)
 	double squadfplen; //walk there (map units)
-	int squadfpnext,squadfpgive,squadfpshot,squadfprec,squadfpat,squadfpclear; //next search, give up then, next burst, next body point check, started (log), last tic with a clear shot while seen at the spot
+	int squadfpnext,squadfpgive,squadfpshot,squadfprec,squadfpclear; //next search, give up then, next burst, next body point check, last tic with a clear shot while seen at the spot
 	int squadfpok,squadfpokchk,squadfpway,squadfpwayat,squadfpcb,squadfpmw; //last tic it had a clear shot at them (seen), next check; SquadFpFar result, next; next cover burst; a teammate's stagger ends then
 	array<double> squadfpx,squadfpy,squadfpz;array<int> squadfpt; //body points of its target it saw (world spots), when
 	//while it sees its target: which of 7 points on their body (head, chest, hips, 4 upper corners) its gun has a clear line to, kept 60 s
@@ -1683,7 +1683,7 @@ mixin class SquadCover{
 			squadfpmw=0;
 			if(!(hid&&SquadFpFind(true,false,true)||open&&SquadFpFind(true,false,false)||sh&&hid&&SquadFpFind(false,true,true)||sh&&open&&SquadFpFind(false,true,false))){if(squadfpmw>level.time)squadfpnext=squadfpmw;return false;}
 			squadtc=0; //leaves its cover (the foot of your ledge hides it from you, but it can't hit you from there either)
-			squadfpat=level.time;squadfpclear=level.time;squadfpshot=level.time+SquadAI.Secs(sqai_fpgap0,sqai_fpgap1);
+			squadfpclear=level.time;squadfpshot=level.time+SquadAI.Secs(sqai_fpgap0,sqai_fpgap1);
 			if(squadfplen<m){squadfpon=2;squadfpgive=level.time+hold;}
 			else{SquadRwGo(SRW_FIREPOS,squadfpspot,1.,true);squadfpon=1;squadfpgo=level.time;squadfpgive=level.time+SquadRunTics(squadfplen)*2+TICRATE*2;}
 			SquadAILog.Mob(self,String.Format("firing position: can't reach you, %s",squadfplen<m?"has a line on you from here":String.Format("walks %.0f m to a spot with a line on you",squadfplen/m)));

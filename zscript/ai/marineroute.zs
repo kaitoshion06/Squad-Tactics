@@ -689,7 +689,6 @@ class SquadRouteHandler:EventHandler{
 			level.mapname,px.size(),nlive,lkto.size(),tlfrom.size(),tpline.size(),jfrom.size(),ngroups,nlivegrp,buildms,buildtics,MemKB()));
 	}
 	//---- route search ----
-	const RT_SEARCHMS=1.0; //ms of search work per tic (all marines together)
 	const RT_MAXEXP=80000; //patches looked at before a search gives up
 	const RT_PULLRAD=16; //wall clearance for a straightened leg (marine radius ~ 16-20: tight spots keep their waypoints)
 	const RT_PULLMAX=1024; //longest straightened leg

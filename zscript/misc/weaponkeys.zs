@@ -1,4 +1,4 @@
-// Weapon keys page (Squad Tactics AI > Weapon keys): one bindable row per weapon, "use <class>"
+// Weapon keys page (Squad Tactics Miscellanea > Weapon keys): one bindable row per weapon, "use <class>"
 // selects it if you carry it. Lists every weapon loaded (HD's and add-ons'), grouped by its usual
 // number key. HD's number keys keep working.
 class SquadWeaponKeys{

@@ -808,7 +808,7 @@ mixin class SquadGap{ //every marine class mixes this in
 		if(!l)return -1;
 		vector2 nh=level.Vec2Diff(foot.xy,top.xy);nh/=max(nh.length(),1.);
 		l.owner=self;l.foot=foot;l.top=top;l.wall=mp-nh;l.angle=VectorAngle(-nh.x,-nh.y);
-		l.grouped=true;l.grpFoot=down?gto:gfrom;l.grpTop=down?gfrom:gto;l.jidx=j;l.routebuilt=true;
+		l.grouped=true;l.grpFoot=down?gto:gfrom;l.grpTop=down?gfrom:gto;l.routebuilt=true;
 		l.claimant=self;
 		l.down=down;
 		squadladclaim=l;squadladclaimj=j;squadladdn=down;
@@ -849,7 +849,7 @@ class SquadLadder:Actor{
 	bool placed;
 	int grpFoot,grpTop;bool grouped; //walking-only route-map platform groups it connects (pgrp); grouped = they are known
 	bool down; //this claimant's trip goes down (toward grpFoot); up goes toward grpTop
-	int jidx;bool routebuilt; //route ladder leg it was built from, and it stays up for its pair (a spot ladder is taken back as before)
+	bool routebuilt; //built for a ladder leg of a route: it stays up for its pair (a spot ladder is taken back as before)
 	array<actor> pieces;
 	static bool IsMarine(actor a){
 		if(!a)return false;

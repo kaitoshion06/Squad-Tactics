@@ -1,5 +1,5 @@
 // Tear gas grenade: thrown like the smoke grenade (slot 0, pops 2 s after the spoon), the can hisses a thin amber-yellow
-// cloud for sqai_gassecs (30 s) that the map's wind stretches up to sqai_gassize downwind (same plume as smoke.zs,
+// cloud for sqai_gassecs (30 s) in a wall sqai_gassize m long, both ways from the can (same plume as smoke.zs,
 // thinner: 3 m of gas on a line hides what 1.5 m of smoke does).
 // Breathing it builds a dose (SquadGasDose, 0-100). You: watery, blurry, darker view (never fully shut), coughing that
 // marines hear, wobbling aim and lost breath when heavy. Marines and zombies: cough, shoot wide, see less far, walk out
@@ -134,7 +134,7 @@ class SquadGasDose:Inventory{
 	int nextcough,stumble,pick,logat,chaseat;
 	bool stumbled;
 	const COUGHCH=23; //own channel: a cough never cuts off a real pain scream
-	double wa,wp,fatacc; //player aim wobble already applied (degrees)
+	double wa,wp; //player aim wobble already applied (degrees)
 	default{
 		+inventory.undroppable +inventory.untossable
 		inventory.maxamount 1;

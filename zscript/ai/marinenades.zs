@@ -70,7 +70,7 @@ mixin class SquadNades{
 	}
 	//flushing out: the player stays within 6 m (moving inside it counts) and the marine has known they are there for 4-8 s (saw them, or heard them:
 	//its last known spot within 6 m of them; no line of sight needed after) = every 3 s a 1 in 3 roll to lob a frag there
-//(a spot they step out of keeps its timers while they stay within sqai_campouter m, then sqai_camplinger s: SquadCampTrack)
+	//(a spot they step out of keeps its timers while they stay within sqai_campouter m, then sqai_camplinger s: SquadCampTrack)
 	//if 8-30 m away and the arc is clear; wind-up like HD's frag zombie (shout, pocket sound, 30 tics)
 	//camping spot + when it learned of it (shared by camping frags and firing positions); once a tic is enough, both may call it
 	int squadcamptic;
@@ -137,7 +137,6 @@ mixin class SquadNades{
 	//and in through a door it opens on you (door gas, marinebust.zs). Never with a teammate within 15 m of the spot or in the strip the
 	//wind carries the gas along, gas already on your spot (or a can on its way), or itself in gas
 	bool squadnadegas; //the wind-up under way throws its tear gas can, not a frag
-	int squadgasthrew; //level.time a gas can left its hand (AI log)
 	bool SquadGasOK(){return sqai_gas&&sqai_gasmarines&&SquadHas("SquadGasGrenadeAmmo")>0;}
 	bool SquadGasOn(vector3 spot){
 		if(!sqai_gas)return false;
@@ -180,7 +179,6 @@ mixin class SquadNades{
 		let gg=spawn("SquadGasGrenade",pos+(0,0,height-6),ALLOW_REPLACE);
 		if(!gg)return null;
 		gg.target=self;gg.angle=angle;gg.vel=lv; //pops 2 s after the throw (SquadSmokeGrenade)
-		squadgasthrew=level.time;
 		let h=SquadGasHandler.Get();if(h)h.Mark(aimed.xy);
 		SquadAILog.Mob(self,String.Format("throws tear gas%s, lands %d,%d,%d",bank!=(0,0,0)?" (bank throw)":"",int(aimed.x),int(aimed.y),int(aimed.z)));
 		return gg;
@@ -537,7 +535,6 @@ mixin class SquadNades{
 		A_SpawnItemEx("HDFragSpoon",-4,-3,height-6,0,0,3,frandom(30,45),SXF_NOCHECKPOSITION);
 		let r=SquadSmokeRoller(spawn("SquadGasRoller",at,ALLOW_REPLACE));
 		if(r){r.target=self;r.fuze=SquadSmokeGrenades.FUZE_START;r.tinted=true;r.colmode=1;r.vel=vel;}
-		squadgasthrew=level.time;
 		SquadAILog.Mob(self,"hurt mid tear gas throw: drops the can at its feet");
 	}
 	vector3 SquadBackSpot(){ //the thrower if it sees them, else where it last knew its target was

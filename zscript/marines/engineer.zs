@@ -62,7 +62,7 @@ mixin class SquadEngineer{
 	int engnoback; //no way back to his post: free to go anywhere till then (level.time)
 	bool enggo;int engsmkat,engsmkchk; //phase 8: the smoke hides him, on the walk; next smoke not before; next look
 	//Guards the place he spawned at: within sqai_engleash m of it he never rushes, flanks, hunts or searches. Farther off he walks
-	//back as soon as no player sees him; only when there is no way back does he fight like any other marine
+	//back at once, in your view too; only when there is no way back does he fight like any other marine
 	bool squadselfroll; //rolled selfish at spawn
 	override bool SquadLoner(){return squadselfroll&&!squadzerkend;}
 	override bool SquadStaysPut(){
