@@ -30,7 +30,7 @@ class SquadCrushHandler:EventHandler{
 		cs.clear();cm.clear();bx0.clear();by0.clear();bx1.clear();by1.clear();
 		let it=ThinkerIterator.Create("Ceiling",Thinker.STAT_SECTOREFFECT);Ceiling c;
 		while(c=Ceiling(it.Next())){
-			let s=c.GetSector();if(!s)continue;
+			let s=c.GetSector();if(!s||Locked(c))continue;
 			double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
 			for(int i=0;i<s.lines.size();i++){let l=s.lines[i];x0=min(x0,l.v1.p.x,l.v2.p.x);x1=max(x1,l.v1.p.x,l.v2.p.x);y0=min(y0,l.v1.p.y,l.v2.p.y);y1=max(y1,l.v1.p.y,l.v2.p.y);}
 			cs.push(s);cm.push(c);bx0.push(x0);by0.push(y0);bx1.push(x1);by1.push(y1);
@@ -91,7 +91,8 @@ class SquadCrushHandler:EventHandler{
 		for(int i=0;i<h.cs.size();i++)if(h.cs[i]==s&&h.cm[i]){double t=h.Left(i,tall);return t>=0&&t<need;}
 		return false;
 	}
-	static bool Runs(Sector s){let c=Ceiling(s.ceilingdata);return c&&c.getDirection()!=0;}
+	static bool Runs(Sector s){let c=Ceiling(s.ceilingdata);return c&&c.getDirection()!=0&&!Locked(c);}
+	static bool Locked(Ceiling c){return c.m_Speed<=0&&c.m_Speed1<=0;} //never moves: what HD leaves on a busted door
 	static bool Stops(HDMobBase m,vector2 v){let h=Get();return h&&h.cs.size()&&!m.SquadCrushReckless()&&h.StopsAt(m,v);}
 	static bool Ready(HDMobBase m){
 		return HDMobBase.inpainablesequence(m)&&!m.InStateSequence(m.curstate,m.FindState("pain"))&&!m.InStateSequence(m.curstate,m.FindState("standup"))&&(m.pos.z<=m.floorz||m.bonmobj);

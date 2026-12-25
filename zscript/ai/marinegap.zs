@@ -475,7 +475,7 @@ mixin class SquadGap{ //every marine class mixes this in
 			if(abs(lz-gz)>maxstepheight||abs(SquadLadder.FloorAt(e+d,lz,height)-lz)>8||abs(tz-pz)>maxstepheight||tz-lz>16*m)continue;
 			if(SquadLadder.CeilAt(foot,lz,height)<tz+height+4||SquadLadder.CeilAt(top,tz,height)<tz+height+4)continue; //room to climb and stand (3D floors included)
 			if(tz-lz<=maxstepheight)continue; //the ladder itself must climb more than a step (each end may sit a step off its level)
-			if(level.PointInSector(foot).floordata||level.PointInSector(top).floordata)continue; //a lift/floor moving right now
+			if(SquadRouteHandler.FloorMoves(level.PointInSector(foot))||SquadRouteHandler.FloorMoves(level.PointInSector(top)))continue; //a lift/floor moving right now
 			bool wall=true; //one drop from top to foot: stairs and slopes have floors in between
 			vector2 tf=level.Vec2Diff(top,foot);double tl=tf.length();
 			for(double s=4;s<tl;s+=4){double fz=SquadLadder.FloorAt(top+tf/tl*s,pz,height);if(abs(fz-tz)>2&&abs(fz-lz)>2){wall=false;break;}}

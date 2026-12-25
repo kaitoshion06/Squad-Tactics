@@ -564,7 +564,8 @@ extend class HDMobBase{
 		if(squadbustph==4){ //the blast: through, frag first or not
 			if(t<20)return true;
 			vector2 near=squadbustdoor+squadbustside*(radius+16);
-			if(!h||!h.LineOpen(squadbustli,near)){SquadBustEnd("door held, opens it as usual");return false;}
+			if(!h||!h.LineOpen(squadbustli,near)){Sector ds=level.sectors[squadbustsec];
+				SquadBustEnd(String.Format("door held, opens it as usual (hole %.1f high, %s)",ds.CenterCeiling()-ds.CenterFloor(),h&&SquadRouteHandler.Jam(ds)?"blown open":"not blown open"));return false;}
 			squadbustnadeat=(0,0,0);
 			if(SquadAI.Roll(SquadLatComp.Bustnade(target))&&SquadBustNadeSpot(true,true,false)){squadbustph=5;squadbustt0=level.time;return true;}
 			if(squadbustnadeat!=(0,0,0)){ //wants a frag but no throw at you from here: to a spot in front of the door that has one (else 4.5 m in front) for up to 3 s, then past the door will do

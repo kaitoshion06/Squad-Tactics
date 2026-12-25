@@ -448,7 +448,7 @@ class SquadRouteHandler:EventHandler{
 			vector2 q=v+(i==1?(12,0):i==2?(-12,0):i==3?(0,12):i==4?(0,-12):(0,0));
 			if(!level.IsPointInLevel((q,z+1)))return -1;
 			let sc=level.PointInSector(q);double f=sc.floorplane.ZatPoint(q);
-			if(abs(f-z)>(i?8:4)||sc.ceilingplane.ZatPoint(q)-f<RT_H||sc.floordata)return -1;
+			if(abs(f-z)>(i?8:4)||sc.ceilingplane.ZatPoint(q)-f<RT_H||FloorMoves(sc))return -1;
 		}
 		return p;
 	}
@@ -706,7 +706,7 @@ class SquadRouteHandler:EventHandler{
 	//patch for a spot: the one under it if it has links, else the nearest linked one within 48 on about the same floor
 	//a patch's floor right now: pz is where it was when the map was made, wrong for a lift that stays elsewhere
 	double FloorOf(int p){int s=psec[p];return smove[s]?level.sectors[s].floorplane.ZatPoint((px[p],py[p])):pz[p];}
-	bool Shifts(int p){return smove[psec[p]]&&level.sectors[psec[p]].floordata;} //moving, or waiting to move on: no place to pick a spot
+	bool Shifts(int p){return smove[psec[p]]&&FloorMoves(level.sectors[psec[p]]);} //moving, or waiting to move on: no place to pick a spot
 	int Near(vector2 v){
 		int p=PatchAt(v.x,v.y);
 		if(p>=0&&lknum[p]>0)return p;
@@ -1098,6 +1098,7 @@ class SquadRouteHandler:EventHandler{
 		xtrig=-1;if(LineOpen(li,v))return 0;
 		let ln=level.lines[li];
 		Sector s0=Moves(ln.frontsector)?ln.frontsector:null,s1=ln.backsector&&Moves(ln.backsector)?ln.backsector:null;
+		if(s0&&Jam(s0))s0=null;if(s1&&Jam(s1))s1=null;if(!s0&&!s1)return -1; //blown open and still no room: it never moves again
 		if(s0&&Busy(s0)||s1&&Busy(s1))return RT_WAITCOST;
 		int t=TrigBest(s0,s1,li,v,e,p);xtrig=t;return t<0?-1:tbcost;
 	}
@@ -1147,11 +1148,21 @@ class SquadRouteHandler:EventHandler{
 		vector2 e=xe,v=xs; //v: the crossing's start spot (a patch centre can lie on the far side of the door/lift line)
 		if(dynline>=0)return DynAll(v,e,p);
 		let sn=level.PointInSector(e);if(sn.ceilingplane.ZatPoint(e)-sn.floorplane.ZatPoint(e)>=RT_H)return 0;
+		if(Jam(sn))return -1;
 		if(Busy(sn))return RT_WAITCOST;
 		int t=TrigBest(sn,null,-1,v,e,p);
 		xtrig=t;return t<0?-1:tbcost;
 	}
-	static bool Busy(Sector s){return s.floordata||s.ceilingdata;} //moving, or pausing mid-cycle (a lift waiting at an end, a door waiting open): it moves on by itself
+	//HD jams a door or floor a blast broke with a mover of speed 0: it is there for good and never moves
+	static bool JamF(Sector s){MovingFloor m=MovingFloor(s.floordata);let f=(Floor)(m);return f&&f.m_Speed<=0;}
+	static bool JamC(Sector s){let c=Ceiling(s.ceilingdata);return c&&SquadCrushHandler.Locked(c);}
+	static bool Jam(Sector s){return JamF(s)||JamC(s);}
+	static bool FloorMoves(Sector s){return s.floordata&&!JamF(s);}
+	bool Jammed(int li){ //broken by a blast, and nothing else on this line can still move
+		let ln=level.lines[li];Sector a=Moves(ln.frontsector)?ln.frontsector:null,b=ln.backsector&&Moves(ln.backsector)?ln.backsector:null;
+		return (a&&Jam(a)||b&&Jam(b))&&(!a||Jam(a))&&(!b||Jam(b));
+	}
+	static bool Busy(Sector s){return FloorMoves(s)||s.ceilingdata&&!JamC(s);} //moving, or pausing mid-cycle (a lift waiting at an end, a door waiting open): it moves on by itself
 	bool LineBusy(int li){let ln=level.lines[li];return Busy(ln.frontsector)||ln.backsector&&Busy(ln.backsector);}
 	//room to walk over line li coming from spot v: headroom + step now
 	bool LineOpen(int li,vector2 v){return PlanesOk(li,v,null,0,0);}
@@ -2002,7 +2013,7 @@ class SquadRouteWalker:Thinker{
 	bool UnderCrusher(SquadRouteHandler h,int li,vector2 lp){
 		let ln=level.lines[li];if(!ln.backsector)return false;
 		let s=level.PointOnLineSide(lp,ln)==0?ln.backsector:ln.frontsector;
-		let cg=Ceiling(s.ceilingdata);if(!cg||!cg.getDirection()||SquadCrushHandler.Runs(mo.cursector)||mo.floorsector==s)return false; //stopped: a plain ceiling; under one already: on it goes
+		let cg=Ceiling(s.ceilingdata);if(!cg||!cg.getDirection()||SquadCrushHandler.Locked(cg)||SquadCrushHandler.Runs(mo.cursector)||mo.floorsector==s)return false; //stopped: a plain ceiling; under one already: on it goes
 		double z=s.CenterCeiling(),was=cruz;bool known=cruli==li+1&&crut==level.time-1;
 		if(cruli!=li+1||level.time-crut>TICRATE)crut0=level.time;
 		cruli=li+1;crut=level.time;cruz=z;
@@ -2121,6 +2132,7 @@ class SquadRouteWalker:Thinker{
 				if(InReach(li,48)&&UnderCrusher(h,li,lp)){doorwait=0;progat=level.time;mo.vel.xy*=0.5;Hold();return;}
 				if(InReach(li,48)&&!h.LineOpen(li,lp)){
 				mo.vel.xy*=0.5;
+				if(h.Jammed(li)){Replan();if(++replans>3)Fail(11);return;} //broken by a blast, too low to get through: another way
 				bool mv=h.LineBusy(li);
 				int dk=(h.Moves(ln.frontsector)||!ln.backsector?ln.frontsector:ln.backsector).Index(); //one marine opens it, first come
 				if(!nopress){let bb=h.BustOn(dk);if(bb&&bb!=mo)nopress=true;} //a teammate's door buster on it: never opened under it (marinebust.zs)
