@@ -355,7 +355,7 @@ class SquadMarineCapHandler:EventHandler{
 		let it=ThinkerIterator.Create("HDMobBase");actor a;
 		while(a=actor(it.Next())){
 			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1||a.bfloat||BigKind(a)>=0||a.default.health>small)continue;
-			if(capped(a.GetClass())||a is "SniperMarine"||a is "EngineerMarine"||a is "EngineerHunterMarine")continue; //special marines keep their job
+			if(capped(a.GetClass())||a is "SniperMarine"||a is "EngineerMarine"||a is "EngineerHunterMarine"||a is "EngineerThunderMarine")continue; //special marines keep their job
 			if(a.Distance3D(b)<=sqai_bigrange*HDCONST_ONEMETRE)cand.push(a);
 		}
 		let d=GetDefaultByType("BFGMarine");
@@ -421,7 +421,7 @@ class SquadMarineCapHandler:EventHandler{
 			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1)continue;
 			if(a is "SniperMarine"){have++;continue;}
 			bool m=a is "ZM66Marine"||a is "SMGMarine"||a is "ShotgunMarine"||a is "VulcanetteMarine"||a is "RocketMarine"||a is "ThunderMarine";
-			if(a is "EngineerMarine"||a is "EngineerHunterMarine")continue; //stays an engineer
+			if(a is "EngineerMarine"||a is "EngineerHunterMarine"||a is "EngineerThunderMarine")continue; //stays an engineer
 			if(!m&&!(a is "ZombieStormtrooper"||a is "UndeadHomeboy"||a is "ZombieShotgunner"||a is "VulcanetteZombie"||a is "UndeadRifleman"))continue;
 			let hm=HDMobBase(a);
 			double d,l,f;int o;

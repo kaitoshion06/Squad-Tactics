@@ -35,6 +35,7 @@ class ThunderMarine:HDOperator{
 		//10% kamikaze roll every 4 s while the player is within 6 m and in sight
 		if(
 			!tbkamikaze
+			&&!SquadNoKami()
 			&&!squadraised
 			&&!squadzerkend //last stand berserk: guns gone
 			&&level.time>=tbkamiroll
@@ -80,7 +81,9 @@ class ThunderMarine:HDOperator{
 	}
 	bool SquadPistolOK(){return !tbkamikaze&&(pistolloaded>0||SquadHas("HD9mMag15")>0);}
 	//pistol spent (or won the kamikaze roll) and the target within 6 m (sqai_tbkamirange after the roll): detonator at it, own blast or not
-	bool SquadKamikaze(){return target&&distance3d(target)<(tbkamikaze?sqai_tbkamirange:6)*HDCONST_ONEMETRE&&!SquadPistolOK();}
+	virtual bool SquadNoKami(){return false;} //engineers: never a suicide run or a detonator shot into its own blast
+	bool SquadZapClose(){return SquadKamikaze()||SquadNoKami()&&!SquadPistolOK();} //may fire the Thunder Buster within 3.3 m (engineers: scattershot, once the pistol is spent)
+	bool SquadKamikaze(){return !SquadNoKami()&&target&&distance3d(target)<(tbkamikaze?sqai_tbkamirange:6)*HDCONST_ONEMETRE&&!SquadPistolOK();}
 	override bool SquadFragExempt(){return tbkamikaze;} //kamikaze: keeps charging through frags
 	void SquadPistolOut(){
 		tbpistol=true;
@@ -241,7 +244,7 @@ class ThunderMarine:HDOperator{
 		goto shoot;
 	shootthunder:
 		#### E 0{
-			if(!SquadKamikaze()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE){ //never the Thunder Buster up close: pistol, else back to running away
+			if(!SquadZapClose()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE){ //never the Thunder Buster up close: pistol, else back to running away
 				if(SquadPistolOK())SquadPistolOut();
 				if(tbpistol&&pistolloaded>0)setstatelabel("shootpistol");
 				else setstatelabel("see");
@@ -252,7 +255,7 @@ class ThunderMarine:HDOperator{
 		}
 	firethunder:
 		#### F 1 bright{
-			if(gunloaded<1||tbzaps<1||tbheat>20||(tbscatter&&!SquadKamikaze()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE)){
+			if(gunloaded<1||tbzaps<1||tbheat>20||(tbscatter&&!SquadZapClose()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE)){
 				setstatelabel("firethunderend");
 				return;
 			}

@@ -1554,7 +1554,7 @@ class SquadRushHandler:EventHandler{
 		m.PainChance=int(round(CVar.FindCVar(k.."flinch").GetFloat()*25.6));
 		m.bNOFEAR=SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_BOOM,CVar.FindCVar(k.."fearless").GetFloat(),sqai_adboomfear1,sqai_adboomfear2,sqai_adboomfear));
 		let ih=SquadInsulatedHandler(EventHandler.Find("SquadInsulatedHandler"));
-		if(m is "EngineerMarine"||m is "EngineerHunterMarine"){let ew=m.givearmour(1,0,0.6);if(ew&&ih)ih.Swapping(ew);return;} //engineers: always insulated armour
+		if(m is "EngineerMarine"||m is "EngineerHunterMarine"||m is "EngineerThunderMarine"){let ew=m.givearmour(1,0,0.6);if(ew&&ih)ih.Swapping(ew);return;} //engineers: always insulated armour
 		let aw=m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
 		if(aw&&ih)ih.Want(aw); //Adaptive Tactics: some issued garrison armour becomes insulated
 	}

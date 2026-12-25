@@ -248,12 +248,18 @@ HERP = [
     ("\n\taltreload:\n", "\n\taltreload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
     ("\n\taltunload:\n", "\n\taltunload:\n\t\tTNT1 A 0 A_JumpIf(A_SquadDRM(),\"nope\"); //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
     ("\t\t\t\tmo.master!=owner\n", "\t\t\t\tmo.master!=owner\n\t\t\t\t&&!mo.squaddrm //Squad Tactics: an engineer's HERP can't be hacked (engineer.zs)\n"),
+    # HERPs that see a player in a level's first 8 s shut down: not the ones engineers put down
+    ("\t\t\t\t\t&&level.time<(TICRATE<<3)\n", "\t\t\t\t\t&&level.time<(TICRATE<<3)\n\t\t\t\t\t&&!squaddrm //Squad Tactics: an engineer's HERP is never there at the start (engineer.zs)\n"),
     # vertical missile scan: a thin slice at the sweep's angle, floor to ceiling, before the visible 5-line scan
     ("\t\tif(!random(0,8192))battery--;\n\t\tA_ClearTarget();\n",
      "\t\tif(!random(0,8192))battery--;\n\t\tA_ClearTarget();\n"
      "\t\tlet sbd=SquadDroneShot.Scan(self,4096,3);\n"
      "\t\tif(sbd){\n\t\t\ttarget=sbd;\n\t\t\tsetstatelabel(\"ready\");\n"
      "\t\t\tmessage(Stringtable.Localize(\"$HERP_ENEMY\"));\n\t\t\treturn;\n\t\t}\n"),
+    # engineers' HERPs hold their fire while an engineer is in the way (engineer.zs)
+    ("\t\t\t&&absangle(angle,angleto(target))<1.\n\t\t,\"shoot\");\n",
+     "\t\t\t&&absangle(angle,angleto(target))<1.\n\t\t\t&&!SquadEngiInLine() //Squad Tactics: an engineer in the way (engineer.zs)\n\t\t,\"shoot\");\n\t\tHERP A 0 A_JumpIf(SquadHoldOver(),\"idle\"); //Squad Tactics\n"),
+    ("\t\t\t\t}else setstatelabel(\"shoot\");\n", "\t\t\t\t}else if(SquadEngiInLine())setstatelabel(\"aim\"); //Squad Tactics: an engineer in the way (engineer.zs)\n\t\t\t\telse setstatelabel(\"shoot\");\n"),
     # no half-second spin-up for missiles
     ("\t\tHERP A 12 A_StartSound(\"weapons/vulcanup\",CHAN_BODY,CHANF_OVERLAP);\n",
      "\t\tHERP A 12{\n\t\t\tA_StartSound(\"weapons/vulcanup\",CHAN_BODY,CHANF_OVERLAP);\n"
@@ -2104,6 +2110,8 @@ RELEASE_TEXT = {
     # HD's release opens the scope in both modes and reads the mode inside that block
     "zscript/wep_thunderbuster.zs": [("\t\tif(\n\t\t\t!alt\n\t\t\t&&scopeview\n\t\t){\n", "\t\tif(scopeview){\n\t\t\tbool alt=hdw.weaponstatus[0]&TBF_ALT;\n"),
                                      ("\t\tint sqrange=alt?", "\t\tbool alt=hdw.weaponstatus[0]&TBF_ALT;\n\t\tint sqrange=alt?")],
+    # no shutdown at the start of a level in the release: nothing to change
+    "zscript/herp.zs": [("\t\t\t\t\t&&!squaddrm //Squad Tactics: an engineer's HERP is never there at the start (engineer.zs)\n", ""), ("\t\t\t\t\t&&level.time<(TICRATE<<3)\n", "\t\t\t\ttarget=hitactor;\n")],
     "zscript/derp.zs": [("\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n", "\t\tif(flags&LOF_NOJUMP&&target")],
     "zscript/mob_operator.zs": [("gunmax=randompick(6,1,1,1,1);", "gunmax=6;"),
                                 ("\t\t\t\tpistolloaded<15\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n", "\t\t\t\tpistolloaded<1\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n"),
@@ -2934,6 +2942,7 @@ AI_MENU = [
         ("sqai_engderpdrop", 3.0, 0, 10, 0.1, "Killed engineer drops a DERP (in 10)"),
         ("sqai_engsetup", 2.0, 1, 15, 0.1, "Setting up a HERP takes (s)"),
         ("sqai_engleash", 15.0, 0, 100, 0.1, "Guards within this of where he spawned (m)"),
+        ("sqai_engselfish", 10.0, 0, 10, 0.1, "Engineers are selfish (in 10)"),
         ("sqai_engsmoke", True, "Engineers smoke and move to another HERP"),
         ("sqai_engsmokerange", 12.0, 0, 50, 0.1, "Smoke when you close in within (m)"),
         ("sqai_engsmokecd", 60.0, 0, 300, 0.1, "Waits before his next smoke (s)"),
@@ -4106,7 +4115,7 @@ _TIPS = {
     "sqai_mrfpburst": "Shaken and broken marines in cover now and then fire a burst at where they last saw you.",
     "sqai_fphold": "Leaves its firing spot after this long without seeing you.",
     "sqai_fpgap0 sqai_fpgap1": "How often it fires at where it last saw you from its firing spot.",
-    "sqai_campfragchance": "Chainsaw and BFG marines never carry frags.",
+    "sqai_campfragchance": "Chainsaw and BFG marines never carry frags. Engineers always carry 2, unless this is 0.",
     "sqai_gasmarines": "Some marines carry a tear gas grenade instead of frags and throw it when you camp or hide behind a door. Needs tear gas grenades on.",
     "sqai_gascarry": "For marines that carry grenades. Shotgun and SMG marines have their own chance below.",
     "sqai_gascarrysg": "Shotgun marines use this instead of the chance above.",
@@ -4276,6 +4285,7 @@ _TIPS = {
     "sqai_snthruadd": "Added to the time it holds the laser on you whenever its own smoke is between you.",
     "sqai_snsmokerange": "When it sees you coming closer than this it throws smoke over its way out, if it has one ready, and sprints to a new spot farther from you.",
     "sqai_snselfish": "Rolled when it spawns. Selfish ones do no teamwork: they don't help or cover teammates, don't pass on where you are, and get no help up either.",
+    "sqai_engselfish": "Rolled when he spawns. Selfish ones do no teamwork: they don't help or cover teammates, don't pass on where you are, and get no help up either.",
     "sqai_snpost": "Its post is where it spawned, or the last spot it moved to when you closed in. It changes places around it and never chases you. 0 = it hunts you like other marines.",
     "sqai_snsprint": "Your own healthy sprint is about 6 m/s.",
     "sqai_snrunchance": "Rolled every second while it sprints to a new post. It fires if you are in its sight, without slowing down. 0 = never.",

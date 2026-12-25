@@ -2530,6 +2530,7 @@ extend class HDMobBase{
 	bool SquadMateOf(actor o){return o&&o!=self&&o.bfriendly==bfriendly&&SquadLadder.IsMarine(self)&&SquadLadder.IsMarine(o);}
 	override bool OkayToSwitchTarget(actor other){
 		if(SquadMateOf(other))return false;
+		if(other is "HERPBot"&&other.bfriendly==bfriendly&&SquadLadder.IsMarine(self))return false; //nor on their own side's HERPs
 		return super.OkayToSwitchTarget(other);
 	}
 	//a teammate as its target anyway (any other path): back to its last foe, else the nearest player (allies: HD's look picks the next monster)
