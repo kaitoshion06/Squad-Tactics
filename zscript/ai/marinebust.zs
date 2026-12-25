@@ -871,6 +871,27 @@ extend class HDMobBase{
 //a marine's buster knocked off its door breaks apart instead of dropping a pickup
 extend class DoorBusterPlanted{
 	bool squadmarine;
+	//a marine's buster never leaves a hole too low for a marine, as far as the ceilings beside the door allow
+	void SquadBustHole(bool busted){
+		if(!busted||!squadmarine||!stuckline||!stuckline.backsector)return;
+		for(int k=0;k<2;k++){
+			let s=k?stuckline.backsector:stuckline.frontsector;
+			if(!SquadRouteHandler.JamC(s))continue;
+			double f0=s.CenterFloor(),fz=f0,c=s.CenterCeiling(),low=1e9;
+			for(int i=0;i<s.lines.size();i++){
+				let l=s.lines[i];if(!l.backsector||l.frontsector==l.backsector)continue;
+				let o=l.frontsector==s?l.backsector:l.frontsector;
+				double of=o.CenterFloor();if(of<=f0+SquadRouteHandler.RT_STEP)fz=max(fz,of);
+				low=min(low,o.CenterCeiling());
+			}
+			double up=min(fz+SquadRouteHandler.RT_H+1,low)-c;
+			if(up<=0)continue;
+			s.ceilingdata.Destroy();
+			level.CreateCeiling(s,Ceiling.ceilRaiseByValue,null,65536.,0.,up);
+			if(s.ceilingdata){s.ceilingdata.Tick();if(s.ceilingdata)s.ceilingdata.Destroy();}
+			level.CreateCeiling(s,Ceiling.ceilLowerByValue,null,0.,0.,1); //stays put, as HD leaves it
+		}
+	}
 	bool SquadBustBreak(){
 		if(!squadmarine)return false;
 		A_SpawnChunks("BigWallChunk",15);
