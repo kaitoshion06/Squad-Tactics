@@ -1002,6 +1002,7 @@ class SquadRouteHandler:EventHandler{
 				int n=lkto[j],f=lkflag[j];
 				if(rst[n]==rid+1||f&LK_CLIMB||f&LK_TLINE&&!tfree||rkeepr>0&&(SquadZap.SegDist(rkeep,(px[p],py[p]),(px[n],py[n]))<rkeepr||level.Vec2Diff(rkeep,(px[n],py[n])).length()<rkeepr+psz[n]*0.5))continue;
 				if(edge&&!InsideOk(p,n,ein,false,jin))continue;
+				if(rwon&&RwStop(p,n,f,edge,ein))continue; //searchgas.zs
 				if(rstep<RT_STEP&&Crossing(p,n)&&xrise>rstep)continue;
 				double c=(px[n]-px[p],py[n]-py[p]).length(),rawc=c;
 				if(darkpct>0)c*=SquadDarkHandler.PrefBand(SquadDarkHandler.PatchBand(self,n),darkpct); //dark flank spots: dark way there counts shorter

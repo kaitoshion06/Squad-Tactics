@@ -266,6 +266,15 @@ class SquadGas play{
 		for(int i=0;i<h.clouds.size();i++){let c=h.clouds[i];if(c&&c.gas&&c.Holds(p))return c;}
 		return null;
 	}
+	//p in the strip the wind carries gas from spot along
+	static bool Strip(vector2 spot,vector2 p){
+		double m=HDCONST_ONEMETRE,len=max(4.,sqai_gassize)*m*1.3;
+		let sh=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
+		vector2 wd=Actor.AngleToVector(sh?sh.windang:0),wp=(wd.y,-wd.x);
+		double wup=sqai_smokeold?3*m:max(3*m,len*SquadSmokeCloud.UPWIND);if(!sqai_smokeold)len*=1.-SquadSmokeCloud.UPWIND; //the gas spreads both ways
+		vector2 o=level.Vec2Diff(spot,p);double u=o dot wd;
+		return u>-wup&&u<len&&abs(o dot wp)<4*m+abs(u)*0.15;
+	}
 	//gassed eyes see less far: 40 m (light) down to 8 m (heavy), every monster alike
 	static bool SightCut(Actor looker,Actor target,bool log){
 		if(!sqai_gas||!looker||!target||looker.player)return false;

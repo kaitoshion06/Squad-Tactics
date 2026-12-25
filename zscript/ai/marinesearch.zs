@@ -24,7 +24,7 @@ class SquadSearchGroup play{
 		bool jp=sqai_rtjump&&m.SquadRtJumps();double mt=HDCONST_ONEMETRE;
 		int best=-1;double bs=0;
 		for(int i=0;i<rooms.size();i++){
-			if(rdone[i])continue;
+			if(rdone[i]||GasOn(i))continue; //gas in it: left alone till it's gone
 			let o=rown[i];if(o&&o!=m&&o.health>0&&o.SquadSrGroupOf()==self&&o.SquadSrPhase()==2)continue;
 			int lp=rlp[i];if(!h.SameWay(gm,lp,jp))continue;
 			vector2 at=(h.px[lp],h.py[lp]);
@@ -36,7 +36,7 @@ class SquadSearchGroup play{
 		if(best>=0)rown[best]=m;
 		return best;
 	}
-	bool AllDone(){for(int i=0;i<rooms.size();i++)if(!rdone[i])return false;return true;}
+	bool AllDone(){for(int i=0;i<rooms.size();i++)if(!rdone[i]&&!GasOn(i))return false;return true;}
 }
 
 class SquadSearchHandler:EventHandler{
@@ -115,10 +115,29 @@ class SquadSearchHandler:EventHandler{
 	}
 	//rooms: touching sectors join unless a door or blocking line splits them or their opening (all lines between the two) is under 2 m
 	//wide or too low to walk; leftovers under 4 square metres (door frames) join their biggest neighbour. Middle: of its walkable patches
+	//sectors joined by openings w or wider = one room; ids: per sector, its room
+	static int RoomIds(array<double> ar,array<int> pa,array<int> pb,array<double> pw,double w,out array<int> ids){
+		int ns=level.sectors.size();double mt=HDCONST_ONEMETRE;
+		array<int> uf;uf.resize(ns);for(int i=0;i<ns;i++)uf[i]=i;
+		for(int i=0;i<pa.size();i++)if(pw[i]>=w)Union(uf,pa[i],pb[i]);
+		array<double> ra;ra.resize(ns);for(int i=0;i<ns;i++)ra[i]=0;
+		for(int i=0;i<ns;i++)ra[Root(uf,i)]+=abs(ar[i])/2;
+		for(int i=0;i<level.lines.size();i++){ //small leftovers: into the biggest room next to them
+			Line ln=level.lines[i];if(!ln.frontsector||!ln.backsector)continue;
+			int f=Root(uf,ln.frontsector.Index()),bk=Root(uf,ln.backsector.Index());if(f==bk)continue;
+			bool fs=ra[f]<4*mt*mt,bs=ra[bk]<4*mt*mt;
+			if(fs&&!bs||fs&&bs&&ra[bk]>=ra[f]){uf[f]=bk;ra[bk]+=ra[f];}
+			else if(bs){uf[bk]=f;ra[f]+=ra[bk];}
+		}
+		ids.resize(ns);array<int> id;id.resize(ns);for(int i=0;i<ns;i++)id[i]=-1;
+		int n=0;
+		for(int i=0;i<ns;i++){int r=Root(uf,i);if(id[r]<0)id[r]=n++;ids[i]=id[r];}
+		return n;
+	}
 	void BuildRooms(SquadRouteHandler h){
 		int ns=level.sectors.size();double mt=HDCONST_ONEMETRE;
-		array<int> uf;uf.resize(ns);array<double> ar;ar.resize(ns);
-		for(int i=0;i<ns;i++){uf[i]=i;ar[i]=0;}
+		array<double> ar;ar.resize(ns);
+		for(int i=0;i<ns;i++)ar[i]=0;
 		int cap=1024;while(cap<level.lines.size()*4)cap<<=1;
 		array<int> hk;hk.resize(cap);for(int i=0;i<cap;i++)hk[i]=-1;
 		array<int> pa,pb;array<double> pw;
@@ -137,19 +156,7 @@ class SquadSearchHandler:EventHandler{
 			if(hk[sl]<0){hk[sl]=pa.size();pa.push(lo);pb.push(hi);pw.push(0);}
 			pw[hk[sl]]+=(b-a).length();
 		}
-		for(int i=0;i<pa.size();i++)if(pw[i]>=2*mt)Union(uf,pa[i],pb[i]);
-		array<double> ra;ra.resize(ns);for(int i=0;i<ns;i++)ra[i]=0;
-		for(int i=0;i<ns;i++)ra[Root(uf,i)]+=abs(ar[i])/2;
-		for(int i=0;i<level.lines.size();i++){ //small leftovers: into the biggest room next to them
-			Line ln=level.lines[i];if(!ln.frontsector||!ln.backsector)continue;
-			int f=Root(uf,ln.frontsector.Index()),bk=Root(uf,ln.backsector.Index());if(f==bk)continue;
-			bool fs=ra[f]<4*mt*mt,bs=ra[bk]<4*mt*mt;
-			if(fs&&!bs||fs&&bs&&ra[bk]>=ra[f]){uf[f]=bk;ra[bk]+=ra[f];}
-			else if(bs){uf[bk]=f;ra[f]+=ra[bk];}
-		}
-		roomof.resize(ns);array<int> id;id.resize(ns);for(int i=0;i<ns;i++)id[i]=-1;
-		nrooms=0;
-		for(int i=0;i<ns;i++){int r=Root(uf,i);if(id[r]<0)id[r]=nrooms++;roomof[i]=id[r];}
+		nwide=RoomIds(ar,pa,pb,pw,4*mt,wideof);nrooms=RoomIds(ar,pa,pb,pw,2*mt,roomof);
 		//search areas: a room over 24 m across splits into 16 m squares (a big hall or yard has far corners worth a look); squares with
 		//under 6 walkable patches (slivers along walls) aren't searched
 		int np=h.px.size();double cs=16*mt;
@@ -176,6 +183,7 @@ class SquadSearchHandler:EventHandler{
 		for(int i=0;i<nareas;i++){rmx[i]=rmy[i]=0;sn[i]=0;}
 		for(int p=0;p<np;p++){int a=parea[p];if(a<0)continue;rmx[a]+=h.px[p];rmy[a]+=h.py[p];sn[a]++;}
 		for(int i=0;i<nareas;i++)if(sn[i]){rmx[i]/=sn[i];rmy[i]/=sn[i];}
+		deads.clear();smalls.clear();
 		roomsok=true;
 	}
 	static bool Door(SquadRouteHandler h,Sector s){return h.Moves(s)&&!h.IsLift(s);} //a sector whose ceiling moves (doors, crushers): splits rooms
@@ -249,7 +257,7 @@ mixin class SquadSearch{
 	bool squadsrguard,squadsrgok;
 	double squadsrf,squadsrface,squadsrbase,squadsrback;
 	vector2 squadsrhome,squadsrvel,squadsrtrail,squadsrgspot;vector3 squadsrlast,squadsrpsp,squadsrgsp;int squadsrpst,squadsrgat; //gsp/gat: the spot it gave up on and when (no new search there without a new clue) //pst/psp: a search put off for another plan (its start, its spot)
-	SquadSearchGroup squadsrg;
+	SquadSearchGroup squadsrg;int squadsrgasadd; //tics its search time stood still for gas
 	array<actor> squadsrbodies;
 	vector3 squadblpos; //the drop it last followed (a spot it must stand on before it counts as checked, for 10 s)
 	int squadbldat,squadblchk,squadbloodat; //bldat: when what it knows of you was new (saw you, or the drop it followed was made); bloodat: last followed a drop (log)
@@ -299,7 +307,7 @@ mixin class SquadSearch{
 		if(squadsrg&&squadsrg!=g)squadsrg.Release(self);
 		bool back=squadsrpst&&level.Vec3Diff(g.spot,squadsrpsp).length()<4*HDCONST_ONEMETRE; //back to a search it put off for another plan: same clock
 		squadsrg=g;squadsrph=role;squadsrguard=role==SSR_GUARD;squadsrend=0;squadsrstart=back?squadsrpst:level.time;if(!back)squadsrf=frandom(0,1);squadsrpst=0;
-		squadsrband=clamp(SquadMood(),0,2);squadsrtil=squadsrstart+SquadSrSecs(squadsrband);
+		squadsrgasadd=0;squadsgmode=0;squadsrband=clamp(SquadMood(),0,2);squadsrtil=squadsrstart+SquadSrSecs(squadsrband);
 		squadsrroom=-1;squadsrlook=0;squadsrgok=false;squadsrfails=0;squadsrfailr.clear();squadsrtrail=pos.xy;squadsrlast=lasttargetpos;squadsrshot=0;squadsrsec=level.time+random(0,TICRATE);squadsrdark=0;squadsrdeep=0;
 		if(squadsrhome==(0,0))squadsrhome=pos.xy;
 		SquadChStop(0,"search");
@@ -362,15 +370,17 @@ mixin class SquadSearch{
 		if(level.time<squadsrsec)return;
 		squadsrsec=level.time+TICRATE;
 		if(squadsrph!=SSR_GUARD&&squadsrph!=SSR_SEARCH)return;
+		if(squadbustsr&&squadbustph>=11){squadsrgasadd+=TICRATE;squadsrtil+=TICRATE;} //throwing or waiting for the gas: the clock stands still
 		int b=SquadMood();
 		if(b>=3){SquadSrStop(4);return;}
-		if(b>squadsrband){squadsrband=b;squadsrtil=squadsrstart+SquadSrSecs(b);} //shaken mid-search: its end moves up to the lower range
+		if(b>squadsrband){squadsrband=b;squadsrtil=squadsrstart+SquadSrSecs(b)+squadsrgasadd;} //shaken mid-search: its end moves up to the lower range
 		if(level.time>=squadsrtil){
 			if(squadsrg)squadsrg.Release(self);
 			SquadRwEnd(SRW_SEARCH);squadsrroom=-1;squadsrlook=0;squadsrph=SSR_DONE;squadsrface=angle;squadsrgat=level.time;squadsrgsp=squadsrg?squadsrg.spot:lasttargetpos;
 			SquadAILog.Mob(self,String.Format("search: gave up after %.0f s, waits for the others",(level.time-squadsrstart)/double(TICRATE)));
 			return;
 		}
+		if(SquadSgHeard())return;
 		SquadSrSeeRooms();
 		SquadSrRecruit();
 	}
@@ -396,7 +406,7 @@ mixin class SquadSearch{
 		if(!g||!sh||!h||!h.done)return;
 		vector3 eye=(pos.xy,pos.z+height*0.85);double r=8*HDCONST_ONEMETRE;
 		for(int i=0;i<g.rooms.size();i++){
-			if(g.rdone[i]||i==squadsrroom)continue;
+			if(g.rdone[i]||i==squadsrroom||g.GasSt(i)>=3)continue; //a gassed room takes a look inside
 			int lp=g.rlp[i];
 			vector2 v=(h.px[lp],h.py[lp]);
 			if(level.Vec2Diff(pos.xy,v).length()>r||SquadLineFrom(eye,(v,h.FloorOf(lp)+32))==2)continue;
@@ -500,6 +510,92 @@ mixin class SquadSearch{
 		if(curstate!=before)return;
 		frame=4;angle+=clamp(deltaangle(angle,face),-10,10);
 	}
+	//gas for the dead-end room it just picked (searchgas.zs)? One roll per room and search, for everyone
+	void SquadSgRoll(SquadSearchGroup g,int i){
+		squadsgmode=0;
+		if(sqai_srchgas<=0&&sqai_srchgassm<=0||!SquadGasDoorHas())return;
+		g.GasSync();if(g.rgas[i]!=0&&g.rgas[i]!=2)return;
+		let sh=SquadSearchHandler.Get();let h=SquadRouteHandler.Get();if(!sh||!h||!h.done)return;
+		int lp=g.rlp[i];let e=sh.DeadOf(g.spot.xy,lp);if(!e)return;
+		if(e.dead&&e.wide)lp=g.rlp[i]=e.lk; //the dead end is only a part of that room: looks round in there
+		if(e.dead&&sqai_srchgas<=0){SquadAILog.Mob(self,String.Format("search gas: not in room %d: a dead end, those are switched off",g.rooms[i]));return;}
+		string why=e.dead?"":"no dead end, "..e.why;int mode=1;
+		vector2 look=(h.px[lp],h.py[lp]);
+		if(!e.dead&&sqai_srchgassm>0){ //more ways out: a small room is worth blocking
+			why=SquadSgSmall(sh,h,g,lp);
+			if(why==""){mode=3;e=sh.WayIn(h,pos.xy,lp,false,true);if(e.why!="")why="no way in to throw through, "..e.why;} //from where it stands
+			if(why==""&&e.door>=0&&!h.LineOpen(e.line,e.from))why="small room, its way in is shut now";
+		}
+		if(why==""&&mode!=3&&e.pts.Find(h.Near(pos.xy))<e.pts.size())why="it is in there itself";
+		if(why==""&&mode!=3&&e.door>=0&&!h.LineOpen(e.line,e.from)){
+			mode=2;let ln=level.lines[e.line];
+			if(h.BustKey(e.door)||!SquadDoorShut.Kind(ln)||!ln.backsector||ln.backsector.Index()!=e.door)why="not a door it can open and shut";
+			else if(!sqai_bust||hd_nodoorbuster==1)why="door tactics are off";
+		}
+		if(why==""&&SquadGasOn((look,h.FloorOf(lp))))why="gas in there already";
+		if(why==""&&mode!=2){
+			squadsgmode=mode;squadsgrm=e.area;squadsgat=e.at;squadsginw=e.inw;squadsglook=look;
+			if(!SquadSgPickFrom(h,e))why="no throw into it";
+			else if(mode==3)squadsgwait=squadsgfrom; //goes straight on
+			else if(!SquadSgWaitSpot(h,e,squadgdspot.xy))why="no safe spot to wait at";
+			squadsgmode=0;
+		}
+		if(why!=""){if(g.rgas[i]==2)g.rgas[i]=1;SquadAILog.Mob(self,String.Format("search gas: not in room %d: %s",g.rooms[i],why));return;}
+		if(!g.rgas[i]){
+			bool more=g.rcamp[i]||g.Headed(i);double ch=min(10,(mode==3?sqai_srchgassm:sqai_srchgas)+(more?sqai_srchgascamp:0));
+			g.rgas[i]=ch>=10||SquadAI.Roll(ch)?2:1;
+			SquadAILog.Mob(self,String.Format("search gas: room %d is a %s%s, %.1f in 10: %s",g.rooms[i],mode==3?"small room":"dead end",more?" (you camped there or headed that way)":"",ch,g.rgas[i]==2?"yes":"no"));
+			if(mode==3)g.SmallSame(i,e.area);else g.GasSame(i,e);
+			if(g.rgas[i]==1)return;
+		}
+		if(mode!=2)SquadRwEnd(SRW_SEARCH); //a walk to the last room still on: its end isn't the throwing spot
+		squadsgmode=mode;squadsgsec=e.door;if(mode==2)squadbustno=0;
+	}
+	string SquadSgSmall(SquadSearchHandler sh,SquadRouteHandler h,SquadSearchGroup g,int lp){ //"" = a small room to block
+		int r=sh.roomof[h.psec[lp]];let e=sh.SmallOf(r);if(!e)return "no small room";
+		if(e.why!="")return "no small room, "..e.why;
+		if(e.size>sqai_srchgassmm+0.5)return String.Format("no small room, %.1f m across",e.size);
+		if(sh.roomof[level.PointInSector(g.spot.xy).Index()]==r)return "your last spot is inside";
+		if(sh.roomof[level.PointInSector(pos.xy).Index()]==r)return "it is in there itself";
+		return "";
+	}
+	override SquadDeadEnd SquadSgDead(){ //null: a small room, or no dead end any more
+		let sh=SquadSearchHandler.Get();let g=squadsrg;
+		let e=sh&&g&&squadsrroom>=0&&squadsrroom<g.rlp.size()?sh.DeadOf(g.spot.xy,g.rlp[squadsrroom]):null;
+		return e&&e.dead?e:null;
+	}
+	override void SquadSgThrown(){
+		let g=squadsrg;int i=squadsrroom;if(!g||i<0||i>=g.rooms.size())return;
+		g.GasSync();g.rgas[i]=3;g.rgast[i]=level.time;g.rgx[i]=squadgdspot.x;g.rgy[i]=squadgdspot.y;g.rgz[i]=squadgdspot.z;
+		vector2 x=squadbustdoor-squadbustside*3*HDCONST_ONEMETRE;g.rgex[i]=x.x;g.rgey[i]=x.y;if(squadsgmode==3)g.SmallSame(i,squadsgrm);else g.GasSame(i,SquadSgDead());
+	}
+	override bool SquadSgHears(){ //a noise of yours since the throw reaches it while it waits (cough, shots; steps come by themselves): it knows where, the search is over
+		let n=SquadNoise.Get();if(!n||!target||n.Hears(self,target,false,squadgdthrew)!=1||n.heard<0)return false;
+		lasttargetpos=(n.ex[n.heard],n.ey[n.heard],n.ez[n.heard]);squadsrlast=lasttargetpos;squadsrclue=level.time;
+		SquadBustEnd("hears you, stops waiting");SquadSrStop(2);return true;
+	}
+	bool SquadSgHeard(){ //searching or guarding after a small room was gassed: your cough, shot or step in there ends the search
+		let g=squadsrg;if(!g||!g.smat||squadbustph)return false;
+		if(level.time-g.smat>TICRATE*(sqai_gassecs+60)){g.smat=0;return false;}
+		let n=SquadNoise.Get();if(!n||n.Hears(self,target,false,g.smat)!=1||n.heard<0)return false;
+		lasttargetpos=(n.ex[n.heard],n.ey[n.heard],n.ez[n.heard]);squadsrlast=lasttargetpos;squadsrclue=level.time;
+		SquadAILog.Mob(self,"search gas: hears you, stops searching");SquadSrStop(2);return true;
+	}
+	override void SquadSgEnd(){ //never thrown: the room is searched as usual
+		bool sm=squadsgmode==3;squadsgmode=0;
+		let g=squadsrg;if(g&&g.GasSt(squadsrroom)==2){g.rgas[squadsrroom]=1;if(sm)g.SmallSame(squadsrroom,squadsgrm);else g.GasSame(squadsrroom,SquadSgDead());}
+	}
+	override bool SquadSgOver(int how){
+		let g=squadsrg;int i=squadsrroom;if(!g||i<0||i>=g.rooms.size())return false;
+		g.GasSync();
+		if(how==1){g.rgas[i]=4;return true;}
+		if(how==2){ //shaken: the side closets count as checked too
+			g.rgas[i]=4;g.rdone[i]=true;
+			let e=SquadSgDead();if(e)for(int j=0;j<g.rooms.size();j++)if(e.pts.Find(g.rlp[j])<e.pts.size()){g.rgas[j]=4;g.rdone[j]=true;}
+		}
+		g.Release(self);squadsrroom=-1;squadsrdeep=0;
+		return true;
+	}
 	void SquadSrLookRound(int secs){squadsrlook0=level.time;squadsrlook=level.time+max(1,secs);squadsrbase=angle;}
 	//chase hook (SquadQuickChase and the marines with their own chase, before the chase by route): true = it searched this tic
 	int squadsrin; //search steps nested in this tic (a state that jumps straight back into the chase): 4 deep = stop, no engine overflow
@@ -560,12 +656,20 @@ mixin class SquadSearch{
 				int lr=g.rlp[squadsrroom];
 				if(sd&&h&&lr<h.px.size())squadsrdark=SquadDarkHandler.SpotBand((h.px[lr],h.py[lr],h.FloorOf(lr)+height*0.5));
 				SquadAILog.Mob(self,String.Format("search: heads for room %d (%.0f m walk from your last spot)",g.rooms[squadsrroom],g.rdist[squadsrroom]/HDCONST_ONEMETRE));
+				SquadSgRoll(g,squadsrroom);
 			}
 			int lp=g.rlp[squadsrroom];
 			if(!h||lp>=h.px.size()){g.rdone[squadsrroom]=true;squadsrroom=-1;squadsrdeep=0;return false;}
 			bool dark=sd&&squadsrdark>1;
 			vector2 st=(h.px[lp],h.py[lp]);
 			if(!squadsrdeep&&SquadCrushSpot(st)){g.rdone[squadsrroom]=true;squadsrroom=-1;SquadAILog.Mob(self,"search: that room is under a crusher, leaves it out");return false;}
+			if((squadsgmode==1||squadsgmode==3)&&g.GasSt(squadsrroom)==2){ //gas first: to beside the way in
+				int gr=SquadSrWalk(SRW_SEARCH,squadsgfrom);
+				if(gr==1){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return true;}
+				string gw=gr<0||level.Vec2Diff(pos.xy,squadsgfrom).length()>2.5*HDCONST_ONEMETRE?"no way to the throwing spot":SquadGasDoorHas()?SquadGasDoorSkip((st,h.FloorOf(lp)),null,true,true):"no can left";
+				if(gw!=""){g.rgas[squadsrroom]=1;SquadAILog.Mob(self,"search gas: keeps the can, looks round in there as usual: "..gw);return false;}
+				SquadSgStart();SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;
+			}
 			if(squadsrdeep)st=squadsrdeeppt;
 			int r=SquadSrWalk(SRW_SEARCH,st,dark?0.6*max(0.1,1.-sqai_darksrchslow/100.):0.6);
 			if(r==1){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return true;}

@@ -116,7 +116,7 @@ extend class HDMobBase{
 	//door gas (SquadNades): has a can to throw; why not at spot ("" = fine; door: its own side of it doesn't count); a tight-gap arc to spot (kept);
 	//can in hand on/off; the throw (null = no arc after all); hurt mid wind-up: can at its feet. SquadQuickReact: ambush reaction (fires fast on sight)
 	virtual bool SquadGasDoorHas(){return false;}
-	virtual string SquadGasDoorSkip(vector3 spot,Line door){return "no tear gas";}
+	virtual string SquadGasDoorSkip(vector3 spot,Line door,bool noself=false,bool nowind=false){return "no tear gas";}
 	virtual bool SquadGasDoorArc(vector3 spot){return false;}
 	virtual void SquadGasDoorShow(bool on){}
 	virtual Actor SquadGasDoorThrow(vector3 spot){return null;}
@@ -199,14 +199,15 @@ extend class HDMobBase{
 		return ok;
 	}
 	bool SquadBustAt2(SquadRouteWalker w,int li,int sec,bool claim,bool mine){
-		if(w&&!(squadrwby==SRW_CHASE||squadrwby==SRW_FLANK||squadrwby==SRW_LEDGE&&squadwkfor==3||squadrwby==SRW_SEARCH&&sqai_srchbust||squadrwby==SRW_HUNT))return false;
+		if(w&&!(squadrwby==SRW_CHASE||squadrwby==SRW_FLANK||squadrwby==SRW_LEDGE&&squadwkfor==3||squadrwby==SRW_SEARCH&&(sqai_srchbust||SquadSgDoor(sec))||squadrwby==SRW_HUNT))return false;
+		bool srg=w&&squadrwby==SRW_SEARCH&&SquadSgDoor(sec); //a dead-end room it searches and means to gas (searchgas.zs)
 		if(squadbustph&&!mine||!mine&&level.time<squadbustno||!sqai_bust||hd_nodoorbuster==1||health<1||SquadBustZed()||!SquadBustPl(target)||target.health<1)return false;
 		if(!mine)squadbustno=level.time+TICRATE;
 		bool hurt=target.health<=sqai_busthp||level.time<squadhunttil;
 		bool hit=SquadBustHitOk();
 		Line ln=level.lines[li];
 		bool canbust=SquadBustHas(),cangas=sqai_gas&&SquadGasDoorHas()&&ln.backsector&&ln.backsector.Index()==sec&&SquadDoorShut.Kind(ln); //gas: a door it opens and shuts itself
-		if(!mine&&!hurt&&!hit||!canbust&&!cangas)return false;
+		if(!mine&&!hurt&&!hit&&!srg||!canbust&&!cangas||srg&&!cangas&&!hurt&&!hit)return false;
 		let h=SquadRouteHandler.Get();
 		let bo=h?h.BustOn(sec):null;
 		if(!h||w&&!w.rt||h.IsLift(level.sectors[sec])||bo&&bo!=self||h.BustKey(sec)){squadbustno=level.time+TICRATE*5;return false;}
@@ -216,7 +217,7 @@ extend class HDMobBase{
 		squadbustside=level.PointOnLineSide(pos.xy,ln)==0?nrm:-nrm;
 		if(SquadBustMateThrough(m)){squadbustno=level.time+TICRATE*5;SquadAILog.Mob(self,String.Format("door buster: teammate already through line %d, opens it",li));return false;} //nobody to reach: the blast would only hit the teammate
 		if(claim){ //on the way: roll now, the back-off spot is picked at the door
-			int oc=SquadDoorRoll(ln,li,canbust,cangas,"claim");
+			int oc=srg?SquadSgRollDoor(ln,li,canbust,cangas,hurt||hit,"claim"):SquadDoorRoll(ln,li,canbust,cangas,"claim");
 			if(!oc)return false;
 			squadbustph=10;squadbustclaim=oc;squadbustgas=oc==2;squadbustt0=level.time;squadbustli=li;squadbustsec=sec;
 			squadbustback=squadbustdoor+squadbustside*sqai_bustsafe*m; //rough, for teammates stepping away meanwhile
@@ -248,24 +249,32 @@ extend class HDMobBase{
 			if(d>safe*2.5)break;
 		}
 		if(!hid&&!sgot&&!rgot&&fd<safe){squadbustno=level.time+TICRATE*10;SquadAILog.Mob(self,String.Format("door buster: no room to back off (%.1f m)",fd/m));return false;}
-		int outc=mine?squadbustclaim:SquadDoorRoll(ln,li,canbust,cangas,"at the door");
+		int outc=mine?squadbustclaim:srg?SquadSgRollDoor(ln,li,canbust,cangas,hurt||hit,"at the door"):SquadDoorRoll(ln,li,canbust,cangas,"at the door");
 		if(mine&&(outc==1&&!canbust||outc==2&&!cangas))outc=0;
 		if(!outc)return false;
 		string wl=mine?"claimed on the way":"rolled at the door";
 		squadbustback=hid?pick:sgot?sfar:rgot?rfar:far;bool gotfirst=hid||sgot||rgot;
 		squadbustph=outc==2?11:1;squadbustt0=level.time;squadbustli=li;squadbustsec=sec;squadbustdb=null;
 		squadhunttil=0;squadhuntready=false; //the buster/gas phases own the marine from here
-		squadbustgas=outc==2;squadgdgo=false;squadgdwind=0;squadgdopen=0;squadgdcan=null;squadgdspot=(0,0,0);squadbustheardf=false;squadbustheardw=false;
+		squadbustgas=outc==2;squadbustsr=srg&&outc==2;squadgdgo=false;squadgdwind=0;squadgdopen=0;squadgdcan=null;squadgdspot=(0,0,0);squadbustheardf=false;squadbustheardw=false;
 		if(!mine){h.bustby.push(self);h.bustsec.push(sec);} //a claim is already listed
 		if(squadbustgas){
 			squadgdfp=SquadGasDoorFrame(h,ln);
 			squadbustdoor=(ln.v1.p+ln.v2.p)*0.5; //aims and steps in through the middle of the doorway, not the edge nearest where it came from
-			SquadAILog.Mob(self,String.Format("door gas: starts at line %d (%s; %s), backs off %.1f m after",li,wl,hurt?"you hurt":"hit you",(squadbustback-squadbustdoor).length()/m));
+			SquadAILog.Mob(self,String.Format("door gas: starts at line %d (%s; %s), backs off %.1f m after",li,wl,squadbustsr?"dead-end room":hurt?"you hurt":"hit you",(squadbustback-squadbustdoor).length()/m));
 			return true;
 		}
 		SquadAILog.Mob(self,String.Format("door buster: starts at line %d (%s)",li,wl));
 		SquadAILog.Mob(self,String.Format("door buster: plants it on line %d (%s), backs off %.1f m%s",li,hurt?"you hurt":"hit you",(squadbustback-squadbustdoor).length()/m,hid?" out of view":gotfirst?"":" (all it has)"));
 		return true;
+	}
+	//a dead-end room behind it to gas (rolled already): the throw if nothing speaks against it, else the usual door roll by its own rules
+	int SquadSgRollDoor(Line ln,int li,bool canbust,bool cangas,bool usual,string when){
+		string why=cangas?"":"no can or not that kind of door";
+		if(cangas){vector2 fx=squadbustdoor-squadbustside*4*HDCONST_ONEMETRE;why=SquadGasDoorSkip((fx,level.PointInSector(fx).floorplane.ZAtPoint(fx)),ln);}
+		if(why=="")return 2;
+		SquadAILog.Mob(self,"search gas: keeps the can: "..why);SquadSgEnd();
+		return usual&&sqai_srchbust?SquadDoorRoll(ln,li,canbust,cangas,when):0;
 	}
 	//the door roll: 0 nothing (opens it; no new roll for 10 s), 1 buster, 2 gas
 	int SquadDoorRoll(Line ln,int li,bool canbust,bool cangas,string when){
@@ -306,9 +315,10 @@ extend class HDMobBase{
 	}
 	//hurt with the can out: it drops at its feet, backs off
 	bool SquadGasDoorHurt(){
-		if(squadbustph!=12||!squadgdwind)return false;
+		if(squadbustph!=12&&squadbustph!=21||!squadgdwind)return false;
 		squadgdwind=0;SquadGasDoorDrop();
-		squadbustph=14;squadbustt0=level.time;squadgdgo=false;squadgdthrew=level.time;squadgdspot=pos;
+		squadbustph=squadbustph==21?22:14;squadbustt0=level.time;squadgdgo=false;squadgdthrew=level.time;squadgdspot=pos;
+		if(squadbustsr)SquadSgThrown();
 		return true;
 	}
 	//door gas: where the can goes. You in sight: at you (straight or banked), a spot by you round a corner, else the nearest spot toward you
@@ -337,6 +347,7 @@ extend class HDMobBase{
 		if(squadgdwind){squadgdwind=0;SquadGasDoorShow(false);}
 		if(why!="")SquadAILog.Mob(self,String.Format("door %s: %s",squadbustgas?"gas":"buster",why));
 		squadbustph=0;SquadRwEnd(SRW_BUST);squadchnext=level.time;
+		if(squadbustsr){squadbustsr=false;SquadSgEnd();}
 	}
 	bool SquadBustFace(vector2 at,double turn=20){angle+=clamp(deltaangle(angle,VectorAngle(at.x-pos.x,at.y-pos.y)),-turn,turn);return abs(deltaangle(angle,VectorAngle(at.x-pos.x,at.y-pos.y)))<5;}
 	bool SquadBustPlant(){
@@ -511,6 +522,7 @@ extend class HDMobBase{
 		}
 		let h=SquadRouteHandler.Get();
 		int t=level.time-squadbustt0;
+		if(squadbustsr&&squadbustph>=15&&SquadSrPhase()!=SSR_SEARCH){SquadBustEnd("its search is over");return false;}
 		squadbusthold=true;
 		let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see"); //HD's unseen-target search wanders off (and opens the door)
 		if(squadbustph==1){ //face the door, plant it
@@ -586,6 +598,7 @@ extend class HDMobBase{
 			}
 			return true;
 		}
+		if(squadbustph>=21&&h)return SquadSgStep(h,t,speedmult);
 		if(squadbustph>=11)return SquadGasDoorStep(h,t,speedmult);
 		if(squadbustph==6){ //till its frag has gone off (at most 6 s), then rush; its frag close by (a bounce off the frame): HD's fear moves it off meanwhile
 			double fd=SquadBustOwnFrag();
@@ -599,7 +612,7 @@ extend class HDMobBase{
 	//door gas phases: 11 to the frame's side, 12 opens it with the can out and throws, 13 waits for the can to clear the door then shuts it,
 	//14 backs off, 15 ambush hold till the gas is gone, then by morale
 	bool SquadGasDoorStep(SquadRouteHandler h,int t,double speedmult){
-		double m=HDCONST_ONEMETRE;Line ln=level.lines[squadbustli];
+		double m=HDCONST_ONEMETRE;Line ln=null;if(squadbustli>=0)ln=level.lines[squadbustli]; //none: a room gassed through an open way in, only the wait (15) runs here
 		vector2 near=squadbustdoor+squadbustside*(radius+16);
 		if(!h){SquadBustEnd("no route map");return false;}
 		if(squadbustph==11){
@@ -652,7 +665,7 @@ extend class HDMobBase{
 			squadgdwind=0;
 			let c=SquadGasDoorThrow(squadgdspot);
 			if(!c){squadbustno=level.time+TICRATE*10;SquadBustEnd("arc blocked at the throw, keeps the can");return false;}
-			squadgdcan=c;squadgdthrew=level.time;
+			squadgdcan=c;squadgdthrew=level.time;if(squadbustsr)SquadSgThrown();
 			SquadAILog.Mob(self,String.Format("door gas: thrown %s, %.1f m past the door, %.1f s after the press",squadgdyou?"at you":"past the door",level.Vec2Diff(squadbustdoor,squadgdspot.xy).length()/m,(level.time-squadbustt0)/double(TICRATE)));
 			squadbustph=13;squadbustt0=level.time;return true;
 		}
@@ -684,22 +697,25 @@ extend class HDMobBase{
 			squadbustph=15;squadbustt0=level.time;return true;
 		}
 		if(squadbustph==15){ //ambush hold on the door till the gas is gone, then by morale
+			if(squadbustsr&&!(t%5)&&SquadSgHears()){squadbusthold=false;return false;}
+			if(squadbustsr&&SquadSgDrift(h)){squadbusthold=squadbustph>0;return squadbusthold;}
 			vel.xy*=0.5;SquadBustFace(squadbustdoor,10);
 			vector2 fx=squadbustdoor-squadbustside*3*m;vector3 f3=(fx,level.PointInSector(fx).floorplane.ZAtPoint(fx)+m);
 			let gh=SquadGasHandler.Get();
 			bool gas=level.time-squadgdthrew<TICRATE*3||SquadGas.CloudAt(f3)||SquadGas.CloudAt(squadgdspot+(0,0,m))||gh&&(gh.Pending(squadgdspot.xy,6*m)||gh.Pending(fx,6*m))||SquadGasDoorCloud();
 			if(gas){
 				squadgdclear=0;
-				if(t>TICRATE*(sqai_gassecs+40)){SquadBustEnd("gas still there, stops waiting");return false;}
+				if(t>TICRATE*(sqai_gassecs+40)){bool sg=squadbustsr;SquadBustEnd("gas still there, stops waiting");if(sg)SquadSgOver(3);return false;}
 				return true;
 			}
 			if(!squadgdclear){
 				squadgdclear=level.time;int b=SquadMood();
-				squadgdgoin=b<=1;squadgdwait=b==0?0:b==1?SquadAI.Secs(5,10):b==2?TICRATE*20:TICRATE*30;
-				SquadAILog.Mob(self,String.Format("door gas: gas gone, %s %.0f s",squadgdgoin?"goes in after":"holds the door",squadgdwait/double(TICRATE)));
+				squadgdgoin=b<=1;squadgdwait=b==0?0:b==1?SquadAI.Secs(5,10):squadbustsr?0:b==2?TICRATE*20:TICRATE*30;
+				SquadAILog.Mob(self,String.Format("door gas: gas gone, %s %.0f s",squadgdgoin?"goes in after":squadbustsr?"leaves the room, done in":"holds the door",squadgdwait/double(TICRATE)));
 			}
 			if(level.time-squadgdclear<squadgdwait)return true;
 			squadbustno=level.time+TICRATE*20; //no new door roll while it goes in
+			if(squadbustsr){bool go=squadgdgoin;SquadBustEnd(go?"goes in and looks round":"counts the room as checked");SquadSgOver(go?1:2);return false;}
 			if(squadgdgoin){SquadBustEnd("goes in");SquadBustRush();return false;}
 			SquadBustEnd("done holding the door");return false;
 		}

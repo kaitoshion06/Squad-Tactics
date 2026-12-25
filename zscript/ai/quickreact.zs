@@ -262,6 +262,7 @@ mixin class SquadQuickReact{
 	int squadtellat;
 	override void SquadFired(){
 		squadtacfired=level.time; //tactical reload: last shot (also the leash's no-shot check)
+		if(squadsgquiet&&level.time-squadsgquiet<=TICRATE)return; //a can into a room to block it (searchgas.zs)
 		if(squadselfish||SquadZed()||health<1||!SquadFoe(target)||target.health<1||!SquadAI.Known(lasttargetpos)||level.time<squadtellat||sqai_tellrange<=0||sqai_tellhops<1||sqai_tellmax<1)return;
 		squadtellat=level.time+max(1,int(sqai_tellcd*TICRATE));
 		SquadSearchHandler.Shout(self);
@@ -1479,7 +1480,7 @@ mixin class SquadQuickChase{
 		if(act&&!squadselfish&&!SquadSkips(SKP_HELP)&&SquadHelpDowned(flags,speedmult))return; //downed teammate near, player out of sight: get it up (marinecover.zs)
 		}
 		if(SquadFumbleStep())return; //gun knocked out of its hands by a fall: back to it after 1.6 s
-		if(SquadBustStep(speedmult)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door gas can in hand: no gun till it's thrown and the door shut //door buster: planting, backing off, setting it off (marinebust.zs)
+		if(SquadBustStep(speedmult)){if(squadbustph==12||squadbustph==13||squadbustph==21)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return;} //door gas can in hand: no gun till it's thrown and the door shut //door buster: planting, backing off, setting it off (marinebust.zs)
 		if(free){
 		if(act&&!SquadSkips(SKP_DERPFIGHT)&&SquadDerpFight(missilestate,flags,speedmult))return; //enemy DERPs as targets + crossfire cover (marinederp.zs)
 		if(act&&!squadraised&&!SquadSkips(SKP_PUNCH)&&!(target is "DERPBot")&&SquadShove.InReach(self)&&FindState("melee")){setstatelabel("melee");return;} //you in punching reach: shove or punch (SquadMeleeState, marinecover.zs), no waiting for HD's own reach check
@@ -1513,7 +1514,7 @@ mixin class SquadQuickChase{
 		if(!(own&SOWN_FLEE)&&!SquadSkips(SKP_SMOKESHY)&&SquadSmokeShy()){vel.xy=(0,0);super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);SquadOwnAfter(0,before);return;} //shaken/broken: no step into smoke (marinesmoke.zs)
 		if(!hold&&!away&&SquadSrMove(meleestate,missilestate,flags,speedmult))return; //no idea where you are, your last spot checked empty: guards it, checks rooms, waits after (marinesearch.zs)
 		if(act&&!hold&&!away&&!squadselfish&&!squadrushtil&&!squadkami&&!SquadStaysPut()&&!squadrg&&squadtc<2&&!SquadLadBusy()&&SquadDsHold(flags)){SquadChStop(0,"waits, others died there");vel.xy=(0,0);super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);SquadHoldPose(before);SquadOwnAfter(0,before);return;} //others keep dying ahead (noise.zs)
-		if(SquadRouteChase(speedmult,flags,!hold&&!away&&squadtc<2&&!SquadLadBusy()&&!squadrg)){if(squadbustph==12||squadbustph==13)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
+		if(SquadRouteChase(speedmult,flags,!hold&&!away&&squadtc<2&&!SquadLadBusy()&&!squadrg)){if(squadbustph==12||squadbustph==13||squadbustph==21)super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);else super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);squadwndknown=lasttargetpos;SquadReanchor();return;} //out of sight, walls between: walk the route to its last spot (marinecover.zs)
 		if(away)SquadReanchor();
 		before=curstate;
 		super.A_HDChase(meleestate,missilestate,hold?flags|CHF_DONTMOVE:away?flags:SquadLeash(flags),speedmult);

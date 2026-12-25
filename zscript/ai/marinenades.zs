@@ -145,22 +145,18 @@ mixin class SquadNades{
 		return h&&h.Pending(spot.xy,6*HDCONST_ONEMETRE);
 	}
 	//door: the door it gasses through shuts right after the throw, so nobody on its own side of that door counts
-	string SquadGasSkip(vector3 spot,Line door=null){
+	string SquadGasSkip(vector3 spot,Line door=null,bool noself=false,bool nowind=false){ //noself: it runs from there right after the throw; nowind: whoever the gas drifts over walks out by itself
 		if(SquadGasOn(spot))return "tear gas already on your spot";
 		if(SquadGas.CloudAt(SquadGas.Eye(self)))return "it is in gas itself";
 		double m=HDCONST_ONEMETRE,len=max(4.,sqai_gassize)*m*1.3;
-		let sh=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
-		vector2 wd=AngleToVector(sh?sh.windang:0),wp=(wd.y,-wd.x);
-		double wup=sqai_smokeold?3*m:max(3*m,len*SquadSmokeCloud.UPWIND);if(!sqai_smokeold)len*=1.-SquadSmokeCloud.UPWIND; //the gas spreads both ways
-		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,max(15*m,max(len,wup)+5*m),false);
+		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,max(15*m,len+5*m),false);
 		while(it.Next()){
 			let a=it.thing;
-			if(a==target||a.health<1||!(a==self||a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)||!SquadGas.Breathes(a))continue;
+			if(a==target||a.health<1||noself&&a==self||!(a==self||a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)||!SquadGas.Breathes(a))continue;
 			if(door&&level.PointOnLineSide(a.pos.xy,door)!=level.PointOnLineSide(spot.xy,door))continue;
 			vector2 o=level.Vec2Diff(spot.xy,a.pos.xy);
 			if(a!=self&&o.length()<15*m)return "a teammate is within 15 m of the spot";
-			double u=o dot wd,s=abs(o dot wp);
-			if(u>-wup&&u<len&&s<4*m+abs(u)*0.15)return a==self?"the wind would carry it onto itself":"the wind would carry it onto a teammate";
+			if(!nowind&&SquadGas.Strip(spot.xy,a.pos.xy))return a==self?"the wind would carry it onto itself":"the wind would carry it onto a teammate";
 		}
 		return "";
 	}
@@ -185,7 +181,7 @@ mixin class SquadNades{
 	}
 	//door gas (marinebust.zs): the can through a door it just opened
 	override bool SquadGasDoorHas(){return !SquadZed()&&SquadGasOK();}
-	override string SquadGasDoorSkip(vector3 spot,Line door){return SquadGasSkip(spot,door);}
+	override string SquadGasDoorSkip(vector3 spot,Line door,bool noself,bool nowind){return SquadGasSkip(spot,door,noself,nowind);}
 	override bool SquadGasDoorArc(vector3 spot){ //tight-gap arc through the doorway, else the usual arc (the door is open), or a bank throw; kept for the release
 		if(!SquadDoorArc(spot)&&!SquadArcClear(spot,true))return false;
 		squadbwspot=spot;squadbwpos=pos.xy;squadbwang=squadlobang;squadbwbank=squadbankfor==spot?squadbankaim:(0,0,0);
