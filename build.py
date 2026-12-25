@@ -1680,10 +1680,35 @@ SKULL_GRIP = [("class FlyingSkull:HDMobBase replaces Hatchling{", '#include "zsc
 # Our own help texts instead of HD's random tips (misc/tips.zs)
 TIPS_SHOW = [("\tvoid showgametip(){\n", "\tvoid showgametip(){\n\t\tif(SquadShowTip())return; //Squad Tactics: our own tips (tips.zs)\n")]
 TIPS_DRAW = [("string s=hpl.helptip;", "string s=SquadTips.Shown(hpl); //Squad Tactics: our tips with the player's keys (tips.zs)")]
-PATCHES = {"zscript/tips.zs": TIPS_SHOW, "zscript/statusbar.zs": TIPS_DRAW, "zscript/mob_demon.zs": BAB_GRIP, "filter/doom.id/zscript/mob_lostsoul.zs": SKULL_GRIP, "zscript/pl_extras.zs": BAB_FLING, "zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF + BAB_LOWER, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP,
+# an engineer's HERP stays orange on the screen of the player who carries it (engineer.zs)
+ENGI_BAR = [
+    ('\t\tdrawinventoryicon(ivs,(posx+invselinterpx,posy+invselinterpy),\n',
+     "\t\tif(SquadHerpInk.Locked(ivs)){ //Squad Tactics: an engineer's HERP stays orange (engineer.zs)\n\t\t\ttextureid sqi;vector2 sqs;[sqi,sqs]=geticon(ivs,0);\n\t\t\tdrawtexture(sqi,(posx+invselinterpx,posy+invselinterpy),flags|DI_ITEM_CENTER,scale:sqs,translation:SquadHerpInk.Of(ivs));\n\t\t}else drawinventoryicon(ivs,(posx+invselinterpx,posy+invselinterpy),\n"),
+    ('\t\t\t\t\t|((\n\t\t\t\t\t\t(ivsh&&ivsh.bdroptranslation)\n\t\t\t\t\t\t||(ivsw&&ivsw.bdroptranslation)\n\t\t\t\t\t)?DI_TRANSLATABLE:0),\n\t\t\t\t\talpha:isthis?1.:0.6,scale:applyscale*(isthis?1.:0.6)\n',
+     '\t\t\t\t\t|((\n\t\t\t\t\t\t(ivsh&&ivsh.bdroptranslation)\n\t\t\t\t\t\t||(ivsw&&ivsw.bdroptranslation)\n\t\t\t\t\t)&&!SquadHerpInk.Locked(item)?DI_TRANSLATABLE:0),\n\t\t\t\t\talpha:isthis?1.:0.6,scale:applyscale*(isthis?1.:0.6),translation:SquadHerpInk.Of(item)\n'),
+    ('\t\t\t\t\t|((\n\t\t\t\t\t\t(ivsh&&ivsh.bdroptranslation)\n\t\t\t\t\t\t||(ivsw&&ivsw.bdroptranslation)\n\t\t\t\t\t)?DI_TRANSLATABLE:0),\n\t\t\t\talpha:0.6+(invselinterpy*0.08),scale:applyscale*(0.6-(invselinterpy*0.05))\n',
+     '\t\t\t\t\t|((\n\t\t\t\t\t\t(ivsh&&ivsh.bdroptranslation)\n\t\t\t\t\t\t||(ivsw&&ivsw.bdroptranslation)\n\t\t\t\t\t)&&!SquadHerpInk.Locked(thisitem)?DI_TRANSLATABLE:0),\n\t\t\t\talpha:0.6+(invselinterpy*0.08),scale:applyscale*(0.6-(invselinterpy*0.05)),translation:SquadHerpInk.Of(thisitem)\n'),
+]
+ENGI_HERP = [
+    ('\t\t\t\tsb.DI_SCREEN_CENTER|sb.DI_ITEM_CENTER|sb.DI_TRANSLATABLE,\n\t\t\t\tscale:(2,2)\n',
+     "\t\t\t\tsb.DI_SCREEN_CENTER|sb.DI_ITEM_CENTER|(SquadHerpInk.Locked(hdw)?0:sb.DI_TRANSLATABLE),\n\t\t\t\tscale:(2,2),translation:SquadHerpInk.Of(hdw) //Squad Tactics: an engineer's HERP stays orange (engineer.zs)\n"),
+]
+ENGI_PACK = [
+    ('\tbool selectedicontranslate;\n',
+     "\tbool selectedicontranslate;\n\tbool squadselorange,squadperorange; //Squad Tactics: an engineer's HERP stays orange (engineer.zs)\n"),
+    ('\t\t\t\tonpersonicon=dds;\n',
+     '\t\t\t\tonpersonicon=dds;\n\t\t\t\tsquadperorange=SquadHerpInk.Locked(item);\n'),
+    ('\t\t\t\tselectedicon=dds;\n',
+     '\t\t\t\tselectedicon=dds;\n\t\t\t\tsquadselorange=SquadHerpInk.Stored(items[seli]);\n'),
+    ('(onpersonicontranslate?sb.DI_TRANSLATABLE:0),\n\t\t\t\talpha:0.6,\n\t\t\t\tscale:onpersoniconscale\n',
+     '(onpersonicontranslate&&!squadperorange?sb.DI_TRANSLATABLE:0),\n\t\t\t\talpha:0.6,\n\t\t\t\tscale:onpersoniconscale,translation:SquadHerpInk.Ink(squadperorange)\n'),
+    ('(selectedicontranslate?sb.DI_TRANSLATABLE:0),\n\t\t\t\tscale:selectediconscale\n',
+     '(selectedicontranslate&&!squadselorange?sb.DI_TRANSLATABLE:0),\n\t\t\t\tscale:selectediconscale,translation:SquadHerpInk.Ink(squadselorange)\n'),
+]
+PATCHES = {"zscript/tips.zs": TIPS_SHOW, "zscript/statusbar.zs": TIPS_DRAW + ENGI_BAR, "zscript/mob_demon.zs": BAB_GRIP, "filter/doom.id/zscript/mob_lostsoul.zs": SKULL_GRIP, "zscript/pl_extras.zs": BAB_FLING, "zscript/pickup.zs": NVSCENE_PICKUP + THERM_PICKUP, "zscript/magammo.zs": THERM_MAG, "zscript/player.zs": NVSCENE_OFF + FOOTSTEP, "zscript/pl_ticker.zs": NVSCENE_OFF + BAB_LOWER, "zscript/liteamp.zs": THERMAL, "zscript/wep_smg.zs": SMGGL, "zscript/wep_bfg.zs": BFGZAP + HEAVY_SHOT_BFG, "zscript/fireball.zs": BFGBALL_MOVE, "zscript/armour.zs": INSULATED + PUSH_ARMOUR + THERM_ARMOUR, "zscript/explosion.zs": PUSH_BLAST + BLAST_REACT, "zscript/shields.zs": PUSH_SHIELD, "zscript/mob_attack.zs": DOWN_AIM, "zscript/blursphere.zs": BLUR, "zscript/wep_slayer.zs": SHORTY, "zscript/derp.zs": DERP + THERM_DERP, "zscript/herp.zs": HERP + THERM_HERP + ENGI_HERP,
            "zscript/mob_bossbrain.zs": REALITY_BOSS,
            "zscript/mob_boner.zs": BONER, "zscript/mob_spectre.zs": PIRATE, "zscript/mob_imp.zs": IMPS,
-           "zscript/backpack.zs": PACK + SHORTY_PACK, "zscript/magmanager.zs": MAGS,
+           "zscript/backpack.zs": PACK + SHORTY_PACK + ENGI_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED + THERM_WEAPON, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
            "zscript/mob.zs": OWN_CLIMB + SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,

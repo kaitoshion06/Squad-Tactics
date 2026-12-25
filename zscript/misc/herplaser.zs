@@ -1,4 +1,4 @@
-//HERP laser sight (sqai_herplaser): on along the gun while a HERP has a target. Hostile ones show it for a player only, in red,
+//HERP laser sight (sqai_herplaser): on along the gun, without its recoil, while a HERP has a target. Hostile ones show it for a player only, in red,
 //an engineer's in orange; a player's HERP has the colour of that player's own laser. Solid beam, on in FADEIN tics, gone FADEOUT tics after
 //the HERP lets go of its target. Nothing in the game reads it.
 extend class HERPBot{
@@ -7,7 +7,7 @@ extend class HERPBot{
 	void SquadLaserTick(){
 		if(squadlaser||!target||!SquadLaserAims())return;
 		squadlaser=SquadHerpLaser(Spawn("SquadHerpLaser",pos,ALLOW_REPLACE));
-		if(squadlaser)squadlaser.herp=self;
+		if(squadlaser){squadlaser.herp=self;squadlaser.la=squadlaser.guna=angle;squadlaser.lp=pitch;}
 	}
 	//by its states: one that ran dry or was switched off can keep its last target
 	bool SquadLaserAims(){
@@ -22,8 +22,12 @@ class SquadHerpLaser:Actor{
 	const ORANGE=4; //SquadLaserDot colour number, red is 0
 	const GUNZ=6.; //where its bullets leave
 	const GUNFWD=9.;
+	const LENSUP=11.5;
+	const LENSFWD=6.;
+	const TURN=1.5; //degrees a tic
 	HERPBot herp;
 	double glow; //0-1
+	double la,lp,guna; //where the laser points, the gun's angle a tic ago
 	array<SquadSnBeam> beam;
 	SquadSmokeSpans smk;
 	vector3 olddot;bool haddot;
@@ -36,7 +40,21 @@ class SquadHerpLaser:Actor{
 		if(!herp){destroy();return;} //picked up or gone
 		glow=herp.SquadLaserAims()?min(1.,glow+1./FADEIN):glow-1./FADEOUT;
 		if(glow<=0.001){destroy();return;}
+		Steady();
 		Draw();
+	}
+	//stays put while the gun fires and kicks, turns to the target as fast as the gun does (HD's A_FaceTarget in "aim"), turns along with the
+	//gun once that looks elsewhere
+	void Steady(){
+		let t=herp.target;
+		if(herp.SquadLaserAims()){
+			if(herp.InStateSequence(herp.curstate,herp.ResolveState("aim"))){
+				vector2 d=herp.Vec2To(t);
+				la+=clamp(deltaangle(la,atan2(d.y,d.x)),-TURN,TURN);
+				lp+=clamp(-atan2(t.pos.z+t.height-4-herp.pos.z-herp.height*0.5,d.length())-lp,-TURN,TURN);
+			}
+		}else la+=deltaangle(guna,herp.angle);
+		guna=herp.angle;
 	}
 	//colour on this screen: beam frame, dot core/glow/outer, beam; false = this viewer hides other players' lasers
 	bool, int, int, int, int, int Look(){
@@ -55,10 +73,26 @@ class SquadHerpLaser:Actor{
 		int cc,cg,co,cb;[cc,cg,co,cb]=SquadLaserDot.Cols(pick,rgb);
 		return show,fr,cc,cg,co,cb;
 	}
+	//the red pixel at the front of its head, where the beam starts. The sprite is a flat picture turned to the viewer, so the spot is taken
+	//from the picture for the side being shown (LENSUP / side: pixels from the sprite's origin); in a netgame every machine needs the same spot
+	vector3 Lens(){
+		double up=LENSUP*herp.scale.y;
+		actor cam=players[consoleplayer].camera;
+		if(multiplayer||!cam)return level.Vec3Offset(herp.pos,(Actor.AngleToVector(herp.angle,LENSFWD),up));
+		vector2 d=herp.Vec2To(cam);
+		double rel=abs(deltaangle(herp.angle,atan2(d.y,d.x))),side;
+		if(rel<22.5)side=-0.5;
+		else if(rel<67.5||(rel>=112.5&&rel<157.5))side=2.5;
+		else if(rel<112.5)side=11;
+		else side=0; //from behind
+		vector2 right=Actor.AngleToVector(cam.angle-90,1);
+		if(side>0&&(Actor.AngleToVector(herp.angle,1) dot right)<0)side=-side; //head points to the left of the screen
+		return level.Vec3Offset(herp.pos,(right*(side*herp.scale.x),up));
+	}
 	void Draw(){
 		FLineTraceData t;
-		herp.LineTrace(herp.angle,16384,herp.pitch,0,GUNZ,data:t);
-		vector3 g=level.Vec3Offset(herp.pos,(Actor.AngleToVector(herp.angle,GUNFWD*cos(herp.pitch)),GUNZ-GUNFWD*sin(herp.pitch)));
+		herp.LineTrace(la,16384,lp,0,GUNZ,data:t);
+		vector3 g=Lens();
 		vector3 d=level.Vec3Diff(g,t.HitLocation);
 		double l=d.length();
 		if(l<4||t.Distance<=GUNFWD){Cut(0);haddot=false;return;}

@@ -799,4 +799,19 @@ extend class HERPUsable{
 		if(say)A_Log(Stringtable.Localize("$SQUAD_HERPDRM"),true);
 		return true;
 	}
+	//it stays orange: dropping it or taking it out of a backpack would give it the player's colour.
+	//Decided by the lock bit alone, so every player's game gives it the same colour
+	void SquadOrange(){if(weaponstatus[0]&SQUADDRM)A_SetTranslation("WhiteEngineer");}
+	override void PostBeginPlay(){super.PostBeginPlay();if(!owner)SquadOrange();}
+	override void DetachFromOwner(){super.DetachFromOwner();SquadOrange();}
+}
+//the same orange for its pictures on the screen of the player who carries it
+class SquadHerpInk{
+	clearscope static bool Locked(inventory it){let h=HERPUsable(it);return h&&(h.weaponstatus[0]&HERPUsable.SQUADDRM);}
+	clearscope static bool Stored(string entry){ //a line of a backpack: class, then the weaponstatus numbers
+		array<string> s;entry.split(s,",");
+		return s.size()>1&&s[0]~=="HERPUsable"&&(s[1].toint()&HERPUsable.SQUADDRM);
+	}
+	clearscope static int Ink(bool yes){return yes?int(Translation.GetID("WhiteEngineer")):0;}
+	clearscope static int Of(inventory it){return Ink(Locked(it));}
 }
