@@ -15,7 +15,13 @@ extend class SquadRouteHandler{
 	const HEAR_KEEP=6;
 	const HEAR_MS=1.; //most ms per tic
 	transient array<SquadHearMap> hears;
+	//the map knows a floor that moves at one height only: whoever is on one counts as on the map, wherever it is by now
+	double HearZ(vector2 v,double z){
+		int i=level.PointInSector(v).Index();if(i>=smove.size()||!smove[i]&&shset.Find(i)==shset.size())return z;
+		int g=PatchAt(v.x,v.y);return g<0||!lknum[g]?z:pz[g];
+	}
 	SquadHearMap HearFrom(vector3 at){
+		at.z=HearZ(at.xy,at.z);
 		SquadHearMap best=null,fresh=null,old=null;int now=level.time;
 		for(int i=0;i<hears.size();i++){
 			let w=hears[i];
@@ -33,7 +39,7 @@ extend class SquadRouteHandler{
 		return best?best:w;
 	}
 	SquadHearMap HearNew(vector3 at,double lim=0){
-		int now=level.time,g=PatchAt(at.x,at.y);if(g<0||!lknum[g]||abs(pz[g]-at.z)>64)g=Near(at.xy);
+		at.z=HearZ(at.xy,at.z);int now=level.time,g=PatchAt(at.x,at.y);if(g<0||!lknum[g]||abs(pz[g]-at.z)>64)g=Near(at.xy);
 		if(g<0||abs(pz[g]-at.z)>96)return null;
 		let w=new("SquadHearMap");w.at=at;w.lim=lim;w.strict=sqai_nsstrict;w.goalp=g;w.made=w.used=now;
 		int np=px.size(),nl=lkto.size();w.nl=nl;w.bp.resize(np);w.dp.resize(np);w.ls.resize(nl);w.sr.resize(nl);w.dl.resize(nl);w.pj.resize(nl);
@@ -129,14 +135,14 @@ extend class SquadRouteHandler{
 			if(w&&w.strict==sqai_nsstrict){
 				if(!w.state||level.time-w.made<TICRATE*5)continue;
 				int g=PatchAt(p.pos.x,p.pos.y);
-				if(g<0||!lknum[g]||abs(pz[g]-p.floorz)>64||w.bp[g]!=-1&&(sqai_nsstrict||level.time-w.made<TICRATE*30))continue;
+				if(g<0||!lknum[g]||abs(pz[g]-HearZ(p.pos.xy,p.floorz))>64||w.bp[g]!=-1&&(sqai_nsstrict||level.time-w.made<TICRATE*30))continue;
 			}
 			let n=HearNew((p.pos.xy,p.floorz));if(n)hroom[i]=n;
 		}
 	}
 	bool HearStep(Actor p,Actor m,double r){ //a walk of r or less from p to m; no way at all, or not known = true, the straight distance counts
 		let w=hstep;
-		if(!w||w.strict!=sqai_nsstrict||w.lim<r*1.6||level.time-w.made>TICRATE||level.Vec2Diff(w.at.xy,p.pos.xy).length()>37||abs(w.at.z-p.floorz)>24){
+		if(!w||w.strict!=sqai_nsstrict||w.lim<r*1.6||level.time-w.made>TICRATE||level.Vec2Diff(w.at.xy,p.pos.xy).length()>37||abs(w.at.z-HearZ(p.pos.xy,p.floorz))>24){
 			w=HearNew((p.pos.xy,p.floorz),r*1.6);if(!w)return true; //the rough distance reads up to half too long
 			HearRun(w,0);hstep=w;
 		}
@@ -150,7 +156,7 @@ extend class SquadRouteHandler{
 	//walking distance from the place to m; -1 not worked out yet, -2 no way there or can't tell
 	double HearAt(SquadHearMap w,Actor m){
 		int p=PatchAt(m.pos.x,m.pos.y);
-		if(p<0||!lknum[p]||abs(pz[p]-m.floorz)>RT_STEP&&!(pflag[p]&PF_EDGE))return -2;
+		if(p<0||!lknum[p]||abs(pz[p]-HearZ(m.pos.xy,m.floorz))>RT_STEP&&!(pflag[p]&PF_EDGE))return -2;
 		int j=w.bp[p];if(j==-1)return w.state?-2:-1;
 		if(pflag[p]&PF_EDGE){
 			vector2 a=w.at.xy;bool tf=tfree;tfree=false;rfall=true;
@@ -240,7 +246,7 @@ extend class SquadRouteHandler{
 class SquadNoise:EventHandler{
 	enum ESqNoise{NS_SMG,NS_PISTOL,NS_355,NS_SAW,NS_HUNTER,NS_SLAYER,NS_ZM66,NS_LIB,NS_THUNDER,NS_ROCKET,NS_BOSS,NS_VULC,NS_BLAST,NS_BFG,NS_BRONTO,NS_OTHER,NS_BFGHIT,NS_SCATTER,NS_VOICE,NS_COUGH} //from NS_VOICE on no weapon: no closet hears it at any distance
 	const NS_NEAR=20; //m: a loud noise this close in a straight line is always heard, over a pit or through a window
-	const NS_WAIT=6; //s: the walking distance still isn't known, heard as without limits
+	const NS_WAIT=6; //s: the walking distance still isn't known, straight distance counts
 	array<double> ex,ey,ez,ox,oy,oz;array<int> ek,et,ep; //each noise: where, where the player stood, kind, when, player
 	int noted[MAXPLAYERS],heard; //when each last made one; the one the last Hears went by, -1 none
 	static SquadNoise Get(){return SquadNoise(EventHandler.Find("SquadNoise"));}
@@ -278,10 +284,17 @@ class SquadNoise:EventHandler{
 			if(p&&p.cursector.soundtarget==p&&level.time-noted[i]>5)Note(p,p,NS_OTHER);
 		}
 	}
+	//the walk can't be measured from there: straight distance, but whoever the player can never walk to still hears it
+	int Unsure(SquadRouteHandler h,int pl,HDMobBase m,bool near){
+		if(near)return 1;
+		let k=h.hroom[pl];if(!k)return -1;
+		double d=h.HearAt(k,m);return d==-2?1:d==-1?-1:0;
+	}
 	//1 m hears one of p's noises, 0 too far, -1 not known yet. mark: only its sector is marked, the engine didn't tell it by itself
 	int Hears(HDMobBase m,actor p,bool mark,int since=-1){ //since: only noises made after that
 		heard=-1;
-		let h=SquadRouteHandler.Get();if(!h||!h.done)return 1;
+		let h=SquadRouteHandler.Get();if(!h)return 1;
+		if(!h.done)return -1; //the map is still being made: first moments of a level, a loaded game
 		int now=level.time,pl=p.PlayerNumber(),life=sqai_soundfade<=0?int.max:int(max(sqai_soundfade,30)*TICRATE);
 		bool any=false,wait=false;double mt=HDCONST_ONEMETRE;
 		for(int i=ek.size()-1;i>=0;i--){
@@ -305,15 +318,15 @@ class SquadNoise:EventHandler{
 				continue;
 			}
 			if(st<=(quiet?r:min(r,NS_NEAR*mt)))return 1;
-			let w=h.HearFrom((ox[i],oy[i],oz[i]));if(!w)return 1;
+			let w=h.HearFrom((ox[i],oy[i],oz[i]));if(!w){int u=Unsure(h,pl,m,st<=r);if(u>0)return 1;if(u<0)wait=true;continue;}
 			bool late=now-et[i]>NS_WAIT*TICRATE;double d=quiet?h.HearAt(w,m):h.HearReal(w,m,r,late);
 			if(d==-2)return 1; //nowhere the player could walk to
-			if(d<0){if(now-et[i]>NS_WAIT*TICRATE)return 1;wait=true;continue;}
+			if(d<0){if(late){int u=Unsure(h,pl,m,st<=r);if(u>0)return 1;if(!u)continue;}wait=true;continue;}
 			if(quiet)continue;
 			if(level.Vec2Diff((ex[i],ey[i]),(ox[i],oy[i])).length()>SquadRouteHandler.HEAR_NEAR){ //a blast away from the player: measured from there
 				if(st>r)continue;
 				let b=h.HearFrom((ex[i],ey[i],ez[i]));d=b?h.HearReal(b,m,r,late):st;
-				if(d==-1){if(now-et[i]>NS_WAIT*TICRATE)return 1;wait=true;continue;}
+				if(d==-1){if(late)return 1;wait=true;continue;}
 				if(d<0)d=st;
 			}
 			if(d<=r)return 1;
