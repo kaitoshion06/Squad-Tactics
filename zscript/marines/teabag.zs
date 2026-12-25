@@ -18,7 +18,7 @@ mixin class SquadTeabag{
 			}
 		}
 		if(squadtbph==1&&level.time>=squadtbat){
-			if(!squadtbbody||SquadIsDown(self)||InStateSequence(curstate,ResolveState("pain"))){squadtbph=4;return;}
+			if(!squadtbbody||SquadCrushSpot(squadtbbody.pos.xy)||SquadIsDown(self)||InStateSequence(curstate,ResolveState("pain"))){squadtbph=4;return;}
 			squadtbspr=sprite;squadtbph=2;squadtbstuck=0;squadtblastd=0;target=null;
 			if(SquadRwPlan(squadtbbody.pos.xy))SquadRwGo(SRW_TBAG,squadrwto,1);
 			SetStateLabel("squadteabag");

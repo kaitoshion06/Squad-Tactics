@@ -392,6 +392,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	}
 	//a ladder end at p (floor z) a marine can step onto: floor within a step and headroom across its width (square turned along d), no wall or blocking line through that square
 	bool SquadLadStand(vector2 p,double z,vector2 d){
+		if(SquadCrushSpot(p))return false;
 		vector2 f=d*radius,s=(d.y,-d.x)*radius;
 		for(int i=0;i<5;i++){ //corners round the square, then the middle
 			vector2 c=i<4?p+f*(i<2?1:-1)+s*(i==0||i==3?1:-1):p;

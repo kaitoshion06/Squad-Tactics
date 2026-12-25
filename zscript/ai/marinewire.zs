@@ -130,7 +130,7 @@ extend class HDMobBase{
 			double d=ds[k]+level.Vec2Diff((h.px[p],h.py[p]),v).length();
 			if(d>maxw+WIRE_DOORPAST||d>=best||h.ReachNear(p,th.pos.xy,mydist*0.7))continue; //never past you
 			setxyz((v,level.PointInSector(v).floorplane.ZAtPoint(v)));bool fits=TestMobjLocation();setxyz(p0);
-			if(!fits)continue;
+			if(!fits||SquadCrushSpot(v))continue;
 			best=d;bl=i;bv=v;
 		}
 		if(bl<0){SquadAILog.Mob(self,fb?"fall back: no door to wire":"running away: no door to wire");return false;}
@@ -156,7 +156,7 @@ extend class HDMobBase{
 		vector2 f=(bu.y,-bu.x);if((f dot fwd)<0)f=-f;
 		vector2 sa=ba-bu*(radius+4)+f*(radius+12),sb=bb+bu*(radius+4)+f*(radius+12);
 		if(level.Vec2Diff(pos.xy,sb).length()<level.Vec2Diff(pos.xy,sa).length()){vector2 t=sa;sa=sb;sb=t;t=ba;ba=bb;bb=t;} //nearer wall first
-		if(h.Walk(-1,-1,pos.xy,sa,radius,true)<0||h.Walk(-1,-1,sa,sb,radius,true)<0)return false;
+		if(SquadCrushSpot(sa)||SquadCrushSpot(sb)||h.Walk(-1,-1,pos.xy,sa,radius,true)<0||h.Walk(-1,-1,sa,sb,radius,true)<0)return false;
 		squadwpa=ba;squadwpb=bb;squadwsa=sa;squadwsb=sb;squadwz=fz+WIRE_Z;squadwfwd=f;
 		return true;
 	}
@@ -211,6 +211,7 @@ extend class HDMobBase{
 		return !t.Trace(a,fs,dd/l,l,0,ignoreAllActors:true)||t.results.Distance>=l-2;
 	}
 	//a spot it shouldn't stand or wait at: too near a frag/can it knows about
+	bool SquadSpotBad(vector3 spot){return SquadCrushSpot(spot.xy)||SquadWireAvoid(spot);} //never picks this place to stop at: under a crusher or near a tripwire frag it knows
 	bool SquadWireAvoid(vector3 spot){
 		if(!sqai_tripwire||sqai_tripclear<=0&&!sqai_gas)return false;
 		let it=ThinkerIterator.Create("SquadWire",SquadWire.STATNUM);SquadWire w;
@@ -228,7 +229,7 @@ extend class HDMobBase{
 				vector2 v=pos.xy+dir*k;
 				if(h.Walk(-1,-1,pos.xy,v,radius,true)<0)break;
 				vector3 sv=(v,level.PointInSector(v).floorplane.ZAtPoint(v));
-				if(SquadWireAvoid(sv))continue;
+				if(SquadSpotBad(sv))continue;
 				setxyz(sv);bool fits=TestMobjLocation();setxyz(p0);
 				if(!fits)continue;
 				best=k;bv=v;

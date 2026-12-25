@@ -251,7 +251,7 @@ mixin class SquadEngineer{
 			double an=a0+((i+1)/2)*(i%2?30.:-30.);
 			vector2 v=level.Vec2Offset(pos.xy,AngleToVector(an,radius+16));
 			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
-			if(abs(z-floorz)>24||!SquadEngiLine(self,30,(v,z+21.5))||!SquadEngiProbe.Fits((v,z),7,24))continue; //not through a wall
+			if(abs(z-floorz)>24||!SquadEngiLine(self,30,(v,z+21.5))||SquadCrushSpot(v,7)||!SquadEngiProbe.Fits((v,z),7,24))continue; //not through a wall
 			bool near=false;
 			for(int j=0;j<engherp.size()&&!near;j++)near=engherp[j]&&level.Vec2Diff(v,engherp[j].pos.xy).length()<24;
 			if(near||!pass&&!SquadEngiLine(engmeet,engmeet.height*0.5,(v,z+21.5)))continue;
@@ -332,7 +332,7 @@ mixin class SquadEngineer{
 		for(int i=0;i<8;i++){
 			vector2 v=level.Vec2Offset(c,AngleToVector(a0+((i+1)/2)*(i%2?45.:-45.),radius+b.radius+6));
 			int sw=h.Walk(-1,-1,c,v,1,true);
-			if(sw<0||sw&SquadRouteHandler.LK_DYN||!CheckPosition(v))continue;
+			if(sw<0||sw&SquadRouteHandler.LK_DYN||SquadCrushSpot(v)||!CheckPosition(v))continue;
 			if(gm>=0){int gv=h.Near(v);if(gv<0||!h.SameWay(gv,gm,jp))continue;} //one he can walk to
 			engspot=v;return true;
 		}
@@ -371,7 +371,7 @@ mixin class SquadEngineer{
 			if(!SquadEngiClear(v))continue;
 			if(!hot){vector2 d=level.Vec2Diff(pos.xy,v);if(SquadEngiInFire(level.Vec2Offset(pos.xy,d*0.25))||SquadEngiInFire(level.Vec2Offset(pos.xy,d*0.5))||SquadEngiInFire(level.Vec2Offset(pos.xy,d*0.75)))continue;}
 			int sw=h.Walk(-1,-1,pos.xy,v,1,true);
-			if(sw<0||sw&SquadRouteHandler.LK_DYN||!CheckPosition(v))continue;
+			if(sw<0||sw&SquadRouteHandler.LK_DYN||SquadCrushSpot(v)||!CheckPosition(v))continue;
 			engspot=v;engshot=pos.xy;return true;
 		}
 		return false;
@@ -388,7 +388,7 @@ mixin class SquadEngineer{
 			if(abs(z-floorz)>24)continue;
 			int sw=h.Walk(-1,-1,pos.xy,v,1,true);
 			if(sw<0||sw&SquadRouteHandler.LK_DYN)continue;
-			if(!SquadEngiProbe.Fits((v,z),7,24))continue;
+			if(SquadCrushSpot(v,7)||!SquadEngiProbe.Fits((v,z),7,24))continue;
 			if(!SquadEngiClear(v))continue;
 			double best=-1;
 			for(int k=0;k<7;k++){
@@ -539,7 +539,7 @@ mixin class SquadEngineer{
 			}
 		}
 		if(!SquadEngiHome()){
-			engspot=enghome.xy;engshot=pos.xy;
+			enghome=SquadPostClear(enghome);engspot=enghome.xy;engshot=pos.xy;
 			SquadEngiStart(4,String.Format("walks back to his post, %.0f m off",SquadEngiOff()/HDCONST_ONEMETRE));return true;
 		}
 		return false;

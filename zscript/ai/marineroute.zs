@@ -1996,6 +1996,24 @@ class SquadRouteWalker:Thinker{
 		TickWalk();
 		if(h){h.rstep=SquadRouteHandler.RT_STEP;h.tfree=!sqai_rttele;}
 	}
+	//a ceiling on its way down or up over the floor ahead (not a door): goes in only with time to get across before it is too low
+	int cruli,crut0,crut;double cruz;
+	bool UnderCrusher(SquadRouteHandler h,int li,vector2 lp){
+		let ln=level.lines[li];if(!ln.backsector)return false;
+		let s=level.PointOnLineSide(lp,ln)==0?ln.backsector:ln.frontsector;
+		let cg=Ceiling(s.ceilingdata);if(!cg||!cg.getDirection()||SquadCrushHandler.Runs(mo.cursector)||mo.floorsector==s)return false; //stopped: a plain ceiling; under one already: on it goes
+		double z=s.CenterCeiling(),was=cruz;bool known=cruli==li+1&&crut==level.time-1;
+		if(cruli!=li+1||level.time-crut>TICRATE)crut0=level.time;
+		cruli=li+1;crut=level.time;cruz=z;
+		if(level.time-crut0>TICRATE*15)return false; //never enough time under this one: takes its chance
+		if(!known)return true;
+		double v=abs(z-was);if(v<0.01)return true; //turning round
+		double d=0;vector2 at=mo.pos.xy;array<Sector> more; //a crusher made of several sectors: all of them in one go
+		for(int k=wi;k<rt.wx.size();k++){vector2 b=(rt.wx[k],rt.wy[k]);d+=(b-at).length();at=b;let bs=level.PointInSector(b);if(k>wi&&bs!=s){if(!SquadCrushHandler.Runs(bs))break;more.push(bs);}}
+		double need=(d+mo.radius*2)/max(1,max(mo.speed,1)*0.29*mult)*1.3+8;
+		for(int k=0;k<more.size();k++)if(SquadCrushHandler.Early(more[k],mo.height,need))return true;
+		return (z-s.CenterFloor()-mo.height-4)/v<need;
+	}
 	vector2 tpat;int tpt; //where it was last tic
 	void TickWalk(){
 		if(!mo||mo.health<1){Destroy();return;}
@@ -2099,6 +2117,7 @@ class SquadRouteWalker:Thinker{
 		}else if(li>=0){ //a door/lift on this leg: shut and close by = open it (or wait while it moves)
 			let ln=level.lines[li];
 			vector2 lp=wi>0?(rt.wx[wi-1],rt.wy[wi-1]):rt.from; //judged from the leg's start side: its centre can be past a ledge edge while its body still stands on top
+				if(InReach(li,48)&&UnderCrusher(h,li,lp)){doorwait=0;progat=level.time;mo.vel.xy*=0.5;Hold();return;}
 				if(InReach(li,48)&&!h.LineOpen(li,lp)){
 				mo.vel.xy*=0.5;
 				bool mv=h.LineBusy(li);

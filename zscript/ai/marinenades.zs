@@ -453,6 +453,7 @@ mixin class SquadNades{
 		if(SquadZed()||squadzerkend||(squadderpgo&&!SquadRushee(squadderpgo))||squadheld||squadkami||SquadWndMustHeal())return 0; //a player rush gives way to a throw-back; bleeding to death: not now
 		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return 0;
 		if(InStateSequence(curstate,ResolveState("squadgrab")))return 0;
+		if(SquadCrushHandler.Under(g))return 1;
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going
 		if(left*frandom(sqai_fuzeguess0,sqai_fuzeguess1)<need)return 1;
 		if(squadfleefrag==g){ //got the roll for it: stops running from it and goes for it (a whiff or cut-short run flees again, SquadNadeTick/SquadNadeKick)

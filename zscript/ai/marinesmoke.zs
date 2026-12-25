@@ -349,7 +349,7 @@ mixin class SquadSmokeUse{
 				int si=ai==0?0:(ai%2?1:-1);double as=si*((ai+1)/2)*30;
 				vector2 q=pos.xy+AngleToVector(a0+as)*off;
 				if(level.Vec2Diff(q,target.pos.xy).length()<distance2d(target)+2*m)continue;
-				if(!SquadSmokeWay(q))continue;
+				if(!SquadSmokeWay(q)||SquadCrushSpot(q))continue;
 				if(SquadSmokePlanLeg(HDMobBase(self),target,4,10,0,true,q))return true;
 			}
 		}

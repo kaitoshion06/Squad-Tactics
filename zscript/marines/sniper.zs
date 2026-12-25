@@ -471,7 +471,7 @@ class SniperMarine:HDOperator{
 			double sc=flee?min(far/m,40)-ds[i]/m*0.4:frandom(0,8);
 			if(sc+12<=best)continue;
 			if(SquadPointSeen(eye,(v,z+height*0.85),target))sc+=12;
-			if(sc<=best||SquadWireAvoid((v,z)))continue;
+			if(sc<=best||SquadSpotBad((v,z)))continue;
 			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
 			if(!fits)continue;
 			best=sc;snto=v;bp=p;
@@ -549,6 +549,7 @@ class SniperMarine:HDOperator{
 			}else{snmvnext=now+TICRATE;SquadAILog.Every(self,"snstay",10,"sniper: you close in, nowhere to go, stands and shoots");}
 		}
 		if(!snmv&&!sees&&now-snquiet>=3*TICRATE){
+			snpost=SquadPostClear(snpost);
 			double off=level.Vec2Diff(pos.xy,snpost.xy).length();
 			if(off>sqai_snpost*m){
 				if(level.Vec2Diff(lasttargetpos.xy,snpost.xy).length()<sqai_snsmokerange*m)snpost=pos; //you are there now: stays here instead

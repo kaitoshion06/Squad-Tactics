@@ -454,7 +454,7 @@ mixin class SquadSearch{
 		array<double> sc;sc.resize(op.size());
 		for(int i=0;i<op.size();i++){
 			int p=op[i];vector2 v=(h.px[p],h.py[p]);sc[i]=-1;
-			if(level.Vec2Diff(v,g.spot.xy).length()<2*mt||!h.SameWay(gm,p,false)||SquadWireAvoid((v,h.FloorOf(p))))continue;
+			if(level.Vec2Diff(v,g.spot.xy).length()<2*mt||!h.SameWay(gm,p,false)||SquadSpotBad((v,h.FloorOf(p))))continue;
 			bool taken=false;
 			for(int k=0;!taken&&k<g.mem.size();k++){let o=g.mem[k];if(o&&o!=self){vector2 s=o.SquadSrGuardAt();taken=s!=(0,0)&&level.Vec2Diff(s,v).length()<2*mt;}}
 			if(!taken)sc[i]=level.Vec2Diff(pos.xy,v).length();
@@ -488,7 +488,7 @@ mixin class SquadSearch{
 			if(sh.parea[p]!=area)continue;
 			double d=level.Vec2Diff((h.px[p],h.py[p]),look).length();
 			if(d<=bd||d<3*HDCONST_ONEMETRE)continue;
-			if(!h.SameWay(gm,p,false)||SquadWireAvoid((h.px[p],h.py[p],h.FloorOf(p))))continue;
+			if(!h.SameWay(gm,p,false)||SquadSpotBad((h.px[p],h.py[p],h.FloorOf(p))))continue;
 			bd=d;best=p;
 		}
 		return best<0?(0,0):(h.px[best],h.py[best]);
@@ -564,6 +564,7 @@ mixin class SquadSearch{
 			if(!h){g.rdone[squadsrroom]=true;squadsrroom=-1;squadsrdeep=0;return false;}
 			bool dark=sd&&squadsrdark>1;
 			vector2 st=(h.px[lp],h.py[lp]);
+			if(!squadsrdeep&&SquadCrushSpot(st)){g.rdone[squadsrroom]=true;squadsrroom=-1;SquadAILog.Mob(self,"search: that room is under a crusher, leaves it out");return false;}
 			if(squadsrdeep)st=squadsrdeeppt;
 			int r=SquadSrWalk(SRW_SEARCH,st,dark?0.6*max(0.1,1.-sqai_darksrchslow/100.):0.6);
 			if(r==1){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return true;}
@@ -588,6 +589,7 @@ mixin class SquadSearch{
 			return true;
 		}
 		if(squadsrph==SSR_BACK){
+			vector3 hm=SquadPostClear((squadsrhome,0));squadsrhome=hm.xy;
 			int r=SquadSrWalk(SRW_RETURN,squadsrhome);
 			if(r==1){super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);return true;}
 			squadsrph=SSR_WAIT;squadsrface=squadsrback;

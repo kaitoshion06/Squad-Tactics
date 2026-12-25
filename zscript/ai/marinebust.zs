@@ -231,7 +231,7 @@ extend class HDMobBase{
 		for(int j=0;j<3&&!hid;j++)for(int k=0;k<9;k++){
 			vector2 c=squadbustdoor+AngleToVector(a0+(k&1?1:-1)*((k+1)/2)*22.5,safe*(j==2?2.:j?1.5:1.));
 			int sw=h.Walk(-1,-1,pos.xy,c,radius,true);
-			if(sw<0||sw&SquadRouteHandler.LK_DYN)continue;
+			if(sw<0||sw&SquadRouteHandler.LK_DYN||SquadCrushSpot(c))continue;
 			if(!SquadBustView(c,level.PointInSector(c).floorplane.ZAtPoint(c))){pick=c;hid=true;break;}
 			if(!sgot&&!j){sfar=c;sgot=true;}
 			double d=(c-squadbustdoor).length();if(d>fd){fd=d;far=c;}
@@ -239,6 +239,7 @@ extend class HDMobBase{
 		squadbustback2=sgot?sfar:fd>=safe?far:(0,0);
 		for(int k=w?min(w.wi,w.rt.wx.size())-1:-2;k>=-1&&!hid;k--){
 			vector2 q=k>=0?(w.rt.wx[k],w.rt.wy[k]):w.rt.from;
+			if(SquadCrushSpot(q))continue;
 			double d=(q-squadbustdoor).length();
 			if(d>fd){fd=d;far=q;}
 			if(d<safe)continue;
@@ -299,7 +300,7 @@ extend class HDMobBase{
 			double sg=(k==0)==(s>=0)?1:-1;
 			vector2 c=mid+u*sg*(hl+(j?-8:radius+4))+squadbustside*(radius+12); //past the frame's edge, else just inside it
 			int sw=h.Walk(-1,-1,pos.xy,c,radius,true);
-			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN))return c;
+			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadCrushSpot(c))return c;
 		}
 		return squadbustdoor+squadbustside*(radius+16);
 	}
@@ -450,6 +451,7 @@ extend class HDMobBase{
 		for(int i=0;i<20;i++){
 			int ro=i/5;double fo=ro==0?1.5:ro==1?2.25:ro==2?3.:4.5;
 			vector2 p=squadbustdoor+squadbustside*fo*m+across*hw*((i%5)-2);
+			if(SquadCrushSpot(p))continue;
 			cx.push(p.x);cy.push(p.y);cd.push(level.Vec2Diff(back.xy,p).length());
 		}
 		squadbustfpnear=pass;
@@ -837,7 +839,7 @@ extend class HDMobBase{
 		for(int j=0;j<3;j++)for(int k=0;k<12;k++){ //a straight walk: far enough, else nearer but out of the door's view
 			vector2 c=by.squadbustdoor+AngleToVector(a0+(k&1?1:-1)*((k+1)/2)*30,j?safe*(j==1?0.75:0.55):safe+radius+16);
 			int sw=h.Walk(-1,-1,pos.xy,c,radius,true);
-			if(sw<0||sw&SquadRouteHandler.LK_DYN||j&&by.SquadBustView(c,level.PointInSector(c).floorplane.ZAtPoint(c)))continue;
+			if(sw<0||sw&SquadRouteHandler.LK_DYN||SquadCrushSpot(c)||j&&by.SquadBustView(c,level.PointInSector(c).floorplane.ZAtPoint(c)))continue;
 			squadbustaway=c;SquadRwGo(SRW_BUST,c,1.5);
 			return true;
 		}

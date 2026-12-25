@@ -97,7 +97,7 @@ mixin class SquadCover{
 				vector3 pt=(np,fz+height*0.85);
 				if(herp?SquadHerpSees(herp,pt):SquadAnySees(eye,pt,threat))continue;
 				if(also&&SquadPointSeen(also.pos+(0,0,also.height*0.5),pt,also))continue;
-				if(SquadWireAvoid((np,fz)))continue; //near a tripwire frag it knows (marinewire.zs)
+				if(SquadSpotBad((np,fz)))continue; //near a tripwire frag it knows (marinewire.zs)
 				double fsc=d;
 				if(fpct>0)fsc*=SquadDarkHandler.PrefBand(SquadDarkHandler.SpotBand((np,fz+height*0.5)),int(fpct));
 				if(!fgot||fsc<fscore){
@@ -123,7 +123,7 @@ mixin class SquadCover{
 			if(SquadAnySees(eye,(np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)+height*0.85)))break; //players only (building distance)
 			p=np;
 			double pd=level.Vec2Diff(np,target.pos.xy).length();
-			if(pd>squadwalkd&&!SquadWireAvoid((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)))){squadwalkd=pd;squadwalkspot=np;}
+			if(pd>squadwalkd&&!SquadSpotBad((np,getzat(np.x,np.y,0,GZF_ABSOLUTEPOS)))){squadwalkd=pd;squadwalkspot=np;}
 		}
 		return p;
 	}
@@ -293,7 +293,7 @@ mixin class SquadCover{
 					q=nq;
 					if(level.Vec2Diff(nq,target.pos.xy).length()<4*HDCONST_ONEMETRE)continue;
 					if(SquadAnySees(eye,(nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS)+height*0.85)))continue;
-					if(SquadWireAvoid((nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS))))continue;
+					if(SquadSpotBad((nq,getzat(nq.x,nq.y,0,GZF_ABSOLUTEPOS))))continue;
 					best=got=leg+e;squadtcvia=p;squadcover=nq;squadtchasvia=true;
 					break;
 				}
@@ -588,7 +588,7 @@ mixin class SquadCover{
 				if(!SquadLineFrom((np+SquadGunAt(np,eye,false),fz+gunheight),eye,target))left=false;
 				else if(!SquadLineFrom((np+SquadGunAt(np,eye,true),fz+gunheight),eye,target))left=true;
 				else continue;
-				if(SquadWireAvoid((np,fz)))continue;
+				if(SquadSpotBad((np,fz)))continue;
 				double sc=d+(left?step*0.5:0);
 				if(sc>=best)continue;
 				if(swap&&level.Vec2Diff(np,squadtcpeeklast).length()<1.5*HDCONST_ONEMETRE){if(sc<alt){alt=sc;altspot=np;altleft=left;gotalt=true;}break;}
@@ -781,7 +781,7 @@ mixin class SquadCover{
 	int squadhelpplan,squadhelpend,squadhelpck;bool squadhelpstraight; //next route check (level.time), gives this patient up then (walks and waits), next "straight now?" check and its answer
 	actor squadhelpby; int squadhelpbyat; //patient side: who helps it; the claim lapses then (level.time)
 	override bool SquadDownedFor(actor by){
-		if(squadselfish||health<1||SquadZed()||!InStateSequence(curstate,ResolveState("falldown")))return false;
+		if(squadselfish||health<1||SquadZed()||!InStateSequence(curstate,ResolveState("falldown"))||SquadCrushHandler.Under(self))return false; //nobody goes under a crusher for it
 		let hb=HDMobBase(squadhelpby); //one helper at a time: its claim holds till it gives up, even while busy with something else
 		if(hb&&hb!=by&&hb.health>0&&(level.time<squadhelpbyat||hb.SquadHelpTarget()==self))return false;
 		squadhelpby=by;squadhelpbyat=level.time+TICRATE;
@@ -1139,7 +1139,7 @@ mixin class SquadCover{
 				bool vis=false; //hidden with a margin: a step either way still out of sight (the walk ends within half a metre or so)
 				for(int q=0;q<4&&!vis;q++)vis=SquadAnySees(eye,(v+(q==0?(16,0):q==1?(-16,0):q==2?(0,16):(0,-16)),z+height*0.85),th);
 				if(vis)continue;
-				if(SquadWireAvoid((v,z)))continue;
+				if(SquadSpotBad((v,z)))continue;
 				setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
 				if(!fits)continue;
 				squadrtspot=v;squadrtlen=ds[i];squadrtteam=tm>0;
@@ -1209,7 +1209,7 @@ mixin class SquadCover{
 				if(!SquadStepOk(np))break;
 				p=np;
 			}
-			if(level.Vec2Diff(p0.xy,p).length()>=3*HDCONST_ONEMETRE&&!SquadWireAvoid((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)))){squadfbspot=p;got=true;}
+			if(level.Vec2Diff(p0.xy,p).length()>=3*HDCONST_ONEMETRE&&!SquadSpotBad((p,getzat(p.x,p.y,0,GZF_ABSOLUTEPOS)))){squadfbspot=p;got=true;}
 		}
 		setxyz(p0);maxdropoffheight=mdoh;
 		return got;
@@ -1597,7 +1597,7 @@ mixin class SquadCover{
 		//darkness: a darker spot counts as a shorter walk to it. fpp/fpscore = best spot yet; walk on only while a darker one could still beat it.
 		double fpct=sqai_dark?clamp(sqai_darkcover,0,80):0,fmin=1.-fpct/100.;
 		for(int pass=chest?0:1;pass<(shown?2:1);pass++){ //first a line to their chest (own spot, then the walk), then to where they showed
-			for(int k=pass?ng:0;k<(pass?ax.size():ng);k++){vector3 to=(ax[k],ay[k],az[k]);if(SquadFpLine(g,to)){squadfpspot=pos.xy;squadfppt=to;squadfplen=0;return true;}}
+			for(int k=pass?ng:0;k<(pass?ax.size():ng);k++){vector3 to=(ax[k],ay[k],az[k]);if(SquadFpLine(g,to)&&!SquadCrushSpot(pos.xy)){squadfpspot=pos.xy;squadfppt=to;squadfplen=0;return true;}}
 			int fpp=-1;double fplen=0,fpscore=0;vector3 fppt=(0,0,0);bool fpgot=false;
 			for(int i=0,checks=0;!mw&&i<ps.size()&&checks<40;i++){
 			vector2 v=(h.px[ps[i]],h.py[ps[i]]);
@@ -1608,7 +1608,7 @@ mixin class SquadCover{
 			if(near)continue;
 			checks++;
 			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
-			if(SquadWireAvoid((v,z)))continue; //near a tripwire frag it knows (marinewire.zs)
+			if(SquadSpotBad((v,z)))continue; //near a tripwire frag it knows (marinewire.zs)
 			int hit=-1;
 			for(int k=pass?ng:0;k<(pass?ax.size():ng)&&hit<0;k++){vector3 from=(v,z+gy),to=(ax[k],ay[k],az[k]);if(SquadFpLine(from,to))hit=k;}
 			if(hit<0)continue;
@@ -1856,6 +1856,7 @@ mixin class SquadCover{
 		vector2 d=level.Vec2Diff(aim.xy,np);
 		double td=d.length();
 		if(td<4*HDCONST_ONEMETRE||td>far||!SquadFlSide(pa,VectorAngle(d.x,d.y),side))return false;
+		if(SquadCrushSpot(np))return false;
 		double z=getzat(np.x,np.y,0,GZF_ABSOLUTEPOS);
 		return !SquadLineFrom((np+SquadGunAt(np,aim),z+gunheight),aim,target)&&!SquadOthersSee((np,z+height*0.85),target); //co-op: not into another player's view
 	}
@@ -2197,7 +2198,7 @@ mixin class SquadCover{
 	}
 	bool SquadBlastCoverPoint(actor th,vector2 v,double z){
 		if(!SquadBlastHidden(th,v,z))return false;
-		if(SquadWireAvoid((v,z)))return false;
+		if(SquadSpotBad((v,z)))return false;
 		actor hot=null;
 		if(SquadFire.At(self,(v,z),hot))return false;
 		vector3 p0=pos;

@@ -131,7 +131,7 @@ class ChainsawMarine:HDHumanoid{
 		if(d.health<1||d.bfriendly==bfriendly||level.time>=sawderptil){sawderp=null;return false;}
 		if(distance3d(d)<=sqai_kickr*HDCONST_ONEMETRE&&checksight(d)){setstatelabel("sawkick");return true;}
 		angle=AngleTo(d);
-		if(floorz>=pos.z&&checksight(d)&&TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return true;}
+		if(floorz>=pos.z&&checksight(d)&&!SquadCrushHandler.Stops(self,AngleToVector(angle,speed))&&TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return true;}
 		actor tg=target;vector3 lp=lasttargetpos;
 		target=d; //blocked or out of sight: HD's pathing toward it, no sawing on the way
 		A_HDChase("squadnomelee",null);
@@ -159,6 +159,7 @@ class ChainsawMarine:HDHumanoid{
 		if(SquadAsleep()||SquadInIdle("roam"))setstatelabel("see"); //mid-leap, mid-rev, hurt or down: that finishes first
 	}
 	void A_SawChase(){
+		if(squadcrushgo){A_HDChase("squadnomelee",null,CHF_DONTMOVE);return;} //running out from under a crusher (marinecrush.zs)
 		if(squadfumbled)SawBare(); //saw knocked out of its hands (SquadFumble): bare-handed from now on
 		SquadSelfishShove();
 		if(SquadGapJump())return; //gap jump (marinegap.zs)
@@ -190,6 +191,7 @@ class ChainsawMarine:HDHumanoid{
 				if(d<(sawless?meleerange+target.radius-4:meleerange+radius+target.radius)){angle=AngleTo(target);setstatelabel("melee");return;}
 				if(!SquadChWalking()){ //walking round a ledge/gap instead of jumping (SquadWalkFirst): the walker steers
 					angle=AngleTo(target);
+					if(SquadCrushHandler.Stops(self,AngleToVector(angle,speed))){vel.xy=(0,0);A_HDChase("squadnomelee",null,CHF_DONTMOVE);return;} //waits at the edge
 					if(TryMove(pos.xy+AngleToVector(angle,speed),false)){CheckFootStepSound();return;}
 				}
 			}
@@ -216,6 +218,7 @@ class ChainsawMarine:HDHumanoid{
 		SquadAILog.Mob(self,String.Format("frag flee: %.1f m from a frag, runs",level.Vec3Diff(pos,SquadRushHandler.FragCentre(g)).length()/HDCONST_ONEMETRE));
 		setstatelabel("see");
 	}
+	override bool SquadCrushReckless(){return sawfleefrag!=null;} //running from a frag: crushers or not
 	bool SawFragFlee(){
 		let g=sawfleefrag;
 		if(!g)return false;

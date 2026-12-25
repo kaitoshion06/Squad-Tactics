@@ -13,6 +13,7 @@
 #include "zscript/squad_presetdata.zs"
 #include "zscript/squad_presets.zs"
 #include "zscript/squad_marineblast.zs"
+#include "zscript/squad_marinecrush.zs"
 extend class HDMobBase{
 	bool squadally; //allied bot with the marine AI (allies.zs)
 	static bool SquadIsPlayer(actor t){return t&&(t.player||t is "BotBot");} //a player or HD's bot for a player slot
@@ -960,7 +961,7 @@ mixin class SquadQuickReact{
 				double dm=HDCONST_ONEMETRE;
 				for(double d=0.5*dm;d<=3*dm+0.01&&!found;d+=0.5*dm){
 					vector2 c=pos.xy+to*d;
-					if(!SquadStepOk(c))continue; //no drop off a ledge, no wall
+					if(!SquadStepOk(c)||SquadCrushSpot(c))continue; //no drop off a ledge, no wall
 					double fz=level.PointInSector(c).floorplane.ZAtPoint(c);
 					if(abs(fz-pos.z)>maxstepheight)continue;
 					if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c+to*radius,pos.z+maxstepheight+2))!=0)continue;
@@ -972,6 +973,7 @@ mixin class SquadQuickReact{
 			for(int i=0;i<offs.size()&&!found;i++){
 				double o=offs[i];
 				vector2 c=pos.xy+rt*o;
+				if(SquadCrushSpot(c))continue;
 				double fz=level.PointInSector(c).floorplane.ZAtPoint(c);
 				if(abs(fz-pos.z)>maxstepheight)continue;
 				vector2 c2=pos.xy+rt*(o+(o<0?-radius:radius));
@@ -1035,7 +1037,7 @@ mixin class SquadQuickReact{
 		for(int i=0;i<4;i++){ //full distance either side, then 60% either side
 			double sd=(i&1)?-s:s,d=dist*(i<2?1:0.6);
 			vector2 c=pos.xy+rt*sd*d;
-			if(!SquadStepOk(pos.xy+rt*sd*d*0.5)||!SquadStepOk(c))continue; //no ledge, room to stand
+			if(!SquadStepOk(pos.xy+rt*sd*d*0.5)||!SquadStepOk(c)||SquadCrushSpot(c))continue; //no ledge, room to stand
 			if(SquadLineFrom(pos+(0,0,maxstepheight+2),(c+rt*sd*radius,pos.z+maxstepheight+2))!=0)continue; //wall or teammate on the way
 			let dg=new("SquadDodge");dg.m=self;dg.v=rt*sd*d/tics;dg.left=tics;
 			squaddodgecd=level.time+tics+SquadAI.Secs(sqai_dodgewait0,sqai_dodgewait1);
@@ -1171,7 +1173,7 @@ mixin class SquadQuickChase{
 						double z=h.FloorOf(pp);
 						setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
 						if(!fits)continue;
-						if(SquadWireAvoid((v,z)))continue;
+						if(SquadSpotBad((v,z)))continue;
 						actor hot=null;if(SquadFire.At(self,(v,z),hot))continue;
 						bool lineok=SquadFpLine((v,z+gy),aim);
 						if(!SquadHeavyRoutesClear(pl,(v,z),2*m))continue;
@@ -1392,7 +1394,15 @@ mixin class SquadQuickChase{
 		SquadHoldPose(before);
 		return true;
 	}
+	override bool SquadCrushReckless(){return squadzerkend||squadfleefrag||squadkami;} //crushers (marinecrush.zs)
+	override void SquadCrushOut(){
+		SquadDropPlans(DRP_BLAST,"crusher");
+		if(squadheld)return; //a live frag in hand: throws it on the way
+		for(int i=0;i<16;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //mid-reload: goes on with it, running
+		setstatelabel("see");
+	}
 	override void A_HDChase(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(squadcrushgo){super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);return;} //running out from under a crusher: nothing else, no shots
 		if(squadchasein>=4){ //4 deep: a state loop (state -> chase -> state ...), stop here instead of overflowing the engine
 			vel.xy=(0,0);
 			if(level.time>=squadchaselogat){squadchaselogat=level.time+TICRATE*5;SquadAILog.Mob(self,String.Format("chase loop stopped: %s, search phase %d, holding %d, cover %d",SquadStateName(),squadsrph,SquadHolding(),squadtc));}
