@@ -1,7 +1,8 @@
 //How far weapons carry, and enemies that stop walking into a place where others keep dying.
 //The engine marks every open connected area whatever the distance, and HD's look reads those marks. Here each noise a player makes is
 //noted with its reach, and an enemy only acts on the mark if one of them carries as far as it by walking distance. Whoever stands
-//where the player could not walk to (closets, areas behind walls that open later) always hears it, or it would sleep there for good.
+//where the player could not walk to (closets, areas behind walls that open later) always hears it, or it would sleep there for good;
+//in a closet with teleporters out it counts from where those come out.
 class SquadHearMap{ //walking distance from one place outward over the walkable map, the way a player goes
 	vector3 at;bool strict;double lim; //lim: searched no farther than this, 0 = everywhere
 	int goalp,made,used,state; //its patch; 0 searching, 1 all of it done
@@ -9,6 +10,7 @@ class SquadHearMap{ //walking distance from one place outward over the walkable 
 	array<int> vt,pj;array<double> vx,vy,ux,uy;array<bool> vtl;bool tele;int nl; //ways only a player has are not in the map: these come after its links, with the patch and spot each leads to, the spot it leaves from, whether it is a teleporter. pj: per link the one before it
 	array<Actor> cm;array<double> cx,cy,cd;array<bool> cf; //tight distances worked out: to whom, where it stood, distance, as short as it gets
 	array<int> hp;array<double> hf;
+	array<int> xof,xa,xn,xt; //teleporter closets: per patch 0 not looked at, 1 no way out by teleporter only, else 2+list; per list: first and number of its teleporters in xt
 }
 extend class SquadRouteHandler{
 	const HEAR_NEAR=296; //a place this close to the remembered one uses it (8 m)
@@ -129,16 +131,44 @@ extend class SquadRouteHandler{
 	transient SquadHearMap hroom[MAXPLAYERS]; //everywhere each player can walk to: tells too far off from no way at all
 	void HearRooms(){
 		if(level.time%35)return;
-		for(int i=0;i<MAXPLAYERS;i++){
-			let p=playeringame[i]?players[i].mo:null;if(!p||p.health<1)continue;
+		for(int i=0;i<MAXPLAYERS;i++)HearRoom(i);
+	}
+	void HearRoom(int i){
+			let p=playeringame[i]?players[i].mo:null;if(!p||p.health<1)return;
 			let w=hroom[i];
 			if(w&&w.strict==sqai_nsstrict){
-				if(!w.state||level.time-w.made<TICRATE*5)continue;
+				if(!w.state||level.time-w.made<TICRATE*5)return;
 				int g=PatchAt(p.pos.x,p.pos.y);
-				if(g<0||!lknum[g]||abs(pz[g]-HearZ(p.pos.xy,p.floorz))>64||w.bp[g]!=-1&&(sqai_nsstrict||level.time-w.made<TICRATE*30))continue;
+				if(g<0||!lknum[g]||abs(pz[g]-HearZ(p.pos.xy,p.floorz))>64||w.bp[g]!=-1&&(sqai_nsstrict||level.time-w.made<TICRATE*30))return;
 			}
 			let n=HearNew((p.pos.xy,p.floorz));if(n)hroom[i]=n;
+	}
+	//a teleporter line that takes monsters, shut off by a wall for now or not
+	bool MobTele(int t){let ln=level.lines[tlline[t]];return TeleSpec(ln.special)&&(ln.activation&SPAC_MCross||ln.flags&Line.ML_MONSTERSCANACTIVATE&&ln.activation&TRIG_CROSS);}
+	//the closet m is in (its list in k) if teleporters are its only way to where the player walks; -1 = no such closet
+	int ExitsOf(SquadHearMap k,Actor m){
+		int p=PatchAt(m.pos.x,m.pos.y),np=k.bp.size();if(p<0||p>=np)return -1;
+		if(!k.xof.size()){k.xof.resize(np);for(int i=0;i<np;i++)k.xof[i]=0;}
+		if(k.xof[p])return k.xof[p]-2;
+		array<int> q,got;array<bool> been;been.resize(np);for(int i=0;i<np;i++)been[i]=false;
+		q.push(p);been[p]=true;bool walks=false;
+		for(int i=0;i<q.size()&&!walks;i++){
+			int c=q[i];
+			for(int j=lkfirst[c],e=lkfirst[c]+lknum[c];j<e;j++){
+				int n=lkto[j];if(been[n]||lkflag[j]&LK_TLINE)continue;
+				if(k.bp[n]!=-1){walks=true;break;}
+				been[n]=true;q.push(n);
+			}
+			if(pflag[c]&PF_TELE)for(int t=0;t<tlfrom.size();t++){
+				if(tlfrom[t]!=c||!MobTele(t))continue;
+				int n=tlto[t];
+				if(k.bp[n]!=-1)got.push(t);else if(!been[n]){been[n]=true;q.push(n);} //on into the next closet
+			}
 		}
+		int id=1;
+		if(!walks&&got.size()){id=k.xa.size()+2;k.xa.push(k.xt.size());k.xn.push(got.size());for(int i=0;i<got.size();i++)k.xt.push(got[i]);}
+		for(int i=0;i<q.size();i++)if(psec[q[i]]==psec[p]&&!k.xof[q[i]])k.xof[q[i]]=id;
+		return id-2;
 	}
 	bool HearStep(Actor p,Actor m,double r){ //a walk of r or less from p to m; no way at all, or not known = true, the straight distance counts
 		let w=hstep;
@@ -154,51 +184,53 @@ extend class SquadRouteHandler{
 		return !k||HearAt(k,m)==-2;
 	}
 	//walking distance from the place to m; -1 not worked out yet, -2 no way there or can't tell
-	double HearAt(SquadHearMap w,Actor m){
-		int p=PatchAt(m.pos.x,m.pos.y);
-		if(p<0||!lknum[p]||abs(pz[p]-HearZ(m.pos.xy,m.floorz))>RT_STEP&&!(pflag[p]&PF_EDGE))return -2;
+	double HearAt(SquadHearMap w,Actor m){return HearAtP(w,m.pos.xy,m.floorz);}
+	double HearAtP(SquadHearMap w,vector2 v,double z){
+		int p=PatchAt(v.x,v.y);
+		if(p<0||!lknum[p]||abs(pz[p]-HearZ(v,z))>RT_STEP&&!(pflag[p]&PF_EDGE))return -2;
 		int j=w.bp[p];if(j==-1)return w.state?-2:-1;
 		if(pflag[p]&PF_EDGE){
 			vector2 a=w.at.xy;bool tf=tfree;tfree=false;rfall=true;
 			if(j>=0){if(!HearCross(w,j)){tfree=tf;rfall=false;return -2;}a=xe;}
-			int r=Walk(p,p,a,m.pos.xy,0);tfree=tf;rfall=false;
+			int r=Walk(p,p,a,v,0);tfree=tf;rfall=false;
 			if(r<0||r&HearNo())return -2;
 		}
-		return w.dp[p]+(m.pos.x-px[p],m.pos.y-py[p]).length();
+		return w.dp[p]+(v.x-px[p],v.y-py[p]).length();
 	}
 	//the same way pulled tight round the corners: the rough distance goes from middle to middle of the map's squares and reads up to half too long
 	//where they are big. Only worked out where the rough one is too far for r and the straight line is not. -1 this tic's share is used up
 	const HEAR_TIGHT=4; //so many per tic
 	const HEAR_LOOKS=140; //most straight walks tried for one
 	transient int htic,hcnt,hlook;transient array<double> twx,twy;transient array<int> hhop; //the way: its points, 1 = the one after it is out of a teleporter
-	double HearReal(SquadHearMap w,Actor m,double r,bool late=false){ //late: rather the rough one than none
-		double d=HearAt(w,m);if(d<=r)return d;
-		int c=w.cm.find(m);
-		if(c<w.cm.size()&&(m.pos.xy-(w.cx[c],w.cy[c])).length()<37&&(w.cf[c]||w.cd[c]<=r))return w.cd[c];
-		if(!w.tele&&(m.pos.xy-w.at.xy).length()>r)return d;
+	double HearReal(SquadHearMap w,Actor m,double r,bool late=false){return HearRealP(w,m,m.pos.xy,m.floorz,r,late);} //late: rather the rough one than none
+	double HearRealP(SquadHearMap w,Actor m,vector2 v,double z,double r,bool late){ //m null: a place, known by where it is
+		double d=HearAtP(w,v,z);if(d<=r)return d;
+		int c=0;if(m)c=w.cm.find(m);else while(c<w.cm.size()&&(w.cm[c]||(v-(w.cx[c],w.cy[c])).length()>1))c++;
+		if(c<w.cm.size()&&(v-(w.cx[c],w.cy[c])).length()<37&&(w.cf[c]||w.cd[c]<=r))return w.cd[c];
+		if(!w.tele&&(v-w.at.xy).length()>r)return d;
 		if(htic!=level.time){htic=level.time;hcnt=0;}
 		if(hcnt>=HEAR_TIGHT)return late?d:-1;
 		hcnt++;
 		double st=rstep;bool tf=tfree;rstep=RT_STEP;tfree=false;rfall=true;
 		bool all=true;double nd=d;
-		if(HearPath(w,m)){
+		if(HearPath(w,v)){
 			HearPull();nd=HearLen();
 			if(nd>r){HearCut();HearCut();nd=HearLen();}else all=false;
 			nd=min(d,nd);
 		}
 		rstep=st;tfree=tf;rfall=false;
 		if(c>=w.cm.size()){w.cm.push(m);w.cx.push(0);w.cy.push(0);w.cd.push(0);w.cf.push(false);}
-		w.cx[c]=m.pos.x;w.cy[c]=m.pos.y;w.cd[c]=nd;w.cf[c]=all;
+		w.cx[c]=v.x;w.cy[c]=v.y;w.cd[c]=nd;w.cf[c]=all;
 		return nd;
 	}
-	bool HearPath(SquadHearMap w,Actor m){ //from m back to the place
+	bool HearPath(SquadHearMap w,vector2 v){ //from v back to the place
 		twx.clear();twy.clear();hhop.clear();hlook=0;
-		int j=w.bp[PatchAt(m.pos.x,m.pos.y)];HearPt(m.pos.xy);
+		int j=w.bp[PatchAt(v.x,v.y)];HearPt(v);
 		for(int g=0;j>=0;g++){
 			if(g>4000)return false;
 			vector2 a,b;bool hop=false;
 			if(j<w.nl){if(!Crossing(w.sr[j],lkto[j]))return false;a=xs;b=xe;}
-			else{int v=j-w.nl;a=(w.ux[v],w.uy[v]);b=(w.vx[v],w.vy[v]);hop=w.vtl[v];}
+			else{int n=j-w.nl;a=(w.ux[n],w.uy[n]);b=(w.vx[n],w.vy[n]);hop=w.vtl[n];}
 			HearPt(b);if(hop)hhop[hhop.size()-1]=1;
 			HearPt(a);j=w.pj[j];
 		}
@@ -290,6 +322,22 @@ class SquadNoise:EventHandler{
 		let k=h.hroom[pl];if(!k)return -1;
 		double d=h.HearAt(k,m);return d==-2?1:d==-1?-1:0;
 	}
+	//noise i for somebody in teleporter closet x of k, with the reach r: as if it stood where its teleporters come out
+	int ExitHears(SquadRouteHandler h,SquadHearMap k,int x,int i,double r,bool late){
+		bool any=false,wait=false,quiet=ek[i]<=NS_355;
+		vector3 e=(ex[i],ey[i],ez[i]),o=(ox[i],oy[i],oz[i]);if(level.Vec2Diff(e.xy,o.xy).length()>SquadRouteHandler.HEAR_NEAR)o=e; //a blast away from the player: measured from there
+		for(int a=k.xa[x],b=k.xa[x]+k.xn[x];a<b;a++){
+			int t=k.xt[a];if(!h.MobTele(t))continue; //used up
+			any=true;
+			vector2 v=(h.tdx[t],h.tdy[t]);double z=level.PointInSector(v).floorplane.ZAtPoint(v),st=level.Vec3Diff(e,(v,z)).length();
+			if(st<=(quiet?r:min(r,NS_NEAR*HDCONST_ONEMETRE)))return 1;
+			if(quiet)continue;
+			let w=h.HearFrom(o);double d=w?h.HearRealP(w,null,v,z,r,late):-2;
+			if(d==-1&&!late){wait=true;continue;}
+			if(d<0?st<=r:d<=r)return 1;
+		}
+		return !any?1:wait?-1:0;
+	}
 	//1 m hears one of p's noises, 0 too far, -1 not known yet. mark: only its sector is marked, the engine didn't tell it by itself
 	int Hears(HDMobBase m,actor p,bool mark,int since=-1){ //since: only noises made after that
 		heard=-1;
@@ -297,9 +345,24 @@ class SquadNoise:EventHandler{
 		if(!h.done)return -1; //the map is still being made: first moments of a level, a loaded game
 		int now=level.time,pl=p.PlayerNumber(),life=sqai_soundfade<=0?int.max:int(max(sqai_soundfade,30)*TICRATE);
 		bool any=false,wait=false;double mt=HDCONST_ONEMETRE;
+		SquadHearMap k=null;int cx=-1;bool early=false; //in a closet teleporters lead out of: the noise counts from where they come out
+		if(sqai_nstele&&h.tlfrom.size()&&pl>=0){
+			if(!h.hroom[pl])h.HearRoom(pl);
+			k=h.hroom[pl];
+			if(k){double d=h.HearAt(k,m);if(d==-1)early=true;else if(d==-2&&!m.checksight(p))cx=h.ExitsOf(k,m);}
+		}
 		for(int i=ek.size()-1;i>=0;i--){
 			if(ep[i]!=pl||now-et[i]>life||et[i]<=since)continue;
 			heard=i;
+			if(ek[i]<NS_VOICE&&(early||cx>=0)){
+				bool late=now-et[i]>NS_WAIT*TICRATE;double r=Reach(ek[i])*mt;
+				if(early&&!late){wait=true;continue;}
+				if(cx>=0&&(r>0||mark&&ek[i]==NS_OTHER)){
+					int v=ExitHears(h,k,cx,i,r>0?r:int.max,late);if(v==1)return 1;
+					if(v<0)wait=true;else any=true;
+					continue;
+				}
+			}
 			if(mark&&ek[i]==NS_OTHER){ //a limit of its own kept it from m: only a closet still hears it
 				let w=h.HearFrom((ox[i],oy[i],oz[i]));double d=w?h.HearAt(w,m):0;
 				if(d==-2)return 1;

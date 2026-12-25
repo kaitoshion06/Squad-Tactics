@@ -3131,6 +3131,7 @@ AI_MENU = [
     ]),
     ("How far weapons carry", [
         ("sqai_nsstrict", True, "Stricter sound rules"),
+        ("sqai_nstele", True, "Teleporter closets hear from their exit"),
         ("sqai_nssmg", 15, 0, 300, 1, "SMG (m)"),
         ("sqai_nspistol", 15, 0, 300, 1, "9mm pistol (m)"),
         ("sqai_ns355", 25, 0, 300, 1, "Revolver (m)"),
@@ -3863,6 +3864,7 @@ def shiny_lump():
 # Menu tooltips (UZDoom shows them under the selected item). Keys: one or more cvar names split by spaces. Every AI_MENU page setting needs one (top-menu ones get none).
 _TIPS = {
     "sqai_nsstrict": "Locked doors, switch doors, walls that open later and high ledges count as open when the distance is measured, so enemies behind them only hear shots that carry that far. Off: they hear every shot whose sound reaches them. Enemies in closets you can never get into always do.",
+    "sqai_nstele": "Enemies in closets you can never walk into, with a teleporter out, hear a shot as if they stood where the teleporter comes out: they wake when you fire near that spot. Off: they hear every shot whose sound reaches them, however far their exit is from you.",
     "sqai_nssmg": "Straight distance at which enemies hear it, if the shot makes a noise at all. Enemies in places you can't walk to always hear it. 0 = no limit.",
     "sqai_nspistol": "Straight distance at which enemies hear it, if the shot makes a noise at all. Enemies in places you can't walk to always hear it. 0 = no limit.",
     "sqai_ns355": "Straight distance at which enemies hear it, if the shot makes a noise at all. Enemies in places you can't walk to always hear it. 0 = no limit.",
