@@ -270,7 +270,7 @@ class SniperMarine:HDOperator{
 			vector3 tc=level.Vec3Diff(p,eye);
 			double tl=tc.length(),fw=tl>1?max(0.,(u dot tc)/tl):0.;
 			fw*=fw;fw*=fw;fw*=fw; //^8: only close to looking straight down the beam
-			b.alpha=min(1.,((0.1+0.6*fw)*boost+0.6*boost*snsmk.At(mid))*SquadSnBeam.Flick(i));
+			b.Shine(((0.1+0.6*fw)*boost+0.6*boost*snsmk.At(mid))*SquadSnBeam.Flick(i));
 		}
 		snsmk.Glow(g,t.HitLocation,g,t.HitLocation,eye,boost,cb);
 		vector3 h=t.HitLocation-u*4;
@@ -680,9 +680,11 @@ class SquadSnBeam:Actor{
 	const MODELLEN=100.; //model length at scale 1, thickness 1 (build.py SNBEAM_MODELDEF Scale 100 1 1)
 	const LENFAC=0.15; //piece length per unit of distance from the viewer; thickness is 1/100 of the length (~1.5 px at 1080p)
 	const MAXPIECES=80;
+	const GAIN=5.4; //thin beam: one colour this strong is as easy to see as a white one
+	void Shine(double a){alpha=clamp(a*GAIN,0.,1.);}
 	default{
 		+nointeraction +noblockmap +notonautomap +bright
-		renderstyle "add";alpha 0.55;radius 1;height 1;
+		renderstyle "translucent";alpha 0.55;radius 1;height 1;
 	}
 	//co-op runs the same game on every machine: how many pieces exist and their lengths must not depend on who sits at
 	//this one, so in a netgame the layout is made for one player picked the same way everywhere (want if it is a player,

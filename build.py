@@ -4823,11 +4823,12 @@ def ai_defaults_lump():
 # Sniper laser beam piece: a 1x1x1 box round its middle, stretched by MODELDEF to 100 long, 1 thick (actor scale sets the real size)
 SNBEAM_OBJ = "".join(f"v {x} {y} {z}\n" for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)) + "vt 0.5 0.5\n" + "".join(
     "f " + " ".join(f"{i}/1" for i in q) + "\n" for q in ((1, 2, 4, 3), (5, 7, 8, 6), (1, 5, 6, 2), (3, 4, 8, 7), (1, 3, 7, 5), (2, 6, 8, 4)))
-SNBEAM_MODELDEF = ('Model SquadSnBeam{\n\tPath "models/sqbeam"\n' + "".join(f'\tModel {i} "sqbeam.obj"\n\tSkin {i} "sqbeam{i}.png"\n' for i in range(len(LASER_COLS)))
-                   + '\tScale 100 1 1\n\tUSEACTORPITCH\n' + "".join(f'\tFrameIndex SQLB {chr(65 + i)} {i} 0\n' for i in range(len(LASER_COLS))) + '}\n'
+# one Model block per frame: with several models in one block UZDoom draws them all at once, every colour on top of the others = a white beam
+def snbeam_model(frame, path, obj, skin):
+    return f'Model SquadSnBeam{{\n\tPath "{path}"\n\tModel 0 "{obj}"\n\tSkin 0 "{skin}"\n\tScale 100 1 1\n\tUSEACTORPITCH\n\tFrameIndex SQLB {frame} 0 0\n}}\n'
+SNBEAM_MODELDEF = ("".join(snbeam_model(chr(65 + i), "models/sqbeam", "sqbeam.obj", f"sqbeam{i}.png") for i in range(len(LASER_COLS)))
                    # Custom colour: one canvas texture per player (SQLCAN<n>, painted by SquadLaserHandler.RenderOverlay), frame SQLB I + n
-                   + 'Model SquadSnBeam{\n\tPath ""\n' + "".join(f'\tModel {i} "models/sqbeam/sqbeam.obj"\n\tSkin {i} "SQLCAN{i}"\n' for i in range(17))
-                   + '\tScale 100 1 1\n\tUSEACTORPITCH\n' + "".join(f'\tFrameIndex SQLB {chr(73 + i)} {i} 0\n' for i in range(17)) + '}\n')
+                   + "".join(snbeam_model(chr(73 + i), "", "models/sqbeam/sqbeam.obj", f"SQLCAN{i}") for i in range(17)))
 LASER_ANIMDEFS = "".join(f"canvastexture SQLCAN{i} 4 4\n" for i in range(17))  # custom laser colour beam skins (16 = sniper marines)
 
 

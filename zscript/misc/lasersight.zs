@@ -325,7 +325,7 @@ class SquadLaserDot:Actor{
 			vector3 tc=level.Vec3Diff(q,eye);
 			double tl=tc.length(),fw=tl>1?max(0.,(u dot tc)/tl):0.;
 			fw*=fw;fw*=fw;fw*=fw;
-			b.alpha=own?0.:min(1.,((0.4+0.5*fw)*boost+0.6*boost*smk.At(mid))*SquadSnBeam.Flick(i)); //clearly visible from the side (the sniper marine beam stays faint there)
+			b.Shine(own?0.:((0.4+0.5*fw)*boost+0.6*boost*smk.At(mid))*SquadSnBeam.Flick(i)); //clearly visible from the side (the sniper marine beam stays faint there)
 		}
 		if(!own)smk.Glow(g,hitp,g,hitp,eye,boost,cb);
 		u=uo;
