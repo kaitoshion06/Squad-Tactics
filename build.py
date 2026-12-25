@@ -2012,7 +2012,7 @@ AMMO_SHOTGUN = [
     ("\t\t\tHDMagAmmo.SpawnMag(self,\"HD4mMag\",gunloaded);\n",
      "\t\t\tif(gunloaded>0)SquadPocket(\"HD4mMag\",gunloaded); //Squad Tactics: part-used mag (tactical reload) goes in a pocket\n\t\t\telse HDMagAmmo.SpawnMag(self,\"HD4mMag\",gunloaded);\n"),
     ("\t\tsemi=randompick(0,0,1);\n\t}\n", "\t\tsemi=randompick(0,0,1);\n"
-     "\t\tif(wep<0)SquadStockMags(\"HD4mMag\",random(4,7),50); //Squad Tactics\n\t\telse SquadPocket(\"HDShellAmmo\",random(16,28));\n\t}\n"),
+     "\t\tif(wep<0)SquadStockMags(\"HD4mMag\",random(4,7),50); //Squad Tactics\n\t\telse SquadPocket(\"HDShellAmmo\",SquadAI.Rnd(sqai_shells0,sqai_shells1));\n\t}\n"),
     ("\treload:\n\t\t#### A 0{\n\t\t\tif(wep==-1)setstatelabel(\"reloadzm66\");\n",
      "\treload:\n\t\t#### A 0{if(wep<0)A_SquadReserve(\"HD4mMag\");else A_SquadReserve(\"HDShellAmmo\");} //Squad Tactics\n"
      "\t\t#### A 0{\n\t\t\tif(wep==-1)setstatelabel(\"reloadzm66\");\n"),
@@ -2782,8 +2782,8 @@ AI_MENU = [
         ("sqai_mags1", 6, 0, 15, 1, "ZM66 spare mags, most"),
         ("sqai_smgmags0", 4, 0, 15, 1, "SMG spare mags, fewest"),
         ("sqai_smgmags1", 7, 0, 15, 1, "SMG spare mags, most"),
-        ("sqai_shells0", 16, 0, 60, 1, "Shotgun shells, fewest"),
-        ("sqai_shells1", 28, 0, 60, 1, "Shotgun shells, most"),
+        ("sqai_shells0", 22, 0, 60, 1, "Shotgun shells, fewest"),
+        ("sqai_shells1", 32, 0, 60, 1, "Shotgun shells, most"),
         ("sqai_rockets0", 2, 0, 15, 1, "Rocket grenades with a launcher, fewest"),
         ("sqai_rockets1", 3, 0, 15, 1, "Rocket grenades with a launcher, most"),
         ("sqai_rmrockets0", 6, 0, 20, 1, "Rocket marine rockets, fewest"),
@@ -3608,7 +3608,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 36
+DEFAULTS_VERSION = 37
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3790,6 +3790,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_smokeshot': (1.5,),
 }, 36: {
     'sqai_snrunoff': (5.0,),
+}, 37: {
+    'sqai_shells0': (16,),
+    'sqai_shells1': (28,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
