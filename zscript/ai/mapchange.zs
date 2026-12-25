@@ -28,6 +28,12 @@ extend class SquadRouteHandler{
 			shlb[i]=b;shln.push(i);shlast=level.time;
 		}
 	}
+	//ladders put up already: which platforms of the new map they join
+	void ShLadders(){
+		ladct=-1;ladcs.clear();
+		let li=ThinkerIterator.Create("SquadLadder");SquadLadder l;
+		while(l=SquadLadder(li.Next()))if(l.grouped){int a=Near(l.foot.xy),b=Near(l.top.xy);l.grpFoot=a<0?-1:pgrp[a];l.grpTop=b<0?-1:pgrp[b];}
+	}
 	void ShapeReset(){ //end of Start: what is known of fixed floors goes into the new map
 		shlb.clear();shlc.clear();shln.clear();shls=0;shlp=0;for(int i=0;i<level.lines.size();i++){shlb.push(ShBlocks(level.lines[i]));shlc.push(0);}
 		shz.clear();shc.clear();shscan=0;shlast=level.time;shfirst=level.time;shn=null;
@@ -252,8 +258,7 @@ extend class SquadRouteHandler{
 			clx.Move(n.clx);cly.Move(n.cly);cldx.Move(n.cldx);cldy.Move(n.cldy);clh.Move(n.clh);clz.Move(n.clz);clg.Move(n.clg);clit=n.clit;clhave=n.clhave;
 			pbit=-1;pbq.clear();pba.clear();pbm.clear();pbx.clear();pby.clear();pbu.clear();pbv.clear();wstage=4;
 		}else{wstage=0;clit=0;}
-		let li=ThinkerIterator.Create("SquadLadder");SquadLadder l;
-		while(l=SquadLadder(li.Next()))if(l.grouped){int a=Near(l.foot.xy),b=Near(l.top.xy);l.grpFoot=a<0?-1:pgrp[a];l.grpTop=b<0?-1:pgrp[b];}
+		ShLadders();
 		for(int i=0;i<again.size();i++)if(again[i]){again[i].Replan();nre++;}
 		for(int i=0;i<drop.size();i++)if(drop[i])drop[i].SquadLadClaimDrop("the floors changed");
 		shdone++;n.shsrc=null;

@@ -686,6 +686,7 @@ class SquadRouteHandler:EventHandler{
 			nlive++;nlivelinks+=lknum[p];
 			for(int k=lkfirst[p],e=lkfirst[p]+lknum[p];k<e;k++){if(lkflag[k]&LK_DROP)ndrop++;if(lkflag[k]&LK_DYN)ndyn++;if(lkflag[k]&LK_CLIMB)nclimb++;}
 		}
+		if(!shsrc)ShLadders(); //a loaded save: the map is made anew
 		if(!shsrc)SquadAILog.Log(String.Format("route map %s: %d patches (%d in play), %d links, %d teleporters, %d switch/door lines, %d jumps/ladders/climbs, %d groups (%d in play), built in %.0f ms over %d tics, %d KB",
 			level.mapname,px.size(),nlive,lkto.size(),tlfrom.size(),tpline.size(),jfrom.size(),ngroups,nlivegrp,buildms,buildtics,MemKB()));
 	}
@@ -2050,7 +2051,7 @@ class SquadRouteWalker:Thinker{
 		let h=SquadRouteHandler.Get();
 		if(!h){Fail(1);return;}
 		if(!rt){
-			wi=0; //a loaded save keeps the old place in a route that is planned anew
+			wi=0;if(jgo)JumpStop();if(mo.squadladclaimj>=0)mo.SquadLadClaimDrop("replanning"); //a loaded save keeps the old place, jump and ladder of a route that is planned anew
 			rt=h.Ask(mo.pos.xy,goal,climb,trip);rt.step=h.StepOf(mo);rt.mob=h.IsMob(mo);mo.SquadWireRoute(rt);mo.SquadDarkRoute(rt);if(mo.squadpainp)mo.squadpainp.RouteKeep(rt);
 			if(!trip){mo.SquadRtAbility(rt);rt.gate=mo.SquadRwElective(mo.squadrwby);} //elective arrivals obey the platform budget
 		}

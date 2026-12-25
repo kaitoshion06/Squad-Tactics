@@ -10,6 +10,19 @@ class SquadSearchGroup play{
 	actor pl;vector3 spot;vector2 dir;int began,ring,spotroom;
 	array<HDMobBase> mem;
 	array<int> rooms,rlp;array<double> rdist;array<HDMobBase> rown;array<bool> rdone,rcamp; //candidate rooms: look spot (route map patch), walk from the spot, who claimed it, checked, a camp spot of yours in it
+	array<double> rx,ry;transient bool mapok; //where the look spots are: a loaded save makes the map anew, with other numbers
+	void Spots(SquadSearchHandler sh,SquadRouteHandler h){
+		if(!mapok){
+			mapok=true;
+			for(int i=0;i<rlp.size();i++){
+				int p=i<rx.size()?h.Near((rx[i],ry[i])):-1;
+				if(p<0||p>=sh.parea.size()){rlp[i]=0;rdone[i]=true;continue;}
+				rlp[i]=p;rooms[i]=sh.parea[p];
+			}
+			spotroom=sh.RoomAt(spot.xy);
+		}
+		rx.clear();ry.clear();for(int i=0;i<rlp.size();i++){rx.push(h.px[rlp[i]]);ry.push(h.py[rlp[i]]);}
+	}
 	int Live(){int n=0;for(int i=0;i<mem.size();i++){let m=mem[i];if(m&&m.health>0&&m.SquadSrGroupOf()==self)n++;}return n;}
 	int Guards(){int n=0;for(int i=0;i<mem.size();i++){let m=mem[i];if(m&&m.health>0&&m.SquadSrGroupOf()==self&&m.SquadSrPhase()==1)n++;}return n;}
 	static int WantGuards(int n){return n<2?0:clamp(int(n*sqai_srchguard/10.+0.5),0,n-1);} //rounded, a lone marine never guards, always one searcher
@@ -67,7 +80,7 @@ class SquadSearchHandler:EventHandler{
 	int RoomAt(vector2 v){if(!roomsok)return -1;let h=SquadRouteHandler.Get();int p=h?h.Near(v):-1;return p>=0&&p<parea.size()?parea[p]:-1;} //its search area
 	//new search from m's last known spot: every ready marine within sqai_srchgroup m joins, the nearest ones guard (alone: m only)
 	SquadSearchGroup Start(HDMobBase m,bool alone=false){
-		let g=new("SquadSearchGroup");
+		let g=new("SquadSearchGroup");g.mapok=true;
 		g.pl=m.target;g.spot=m.lasttargetpos;g.began=level.time;g.spotroom=RoomAt(g.spot.xy);
 		vector2 v=m.SquadSrSeenVel();if(v.length()>1)g.dir=v.unit();
 		groups.push(g);
@@ -195,6 +208,7 @@ class SquadSearchHandler:EventHandler{
 		for(int i=groups.size()-1;i>=0;i--){
 			let g=groups[i];
 			if(!g){groups.delete(i);continue;}
+			if(roomsok){let h=SquadRouteHandler.Get();if(h&&h.done)g.Spots(self,h);}
 			for(int k=g.mem.size()-1;k>=0;k--){let m=g.mem[k];if(!m||m.health<1||m.SquadSrGroupOf()!=g){g.Release(m);g.mem.delete(k);}}
 			if(!g.mem.size()||!g.pl||g.pl.health<1){for(int k=0;k<g.mem.size();k++)g.mem[k].SquadSrLeft();groups.delete(i);continue;}
 			bool all=true;for(int k=0;all&&k<g.mem.size();k++)all=g.mem[k].SquadSrPhase()==6;
@@ -403,7 +417,7 @@ mixin class SquadSearch{
 	//group members: rooms whose look spot it sees from within 8 m count checked (its own claimed one it walks to and looks round)
 	void SquadSrSeeRooms(){
 		let g=squadsrg;let sh=SquadSearchHandler.Get();let h=SquadRouteHandler.Get();
-		if(!g||!sh||!h||!h.done)return;
+		if(!g||!sh||!h||!h.done||!g.mapok)return;
 		vector3 eye=(pos.xy,pos.z+height*0.85);double r=8*HDCONST_ONEMETRE;
 		for(int i=0;i<g.rooms.size();i++){
 			if(g.rdone[i]||i==squadsrroom||g.GasSt(i)>=3)continue; //a gassed room takes a look inside
@@ -631,7 +645,7 @@ mixin class SquadSearch{
 		if(squadsrph==SSR_SEARCH){
 			if(!g){SquadSrStop(5);return false;}
 			let sh=SquadSearchHandler.Get();let h=SquadRouteHandler.Get();
-			if(h&&!h.done){SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //a loaded game: the map is still being made
+			if(h&&!h.done||!g.mapok){SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //a loaded game: the map is still being made
 			bool sd=sqai_dark&&sqai_darksrch; //dark rooms: slower, a walk further in, longer looks (darkness.zs step 3)
 			if(squadsrlook){
 				if(level.time<squadsrlook){
