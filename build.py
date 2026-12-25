@@ -2968,7 +2968,7 @@ AI_MENU = [
         ("sqai_cellpile", 5, 1, 20, 1, "A cell pile is at least this many cells"),
         ("sqai_cellpilerange", 5.0, 1, 30, 0.1, "Cell pile cells within (m)"),
         ("sqai_cellmax", 2, 0, 10, 1, "Cell pile Thunder marines at most, per area"),
-        ("sqai_cellarea", 200.0, 10, 500, 0.1, "That area is (m)"),
+        ("sqai_cellarea", 50.0, 10, 500, 0.1, "That area is (m)"),
         "Engineer marines",
         ("sqai_engchance", 3.0, 0, 10, 0.1, "Engineer beside an enemy HERP (in 10)"),
         ("sqai_engnearwep", 3.0, 0, 10, 0.1, "Engineer by a map weapon (in 10)"),
@@ -3654,7 +3654,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 41
+DEFAULTS_VERSION = 42
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3852,6 +3852,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_pinhear': (15.0,),
 }, 41: {
     'sqai_nstele': (True,),
+}, 42: {
+    'sqai_cellarea': (200.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).

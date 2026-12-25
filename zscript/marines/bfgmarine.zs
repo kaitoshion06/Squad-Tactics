@@ -578,7 +578,7 @@ class SquadMarineCapHandler:EventHandler{
 		}
 	}
 	//map cells: a pile of sqai_cellpile+ cell / cell pack spots within sqai_cellpilerange m has a sqai_cellthunder in 10 chance (AI menu, default 5 / 5 m / 1) to get a Thunder marine standing on one,
-	//at most sqai_cellmax of these within sqai_cellarea m of each other (default 2 / 200 m); the hitbox check keeps them out of each other and of monsters/walls
+	//at most sqai_cellmax of these within sqai_cellarea m of each other (default 2 / 50 m); the hitbox check keeps them out of each other and of monsters/walls
 	array<actor> cellmarines;
 	class<actor> cellpick;
 	//map cell / cell pack: the spawner may never exist as an actor to see, so keep
