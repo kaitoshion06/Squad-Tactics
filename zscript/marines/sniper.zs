@@ -310,10 +310,10 @@ class SniperMarine:HDOperator{
 		snlaser=true;
 		angle=snang;
 	}
-	//seconds the laser is held on you before the shot: sqai_snlocknear up to 15 m, 3/4 of the way to sqai_snlock at 30 m, all of it at 100 m
+	//seconds the laser is held on you before the shot: sqai_snlocknear up to 15 m, halfway to sqai_snlock at 30 m, all of it at 100 m
 	double SnLockTime(){
 		double d=target?distance3d(target)/HDCONST_ONEMETRE:100;
-		double k=d<=30?0.75*max(0,d-15)/15:0.75+0.25*min(70,d-30)/70;
+		double k=d<=30?0.5*max(0,d-15)/15:0.5+0.5*min(70,d-30)/70;
 		double near=SquadLatComp.Snlocknear(target);
 		return near+(SquadLatComp.Snlock(target)-near)*k+(snthru?sqai_snthruadd:0.);
 	}

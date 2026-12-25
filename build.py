@@ -2874,7 +2874,7 @@ AI_MENU = [
         ("sqai_shadehum", 1.0, 0, 1.3, 0.1, "ShellShade static loudness"),
         "Sniper marine",
         ("sqai_snlocknear", 0.6, 0.1, 5, 0.1, "Laser held before a shot: up close (s)"),
-        ("sqai_snlock", 1.6, 0.1, 5, 0.1, "Laser held before a shot: far away (s)"),
+        ("sqai_snlock", 1.4, 0.1, 5, 0.1, "Laser held before a shot: far away (s)"),
         ("sqai_snlight", True, "Sniper laser dot lights up walls"),
         ("sqai_sncolor", 0, [c for c, _ in LASER_COLS] + ["Custom", "Rainbow"], "Sniper laser colour"),
         ("sqai_sncustom", "#ff2020", "Custom sniper laser colour"),
@@ -3667,7 +3667,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 43
+DEFAULTS_VERSION = 44
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3869,6 +3869,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_cellarea': (200.0,),
 }, 43: {
     'sqai_engsmokecd': (60.0,),
+}, 44: {
+    'sqai_snlock': (1.6,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
