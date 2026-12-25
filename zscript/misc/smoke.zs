@@ -23,15 +23,21 @@ class SquadSmokeGrenades:HDGrenadeThrower{
 	const SMOKES_COLOUR=5; //weaponstatus slot: smoke colour picked with the firemode key (0 = the player's own colour)
 	const SMOKE_COLOURS=7; //last = Custom: the thrower's sqai_smokecustom picker colour
 	const SNIPER_GREY=7; //sniper marines only, not in the firemode pick
+	const ENGI_ORANGE=8; //engineer marines only
+	static int MarineColour(Actor a){ //marines throw white smoke, snipers grey, engineers orange
+		return a is "SniperMarine"?SNIPER_GREY:a is "EngineerMarine"||a is "EngineerHunterMarine"||a is "EngineerThunderMarine"?ENGI_ORANGE:1;
+	}
 	const FUZE_START=70; //HD's frag fuze runs to 140: starting it at 70 pops the can 2 s after the spoon flies
 	clearscope static string ColourName(int i){
 		if(i==SNIPER_GREY)return "Grey";
+		if(i==ENGI_ORANGE)return "Orange";
 		static const string names[]={"Your colour","White","Red","Green","Yellow","Violet","Custom"};
 		return names[clamp(i,0,SMOKE_COLOURS-1)];
 	}
 	//fill colour for the puffs; alpha byte 0 = plain white smoke (drawn as is)
 	clearscope static color ColourOf(int i,Actor who){
 		if(i==SNIPER_GREY)return color(255,92,92,96);
+		if(i==ENGI_ORANGE)return color(255,232,92,20);
 		static const int rgb[]={0,0,0xC83228,0x3CA046,0xE6C83C,0x9646BE,0};
 		i=clamp(i,0,SMOKE_COLOURS-1);
 		if(i==1)return 0;
@@ -142,15 +148,19 @@ class SquadSmokeGrenade:HDFragGrenade{
 		hdfraggrenade.rollertype "SquadSmokeRoller";
 		obituary "%o was hit by %k's smoke can.";
 	}
+	override void postbeginplay(){ //HD adds the thrower's own speed here: a marine's smoke thrown on the run would miss its planned spot
+		vector3 v=vel;super.postbeginplay();
+		if(target&&!target.player&&!(self is "SquadGasGrenade"))vel=v;
+	}
 	color tint;bool tintset;int colmode;
-	Actor sniper; //the sniper marine that threw it: aims through its own smoke
+	Actor sniper; //the sniper or engineer marine that threw it: aims through its own smoke
 	override void tick(){
 		if(!isfrozen()&&!tintset){
 			tintset=true;
 			if(fuze<SquadSmokeGrenades.FUZE_START)fuze=SquadSmokeGrenades.FUZE_START; //2 s from the spoon
 			let th=target?SquadSmokeGrenades(target.FindInventory("SquadSmokeGrenades")):null;
-			colmode=th?th.weaponstatus[SquadSmokeGrenades.SMOKES_COLOUR]:target&&target.player?0:target is "SniperMarine"&&!(self is "SquadGasGrenade")?SquadSmokeGrenades.SNIPER_GREY:1; //marines throw white smoke, snipers grey
-			if(colmode==SquadSmokeGrenades.SNIPER_GREY)sniper=target;
+			colmode=th?th.weaponstatus[SquadSmokeGrenades.SMOKES_COLOUR]:target&&target.player?0:self is "SquadGasGrenade"?1:SquadSmokeGrenades.MarineColour(target);
+			if(colmode>=SquadSmokeGrenades.SNIPER_GREY)sniper=target;
 			tint=SquadSmokeGrenades.ColourOf(colmode,target);
 		}
 		if(!isfrozen()&&bmissile&&fuze>=140&&inthesky){destroy();return;} //lost in the sky: no blast
@@ -869,6 +879,7 @@ class SquadSmoke play{
 		if(!h||!h.clouds.size())return false;
 		vector3 a=looker.player?(looker.pos.xy,looker.player.viewz):looker.pos+(0,0,looker.height*0.8);
 		bool full=log&&SquadAILog.LogOn(); //the log line prints the full amount
+		if(!scoped){let hm=HDMobBase(looker);scoped=hm&&hm.squadthru;} //an engineer aiming through his own
 		double inside=Through(h,a,target.pos+(0,0,target.height*0.5),full?0:1.5*HDCONST_ONEMETRE,scoped?looker:null);
 		bool hid=inside>=1.5*HDCONST_ONEMETRE;
 		if(log&&hid&&SquadAILog.LogOn())h.LogHidden(looker,target,inside);
@@ -963,6 +974,22 @@ class SquadSmoke play{
 }
 
 class SquadSmokeHandler:EventHandler{
+	override void WorldThingDamaged(WorldEvent e){ //engineers: hurt by a player, or a HERP of theirs destroyed by one (engineer.zs)
+		let t=e.Thing,src=e.DamageSource;
+		if(!t||!src||!src.player||e.Damage<1)return;
+		let b=HERPBot(t);
+		if(b){
+			let g=b.squadengiof;
+			if(b.health>0||!g)return;
+			b.squadengiof=null;
+			if(g.eng&&g.eng.health>0)g.eng.SquadEngiLost(src,b.pos);
+			return;
+		}
+		let m=HDMobBase(t);
+		if(!m||m.health<1||e.DamageType=="bleedout"||e.DamageType=="invisiblebleedout"||e.DamageType=="hot")return; //bleeding and burning are no new shots
+		let inf=e.Inflictor;
+		m.SquadEngiHit(src,inf&&inf!=src&&inf.bmissile?level.time-inf.getage():level.time);
+	}
 	array<SquadSmokeCloud> clouds;
 	double windang; //this map's wind blows toward this angle (every cloud on the map drifts the same way)
 	override void WorldLoaded(WorldEvent e){

@@ -481,47 +481,19 @@ class SniperMarine:HDOperator{
 			array<int> w;for(int p=bp;p>=0;p=h.rpar[p])w.push(p);
 			snwx.clear();snwy.clear();snwd.clear();
 			vector2 a=pos.xy;
-			for(int i=w.size()-2;i>=0;i--){vector2 b=(h.px[w[i]],h.py[w[i]]);SnWayPush(a,b);a=b;} //the first patch is the one it stands on
+			for(int i=w.size()-2;i>=0;i--){vector2 b=(h.px[w[i]],h.py[w[i]]);SquadWayPush(snwx,snwy,snwd,a,b);a=b;} //the first patch is the one it stands on
 		}
 		return true;
 	}
 	array<double> snwx,snwy,snwd; //the way to its new post, 1 m apart; walked so far
-	void SnWayPush(vector2 a,vector2 b){
-		double l=level.Vec2Diff(a,b).length(),m=HDCONST_ONEMETRE,was=snwd.size()?snwd[snwd.size()-1]:0;
-		int n=max(1,int(ceil(l/m)));
-		for(int i=1;i<=n;i++){vector2 v=a+(b-a)*(double(i)/n);snwx.push(v.x);snwy.push(v.y);snwd.push(was+l*i/n);}
-	}
 	//over the way it is about to run: where the cloud hides it from you for most of the run and its first 3 s there, each metre at
 	//the time it gets to it (the can pops about 2 s after the throw), right on the way before a little to your side of it
 	bool SnThrowSmoke(){
 		if(!sqai_snsmoke||!SquadSmokeOK(true)||!SquadSees(target)||!snwd.size())return false;
-		double m=HDCONST_ONEMETRE,v=max(1.,sqai_snsprint*m);int last=snwd.size()-1;
-		vector3 eye=SquadEyeOf(target);
-		array<double> px,py,pz,pt; //spots in your view once the can has popped
-		for(int i=0;i<=last+3;i++){
-			int k=min(i,last);
-			double ag=snwd[k]/v+max(0,i-last)-2.;
-			if(ag<=0)continue;
-			double z=level.PointInSector((snwx[k],snwy[k])).floorplane.ZAtPoint((snwx[k],snwy[k]))+height*0.6;
-			if(!SquadPointSeen(eye,(snwx[k],snwy[k],z),target))continue;
-			px.push(snwx[k]);py.push(snwy[k]);pz.push(z);pt.push(ag);
-		}
-		double best=-1e9;vector2 at;int hid=0;
-		for(int i=0;i<=last;i+=2)for(int o=0;o<3;o++){
-			vector2 c=(snwx[i],snwy[i]),u=level.Vec2Diff(c,eye.xy);double l=u.length();
-			if(l<(o*2+2)*m||level.Vec2Diff(pos.xy,c).length()<2*m)continue;
-			c+=u/l*(o*2*m);
-			vector3 sp=(c,level.PointInSector(c).floorplane.ZAtPoint(c));
-			double sc=-o*0.5-abs(snwd[i]-v*2.)/m*0.05; //nothing to hide: about where it is when the can pops
-			if(sc+px.size()<=best||!SquadArcClear(sp))continue;
-			vector2 pp=SquadSmokePopPoint(c,sp,squadlobang);
-			vector3 pl=(pp,level.PointInSector(pp).floorplane.ZAtPoint(pp));
-			int n=0;for(int k=0;k<px.size();k++)if(SquadSmoke.ForecastBlocks(eye,(px[k],py[k],pz[k]),pl,pt[k]))n++;
-			if(sc+n>best){best=sc+n;at=c;hid=n;}
-		}
-		if(best<-1e8)return false;
-		SquadAILog.Mob(self,String.Format("sniper: smoke over its way, %.0f m off, should hide %d of %d m in your view",level.Vec2Diff(pos.xy,at).length()/m,hid,px.size()));
-		return SquadSmokeAim(at,4,10);
+		double m=HDCONST_ONEMETRE;
+		if(!SquadSmokeOver(snwx,snwy,snwd,max(1.,sqai_snsprint*m),2.,3,HDMobBase(self),target,SquadEyeOf(target),OVER_SNIPER))return false;
+		SquadAILog.Mob(self,String.Format("sniper: smoke over its way, %.0f m off, should hide %d of %d m in your view",level.Vec2Diff(pos.xy,squadovat).length()/m,squadovhid,squadovof));
+		return SquadSmokeAim(squadovat,4,10);
 	}
 	double SnPace(double ms){return ms*HDCONST_ONEMETRE/TICRATE/max(speed*0.29,1.);} //m/s as the route walk's pace
 	void SnMoveStart(int kind,string what){

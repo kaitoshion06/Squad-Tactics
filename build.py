@@ -1359,7 +1359,7 @@ BLUR = [('\t\ttag "$TAG_BLURSPHERE";\n', '\t\ttag "$TAG_BLURSPHERE";\n\t\thdpick
 INSULATED = [("class GarrisonArmour:HDArmour replaces GreenArmor{\n",
               '#include "zscript/squad_insulated.zs"\nclass GarrisonArmour:HDArmour replaces GreenArmor{\n')]
 # Downed player (marinecover.zs SquadDownWind/SquadDownShot, sqai_downaim): a longer wind-up, then bullets on the body
-DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadAimLag(lag,rate,maxtics); //Squad Tactics: aim settle scales with distance for our marines (quickreact.zs)\n\t\tlag=SquadDownWind(lag); //Squad Tactics: downed player (marinecover.zs)\n\t\tSquadHunterAim.Begin(self); //Squad Tactics: clear the Hunter aim diagnostic\n\t\tSquadAimTrackStart(lag); //Squad Tactics: gun tracks the target while the aim settles (sqai_aimtrack, quickreact.zs)\n\t\tA_SetTics(lag);\n"),
+DOWN_AIM = [("\t\tA_SetTics(lag);\n", "\t\tlag=SquadAimLag(lag,rate,maxtics); //Squad Tactics: aim settle scales with distance for our marines (quickreact.zs)\n\t\tlag=SquadDownWind(lag)+SquadThruAdd(); //Squad Tactics: downed player (marinecover.zs), through his own smoke (marinesmoke.zs)\n\t\tSquadHunterAim.Begin(self); //Squad Tactics: clear the Hunter aim diagnostic\n\t\tSquadAimTrackStart(lag); //Squad Tactics: gun tracks the target while the aim settles (sqai_aimtrack, quickreact.zs)\n\t\tA_SetTics(lag);\n"),
             ("\t\tif(!inaccuracy)return;\n", "\t\tif(!inaccuracy||SquadExecuting())return; //Squad Tactics: finishing you off, no throw-off (quickreact.zs)\n\t\tdouble sqhpit=pitch,sqhangle=angle;\n"),
             ("\t\t\tA_ThrowOffAim(iii);\n", "\t\t\tA_ThrowOffAim(SquadHunterAim.Cap(self,iii)); //Squad Tactics: less Hunter throw-off up close (shotgunmarine.zs)\n"),
             ("\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n", "\t\tangle+=DecideOnHandedness(frandom(0,inaccuracy));\n\t\tsquadaimoffp=sqhpit-pitch;squadaimoffa=deltaangle(sqhangle,angle); //Squad Tactics: throw-off kept while the gun tracks (quickreact.zs)\n\t\tSquadAILog.AimThrown(self,inaccuracy,sqhpit-pitch,deltaangle(sqhangle,angle)); //Squad Tactics: AI log aim error\n")]
@@ -3000,9 +3000,13 @@ AI_MENU = [
         ("sqai_engsetup", 2.0, 1, 15, 0.1, "Setting up a HERP takes (s)"),
         ("sqai_engleash", 15.0, 0, 100, 0.1, "Guards within this of where he spawned (m)"),
         ("sqai_engselfish", 10.0, 0, 10, 0.1, "Engineers are selfish (in 10)"),
-        ("sqai_engsmoke", True, "Engineers smoke and move to another HERP"),
+        ("sqai_engsmoke", True, "Engineers cover themselves with smoke"),
         ("sqai_engsmokerange", 12.0, 0, 50, 0.1, "Smoke when you close in within (m)"),
-        ("sqai_engsmokecd", 60.0, 0, 300, 0.1, "Waits before his next smoke (s)"),
+        ("sqai_engsmokecd", 20.0, 0, 300, 0.1, "Waits before his next smoke (s)"),
+        ("sqai_engsmkhurt", 1.0, 0, 10, 0.1, "Smoke when you hurt him (in 10)"),
+        ("sqai_engsmkherp", 3.5, 0, 10, 0.1, "Smoke when you destroy his HERP (in 10)"),
+        ("sqai_engmove", 5.0, 0, 10, 0.1, "Moves to a new post under smoke (in 10)"),
+        ("sqai_engthru", True, "Aims through his own orange smoke"),
     ]),
     # adapt.zs: each level measures how you play, later levels' marines answer it. Values = at full strength, marine mix = one slider per report level;
     # X() scales multipliers up from 1, Mix() picks the level's slider, Add() adds to chances but leaves 0 (off) off, so the other pages' settings still rule
@@ -3659,7 +3663,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 42
+DEFAULTS_VERSION = 43
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3859,6 +3863,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_nstele': (True,),
 }, 42: {
     'sqai_cellarea': (200.0,),
+}, 43: {
+    'sqai_engsmokecd': (60.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4430,9 +4436,13 @@ _TIPS = {
     "sqai_engmax": "At this many, the engineer only replaces destroyed ones.",
     "sqai_engsetup": "Killing or driving off the engineer during this stops it.",
     "sqai_engleash": "He guards the weapon, key, door or HERP he spawned by: never rushes, flanks, hunts or searches for you, and only puts HERPs down here. He still runs from danger and helps downed teammates, then walks back. 0 = goes anywhere.",
-    "sqai_engsmoke": "When you close in, he throws smoke between you and goes to another of his HERPs that is farther from you. Without one he stays where he is. He carries 2 smokes. Needs smoke grenades on.",
+    "sqai_engsmoke": "Orange smoke that hides him where he stands, when you close in, hurt him or destroy one of his HERPs. He carries 2 smokes and keeps them when there is no clear throw. Needs smoke grenades on.",
     "sqai_engsmokerange": "Only when he sees you coming closer than this.",
-    "sqai_engsmokecd": "Wait between his smoke grenades when you close in.",
+    "sqai_engsmokecd": "Only for smoke when you close in. Hurting him or destroying a HERP can make him throw one sooner.",
+    "sqai_engsmkhurt": "Rolled once for every shot of yours that hurts him. Bleeding and burning don't count. 0 = never.",
+    "sqai_engsmkherp": "Only when you destroyed it yourself. 0 = never.",
+    "sqai_engmove": "Rolled once his smoke hides him. He runs to a spot farther from you and out of your view, guards it from then on and puts new HERPs up there. Otherwise, or with no such spot, he stays and fights from inside the smoke.",
+    "sqai_engthru": "Only for aimed shots, which take 0.65 seconds longer. Smoke from you, other marines or other engineers still hides you from him, and his HERPs can't see through any of it.",
     "sqai_cellpilerange": "Cells this close together count as one pile.",
     "sqai_cellmax": "The size of an area is set below.",
     "sqai_cellarea": "Used by the limit above.",
