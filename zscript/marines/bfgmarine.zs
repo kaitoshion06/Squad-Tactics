@@ -350,7 +350,8 @@ class SquadMarineCapHandler:EventHandler{
 	override void CheckReplacement(ReplaceEvent e){
 		if(!e.replacee)return;
 		name r=e.replacee.GetClassName();
-		if(!loaded&&(r=="CellRandom"||r=="CellPackReplacer")){CellReplace(e);return;}
+		if(!loaded&&(r=="CellRandom"||r=="CellPackReplacer")){CellReplace(e,"SquadCellSpot");return;}
+		if(!loaded&&r=="RocketBoxRandom"){CellReplace(e,"SquadBoxSpot");return;} //boxes only, never single rocket grenades
 		name p=e.replacement?e.replacement.GetClassName():'None';
 		if(p=='NullSpawner')return; //this spawn was removed on purpose
 		name q=e.replacement?p:r;
@@ -451,6 +452,7 @@ class SquadMarineCapHandler:EventHandler{
 		return null;
 	}
 	array<double> cellx,celly,cellz;
+	array<double> boxx,boxy,boxz; //the same for map rocket boxes
 	override void WorldThingSpawned(WorldEvent e){
 		if(!e.thing)return;
 		BigSpawned(e.thing);
@@ -482,7 +484,7 @@ class SquadMarineCapHandler:EventHandler{
 	override void WorldTick(){
 		while(pendtic.size()&&level.time-pendtic[0]>2){pending.delete(0);pendcls.delete(0);pendtic.delete(0);} //a replacement that never spawned stops counting
 		if(level.maptime>=2)BigEscorts();
-		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();EngiSpawn();CellThunder();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
+		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();EngiSpawn();CellThunder();BoxRocket();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
 		if(snguarwait&&level.maptime>=5){snguarwait=false;SnGuarantee();} //after every map-start sniper's own spot check (top-up ones check at tic 3)
 	}
 	bool snguarwait;
@@ -579,39 +581,42 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	//map cells: a pile of sqai_cellpile+ cell / cell pack spots within sqai_cellpilerange m has a sqai_cellthunder in 10 chance (AI menu, default 5 / 5 m / 1) to get a Thunder marine standing on one,
 	//at most sqai_cellmax of these within sqai_cellarea m of each other (default 2 / 50 m); the hitbox check keeps them out of each other and of monsters/walls
-	array<actor> cellmarines;
+	//map rocket boxes: the same with a Rocket marine and their own settings (sqai_box*)
+	array<actor> cellmarines,boxmarines;
 	class<actor> cellpick;
-	//map cell / cell pack: the spawner may never exist as an actor to see, so keep
-	//the pick (or HD's spawner) and put a SquadCellSpot there instead; that records the spot and spawns the same pick
-	void CellReplace(ReplaceEvent e){
+	//map cell / cell pack / rocket box: the spawner may never exist as an actor to see, so keep
+	//the pick (or HD's spawner) and put a SquadCellSpot / SquadBoxSpot there instead; that records the spot and spawns the same pick
+	void CellReplace(ReplaceEvent e,class<actor> spot){
 		cellpick=e.replacement?e.replacement:e.replacee;
-		e.replacement="SquadCellSpot";e.isfinal=true;
+		e.replacement=spot;e.isfinal=true;
 	}
-	void CellThunder(){
-		int n=cellx.size();
+	void CellThunder(){PileMarines(cellx,celly,cellz,cellmarines,"ThunderMarine",sqai_cellthunder,sqai_cellpile,sqai_cellpilerange,sqai_cellmax,sqai_cellarea);}
+	void BoxRocket(){PileMarines(boxx,boxy,boxz,boxmarines,"RocketMarine",sqai_boxrocket,sqai_boxpile,sqai_boxpilerange,sqai_boxmax,sqai_boxarea);}
+	void PileMarines(array<double> px,array<double> py,array<double> pz,array<actor> made,class<actor> cls,double chance,int least,double range,int most,double area){
+		int n=px.size();
 		array<bool> used;used.resize(n);
 		for(int i=0;i<n;i++){
 			if(used[i])continue;
-			vector3 c=(cellx[i],celly[i],cellz[i]);
+			vector3 c=(px[i],py[i],pz[i]);
 			array<int> pile;
-			for(int j=0;j<n;j++)if(!used[j]&&level.Vec3Diff(c,(cellx[j],celly[j],cellz[j])).length()<=sqai_cellpilerange*HDCONST_ONEMETRE)pile.push(j);
-			if(pile.size()<sqai_cellpile)continue;
+			for(int j=0;j<n;j++)if(!used[j]&&level.Vec3Diff(c,(px[j],py[j],pz[j])).length()<=range*HDCONST_ONEMETRE)pile.push(j);
+			if(pile.size()<least)continue;
 			for(int j=0;j<pile.size();j++)used[pile[j]]=true;
-			if(!SquadAI.Roll(sqai_cellthunder))continue;
+			if(!SquadAI.Roll(chance))continue;
 			int close=0;
-			for(int j=0;j<cellmarines.size();j++)if(cellmarines[j]&&level.Vec3Diff(c,cellmarines[j].pos).length()<=sqai_cellarea*HDCONST_ONEMETRE)close++;
-			if(close>=sqai_cellmax)continue;
+			for(int j=0;j<made.size();j++)if(made[j]&&level.Vec3Diff(c,made[j].pos).length()<=area*HDCONST_ONEMETRE)close++;
+			if(close>=most)continue;
 			while(pile.size()){
 				int k=random(0,pile.size()-1);int j=pile[k];pile.delete(k);
-				let m=actor.Spawn("ThunderMarine",(cellx[j],celly[j],cellz[j]),NO_REPLACE);
+				let m=actor.Spawn(cls,(px[j],py[j],pz[j]),NO_REPLACE);
 				if(!m)break;
-				if(!m.TestMobjLocation()){m.ClearCounters();m.Destroy();continue;} //blocked: try the next cell in the pile
+				if(!m.TestMobjLocation()){m.ClearCounters();m.Destroy();continue;} //blocked: try the next spot in the pile
 				m.angle=frandom(0,360);
-				cellmarines.push(m);
+				made.push(m);
 				break;
 			}
 		}
-		cellx.clear();celly.clear();cellz.clear();
+		px.clear();py.clear();pz.clear();
 	}
 	static bool Near(actor m,array<actor> w,double metres){
 		for(int i=0;i<w.size();i++)if(m.Distance3D(w[i])<=metres*HDCONST_ONEMETRE)return true;
@@ -627,12 +632,16 @@ class SquadCellSpot:Actor{
 		let h=SquadMarineCapHandler(EventHandler.Find("SquadMarineCapHandler"));
 		if(!h)return;
 		pick=h.cellpick;h.cellpick=null;
-		h.cellx.push(pos.x);h.celly.push(pos.y);h.cellz.push(pos.z);
+		Note(h);
 	}
+	virtual void Note(SquadMarineCapHandler h){h.cellx.push(pos.x);h.celly.push(pos.y);h.cellz.push(pos.z);}
 	override void PostBeginPlay(){
 		super.PostBeginPlay();
 		if(pick)SquadMarineCapHandler.Swap(self,pick,ALLOW_REPLACE);else Destroy();
 	}
+}
+class SquadBoxSpot:SquadCellSpot{
+	override void Note(SquadMarineCapHandler h){h.boxx.push(pos.x);h.boxy.push(pos.y);h.boxz.push(pos.z);}
 }
 
 //Plutonia's own chaingunner mix (HD's DECORATE plutochaingunner) without Undead Operators and ZM66 Burst Guys; build.py checks HD's list is unchanged
