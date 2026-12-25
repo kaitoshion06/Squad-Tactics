@@ -186,7 +186,13 @@ extend class HDOperator{
 	}
 	//a ZM66 jam is cleared by HD's unjam state itself (its own roll every 10 tics): HD's ReloadNow would jump to reload -> reloadmag every few tics and click in a loop, so no reload start while jammed or unjamming
 	bool SquadJammed(){return jammed||InStateSequence(curstate,ResolveState("unjam"));}
-	bool ReloadNow(double dist){return !SquadJammed()&&ReloadNowHD(dist)&&SquadCanReload();} //HD's renamed ReloadNowHD
+	//already reloading: plans that move it mid-reload (running from a blast) call HD's chase as if it was free, which began the reload again every tic, clicking
+	bool SquadReloading(){
+		static const statelabel S[]={"reload","reloadmag","reloadgl","reloadrl","reloadrlloop","reloadsg","reloadsgloop","reloadthunder","reloadbfg","reloadboss"};
+		for(int i=0;i<S.size();i++){state b=ResolveState(S[i]);if(b&&InStateSequence(curstate,b))return true;}
+		return false;
+	}
+	bool ReloadNow(double dist){return !SquadJammed()&&ReloadNowHD(dist)&&SquadCanReload()&&!SquadReloading();} //HD's renamed ReloadNowHD
 	bool LeaveToReload(double dist){return !SquadJammed()&&LeaveToReloadHD(dist)&&SquadCanReload();}
 	//in A_HDChase before HD's reload: a gun dry with nothing for it in the pockets = go look for its ammo
 	//(target out of view, or every gun dry). True = resupply started, the chase call ends there
