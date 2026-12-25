@@ -2125,6 +2125,11 @@ NOISE = {"smg": [_noise("SMG", "200")], "pistol": [_noise("PISTOL", "256")],
 for _w, _l in NOISE.items():
     PATCHES[f"zscript/wep_{_w}.zs"] = PATCHES.get(f"zscript/wep_{_w}.zs", []) + _l
 PATCHES["zscript/doorbuster.zs"] = PATCHES["zscript/doorbuster.zs"] + [_noise("BLAST")]
+# yells, jetpack, burning: a kind of their own (noise.zs). The taunt's second alert went through walls; the berserk yell came from the item, which alerts nobody
+for _f, _l in {"pl_extras": [("\t\t\tHDMobAI.HDNoiseAlert(target);\n", ""), ("target.A_AlertMonsters(0,AMF_TARGETEMITTER);", "target.A_AlertMonsters(SquadNoise.Made(target,SquadNoise.NS_VOICE),AMF_TARGETEMITTER);")],
+               "injectors": [("\t\t\t\tA_AlertMonsters();\n", "\t\t\t\thdp.A_AlertMonsters(SquadNoise.Made(hdp,SquadNoise.NS_VOICE));\n")],
+               "jetpack": [_noise("VOICE")], "pl_damage": [_noise("VOICE")]}.items():
+    PATCHES[f"zscript/{_f}.zs"] = PATCHES.get(f"zscript/{_f}.zs", []) + _l
 RELEASE_TEXT = {
     # HD's release opens the scope in both modes and reads the mode inside that block
     "zscript/wep_thunderbuster.zs": [("\t\tif(\n\t\t\t!alt\n\t\t\t&&scopeview\n\t\t){\n", "\t\tif(scopeview){\n\t\t\tbool alt=hdw.weaponstatus[0]&TBF_ALT;\n"),
@@ -2252,11 +2257,11 @@ AI_MENU = [
         ("sqai_shovecd1", 2.0, 0, 20, 0.1, "Shove again after, longest (s)"),
         ("sqai_shovepunch", 7.5, 0, 10, 0.1, "Punch if you're back in reach early (in 10)"),
         "Second Flesh",
-        ("sqai_fleshhear", 15.0, 0, 50, 0.1, "Hears you use it within (m)"),
+        ("sqai_fleshhear", 30.0, 0, 50, 0.1, "Hears you use it within (m)"),
         ("sqai_fleshchance", 5.0, 0, 10, 0.1, "Chance to rush you then (in 10)"),
         "You downed",
         ("sqai_exec", True, "Finishes you off when you go down"),
-        ("sqai_exechear", 20.0, 0, 50, 0.1, "Hears you go down within (m)"),
+        ("sqai_exechear", 30.0, 0, 50, 0.1, "Hears you go down within (m)"),
         ("sqai_rtexec", True, "Walks a real route to you when you're down"),
         ("sqai_downaim", True, "Aims carefully at you when you're down"),
         ("sqai_downwind", 1.5, 0, 5, 0.1, "Wind-up before shooting you down (s)"),
@@ -2648,7 +2653,7 @@ AI_MENU = [
         ("sqai_kamiroll", 4.0, 0.5, 20, 0.1, "Rolls every (s)"),
         ("sqai_kamichance", 1.5, 0, 10, 0.1, "Chance (in 10)"),
         "Your grenades",
-        ("sqai_pinhear", 15.0, 0, 50, 0.1, "Hears you pull a pin within (m)"),
+        ("sqai_pinhear", 16.0, 0, 50, 0.1, "Hears you pull a pin within (m)"),
         ("sqai_pinrush", 8.0, 0, 50, 0.1, "May rush you within (m), else runs away"),
         ("sqai_pinrushchance", 5.0, 0, 10, 0.1, "Chance it rushes you (in 10)"),
         ("sqai_pinrushtime", 5.0, 0, 30, 0.1, "That rush lasts up to (s)"),
@@ -3143,6 +3148,8 @@ AI_MENU = [
         ("sqai_nsbfghit", 50, 0, 300, 1, "BFG9K ball going off (m)"),
         ("sqai_nsboss", 100, 0, 300, 1, "Boss rifle (m)"),
         ("sqai_nsblast", 45, 0, 300, 1, "Explosions (m)"),
+        ("sqai_nsvoice", 30, 0, 300, 1, "Taunts, yells, jetpack, burning (m)"),
+        ("sqai_nscough", 20, 0, 300, 1, "Coughing in tear gas (m)"),
         ("sqai_nsother", 50, 0, 300, 1, "Everything else (m)"),
     ]),
     ("Babuins", [
@@ -3622,7 +3629,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 39
+DEFAULTS_VERSION = 40
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3814,6 +3821,10 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_bfghphi': (130.0,),
     'sqai_rockethplo': (110.0,),
     'sqai_rockethphi': (140.0,),
+}, 40: {
+    'sqai_fleshhear': (15.0,),
+    'sqai_exechear': (20.0,),
+    'sqai_pinhear': (15.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -3869,7 +3880,9 @@ _TIPS = {
     "sqai_nsbfghit": "Walking distance from where the ball goes off. 0 = no limit.",
     "sqai_nsblast": "Walking distance from the blast. Frags, rockets, launched grenades and door busters. 0 = no limit.",
     "sqai_nsbronto": "Walking distance at which enemies hear it. Always heard within 20 m in a straight line, and by enemies in places you can't walk to. 0 = no limit.",
-    "sqai_nsother": "Walking distance. Guns from other mods, yells and all other noise of yours. A shorter limit of their own still counts. 0 = no limit.",
+    "sqai_nsvoice": "Walking distance. Straight distance if an enemy can see you, or if there is no way to walk to it. 0 = no limit.",
+    "sqai_nscough": "Walking distance. Straight distance if an enemy can see you, or if there is no way to walk to it. 0 = no limit.",
+    "sqai_nsother": "Walking distance. Guns from other mods. A shorter limit of their own still counts. 0 = no limit.",
     "sqai_learn": "Enemies stop walking into a place where others just died. They take another way in, or wait out of sight and go in as a group. Forgotten after 60 s without a death or once you move 15 m away. Babuins, Lost Souls, Revenants, Ninja Pirates, Cyberdemons, Masterminds and Chainsaw marines never learn.",
     "sqai_learnn": "Deaths within 5 m and 60 s before the others stop walking in.",
     "sqai_learnwait0 sqai_learnwait1": "How long they wait before the next group goes in. Starts over with every death there.",
@@ -3932,10 +3945,10 @@ _TIPS = {
     "sqai_shove": "Chance a marine within arm's reach shoves you and follows up with a quick shot. Otherwise it punches.",
     "sqai_shovecd0 sqai_shovecd1": "Wait between shoves.",
     "sqai_shovepunch": "Chance it punches you if you get close again before it can shove. Otherwise it shoves anyway.",
-    "sqai_fleshhear": "How far away marines hear you use Second Flesh.",
+    "sqai_fleshhear": "Walking distance at which marines hear you use Second Flesh.",
     "sqai_fleshchance": "Chance a marine that hears you use Second Flesh rushes you. Chainsaw marines always do.",
     "sqai_exec": "A marine that sees or hears you go down runs in and shoots you up close, if nothing else threatens it.",
-    "sqai_exechear": "How far away marines hear you go down.",
+    "sqai_exechear": "Walking distance at which marines hear you go down.",
     "sqai_downaim": "A marine that sees you down takes longer to aim, then puts every bullet into your body.",
     "sqai_downwind": "How long it aims at you while you are down before it fires.",
     "sqai_teabag": "Chance after you die.",
@@ -4202,7 +4215,7 @@ _TIPS = {
     "sqai_kamirange": "It only starts while you are this close.",
     "sqai_kamiroll": "Wait between kamikaze rolls.",
     "sqai_kamichance": "Chance per roll.",
-    "sqai_pinhear": "How far away marines hear you pull a grenade pin.",
+    "sqai_pinhear": "Walking distance at which marines hear you pull a grenade pin.",
     "sqai_pinrush": "Closer than this it may rush you before you can throw. Farther away it runs.",
     "sqai_pinrushchance": "Rolled once per pin. If it fails the marine runs. Fearless marines always rush. Other morale levels are on the Morale tactics page.",
     "sqai_pinrushtime": "Longest that rush lasts.",
@@ -4486,7 +4499,7 @@ _TIPS = {
     "sqai_gasheavy": "How long a full dose takes to wear off outside the cloud.",
     "sqai_gasstim": "How much sooner the gas wears off while a stim is working.",
     "sqai_gasshake": "How much your aim sways with a medium or heavy dose. 1 = up to 2 degrees.",
-    "sqai_gascough": "Monsters within 15 m can hear you cough.",
+    "sqai_gascough": "Monsters can hear you cough.",
     "sqai_gasaim": "Extra spread on a monster's shots at a full dose.",
     "sqai_smokesize": "From end to end. Shorter and wider indoors or against a wall.",
     "sqai_smokeold": "How it used to work: all the smoke blows one way from the grenade, with the wind, and once it burns out the rest is blown away in about 15 s. Off = it spreads both ways, a bit farther with the wind, then hangs in place, and takes about 50 s to clear once it burns out. Tear gas follows this too (about 30 s). Applies to the next grenade.",

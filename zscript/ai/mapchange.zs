@@ -221,7 +221,7 @@ extend class SquadRouteHandler{
 		for(int i=shpend.size()-1;i>=0;i--)if(shset.Find(shpend[i])<shset.size())shpend.Delete(i);
 		for(int i=0;i<n.shpend.size();i++)if(shpend.Find(n.shpend[i])==shpend.size())shpend.push(n.shpend[i]);
 		shlast=level.time;shfirst=level.time;
-		ShForget();ways.clear();hears.clear();ladct=-1;ladcs.clear();
+		ShForget();ways.clear();hears.clear();hstep=null;for(int i=0;i<MAXPLAYERS;i++)hroom[i]=null;ladct=-1;ladcs.clear();
 		tgx.clear();tgy.clear();tgr.clear();tgs.clear();tgt.clear();tghard.clear();
 		for(int i=banl.size()-1;i>=0;i--)if(banl[i]<0){banl.Delete(i);banto.Delete(i);}
 		if(n.wstage==4){

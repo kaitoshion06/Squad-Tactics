@@ -1909,7 +1909,7 @@ class SquadRushHandler:EventHandler{
 	void Heard(actor pm,double r,int what){ //what: 0 Second Flesh, 1 pin pulled, 3 went down
 		AlertWho(pm,r);
 		for(int i=0;i<alertheard.size();i++){
-			let hm=HDMobBase(alertheard[i]);if(!hm)continue;
+			let hm=HDMobBase(alertheard[i]);if(!hm||!hm.SquadFoe(pm)||!hm.SquadHearsQuiet(pm,r))continue;
 			if(what==3)hm.SquadHeardDown(pm);else if(what)hm.SquadHeardNade(pm,what==2);else hm.SquadHeardFlesh(pm);
 		}
 	}

@@ -178,7 +178,7 @@ class SquadGasDose:Inventory{
 			sound snd=owner.player?PlayerCough():owner.PainSound;
 			if(snd){ //the whole pain sound, a little higher
 				owner.A_StartSound(snd,COUGHCH,0,owner.player?0.8:1.,ATTN_NORM,frandom(1.1,1.25));
-				if(owner.player)owner.A_AlertMonsters(15*HDCONST_ONEMETRE); //coughing gives your spot away
+				if(owner.player)owner.A_AlertMonsters(SquadNoise.Made(owner,SquadNoise.NS_COUGH)); //coughing gives your spot away
 			}
 			nextcough=level.time+int((6-4.5*clamp(dose/100.,0,1))*TICRATE*frandom(0.8,1.2));
 		}
