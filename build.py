@@ -239,6 +239,9 @@ DERP = [
 ]
 
 HERP = [
+    # laser sight (herplaser.zs)
+    ("\t\t}else bnogravity=pos.z-floorz<=12;\n\t\tif(bnogravity)vel.xy*=getfriction();\n\t\tsuper.tick();\n",
+     "\t\t}else bnogravity=pos.z-floorz<=12;\n\t\tif(bnogravity)vel.xy*=getfriction();\n\t\tsuper.tick();\n\t\tif(!bdestroyed)SquadLaserTick(); //Squad Tactics: laser sight (herplaser.zs)\n"),
     # HERPs put down by engineers are locked for the player (engineer.zs)
     ("\t\t\thu.angle=angle;\n", "\t\t\thu.angle=angle;\n\t\t\tif(squaddrm)hu.weaponstatus[0]|=HERPUsable.SQUADDRM; //Squad Tactics: an engineer's HERP stays locked (engineer.zs)\n"),
     ("\taction void A_DeployHERP(){\n", "\taction void A_DeployHERP(){\n\t\tif(A_SquadDRM()){setweaponstate(\"nope\");return;} //Squad Tactics: an engineer's HERP (engineer.zs)\n"),
@@ -1029,7 +1032,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_herplaser.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
 # of the GL grenade / rocket spot = gun, else pistol, else no shot
@@ -3246,6 +3249,7 @@ AI_MENU = [
     ]),
     ("Robots", [
         ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
+        ("sqai_herplaser", True, "HERPs have laser sights"),
         ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
         ("sqai_derphum", True, "Active DERPs always whir"),
     ]),
@@ -4462,6 +4466,7 @@ _TIPS = {
     "sqai_insulated": "Rolled for each Garrison armour on the map.",
     "sqai_insbattle": "Rolled for each Battle armour on the map.",
     "sqai_dronemissile": "They shoot at missiles that come near them.",
+    "sqai_herplaser": "On while a HERP has a target. Enemy HERPs aim a red one at you, engineers' HERPs an orange one. Yours use your laser sight colour.",
     "sqai_hacksecret": "DERPs and HERPs hacked to fight you stay hidden until they open fire.",
     "sqai_derphum": "The noise can draw monsters to them. Off = HD's sounds.",
     "sqai_bonerloiter": "A Revenant missile that hovers in one spot blows up.",
