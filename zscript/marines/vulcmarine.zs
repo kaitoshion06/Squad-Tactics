@@ -5,6 +5,7 @@ extend class VulcanetteZombie{
 	int squadvshots; //rounds fired this burst
 	bool squadvlong; //this burst was already stretched
 	virtual bool SquadVulcEnd(){return burstcount<1;}
+	virtual bool SquadVulcHold(){return false;} //true = no burst now
 	virtual int SquadVulcBurst(){return random(3,5);} //next burst's rounds
 	//shot while firing (SquadCover.SquadWildPain): rounds already chambered, cycled from the mag like HD's A_VulcZombieShot
 	override int SquadWildShot(bool check){
@@ -70,6 +71,19 @@ class VulcanetteMarine:VulcanetteZombie{
 			if(extra>0){squadvlong=true;burstcount=extra;return false;}
 		}
 		squadvlong=false;squadvshots=0;
+		return true;
+	}
+	//a burst about to start: a teammate that stepped into the line while it aimed stops it (HD only looks before the aiming)
+	int squadvfireat; //level.time of the last round's check, a gap = new burst
+	override bool SquadVulcHold(){
+		bool fresh=level.time-squadvfireat>10;
+		squadvfireat=level.time;
+		if(!fresh||!target||noammo())return false;
+		vector3 eye=pos+SquadGunPos();
+		double l=max(level.Vec3Diff(pos,lasttargetpos).length(),HDCONST_ONEMETRE);
+		if(SquadLineFrom(eye,eye+(cos(angle)*cos(pitch),sin(angle)*cos(pitch),-sin(pitch))*l,target,0.5*HDCONST_ONEMETRE)!=1)return false;
+		squadforcehp=0;squadvfireat=0; //the first attack isn't used up
+		SquadAILog.Every(self,"vulchold",5,"holds fire: a teammate stepped into its line");
 		return true;
 	}
 	override int SquadVulcBurst(){return SquadAI.Rnd(sqai_vburst0,sqai_vburst1);}

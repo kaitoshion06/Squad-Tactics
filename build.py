@@ -1107,6 +1107,11 @@ OPERATOR += [
 
 # Vulcanette marine (vulcmarine.zs, packed as zscript/squad_vulcmarine.zs): VulcanetteZombie subclass, these hooks only touch it
 VULC_MARINE = [
+    # noticed you by sound while scanning: HD goes straight to the attack and fires into the wall between; ours starts its hunt instead
+    ("\t\tCPOS EEEEEE 4 A_HDLook(label:\"missile\");\n",
+     "\t\tCPOS EEEEEE 4{if(self is \"VulcanetteMarine\")A_HDLook();else A_HDLook(label:\"missile\");} //Squad Tactics: our marine never opens fire on a noise\n"),
+    # a teammate stepped into the line while it aimed: no burst (vulcmarine.zs SquadVulcHold)
+    ("\tvoid A_VulcZombieShot(){\n", "\tvoid A_VulcZombieShot(){\n\t\tif(SquadVulcHold()){setstatelabel(\"see\");return;} //Squad Tactics\n"),
     # longer bursts at range (vulcmarine.zs SquadVulcEnd): one burst-end hook + a shot counter
     ("\t\t\tburstcount<1\n\t\t\t||noammo()\n", "\t\t\tSquadVulcEnd() //Squad Tactics: Vulcanette marine longer bursts at range\n\t\t\t||noammo()\n"),
     ("\t\tburstcount--;\n\t\tchambers--;\n", "\t\tburstcount--;squadvshots++; //Squad Tactics\n\t\tchambers--;\n"),
