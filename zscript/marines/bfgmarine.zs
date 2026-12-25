@@ -1,10 +1,10 @@
-// Squad Tactics: BFG marine (summon BFGMarine). HD's operator code runs it (wep HDMW_BFG, gunloaded = BFG shots left, 3-4, never reloaded);
+// Squad Tactics: BFG marine (summon BFGMarine). HD's operator code runs it (wep HDMW_BFG, gunloaded = 1 with both batteries full, 0 fired, open: -1 empty, -2 one fresh battery in, -3 both in; two batteries a ball);
 // build.py hooks the shoot dispatch, sprite (Allied Marines AL10), translation (white-silver), pistol mags and armour.
-// Keeps 10 m from the target, BFG at any range, pistol only once the BFG is spent, shoves like the Thunderbuster marine (SquadShove, thunder.zs).
+// Keeps 10 m from the target, BFG at any range, reloads after every ball, pistol only once the batteries are spent, shoves like the Thunderbuster marine (SquadShove, thunder.zs).
 class BFGMarine:HDOperator{
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase; //attack first on sight (quickreact.zs)
 	default{maxdropoffheight 48; //HD wall climb limit (CheckClimb reads the default)
-		health 100; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
+		health 130; //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 		painchance 120;
 		//$Category "Monsters/Hideous Destructor/Operators"
 		//$Title "BFG Marine"
@@ -95,14 +95,14 @@ class BFGMarine:HDOperator{
 		laughtil=level.time+LEN[i]+(alerted?random(140,280):105); //4-8 s once alerted, else 3 s
 	}
 	bool SquadBusy(){
-		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootbfg","reload","reloadmag","squadshoveshot","squadreloadrun"};
+		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootbfg","reload","reloadmag","reloadbfg","squadshoveshot","squadreloadrun"};
 		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
 		return false;
 	}
 	//exceptions to the shared decision list (quickreact.zs SquadChaseBody)
 	override bool SquadSkips(int step){
 		switch(step){
-		case SKP_URGE:return SquadBfgWaits(); //its next ball isn't due
+		case SKP_URGE:return SquadBfgWaits()||SquadCanMain(); //its next ball isn't due, or it has to reload
 		case SKP_ZERK:case SKP_KAMIFRAG:case SKP_SMOKE:case SKP_NADESHOOT:case SKP_EXEC:case SKP_PUNCH:case SKP_HERPBOOM:case SKP_COVERFIRE:case SKP_FLANK:case SKP_CAMPNADE:case SKP_SCAVENGING:return true;
 		}
 		return false;
@@ -114,7 +114,59 @@ class BFGMarine:HDOperator{
 		//keep 10 m from the target (still shooting)
 		return target&&target.health>0&&distance3d(target)<10*HDCONST_ONEMETRE&&checksight(target)?SOWN_BACK:0;
 	}
-	override bool SquadOwnPlan(int flags,double speedmult){return SquadBfgCrowd(flags,speedmult);} //2+ marines in the ball's line: cover instead of shooting
+	override bool SquadOwnPlan(int flags,double speedmult){
+		if(SquadBfgCrowd(flags,speedmult))return true; //2+ marines in the ball's line: cover instead of shooting
+		if(squadraised||!SquadCanMain()||squadwph||SquadLadBusy()||SquadRtBusy()||threat&&threat!=self)return false;
+		SquadBfgAway(); //knocked out of his run or his reload: goes on with it
+		return true;
+	}
+	//after a ball: runs to the nearest spot within 20 m that his target can't see, reloads there, then HD's AI again. No such spot: reloads backing away.
+	//Batteries spent: only the run.
+	void SquadBfgAway(){
+		if(threat==self)threat=null; //HD's frighten spooks the shooter too: that blocks reloads
+		bool re=SquadCanMain();
+		state back=ResolveState("see");if(re)back=ResolveState("reloadbfg");
+		if(re)wep=HDMW_BFG;
+		double rr=max(sqai_reloadcover,20.)*HDCONST_ONEMETRE;
+		if(health>0&&!squadraised&&!squadwndstate&&SquadFoe(target)&&target.health>0&&SquadPlayerSeesMe()){
+			SquadCrStop();
+			if(SquadFindCover(null,rr)||SquadCrStart(target,rr,2)){
+				squadrlskip=level.time+TICRATE*2;
+				squadrlback=back;
+				squadrlgive=SquadRwOf(SRW_COVER)?squadcrend:level.time+SquadRunTics(level.Vec2Diff(pos.xy,squadcover).length())*2+TICRATE;
+				setstatelabel("squadreloadrun");
+				return;
+			}
+		}
+		setstate(back);
+	}
+	//batteries spent: looks for more like the other marines do for their ammo. Full ones only, a ball takes two
+	override int SquadMagFloor(class<HDAmmo> c){class<HDAmmo> b="HDBattery";return c==b?20:1;}
+	override bool SquadKeepsAmmo(class<HDAmmo> c){class<HDAmmo> b="HDBattery";return c==b;} //never drops batteries on death
+	int bfgcharge,bfgpulse,bfgpulseat; //tics into the charge, pulses so far, next pulse due
+	//charge as long as the player's gun with both batteries full (wep_bfg.zs): chargeend 15 pulses, 6 tics down to 2 = 65 tics,
+	//then shoot 14 pulses = 34 tics; with the 8 tics before the ball 107 = 3.1 s
+	void SquadBfgCharge(){
+		if(bfgcharge>=bfgpulseat){
+			if(bfgpulse>=29){setstatelabel("shootbfgball");return;}
+			if(bfgpulse==15){A_StartSound("weapons/bfgf",CHAN_WEAPON);hdmobai.frighten(self,512);}
+			A_StartSound("weapons/bfgcharge",bfgpulse<7?CHAN_WEAPON:CHAN_AUTO);
+			BFG9k.Spark(self,1,gunheight-2);
+			bfgpulseat+=bfgpulse<15?max(1,6-int(bfgpulse*0.3)):bfgpulse<21?3:2;
+			bfgpulse++;
+		}
+		bfgcharge++;
+		SquadBfgTrack(1);
+	}
+	void SquadBfgTrack(double turn){ //keeps turning after a target he sees (HD leaves the aim where he last saw it); lost or blurred: that spot
+		if(target&&target.health>0&&!SquadBlurred(target)&&SquadSees(target)){lasttargetpos=target.pos;lasttargetheight=target.height;}
+		A_FaceLastTargetPos(turn);
+	}
+	void SquadBfgBattery(int stage){ //one fresh battery from the pockets into the gun
+		A_StartSound("weapons/bfgbattpop",8);
+		if(SquadTakeMag("HDBattery",20)<0){setstatelabel("see");return;}
+		gunloaded=stage;
+	}
 	//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off
 	override bool SquadOwnShot(out statelabel missilestate,bool early){
 		if(abs(wep)!=HDMW_BFG||gunloaded<1||level.time<bfgnext||!target||target.health<1||!SquadSeesBlurred(target))return false;
@@ -138,14 +190,13 @@ class BFGMarine:HDOperator{
 			}
 		}
 	}
-	override bool SquadBlindShot(statelabel missilestate){return abs(wep)!=HDMW_BFG||gunloaded<1?super.SquadBlindShot(missilestate):false;} //3-4 balls and no reload: only at someone it sees
+	override bool SquadBlindShot(statelabel missilestate){return abs(wep)!=HDMW_BFG||gunloaded<1&&!SquadCanMain()?super.SquadBlindShot(missilestate):false;} //3-4 balls in all: only at someone it sees
 	override void deathdrop(){
-		if(getage()>=35&&!bhasdropped){ //the BFG: charged if a shot is left, else both batteries flat
+		if(getage()>=35&&!bhasdropped){ //the BFG: charged, both batteries flat, or none in it (mid-reload)
 			let g=DropNewWeapon("BFG9K");
 			if(g){
-				int c=gunloaded>0?20:0;
-				g.weaponstatus[BFGS_CHARGE]=c;
-				g.weaponstatus[BFGS_BATTERY]=c;
+				g.weaponstatus[BFGS_CHARGE]=gunloaded>0||gunloaded<-1?20:gunloaded;
+				g.weaponstatus[BFGS_BATTERY]=gunloaded>0||gunloaded<-2?20:gunloaded<0?-1:0;
 			}
 		}
 		super.deathdrop(); //pistol
@@ -196,6 +247,9 @@ class BFGMarine:HDOperator{
 	melee: //also gates HD's A_Watch (roam2), which punches anything in reach without going through A_HDChase
 		#### A 0 A_JumpIf(!squadraised&&!SquadAllDry()&&!shovepunch,"see");
 		goto super::melee;
+	missile: //any attack with the BFG empty and batteries left: reloads instead of drawing the pistol
+		#### A 0 A_JumpIf(!squadraised&&SquadCanMain(),"reload");
+		goto super::missile;
 	aiming:
 		#### E 1{
 			A_StartAim(
@@ -208,20 +262,13 @@ class BFGMarine:HDOperator{
 		goto shoot;
 	shootbfg:
 		#### E 0 A_JumpIf(SquadBfgLineMarines()>=2,"see"); //chase sends him to cover
-		#### E 0{
-			A_StartSound("weapons/bfgf",CHAN_WEAPON);
-			hdmobai.frighten(self,512);
-		}
-		#### E 3{ //charge-up like the player's gun: sparks, then the shot
-			A_StartSound("weapons/bfgcharge",CHAN_AUTO);
-			BFG9k.Spark(self,1,gunheight-2);
-			A_FaceLastTargetPos(2);
-		}
-		#### EEEEEEEEEE 2{
-			BFG9k.Spark(self,1,gunheight-2);
-			A_FaceLastTargetPos(2);
-		}
+		#### E 0{bfgcharge=bfgpulse=bfgpulseat=0;}
+	shootbfgcharge:
+		#### E 1 SquadBfgCharge();
+		loop;
+	shootbfgball:
 		#### E 8{
+			SquadBfgTrack(8);
 			A_AlertMonsters();
 			hdmobai.frighten(self,1024);
 		}
@@ -241,7 +288,39 @@ class BFGMarine:HDOperator{
 			gunloaded--;
 			bfgnext=level.time+SquadAI.Secs(sqai_bfgnext0,sqai_bfgnext1); //next BFG shot 3-5 s after this one
 		}
-		#### E 12;
+		#### E 4;
+		#### E 0 SquadBfgAway(); //straight into cover from his own blast, reloads there
+		goto see;
+	reloadbfg: //both batteries out, two fresh ones in, HD's own BFG sounds (98 tics, SquadReloadTime sets the length); cut short, he goes on from the stage he reached
+		#### AB 3 A_HDChase(null,null,CHF_FLEE);
+		#### A 0{
+			if(gunloaded==-3)setstatelabel("reloadbfg4");
+			else if(gunloaded==-2)setstatelabel("reloadbfg3");
+			else if(gunloaded==-1)setstatelabel("reloadbfg2");
+		}
+		#### C 6 A_StartSound("weapons/bfgclick2",8);
+		#### D 6{
+			A_HDChase(null,null,CHF_FLEE);
+			A_StartSound("weapons/bfgopen",8);
+			for(int i=0;i<2;i++)HDMagAmmo.SpawnMag(self,"HDBattery",0);
+			gunloaded=-1;
+		}
+	reloadbfg2:
+		#### AB 4 A_HDChase(null,null,CHF_FLEE);
+		#### C 6 A_StartSound("weapons/pocket",9);
+		#### C 8 A_StartSound("weapons/bfgbattout",8);
+		#### D 8 SquadBfgBattery(-2);
+	reloadbfg3:
+		#### AB 4 A_HDChase(null,null,CHF_FLEE);
+		#### C 8 A_StartSound("weapons/bfgbattout",8);
+		#### D 8 SquadBfgBattery(-3);
+	reloadbfg4:
+		#### AB 4 A_HDChase(null,null,CHF_FLEE);
+		#### C 8 A_StartSound("weapons/bfgopen",8);
+		#### D 10{
+			A_StartSound("weapons/bfgclick2",8);
+			gunloaded=1;
+		}
 		goto see;
 	}
 }

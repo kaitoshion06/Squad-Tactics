@@ -217,7 +217,7 @@ mixin class SquadEngineer{
 					:squadnadeat||squadsmokeat?"grenade wind-up":squadwndstate==3||squadwndstate==4?"uses a stim":squadbustph||squadwph?"door buster or tripwire":squadderpgo?"after a DERP or frag":"berserk or raised");
 				return;
 			}
-			for(int i=0;i<SQUADNOKICK.size();i++)if(i!=15&&InStateSequence(curstate,ResolveState(SQUADNOKICK[i]))){SquadEngiWait("finishes its "..SQUADNOKICK[i]);return;} //15: pain
+			for(int i=0;i<SQUADNOKICK.size();i++)if(i!=16&&InStateSequence(curstate,ResolveState(SQUADNOKICK[i]))){SquadEngiWait("finishes its "..SQUADNOKICK[i]);return;} //16: pain
 			if(!SquadEngiPlaceFirst()){engduetry=now+5;SquadEngiWait("no room beside him");return;}
 			SquadEngiStop("");
 			engwhy=4;SquadEngiStart(3,"found out about you, sets up a HERP first");

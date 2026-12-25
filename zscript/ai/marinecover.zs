@@ -1476,7 +1476,7 @@ mixin class SquadCover{
 	override bool SquadNeedsCover(actor by){
 		if(squadselfish||health<1||SquadZed())return false;
 		bool need=squadwndstate||squadhelp||squadfb||squadfpon==1||SquadLadWaiting()||InStateSequence(curstate,ResolveState("squadreloadrun")); //waiting to get on a ladder (marinegap.zs)
-		for(int i=0;!need&&i<15;i++)need=InStateSequence(curstate,ResolveState(SQUADNOKICK[i])); //reload + chamber states
+		for(int i=0;!need&&i<16;i++)need=InStateSequence(curstate,ResolveState(SQUADNOKICK[i])); //reload + chamber states
 		if(!need)return false;
 		if(squadcfby==by||!squadcfby||squadcfby.health<1||level.time>=squadcfbyat){squadcfby=by;squadcfbyat=level.time+TICRATE;return true;}
 		if(SquadMoodV(1,"sqai_mrcfn")<2)return false;
@@ -1751,7 +1751,7 @@ mixin class SquadCover{
 	//top of every marine's A_HDChase: the first chase call of a reload (HD's reload states start with a plain chase call, before any ammo moves)
 	bool SquadReloadChase(){
 		if(target&&checksight(target))squadtacsaw=level.time; //tactical reload: last tic it saw its target (top of every chase)
-		for(int i=0;i<12;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i]))){ //reload .. reloadthunder
+		for(int i=0;i<13;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i]))){ //reload .. reloadbfg
 			if(squadrlin)return false;
 			squadrlin=true;
 			return !SquadExecSafe()&&SquadReloadDuck(); //you are down and it feels safe: reloads where it stands
@@ -2381,6 +2381,7 @@ class SquadReloadTime:Thinker{
 			if(Seg(st,"reloadmag","reloadgl"))return op.wep<0?2:1;
 			if(Seg(st,"reloadgl","pain"))return 3;
 			if(Seg(st,"reloadthunder","squadnolabel"))return 4; //last in ThunderMarine's states: no end label
+			if(op.wep==HDOperator.HDMW_BFG&&Seg(st,"reloadbfg","see"))return 9;
 			if(op.wep==HDOperator.HDMW_ROCKET&&(Seg(st,"reloadrl","reloadmag")||Seg(st,"reloadsgloop","reloadrl")))return 5;
 			return 0;
 		}
@@ -2401,6 +2402,7 @@ class SquadReloadTime:Thinker{
 		}
 		case 3:return SquadAI.Secs(sqai_rlgl0,sqai_rlgl1)/23.;
 		case 4:return SquadAI.Secs(sqai_rlthun0,sqai_rlthun1)/25.;
+		case 9:return SquadAI.Secs(sqai_rlbfg0,sqai_rlbfg1)/98.;
 		case 5:return op.gunmax>1?SquadAI.Secs(sqai_rlrock60,sqai_rlrock61)/64.:SquadAI.Secs(sqai_rlrock0,sqai_rlrock1)/22.; //empty
 		case 6:return SquadAI.Secs(sqai_rlslay0,sqai_rlslay1)/39.;
 		case 7:return SquadAI.Secs(sqai_rlhunt0,sqai_rlhunt1)/91.; //empty to 8 shells

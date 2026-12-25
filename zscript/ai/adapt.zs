@@ -145,6 +145,9 @@ class SquadAdapt:Thinker{
 	static double CoverX(){return max(X(SA_CLOSE,sqai_adclosecover1,sqai_adclosecover2,sqai_adclosecover),X(SA_LONG,sqai_adlongcover1,sqai_adlongcover2,sqai_adlongcover));} //cover search range
 	//battle armour chance (in 10) at spawn: lots of 7.76 lifts it to the tier's sqai_adbattle*, never lowers it, 0 (off) stays off
 	static double Battle(double b){return b>0?max(b,Tier(SA_776,sqai_adbattle1,sqai_adbattle2,sqai_adbattle,0)):b;}
+	//BFG marines' battle armour chance (in 10), the rest insulated: any answer to 7.76 = all battle, to the Thunder Buster = all
+	//insulated; both answered = the stronger one, a tie battle
+	static double BfgBattle(double b){double s=S(SA_776),t=S(SA_THUNDER);return s<=0&&t<=0?b:s>=t?10:0;}
 	//value by report tier: the menu's "a little", medium or "a lot" value, 'none' while it isn't answered
 	static double Tier(int k,double little,double mid,double lot,double none){double e=S(k);return e<=0?none:e<0.4?little:e<0.7?mid:lot;}
 	//the share of GarrisonArmourWorn marines that receive SquadInsulatedArmourWorn instead

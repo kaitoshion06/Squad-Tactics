@@ -131,7 +131,8 @@ extend class HDOperator{
 			glloaded=false;
 			return;
 		}
-		if(w==HDMW_BFG){ //BFG marine: 4 pistol mags, no grenade launcher, nothing for the BFG
+		if(w==HDMW_BFG){ //BFG marine: 6-8 batteries counting the two in the gun, 4 pistol mags, no grenade launcher
+			SquadStockMags("HDBattery",SquadAI.Rnd(sqai_bfgbat0,sqai_bfgbat1)-2,20);
 			SquadStockMags("HD9mMag15",SquadAI.Rnd(sqai_bfgpmags0,sqai_bfgpmags1),15);
 			glloaded=false;
 			return;
@@ -148,14 +149,16 @@ extend class HDOperator{
 		if(w==HDMW_ZM66)return "HD4mMag";
 		if(w==HDMW_SMG)return "HD9mMag30";
 		if(w==HDMW_HUNTER)return "HDShellAmmo";
-		if(w==HDMW_THUNDER)return "HDBattery";
+		if(w==HDMW_THUNDER||w==HDMW_BFG)return "HDBattery";
 		if(w==HDMW_BOSS)return "HD7mClip";
 		return "HDRocketAmmo";
 	}
+	int SquadBfgNeed(){return gunloaded==-3?0:gunloaded==-2?1:2;} //fresh batteries still missing from the open BFG (stages: bfgmarine.zs)
 	//what the pockets can still reload (the reload state's own choices)
 	bool SquadCanMain(){
 		int w=abs(wep);
-		if(w==HDMW_BFG||SquadNoMain())return false; //BFG marine: its 3-4 shots are all it gets; main gun knocked away by a fall
+		if(SquadNoMain())return false; //main gun knocked away by a fall
+		if(w==HDMW_BFG)return gunloaded<1&&SquadHas("HDBattery")>=SquadBfgNeed();
 		return gunloaded<((w==HDMW_ZM66||w==HDMW_SMG||w==HDMW_THUNDER)?1:gunmax)&&SquadHas(SquadMainAmmo())>0; //boss rifle: tops up from a clip
 	}
 	bool SquadCanGL(){return abs(wep)<HDMW_ROCKET&&!SquadNoMain()&&!glloaded&&!squadnogl&&SquadHas("HDRocketAmmo")>0;}
@@ -163,7 +166,7 @@ extend class HDOperator{
 		return (pistolloaded<15&&SquadBestMag("HD9mMag15")>pistolloaded)||SquadCanMain()||SquadCanGL();
 	}
 	override bool SquadAllDry(){
-		return gunloaded<1&&(SquadNoMain()||SquadHas(SquadMainAmmo())<1)&&pistolloaded<1&&SquadHas("HD9mMag15")<1;
+		return gunloaded<1&&(SquadNoMain()||SquadHas(SquadMainAmmo())<(abs(wep)==HDMW_BFG?SquadBfgNeed():1))&&pistolloaded<1&&SquadHas("HD9mMag15")<1;
 	}
 	//a ZM66 jam is cleared by HD's unjam state itself (its own roll every 10 tics): HD's ReloadNow would jump to reload -> reloadmag every few tics and click in a loop, so no reload start while jammed or unjamming
 	bool SquadJammed(){return jammed||InStateSequence(curstate,ResolveState("unjam"));}
@@ -180,7 +183,7 @@ extend class HDOperator{
 			||InStateSequence(curstate,ResolveState("squadresupply"))
 		)return false;
 		class<HDAmmo> m=SquadMainAmmo();
-		if(abs(wep)!=HDMW_BFG&&!SquadNoMain()&&gunloaded<1&&SquadHas(m)<1&&squadneeds.find(m)==squadneeds.size())squadneeds.push(m);
+		if(!SquadNoMain()&&gunloaded<1&&SquadHas(m)<(abs(wep)==HDMW_BFG?SquadBfgNeed():1)&&squadneeds.find(m)==squadneeds.size())squadneeds.push(m);
 		class<HDAmmo> p="HD9mMag15";
 		if(!squadnopistol&&pistolloaded<1&&SquadHas(p)<1&&squadneeds.find(p)==squadneeds.size())squadneeds.push(p);
 		class<HDAmmo> r="HDRocketAmmo";
@@ -195,7 +198,7 @@ extend class HDOperator{
 
 //rocket launcher marine: rocket mode only (straight shot, never lobbed), 300 ms more aim, HD's brown Rocketeer suit (Rocketeer checks in mob_operator.zs)
 class RocketMarine:Rocketeer{ //(summon)
-	default{-friendly; maxdropoffheight 48; health 110; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
+	default{-friendly; maxdropoffheight 48; health 130; painchance 120;} //real health + painchance rolled at spawn from the menu (SquadStats, quickreact.zs)
 	mixin SquadQuickReact;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; //attack first on sight (quickreact.zs)
 	mixin SquadRocketRules; //range rules, shared with allied rocket marines
 	override void beginplay(){super.beginplay();SquadStockFrags();}

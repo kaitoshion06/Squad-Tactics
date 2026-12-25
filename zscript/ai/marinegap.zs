@@ -110,7 +110,7 @@ mixin class SquadGap{ //every marine class mixes this in
 	//(shells: 5-7 spilled loose, rocket grenades: 1); never the BFG or chainsaw marine
 	bool squaddiedreload; //killed or incapacitated mid-reload: the spare always drops
 	override void Die(actor source,actor inflictor,int dmgflags){
-		static const string RELOADS[]={"reload","reloadsg","reloadsgloop","reloadrl","reloadrlloop","reloadmag","reloadgl","reloadthunder",
+		static const string RELOADS[]={"reload","reloadsg","reloadsgloop","reloadrl","reloadrlloop","reloadmag","reloadgl","reloadthunder","reloadbfg",
 			"reloadzm66","reloadssg","reloadsg2","reloadsgend","loadamag","squadreload"};
 		squaddiedreload=false;
 		bSPRITEFLIP=false; //a mirrored left-hand peek pose never sticks to a dead marine

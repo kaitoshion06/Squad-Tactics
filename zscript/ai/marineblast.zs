@@ -60,6 +60,7 @@ class SquadBlastHandler:EventHandler{
 		for(int i=0;i<rh.aimees.size();i++){
 			let m=rh.aimees[i];
 			if(!m||m.health<1||!m.SquadTeammate()||HDMobBase.SquadIsDown(m))continue;
+			if(m is "BFGMarine"&&(caller==m||caller.target==m))continue; //his own ball: he runs for cover after every shot anyway (bfgmarine.zs)
 			if(m.distance3d(caller)<=r)Request(m,id,1); //1: close to the blast
 		}
 	}

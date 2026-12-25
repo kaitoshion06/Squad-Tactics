@@ -1026,10 +1026,10 @@ OPERATOR = [
 # Thunderbuster marine (thunder.zs, packed as zscript/squad_thunder.zs): HDMW_THUNDER = 5, gunloaded = battery charge
 OPERATOR += [
     ("\t\tHDMW_ROCKET=4,\n", "\t\tHDMW_ROCKET=4,\n\t\tHDMW_THUNDER=5, //Squad Tactics: Thunderbuster marine\n\t\tHDMW_BFG=6, //Squad Tactics: BFG marine\n\t\tHDMW_BOSS=7, //Squad Tactics: sniper marine (boss rifle)\n"),
-    ("\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);", "\t\telse if(wep==HDMW_THUNDER)gunmax=20;\n\t\telse if(wep==HDMW_BOSS)gunmax=10; //Squad Tactics: sniper marine\n\t\telse if(wep==HDMW_BFG)gunmax=random(3,4); //Squad Tactics: BFG marine: 3-4 shots, never reloaded\n\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);"),
+    ("\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);", "\t\telse if(wep==HDMW_THUNDER)gunmax=20;\n\t\telse if(wep==HDMW_BOSS)gunmax=10; //Squad Tactics: sniper marine\n\t\telse if(wep==HDMW_BFG)gunmax=1; //Squad Tactics: BFG marine: one ball, then two fresh batteries\n\t\telse if(wep==HDMW_ROCKET)gunmax=randompick(6,1,1,1,1);"),
     ("\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n", "\t\t\telse if(wep==HDMW_ROCKET)trnsl=\"Rocketeer\";\n\t\t\telse if(wep==HDMW_THUNDER)trnsl=\"Thunderer\";\n\t\t\telse if(wep==HDMW_BOSS)trnsl=\"Sniperer\";\n\t\t\telse if(wep==HDMW_BFG)trnsl=random(1,5)==1?\"Pinker\":\"Silverer\"; //Squad Tactics: 1 in 5 BFG marines pink\n"),
     ("\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n",
-     "\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_THUNDER //Squad Tactics\n\t\t\t\t\t&&gunloaded<1\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_BOSS //Squad Tactics: sniper marine\n\t\t\t\t\t&&gunloaded<random(1,gunmax>>1)\n"),
+     "\t\t\t\t\tawp==HDMW_ROCKET\n\t\t\t\t\t&&gunloaded<random(1,gunmax)\n\t\t\t\t)||(\n\t\t\t\t\t(awp==HDMW_THUNDER||awp==HDMW_BFG) //Squad Tactics\n\t\t\t\t\t&&gunloaded<1\n\t\t\t\t)||(\n\t\t\t\t\tawp==HDMW_BOSS //Squad Tactics: sniper marine\n\t\t\t\t\t&&gunloaded<random(1,gunmax>>1)\n"),
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
@@ -1710,6 +1710,8 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 		class<HDAmmo> sh="HDShellAmmo";
 		return c==sh?16:4;
 	}
+	virtual int SquadMagFloor(class<HDAmmo> c){return 1;} //picks up no mag with less in it (BFG marine: full batteries only)
+	virtual bool SquadKeepsAmmo(class<HDAmmo> c){return false;} //picked-up ammo of that kind never falls out on death
 	static class<HDAmmo> SquadAmmoClass(int type){
 		if(type==SHG_PISTOL)return "HD9mMag15";
 		if(type==SHG_SMG)return "HD9mMag30";
@@ -1907,6 +1909,8 @@ AMMO_MOB = [
      "\t\tclass<HDAmmo> c=(class<HDAmmo>)(mo.getclass());\n"
      "\t\tif(\n\t\t\t!c\n\t\t\t||!(squadgun?c==squadammo:(!squadraised&&squadneeds.find(c)<squadneeds.size()))\n"
      "\t\t\t||Inventory(mo).owner\n\t\t\t||SquadHas(c)>=SquadMin(c)\n\t\t)return false;\n"),
+    ("\t\tfor(int i=0;i<mm.mags.size();i++)if(mm.mags[i]>0)return true;\n\t\treturn false;\n",
+     "\t\tfor(int i=0;i<mm.mags.size();i++)if(mm.mags[i]>=SquadMagFloor(c))return true;\n\t\treturn false;\n"),
     # a living enemy out for ammo never takes guns (that comes after SquadScavenge)
     ("\t\tif((!squadgun||dry)&&SquadCanFetch(squadknocked,range))return squadknocked;\n",
      "\t\tif(squadraised&&(!squadgun||dry)&&SquadCanFetch(squadknocked,range))return squadknocked;\n"),
@@ -1946,8 +1950,8 @@ AMMO_MOB = [
 		if(mm){
 			mm.SyncAmount();
 			for(int i=mm.mags.size()-1;i>=0&&SquadHas(c)<SquadMin(c);i--){ //only up to the pickup cap
-				if(mm.mags[i]<1)continue; //empties stay on the floor
-				SquadPocket(c,mm is "HD4mMag"?SquadMag426(mm.mags[i]):mm.mags[i],true);
+				if(mm.mags[i]<SquadMagFloor(c))continue; //empties stay on the floor
+				SquadPocket(c,mm is "HD4mMag"?SquadMag426(mm.mags[i]):mm.mags[i],!SquadKeepsAmmo(c));
 				mm.mags.delete(i);
 			}
 			mm.amount=mm.mags.size();
@@ -2052,7 +2056,7 @@ AMMO_OPERATOR = [
     ("\t\t//reload if possible\n", "\t\tif(SquadResupply(meleestate!=NULL))return; //Squad Tactics\n\t\t//reload if possible\n"),
     # reload state: only what the pockets hold; the pistol first when the main gun can't be reloaded
     ("\t\t\t\tpistolloaded<15\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n",
-     "\t\t\t\tpistolloaded<15\n\t\t\t\t&&SquadBestMag(\"HD9mMag15\")>pistolloaded //Squad Tactics\n"
+     "\t\t\t\tpistolloaded<15\n\t\t\t\t&&SquadBestMag(\"HD9mMag15\")>pistolloaded //Squad Tactics\n\t\t\t\t&&!(abs(wep)==HDMW_BFG&&SquadCanMain()) //the BFG before the pistol\n"
      "\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n\t\t\t\t\t||!SquadCanMain()\n"),
     ("\t\t\t\tif(gunloaded<1)setstatelabel(\"reloadmag\");\n\t\t\t\telse if(!glloaded)setstatelabel(\"reloadgl\");\n",
      "\t\t\t\tif(SquadCanMain())setstatelabel(\"reloadmag\");\n\t\t\t\telse if(SquadCanGL())setstatelabel(\"reloadgl\");\n"),
@@ -2060,6 +2064,7 @@ AMMO_OPERATOR = [
      "\t\t\t\tif(SquadCanMain())setstatelabel(\"reloadsg\");\n\t\t\t\telse if(SquadCanGL())setstatelabel(\"reloadgl\");\n"),
     ("\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"reloadrl\");\n", "\t\t\telse if(wep==HDMW_ROCKET&&SquadCanMain())setstatelabel(\"reloadrl\");\n"
      "\t\t\telse if(wep==HDMW_THUNDER&&SquadCanMain())setstatelabel(\"reloadthunder\"); //Squad Tactics\n"
+     "\t\t\telse if(wep==HDMW_BFG&&SquadCanMain())setstatelabel(\"reloadbfg\");\n"
      "\t\t\telse if(wep==HDMW_BOSS&&SquadCanMain())setstatelabel(\"reloadboss\");\n"),
     # reloadsgloop also serves the rocket launcher (HD's reloadrl jumps into it): main gun's ammo
     ("\t\t\tif(gunloaded<gunmax){\n\t\t\t\tgunloaded++;\n\t\t\t\tA_StartSound(\"weapons/sshotl\",8);\n",
@@ -2725,9 +2730,9 @@ AI_MENU = [
         # battle = givearmour's 2nd number x10: build.py OPERATOR patch (BFG 1., others 0.12), shotgunmarine.zs,
         # chainsaw.zs, vulcmarine.zs (0.12); flinch given as the class painchance
         ("zm66", "Rifle (ZM66) marine", (100, 130), 120, 1.2, 0.7), ("smg", "SMG marine", (100, 130), 120, 1.2, 0.7),
-        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (110, 140), 120, 1.2, 0.7),
+        ("sg", "Shotgun marine", (100, 130), 100, 1.2, 0.7), ("rocket", "Rocket marine", (130, 160), 120, 1.2, 0.7),
         ("thunder", "Thunder Buster marine", (100, 130), 120, 1.2, 0.7), ("vulc", "Vulcanette marine", (130, 160), 84.48, 1.2, 0.7),
-        ("bfg", "BFG marine", (100, 130), 120, 10.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
+        ("bfg", "BFG marine", (130, 160), 120, 5.0, 0.7), ("saw", "Chainsaw marine", (200, 200), 16, 5.0, 10.0),
         ("shade", "ShellShade marine", (130, 160), 100, 1.2, 0.7), ("sn", "Sniper marine", (100, 130), 120, 1.2, 0.7))
         for r in (name,
                   (f"sqai_{k}hplo", hp[0], 10, 1000, 10, "Health, lowest (rolled at spawn)"),
@@ -2765,6 +2770,8 @@ AI_MENU = [
         ("sqai_rlgl1", 3.0, 0, 10, 0.1, "Grenade launcher, longest (s)"),
         ("sqai_rlthun0", 2.0, 0, 10, 0.1, "Thunderbuster battery, shortest (s)"),
         ("sqai_rlthun1", 3.0, 0, 10, 0.1, "Thunderbuster battery, longest (s)"),
+        ("sqai_rlbfg0", 3.5, 0, 10, 0.1, "BFG, both batteries, shortest (s)"),
+        ("sqai_rlbfg1", 4.0, 0, 10, 0.1, "BFG, both batteries, longest (s)"),
         ("sqai_rlrock0", 1.2, 0, 10, 0.1, "Rocket, single-shot launcher, shortest (s)"),
         ("sqai_rlrock1", 1.4, 0, 10, 0.1, "Rocket, single-shot launcher, longest (s)"),
         ("sqai_rlrock60", 2.8, 0, 10, 0.1, "Rocket, 6-shot, empty to full, shortest (s)"),
@@ -2790,6 +2797,8 @@ AI_MENU = [
         ("sqai_rmrockets1", 10, 0, 20, 1, "Rocket marine rockets, most"),
         ("sqai_tbbat0", 2, 0, 10, 1, "Thunderbuster batteries, fewest"),
         ("sqai_tbbat1", 3, 0, 10, 1, "Thunderbuster batteries, most"),
+        ("sqai_bfgbat0", 6, 2, 20, 1, "BFG marine batteries, fewest"),
+        ("sqai_bfgbat1", 8, 2, 20, 1, "BFG marine batteries, most"),
         ("sqai_snclips0", 2, 0, 10, 1, "Sniper boss rifle clips, fewest"),
         ("sqai_snclips1", 3, 0, 10, 1, "Sniper boss rifle clips, most"),
         "Pistol mags",
@@ -3608,7 +3617,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 37
+DEFAULTS_VERSION = 39
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3793,6 +3802,13 @@ DEFAULT_MIGRATIONS = {1: {
 }, 37: {
     'sqai_shells0': (16,),
     'sqai_shells1': (28,),
+}, 38: {
+    'sqai_bfgbattle': (10.0,),
+}, 39: {
+    'sqai_bfghplo': (100.0,),
+    'sqai_bfghphi': (130.0,),
+    'sqai_rockethplo': (110.0,),
+    'sqai_rockethphi': (140.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4245,7 +4261,7 @@ _TIPS = {
         (f"sqai_{kind}hphi", "Each marine rolls its health between lowest and highest."),
         (f"sqai_{kind}flinch", "A flinch interrupts what it is doing."),
         (f"sqai_{kind}armour", "Rolled when it spawns."),
-        (f"sqai_{kind}battle", "Otherwise it wears garrison armour."),
+        (f"sqai_{kind}battle", "Otherwise it wears " + ("insulated" if kind == "bfg" else "garrison") + " armour."),
         (f"sqai_{kind}fearless", "Fearless marines rush or throw back your grenades and never run from fire."))},
     # Guns
     "sqai_zmgl": "Fitted to its rifle.",
@@ -4262,7 +4278,7 @@ _TIPS = {
     "sqai_vlong1": "Vulcanette bursts are longest from this distance.",
     "sqai_vlongx": "Compared to a burst up close.",
     # Reload times
-    "sqai_rlmag0 sqai_rlmag1 sqai_rlpis0 sqai_rlpis1 sqai_rlgl0 sqai_rlgl1 sqai_rlthun0 sqai_rlthun1 sqai_rlrock0 sqai_rlrock1 sqai_rlrock60 "
+    "sqai_rlmag0 sqai_rlmag1 sqai_rlpis0 sqai_rlpis1 sqai_rlgl0 sqai_rlgl1 sqai_rlthun0 sqai_rlthun1 sqai_rlbfg0 sqai_rlbfg1 sqai_rlrock0 sqai_rlrock1 sqai_rlrock60 "
     "sqai_rlrock61 sqai_rlhunt0 sqai_rlhunt1 sqai_rlslay0 sqai_rlslay1 sqai_rlvulc0 sqai_rlvulc1":
         "How long this reload takes a marine. 0 = HD's own speed.",
     # Ammo and drops
@@ -4272,6 +4288,7 @@ _TIPS = {
     "sqai_rockets0 sqai_rockets1": "For marines with a grenade launcher.",
     "sqai_rmrockets0 sqai_rmrockets1": "Rockets each Rocket marine spawns with.",
     "sqai_tbbat0 sqai_tbbat1": "Spare batteries each Thunder Buster marine spawns with.",
+    "sqai_bfgbat0 sqai_bfgbat1": "Counts the two in the BFG. Every shot uses two.",
     "sqai_snclips0 sqai_snclips1": "Spare 10-round clips each sniper marine spawns with.",
     " ".join(f"sqai_{k}pmags{i}" for k in ("zm66", "smg", "rocket", "thunder", "bfg", "sn") for i in (0, 1)):
         "Spare pistol mags this marine spawns with.",

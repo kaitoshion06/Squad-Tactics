@@ -1435,7 +1435,7 @@ mixin class SquadQuickChase{
 		if(squadwph){super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);return;} //setting a tripwire (marinewire.zs): it moves itself
 		if(SquadGas.Chase(self,speedmult)>1)return; //tear gas: walking out of it / stumbling out blinded (misc/teargas.zs)
 		if(missilestate&&SquadWndMustHeal()&&SquadWounded(flags,speedmult))return; //about to bleed to death: only a frag, gas or the player in sight stops its healing
-		if(!target)for(int i=0;i<15;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 15): no target = HD's chase goes idle mid-reload
+		if(!target)for(int i=0;i<16;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 16): no target = HD's chase goes idle mid-reload
 		SquadMoodYell(); //shaken/broken morale tell (marinecover.zs)
 		SquadSeeMates(); //teammates in view, for regroup (marinecover.zs)
 		SquadSelfishShove(); //selfish: teammates in its way get shoved aside (marinecover.zs)
@@ -1568,6 +1568,12 @@ class SquadRushHandler:EventHandler{
 		m.bNOFEAR=SquadAI.Roll(SquadAdapt.Add(SquadAdapt.SA_BOOM,CVar.FindCVar(k.."fearless").GetFloat(),sqai_adboomfear1,sqai_adboomfear2,sqai_adboomfear));
 		let ih=SquadInsulatedHandler(EventHandler.Find("SquadInsulatedHandler"));
 		if(m is "EngineerMarine"||m is "EngineerHunterMarine"||m is "EngineerThunderMarine"){let ew=m.givearmour(1,0,0.6);if(ew&&ih)ih.Swapping(ew);return;} //engineers: always insulated armour
+		if(m is "BFGMarine"){ //battle or insulated armour, never garrison
+			double bb=SquadAdapt.BfgBattle(sqai_bfgbattle)/10;
+			let bw=m.givearmour(sqai_bfgarmour/10,bb,0.6);
+			if(bw&&ih&&bw is "GarrisonArmourWorn")ih.Swapping(bw);
+			return;
+		}
 		let aw=m.givearmour(CVar.FindCVar(k.."armour").GetFloat()/10,SquadAdapt.Battle(CVar.FindCVar(k.."battle").GetFloat())/10,m is "VulcanetteMarine"?-0.4:0.6); //durability floor stays the class's
 		if(aw&&ih)ih.Want(aw); //Adaptive Tactics: some issued garrison armour becomes insulated
 	}
