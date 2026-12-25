@@ -125,7 +125,9 @@ class BFGMarine:HDOperator{
 	void SquadBfgAway(){
 		if(threat==self)threat=null; //HD's frighten spooks the shooter too: that blocks reloads
 		bool re=SquadCanMain();
-		state back=ResolveState("see");if(re)back=ResolveState("reloadbfg");
+		state back=ResolveState("see");
+		if(SquadBlastAway()){setstate(back);return;} //gets clear of the blast first, reloads after
+		if(re)back=ResolveState("reloadbfg");
 		if(re)wep=HDMW_BFG;
 		double rr=max(sqai_reloadcover,20.)*HDCONST_ONEMETRE;
 		if(health>0&&!squadraised&&!squadwndstate&&SquadFoe(target)&&target.health>0&&SquadPlayerSeesMe()){
@@ -247,7 +249,9 @@ class BFGMarine:HDOperator{
 	melee: //also gates HD's A_Watch (roam2), which punches anything in reach without going through A_HDChase
 		#### A 0 A_JumpIf(!squadraised&&!SquadAllDry()&&!shovepunch,"see");
 		goto super::melee;
-	missile: //any attack with the BFG empty and batteries left: reloads instead of drawing the pistol
+	missile: //running from a blast: no ball and no reload till he is clear (HD's pain ends in an attack)
+		#### A 0 A_JumpIf(SquadBlastAway()&&(gunloaded>0||SquadCanMain()),"see");
+		//any attack with the BFG empty and batteries left: reloads instead of drawing the pistol
 		#### A 0 A_JumpIf(!squadraised&&SquadCanMain(),"reload");
 		goto super::missile;
 	aiming:
@@ -261,6 +265,7 @@ class BFGMarine:HDOperator{
 		}
 		goto shoot;
 	shootbfg:
+		#### E 0 A_JumpIf(SquadBlastAway(),"see");
 		#### E 0 A_JumpIf(SquadBfgLineMarines()>=2,"see"); //chase sends him to cover
 		#### E 0{bfgcharge=bfgpulse=bfgpulseat=0;}
 	shootbfgcharge:
@@ -291,7 +296,9 @@ class BFGMarine:HDOperator{
 		#### E 4;
 		#### E 0 SquadBfgAway(); //straight into cover from his own blast, reloads there
 		goto see;
-	reloadbfg: //both batteries out, two fresh ones in, HD's own BFG sounds (98 tics, SquadReloadTime sets the length); cut short, he goes on from the stage he reached
+	reloadbfg:
+		#### A 0 A_JumpIf(SquadBlastAway(),"see");
+		//both batteries out, two fresh ones in, HD's own BFG sounds (98 tics, SquadReloadTime sets the length); cut short, he goes on from the stage he reached
 		#### AB 3 A_HDChase(null,null,CHF_FLEE);
 		#### A 0{
 			if(gunloaded==-3)setstatelabel("reloadbfg4");
@@ -306,15 +313,18 @@ class BFGMarine:HDOperator{
 			gunloaded=-1;
 		}
 	reloadbfg2:
+		#### A 0 A_JumpIf(SquadBlastAway(),"see");
 		#### AB 4 A_HDChase(null,null,CHF_FLEE);
 		#### C 6 A_StartSound("weapons/pocket",9);
 		#### C 8 A_StartSound("weapons/bfgbattout",8);
 		#### D 8 SquadBfgBattery(-2);
 	reloadbfg3:
+		#### A 0 A_JumpIf(SquadBlastAway(),"see");
 		#### AB 4 A_HDChase(null,null,CHF_FLEE);
 		#### C 8 A_StartSound("weapons/bfgbattout",8);
 		#### D 8 SquadBfgBattery(-3);
 	reloadbfg4:
+		#### A 0 A_JumpIf(SquadBlastAway(),"see");
 		#### AB 4 A_HDChase(null,null,CHF_FLEE);
 		#### C 8 A_StartSound("weapons/bfgopen",8);
 		#### D 10{

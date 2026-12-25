@@ -2145,7 +2145,7 @@ mixin class SquadCover{
 	}
 	//A real explosion nearby, or one seen killing a teammate: leave the area, far from its opponents,
 	//and finish behind cover (SquadBlastHandler puts the trigger in marineblast.zs).
-	transient int squadbev,squadbevend,squadbevprog,squadbevsafe,squadbevcheck,squadbevnext;
+	transient int squadbevgot,squadbev,squadbevend,squadbevprog,squadbevsafe,squadbevcheck,squadbevnext;
 	transient vector3 squadbevlast;
 	transient vector2 squadbevgoal;
 	transient double squadbevneed,squadbevgoalz,squadbevbest;
@@ -2285,13 +2285,15 @@ mixin class SquadCover{
 		squadwndstate=0;squadpanicrun=false;
 		squadbev=level.time;squadbevend=level.time+15*TICRATE;squadbevprog=level.time;squadbevbest=SquadBlastSep(th);
 		squadbevlast=pos;squadbevsafe=0;squadbevnext=level.time;
-		squadbevhas=false;squadbevgoal=(0,0);squadbevgoalz=0;
+		squadbevhas=false;squadbevgoal=(0,0);squadbevgoalz=0;squadbevgot=level.time;
 		squadbevneed=SquadBlastSep(th)+15*HDCONST_ONEMETRE;
 		SquadAILog.Mob(self,String.Format("blast evacuation: %s, %.1f m from the threat, needs %.1f m%s",squadblastwhy==2?"saw a teammate killed in view":squadblastwhy==1?"close to the blast":"from a blast",(squadbevneed-15*HDCONST_ONEMETRE)/HDCONST_ONEMETRE,squadbevneed/HDCONST_ONEMETRE,again?" again":""));
 		bool busy=squadgapfly||SquadLadBusy()||squadwph;
 		for(int i=0;i<SQUADNOKICK.size()&&!busy;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))busy=true;
 		if(!busy)setstatelabel("see");
 	}
+	//running from a blast with somewhere to go (2 s to pick the next spot)
+	bool SquadBlastAway(){return squadbev&&level.time<squadbevgot+TICRATE*2;}
 	bool SquadBlastRun(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
 		if(squadblaststop){squadblaststop=false;if(squadbev)SquadBlastCancel(5);}
 		if(!squadbev)return false;
@@ -2321,6 +2323,7 @@ mixin class SquadCover{
 		}
 		if(!squadbevhas&&level.time>=squadbevnext)SquadBlastChoose(th);
 		if(squadbevhas){
+			squadbevgot=level.time;
 			if(squadbevgoroute){
 				int r=SquadRwStep(SRW_COVER,squadbevgoal);
 				if(r==3){let w=SquadRwAgain();r=w?1:-1;}
