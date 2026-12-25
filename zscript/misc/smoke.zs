@@ -6,7 +6,8 @@
 // line from their eyes to the target inside smoke = not seen. They still hear you and shoot at your last known spot.
 // Found like frags: a share of map-start frags (sqai_smokefind) become smoke grenades (dropped frags never do),
 // and HD's random backpack contents pick the item up by itself (refid "smk").
-// Thermal goggles see through it: the puffs draw almost clear on the wearer's own PC (drawing only).
+// Thermal goggles see through it: on the wearer's own PC the puffs are a thin pure black haze (drawing only). Black dims a warm
+// body but keeps the colour key its heat is read from (squadthermal.fp); any other colour would make it look cold.
 
 class SquadSmokeGrenades:HDGrenadeThrower{
 	default{
@@ -192,6 +193,7 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 	color tint;bool tinted;int colmode; //the thrown can's smoke colour (handed over by SquadSmokeGrenade.tick)
 	bool sunk; //burning under water: muffled burble and bubbles instead of the hiss
 	double watertop;
+	bool Burning(){return smokeleft>1||cloud&&cloud.can==self&&cloud.age<cloud.emit;}
 	void Hiss(){ //the burning can's loop: a hiss in air, a low muffled burble under water
 		bool g=self is "SquadGasRoller";
 		if(sunk)A_StartSound("misc/fwoosh",CHAN_7,CHANF_LOOPING,g?0.14:0.1,ATTN_NORM,g?0.35:0.25);
@@ -207,9 +209,9 @@ class SquadSmokeRoller:HDFragGrenadeRoller{
 	}
 	override void tick(){
 		if(isfrozen())return;
-		bool burning=smokeleft>1||cloud&&cloud.can==self&&cloud.age<cloud.emit;
-		if(burning&&!(level.time&7)&&CheckSunk())Hiss(); //kicked into or out of water while burning
-		if(burning&&sunk&&level.time%3==0)SquadSmokeBubble.Rise(self,watertop);
+		bool lit=Burning();
+		if(lit&&!(level.time&7)&&CheckSunk())Hiss(); //kicked into or out of water while burning
+		if(lit&&sunk&&level.time%3==0)SquadSmokeBubble.Rise(self,watertop);
 		if(!bnointeraction)SquadSmoke.Sink(self);
 		if(bnointeraction){
 			if(vel==(0,0,0)){NextTic();return;} //settled and spent: lies still
@@ -417,7 +419,7 @@ class SquadSmokeCloud:Thinker{
 			if(age==emit)Say(String.Format("can burnt out, the cloud drifts off toward %s",Compass(atan2(wdir.y,wdir.x))));
 			else if(!(age%(TICRATE*15)))Say(String.Format("drifted: front %s, tail %s, %d puffs",Where(Front()),Where(both?Back():max(0.,Back())),live));
 		}
-		if(age==1||!(age&3)){ //drawing only: puffs go almost clear for this PC's thermal view (checked every 4 tics)
+		if(age==1||!(age&3)){ //drawing only: a black haze in this PC's thermal view (checked every 4 tics)
 			let mo=players[consoleplayer].mo;
 			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
 			therm=amp&&amp.squadthermon;
@@ -630,6 +632,14 @@ class SquadSmokePuff:Actor{
 	double seat; //its own spot along the wall (both): flies there and hangs there till the can is burnt out
 	int core; //comes and goes round the can while it burns, this many tics; 0 = stays
 	double roof; //lowest ceiling under the sprite, checked every 8 tics
+	bool thblack; //drawn as the thermal view's black haze right now
+	const THERMA=0.22;const THERMG=0.4; //how much of its thickness a puff keeps there (tear gas, thinner by itself: THERMG): the thickest wall still leaves a body bright enough to read
+	void ThermLook(bool on,color tint){
+		if(on==thblack)return;
+		thblack=on;
+		if(on||tint.a){A_SetRenderStyle(alpha,STYLE_TranslucentStencil);SetShade(on?color(255,0,0,0):tint);}
+		else A_SetRenderStyle(alpha,STYLE_Translucent);
+	}
 	bool walled;double vis; //behind a wall from the plume's middle line (checked every 8 tics): fades out there
 	double RoofAt(vector2 c,double hw){
 		double r=level.PointInSector(c).ceilingplane.ZAtPoint(c);
@@ -657,6 +667,7 @@ class SquadSmokePuff:Actor{
 	override void Tick(){
 		if(isfrozen())return;
 		age++;
+		if(cloud)ThermLook(cloud.therm,cloud.tint);
 		if(!cloud){ //cloud gone: fade where it is
 			alpha-=0.02;
 			if(alpha<=0)Destroy();
@@ -673,7 +684,7 @@ class SquadSmokePuff:Actor{
 		double s=cloud.Rad(u)*sk/128.;
 		//keep the whole sprite under the lowest ceiling round it: above a sky ceiling the engine's invisible sky walls
 		//slice the puff into upright strips that look like light shafts
-		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);if(cloud.gas)SetShade(SquadSmoke.GasTint(0.55*g+0.6*cloud.Far(u)+0.75*(k-1.)));}
+		if(age==1||!(age&7)){roof=RoofAt(p.xy,s*64.);walled=!cloud.Reaches(p);if(cloud.gas&&!thblack)SetShade(SquadSmoke.GasTint(0.55*g+0.6*cloud.Far(u)+0.75*(k-1.)));}
 		vis=walled?max(0.,vis-0.05):min(1.,vis+0.05);
 		double room=roof-cloud.at.z;
 		if(s*128.>room)s=max(0.1,room/128.);
@@ -682,7 +693,7 @@ class SquadSmokePuff:Actor{
 		scale=(scale.x<0?-s:s,s);
 		double a=(cloud.gas?0.75:0.95)*min(1.,age/35.)*(1.-fade/70.)*(0.5+0.5*cloud.Thick(u))*vis;
 		if(cloud.gas)a*=0.6; //tear gas: thinner
-		if(cloud.therm)a*=0.08;
+		if(thblack)a*=cloud.gas?THERMG:THERMA;
 		alpha=a;
 	}
 	override void OnDestroy(){
@@ -723,13 +734,13 @@ class SquadSmokeBubble:Actor{
 		vector3 p=pos+(drift*climb/depth+(frandom(-0.6,0.6),frandom(-0.6,0.6)),climb);
 		if(p.z>=top){SquadSmokeFroth.Burst(p.xy,top,therm);Destroy();return;}
 		if(age>TICRATE*10){Destroy();return;}
-		if(age==1||!(age&7)){ //drawing only: almost clear in this PC's thermal view, like the smoke
+		if(age==1||!(age&7)){ //drawing only: not drawn in this PC's thermal view, like the smoke
 			let mo=players[consoleplayer].mo;
 			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
 			therm=amp&&amp.squadthermon;
 		}
 		SetOrigin(p,true);
-		alpha=0.5*min(1.,age/4.)*(therm?0.08:1.);
+		alpha=0.5*min(1.,age/4.)*(therm?0.:1.);
 	}
 	states{
 	spawn:
@@ -758,18 +769,19 @@ class SquadSmokeFroth:SquadSmokeBubble{
 		double t=age/9.,s=s0*(1+0.6*t);
 		scale=(scale.x<0?-s:s,s);
 		SetOrigin((pos.xy,top+s*64+0.5),true); //bottom stays on the surface as it spreads
-		alpha=0.7*(1-t*t)*(therm?0.08:1.);
+		alpha=0.7*(1-t*t)*(therm?0.:1.);
 	}
 }
 
 class SquadSmokeTrail:SquadSmokePuff{
-	vector3 home,dv;double s0,s1,amax;bool therm,gas;
+	vector3 home,dv;double s0,s1,amax;bool gas;color owntint;
 	const LIFE=TICRATE*3;
 	static void Puff(SquadSmokeRoller can){
 		let pf=SquadSmokeTrail(Actor.Spawn("SquadSmokeTrail",can.pos+(0,0,4)));
 		if(!pf)return;
 		bool gas=can is "SquadGasRoller";
 		color t=gas?SquadSmoke.GasTint(frandom(0.,0.6)):can.tint;
+		pf.owntint=t;
 		if(t.a){pf.A_SetRenderStyle(0,STYLE_TranslucentStencil);pf.SetShade(t);}
 		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
 		bool outside=can.ceilingpic==skyflatnum;
@@ -788,15 +800,15 @@ class SquadSmokeTrail:SquadSmokePuff{
 		if(age==1||!(age&7)){ //walls stop its drift (it stays on the can's side); a low ceiling keeps it under (sky strips, see SquadSmokePuff)
 			if(!SquadSmokeCloud.Passes(home.xy,p.xy+dv.xy*8))dv.xy=(0,0);
 			roof=level.PointInSector(p.xy).ceilingplane.ZAtPoint(p.xy);
-			let mo=players[consoleplayer].mo; //drawing only: almost clear in this PC's thermal view
+			let mo=players[consoleplayer].mo; //drawing only: a black haze in this PC's thermal view
 			let amp=mo?PortableLiteAmp(mo.FindInventory("PortableLiteAmp")):null;
-			therm=amp&&amp.squadthermon;
+			ThermLook(amp&&amp.squadthermon,owntint);
 		}
 		p.z=max(floorz,min(p.z,roof-s*64.));
 		SetOrigin(p,true);
 		scale=(scale.x<0?-s:s,s);
 		if(gas&&!(age%5))SquadGas.TrailDose(self,s*64.,1.-t);
-		alpha=amax*min(1.,age/6.)*(1.-t)*(therm?0.08:1.);
+		alpha=amax*min(1.,age/6.)*(1.-t)*(thblack?gas?THERMG:THERMA:1.);
 	}
 }
 

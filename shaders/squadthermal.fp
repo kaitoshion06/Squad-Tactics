@@ -65,6 +65,10 @@ float rangeblur(float bd){
 	float d=BANDM[int(bd)];
 	return clamp((d-15.0)/25.0,0.0,1.0)+clamp((d-40.0)/40.0,0.0,1.0);
 }
+// heat translation key; also in the dark, smoke is a black haze here (smoke.zs) that dims bodies but keeps the key
+bool warmkey(vec3 c,float g){
+	return c.b>0.01&&c.g<g*c.b&&c.r>0.2*c.b&&(c.b>0.2||c.r<1.05*c.b);
+}
 // heat value 0-1 of one scene sample
 float tval(vec2 uv){
 	vec3 c=texture(InputTexture,uv).rgb;
@@ -74,7 +78,7 @@ float tval(vec2 uv){
 		float s=clamp((c.g/c.b-0.3)/0.6,0.0,1.0);
 		return mix(WLO+g_whi*clamp(g_lb*u_gain,0.0,1.0),0.48,s);  // warm surface: wall temperature to a little warm
 	}
-	if(c.b>0.2&&c.g<(u_s640>0.5?0.105:0.03)*c.b&&c.r>0.2*c.b){
+	if(warmkey(c,u_s640>0.5?0.105:0.03)){
 		float h=clamp((c.r/c.b-0.25)/0.75,0.0,1.0);
 		float t=0.36+0.64*h;
 		float q=c.g/c.b;
@@ -98,7 +102,7 @@ float tval(vec2 uv){
 float wlum(vec2 uv){
 	vec3 c=texture(InputTexture,uv).rgb;
 	if(max(c.r,max(c.g,c.b))>1.02)return -1.0;
-	if(c.b>0.2&&((c.g<0.105*c.b&&c.r>0.2*c.b)||(c.r<0.04*c.b&&c.g>0.25*c.b)))return -1.0;
+	if(warmkey(c,0.105)||(c.b>0.2&&c.r<0.04*c.b&&c.g>0.25*c.b))return -1.0;
 	return dot(c,vec3(0.3,0.59,0.11));
 }
 // wide soft blur for g_lb: the pixel plus two sparse rings (about 4 and 9 in 100 of the screen height)

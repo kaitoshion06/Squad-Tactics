@@ -220,6 +220,9 @@ extend class PortableLiteAmp{
 	// Bright = by its class (the glow look sets the flag at runtime on the wearer's PC only; co-op PCs must agree here).
 	static bool SquadIsHot(actor a){
 		if(SquadIsFire(a))return true;
+		if(a is "SquadSmokeGrenade")return false;  // smoke and tear gas cans: cold till they pop, hot only while they burn
+		let can=SquadSmokeRoller(a);
+		if(can)return can.Burning();
 		if(a.bismonster||a is "Inventory"||a is "SquadThermalGhost"||a is "SquadThermalTrail"||a is "SquadThermalGlint"||a is "SquadWarmPatch"||a.player||a.bcorpse)return false;
 		return a.bmissile||GetDefaultByType(a.GetClass()).bbright||(a.curstate&&a.curstate.bfullbright);
 	}

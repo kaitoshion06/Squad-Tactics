@@ -51,9 +51,9 @@ float tval(vec2 uv){
 	vec3 c=getTexel(uv).rgb;
 	g_bd=-1.0;
 #ifdef SQ640
-	if(c.b>0.06&&c.g<0.105*c.b&&c.r>0.2*c.b){
+	if(c.b>0.03&&(c.b>0.06||c.r<1.05*c.b)&&c.g<0.105*c.b&&c.r>0.2*c.b){
 #else
-	if(c.b>0.06&&c.g<0.05*c.b&&c.r>0.2*c.b){
+	if(c.b>0.03&&(c.b>0.06||c.r<1.05*c.b)&&c.g<0.05*c.b&&c.r>0.2*c.b){
 #endif
 		float h=clamp((c.r/c.b-0.25)/0.75,0.0,1.0);
 		float t=0.36+0.64*h;
