@@ -16,7 +16,10 @@ extend class HDMobBase{
 			vector2 v=post.xy+Actor.AngleToVector(a*30.,k*32.);
 			if(SquadCrushSpot(v))continue;
 			int p=h.PatchAt(v.x,v.y);
-			if(p>=0&&h.SameWay(from,p,false))return (v,h.FloorOf(p));
+			if(p>=0&&h.SameWay(from,p,false)){
+				SquadAILog.Every(self,"crushpost",10,String.Format("crusher: its post is under one, moves it %.1f m",level.Vec2Diff(post.xy,v).length()/HDCONST_ONEMETRE));
+				return (v,h.FloorOf(p));
+			}
 		}
 		return post;
 	}

@@ -884,7 +884,10 @@ extend class HERPBot{
 			double along=d.x*u.x+d.y*u.y;
 			if(along<=0||along>=far)continue;
 			double room=along*0.05+8,z=-along*tan(pitch); //about 3 degrees, and a step he may take
-			if(abs(d.x*u.y-d.y*u.x)<m.radius+room&&z>d.z-room&&z<d.z+m.height+room){squadholdfire=true;return true;}
+			if(abs(d.x*u.y-d.y*u.x)<m.radius+room&&z>d.z-room&&z<d.z+m.height+room){
+				if(!squadholdfire)SquadAILog.Every(self,"herphold",5,"engineer's HERP holds its fire: an engineer is in the way");
+				squadholdfire=true;return true;
+			}
 		}
 		squadholdfire=false;
 		return false;

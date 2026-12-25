@@ -267,7 +267,7 @@ class BFGMarine:HDOperator{
 	shootbfg:
 		#### E 0 A_JumpIf(SquadBlastAway(),"see");
 		#### E 0 A_JumpIf(SquadBfgLineMarines()>=2,"see"); //chase sends him to cover
-		#### E 0{bfgcharge=bfgpulse=bfgpulseat=0;}
+		#### E 0{bfgcharge=bfgpulse=bfgpulseat=0;SquadAILog.Mob(self,"charges its BFG");}
 	shootbfgcharge:
 		#### E 1 SquadBfgCharge();
 		loop;
@@ -291,6 +291,7 @@ class BFGMarine:HDOperator{
 				}
 			}
 			gunloaded--;
+			if(gunloaded<1&&!SquadCanMain())SquadAILog.Mob(self,"BFG batteries spent");
 			bfgnext=level.time+SquadAI.Secs(sqai_bfgnext0,sqai_bfgnext1); //next BFG shot 3-5 s after this one
 		}
 		#### E 4;
@@ -330,6 +331,7 @@ class BFGMarine:HDOperator{
 		#### D 10{
 			A_StartSound("weapons/bfgclick2",8);
 			gunloaded=1;
+			SquadAILog.Mob(self,"BFG reloaded"..(SquadHas("HDBattery")<SquadBfgNeed()?", no more after this ball":""));
 		}
 		goto see;
 	}
@@ -611,6 +613,7 @@ class SquadMarineCapHandler:EventHandler{
 			array<int> pile;
 			for(int j=0;j<n;j++)if(!used[j]&&level.Vec3Diff(c,(px[j],py[j],pz[j])).length()<=range*HDCONST_ONEMETRE)pile.push(j);
 			if(pile.size()<least)continue;
+			int held=pile.size();
 			for(int j=0;j<pile.size();j++)used[pile[j]]=true;
 			if(!SquadAI.Roll(chance))continue;
 			int close=0;
@@ -623,6 +626,7 @@ class SquadMarineCapHandler:EventHandler{
 				if(!m.TestMobjLocation()){m.ClearCounters();m.Destroy();continue;} //blocked: try the next spot in the pile
 				m.angle=frandom(0,360);
 				made.push(m);
+				if(SquadAILog.LogOn())SquadAILog.Mob(m,String.Format("spawned on a pile of %d %s",held,cls=="RocketMarine"?"rocket boxes":"cells"));
 				break;
 			}
 		}

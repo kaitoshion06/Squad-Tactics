@@ -116,6 +116,7 @@ extend class HDOperator{
 		rlcommit=level.Vec3Diff(pos,checksight(target)?target.pos:lasttargetpos).length()>SQUAD_RLMIN;
 	}
 	void SquadNoBoom(){
+		if(rlcommit&&wep==HDMW_ROCKET&&target&&distance3d(target)<=SQUAD_RLMIN)SquadAILog.Every(self,"rlcommit",2,"finishes the rocket it began from over 6 m");
 		if(wep==HDMW_ROCKET&&SquadRL()&&!rlcommit&&level.Vec3Diff(pos,target&&checksight(target)?target.pos:lasttargetpos).length()<=SQUAD_RLMIN){ //too close from the start: pistol
 			if(pistolloaded>0){wep=-wep;setstatelabel("shootpistol");}else setstatelabel("see");
 			return;

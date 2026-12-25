@@ -667,7 +667,10 @@ extend class SquadRouteHandler{
 		}
 		if(p<0||abs((sqai_mobwayclimb&&pflag[p]&PF_EDGE?FloorAt(a.pos.xy):FloorOf(p))-a.pos.z)>RT_STEP+8)return -1; //on top of a ledge that runs through its patch: its own side counts
 		int j=WayNext(w,p,a.pos.xy);
-		if(abs(FloorOf(p)-pz[p])>8&&j>=0&&!OffLift(w,j,a)){m.drop=false;m.none=false;return -1;}
+		if(abs(FloorOf(p)-pz[p])>8&&j>=0){
+			if(!OffLift(w,j,a)){m.drop=false;m.none=false;return -1;}
+			SquadAILog.Every(HDMobBase(a),"wayoff",20,"way round: on a lift that is not where the map had it, steps off");
+		}
 		m.drop=false;m.open=false;m.none=j==-1;
 		if(j==-3){w.need=level.time;return 0;}
 		if(j==-1||j>=0&&!WayCross(j))return -1;

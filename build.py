@@ -2163,6 +2163,9 @@ RELEASE_TEXT = {
     "zscript/herp.zs": [("\t\t\t\t\t&&!squaddrm //Squad Tactics: an engineer's HERP is never there at the start (engineer.zs)\n", ""), ("\t\t\t\t\t&&level.time<(TICRATE<<3)\n", "\t\t\t\ttarget=hitactor;\n")],
     "zscript/derp.zs": [("\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n", "\t\tif(flags&LOF_NOJUMP&&target")],
     "zscript/mob_operator.zs": [("gunmax=randompick(6,1,1,1,1);", "gunmax=6;"),
+                                # no sidearm check by distance in the release: nothing to change, a rocket marine's begun shot is let through by SquadNoBoom alone
+                                ("\t\t\t\t&&!rlcommit&&lasttargetdist<random(100,200) //Squad Tactics: a rocket marine that began this shot from far enough finishes it\n", "\t\t\tif(!A_CheckBlast(target)){\n"),
+                                ("\t\t\t\t&&lasttargetdist<random(100,200)\n", "\t\t\tif(!A_CheckBlast(target)){\n"),
                                 ("\t\t\t\tpistolloaded<15\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n", "\t\t\t\tpistolloaded<1\n\t\t\t\t&&(\n\t\t\t\t\tgunloaded>0\n"),
                                 ("\t\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n\t\t\t\treturn;\n", "\t\t\t\tgunloaded=-1;\n\t\t\t\treturn;\n"),
                                 # rocket marine's grenade-mode lob: older rocket lead line, and the GL attack ends without a keep-shooting check

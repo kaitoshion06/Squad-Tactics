@@ -284,6 +284,7 @@ class SquadAILog:StaticEventHandler{{
 	string pwep,pwepnew;int pwepat;bool pblur,pblurnew;int pblurat,pblurfrom;bool pdown,pdead; //you: gun in hand and Blur Sphere (each once it held for 1 s), down, dead
 	bool on,fromsave;
 	static void Log(string s){{
+		if(!LogOn())return;
 		int t=level.time;
 		int sec=t/TICRATE;
 		console.PrintfEx(PRINT_HIGH|PRINT_NONOTIFY|PRINT_NOCONSOLE,"SQAI %02d:%02d.%03d %s",sec/60,sec%60,(t%TICRATE)*1000/TICRATE,s);

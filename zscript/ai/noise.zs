@@ -403,6 +403,15 @@ class SquadNoise:EventHandler{
 		m.squadnsw=0;return 1;
 	}
 
+	//AI log: the noise the last Hears went by
+	string HeardWhat(actor m){
+		static const string KINDS[]={"SMG","pistol","revolver","chainsaw","Hunter","Slayer","ZM66","Liberator","Thunder Buster","rocket launcher","boss rifle","Vulcanette","blast","BFG","Brontornis","unknown weapon","BFG ball impact","Thunder Buster scattershot","voice or jetpack","cough"};
+		if(heard<0||heard>=ek.size())return "hears you, no noise on record";
+		int k=ek[heard];double r=Reach(k),d=level.Vec3Diff((ex[heard],ey[heard],ez[heard]),m.pos).length()/HDCONST_ONEMETRE;
+		return String.Format("hears a noise of yours: %s, %.1f s ago, %.0f m off in a straight line, %s",KINDS[k],(level.time-et[heard])/double(TICRATE),d,
+			r<=0?"no limit":d>r?String.Format("carries %.0f m but no way to walk there",r):String.Format("carries %.0f m",r));
+	}
+
 	//---- places where enemies keep dying
 	const DS_RAD=185; //5 m
 	array<double> rx,ry,rz;array<int> rt,rp; //deaths by a player lately
@@ -512,7 +521,11 @@ extend class HDMobBase{
 		if(!a||!a.player||squadhearok||bfriendly)return a;
 		let n=SquadNoise.Get();if(!n)return a;
 		int r=n.Hears(self,a,mark);
-		if(r==1){squadhearok=true;squadnsno=false;return a;}
+		if(r==1){
+			squadhearok=true;squadnsno=false;
+			if(SquadAILog.LogOn())SquadAILog.Every(self,"heard",30,n.HeardWhat(self));
+			return a;
+		}
 		if(!r&&!mark)SquadAILog.Every(self,"farshot",60,"a noise of yours is too far off to wake it");
 		return null;
 	}

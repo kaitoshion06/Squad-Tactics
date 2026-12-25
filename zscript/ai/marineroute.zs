@@ -2147,7 +2147,7 @@ class SquadRouteWalker:Thinker{
 		}else if(li>=0){ //a door/lift on this leg: shut and close by = open it (or wait while it moves)
 			let ln=level.lines[li];
 			vector2 lp=wi>0?(rt.wx[wi-1],rt.wy[wi-1]):rt.from; //judged from the leg's start side: its centre can be past a ledge edge while its body still stands on top
-				if(InReach(li,48)&&UnderCrusher(h,li,lp)){doorwait=0;progat=level.time;mo.vel.xy*=0.5;Hold();return;}
+				if(InReach(li,48)&&UnderCrusher(h,li,lp)){SquadAILog.Every(mo,"crushroute",10,"crusher on its way: waits for time to get across");doorwait=0;progat=level.time;mo.vel.xy*=0.5;Hold();return;}
 				if(InReach(li,48)&&!h.LineOpen(li,lp)){
 				mo.vel.xy*=0.5;
 				if(h.Jammed(li)){Replan();if(++replans>3)Fail(11);return;} //broken by a blast, too low to get through: another way
