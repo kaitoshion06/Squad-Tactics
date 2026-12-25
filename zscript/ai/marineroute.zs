@@ -704,6 +704,9 @@ class SquadRouteHandler:EventHandler{
 		queue.push(r);return r;
 	}
 	//patch for a spot: the one under it if it has links, else the nearest linked one within 48 on about the same floor
+	//a patch's floor right now: pz is where it was when the map was made, wrong for a lift that stays elsewhere
+	double FloorOf(int p){int s=psec[p];return smove[s]?level.sectors[s].floorplane.ZatPoint((px[p],py[p])):pz[p];}
+	bool Shifts(int p){return smove[psec[p]]&&level.sectors[psec[p]].floordata;} //moving, or waiting to move on: no place to pick a spot
 	int Near(vector2 v){
 		int p=PatchAt(v.x,v.y);
 		if(p>=0&&lknum[p]>0)return p;
@@ -713,7 +716,7 @@ class SquadRouteHandler:EventHandler{
 			int cx=c%gw+dx,cy=c/gw+dy;if(cx<0||cy<0||cx>=gw||cy>=gh)continue;
 			int cc=cy*gw+cx;
 			for(int k=pfirst[cc],e=pfirst[cc]+pnum[cc];k<e;k++){
-				if(!lknum[k]||abs(pz[k]-fz)>RT_STEP)continue;
+				if(!lknum[k]||abs(FloorOf(k)-fz)>RT_STEP)continue;
 				double d=(px[k]-v.x,py[k]-v.y).length();
 				if(d<best){best=d;got=k;}
 			}

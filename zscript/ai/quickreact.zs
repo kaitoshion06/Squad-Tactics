@@ -1163,12 +1163,12 @@ mixin class SquadQuickChase{
 						vector2 v=(h.px[ps[i]],h.py[ps[i]]);
 						if(off>=0)v+=AngleToVector(off*45,radius+8);
 						//Reach can cross a drop to another walking group; the route walker (climb false) cannot.
-						int pp=h.Near(v);if(pp<0||ps.Find(pp)<0||here<0||!h.SameWay(here,pp,false))continue;
+						int pp=h.Near(v);if(pp<0||h.Shifts(pp)||ps.Find(pp)<0||here<0||!h.SameWay(here,pp,false))continue;
 						total++;
 						if(level.Vec2Diff(v,pos.xy).length()<1.5*m)continue;
 						double dpl=level.Vec2Diff(v,pl.pos.xy).length();
 						if(dpl<4*m)continue;
-						double z=h.pz[pp];
+						double z=h.FloorOf(pp);
 						setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
 						if(!fits)continue;
 						if(SquadWireAvoid((v,z)))continue;

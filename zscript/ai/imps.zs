@@ -94,7 +94,7 @@ class SquadImpPlan:SquadPainPlan{
 				vector2 q=f.pos.xy+u*(4.5+(i%5)*0.8)*mt+Actor.RotateVector(u,90)*(i<5?0:i<10?0.9:-0.9)*mt;
 				if(!level.IsPointInLevel((q,0)))continue;
 				int p=h.Near(q);
-				if(p<0||h.rst[p]!=h.rid+1||h.rg[p]>=best||abs(h.pz[p]-f.pos.z)>96)continue;
+				if(p<0||h.rst[p]!=h.rid+1||h.rg[p]>=best||abs(h.FloorOf(p)-f.pos.z)>96)continue;
 				if(h.PatchAt(q.x,q.y)<0)continue;
 				best=h.rg[p];spot=q;got=f;
 			}
@@ -275,10 +275,10 @@ class SquadImpPlan:SquadPainPlan{
 		vector3 eye=mo.lasttargetpos+(0,0,45);vector2 a=level.Vec2Diff(eye.xy,mo.pos.xy),b=level.Vec2Diff(mo.pos.xy,seen.xy);
 		double s=a.x*b.y-a.y*b.x;
 		for(int i=0;i<op.size();i++){
-			int p=op[i];if(od[i]<mt||h.psz[p]<32)continue;
+			int p=op[i];if(od[i]<mt||h.psz[p]<32||h.Shifts(p))continue;
 			vector2 q=(h.px[p],h.py[p]),d=level.Vec2Diff(mo.pos.xy,q);
 			if((a.x*d.y-a.y*d.x)*s>=0)continue;
-			if(SquadWire.Sees(eye,(q,h.pz[p]+mo.gunheight),1e9)){spot=q;return true;}
+			if(SquadWire.Sees(eye,(q,h.FloorOf(p)+mo.gunheight),1e9)){spot=q;return true;}
 		}
 		return false;
 	}
@@ -320,13 +320,13 @@ class SquadImpPlan:SquadPainPlan{
 		vector3 eye=HDMobBase.SquadEyeOf(foe);vector2 tf=level.Vec2Diff(mo.pos.xy,foe.pos.xy);double fl=max(tf.length(),1);int looks=0;
 		bool back=fl<lo;
 		for(int i=0;i<op.size();i++){
-			int p=op[i];if(h.psz[p]<32)continue;
+			int p=op[i];if(h.psz[p]<32||h.Shifts(p))continue;
 			vector2 q=(h.px[p],h.py[p]);double d=level.Vec2Diff(q,foe.pos.xy).length();
 			if(d<(back?lo+mt:lo)||d>hi)continue;
 			vector2 w=level.Vec2Diff(mo.pos.xy,q);
 			if(back&&(w dot tf)>w.length()*fl*0.4)continue; //never by running past the player
 			if(++looks>120)return false;
-			if(SquadWire.Sees(eye,(q,h.pz[p]+mo.height*0.8),1e9)){spot=q;return true;}
+			if(SquadWire.Sees(eye,(q,h.FloorOf(p)+mo.height*0.8),1e9)){spot=q;return true;}
 		}
 		return false;
 	}
@@ -353,11 +353,11 @@ class SquadImpPlan:SquadPainPlan{
 		int from=h.ReachAs(mo,mo.pos.xy,60*mt,op,od,8000);h.rkeepr=0;if(from<0)return false;
 		vector3 eye=foe.pos+(0,0,foe.height*0.6);
 		for(int i=0;i<op.size();i++){
-			int p=op[i];if(h.psz[p]<32||abs(h.pz[p]-foe.pos.z)>96)continue;
+			int p=op[i];if(h.psz[p]<32||h.Shifts(p)||abs(h.FloorOf(p)-foe.pos.z)>96)continue;
 			vector2 q=(h.px[p],h.py[p]);double sd=level.Vec2Diff(foe.pos.xy,q).length();
 			if(sd<6.5*mt||sd>10*mt||!AtBack(foe,q,120))continue;
 			double c=od[i]-Actor.absangle(foe.angle,atan2(q.y-foe.pos.y,q.x-foe.pos.x))*3;
-			if(c>=best||!SquadWire.Sees(eye,(q,h.pz[p]+30),1e9))continue;
+			if(c>=best||!SquadWire.Sees(eye,(q,h.FloorOf(p)+30),1e9))continue;
 			best=c;spot=q;
 		}
 		return best<1e9;
@@ -555,7 +555,7 @@ extend class HealerImp{
 			let c=cs[i];
 			if(got&&(got==want||c!=want&&c.SpawnHealth()<got.SpawnHealth()))continue;
 			int p=h.Near(c.pos.xy);
-			if(p<0||h.rst[p]!=h.rid+1||abs(h.pz[p]-c.pos.z)>maxstepheight*2)continue;
+			if(p<0||h.rst[p]!=h.rid+1||abs(h.FloorOf(p)-c.pos.z)>maxstepheight*2)continue;
 			if(got&&c!=want&&c.SpawnHealth()==got.SpawnHealth()&&h.rg[p]>=gl)continue;
 			bool taken=false;let ti=ThinkerIterator.Create("SquadImpPlan");SquadImpPlan q;
 			while(q=SquadImpPlan(ti.Next()))if(q.kind==SquadImpPlan.PI_CORPSE&&q.body==c&&q.mo&&q.mo!=self){taken=true;break;}

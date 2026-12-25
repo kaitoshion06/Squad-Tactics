@@ -197,7 +197,7 @@ class SquadPainPlan:Thinker{
 		vector2 tf=level.Vec2Diff(mo.pos.xy,foe.pos.xy);double fl=tf.length();
 		int looks=0;
 		for(int i=0;i<op.size();i++){
-			int p=op[i];if(h.psz[p]<32)continue;
+			int p=op[i];if(h.psz[p]<32||h.Shifts(p))continue;
 			vector2 v=(h.px[p],h.py[p]);
 			bool was=false;for(int j=0;j<seenx.size();j++)if(level.Vec2Diff(v,(seenx[j],seeny[j])).length()<2*HDCONST_ONEMETRE)was=true;
 			if(was)continue;
@@ -206,9 +206,9 @@ class SquadPainPlan:Thinker{
 			if(l<HDCONST_ONEMETRE||fl>0&&(d dot tf)>l*fl*0.7)continue;
 			if(looks>250&&i%6)continue; //farther out fewer spots will do
 			if(++looks>400)break;
-			if(SquadWire.Sees(eye,(v,h.pz[p]+mo.height*0.85),1e9)||SquadWire.Sees(eye,(v,h.pz[p]+16),1e9))continue;
+			if(SquadWire.Sees(eye,(v,h.FloorOf(p)+mo.height*0.85),1e9)||SquadWire.Sees(eye,(v,h.FloorOf(p)+16),1e9))continue;
 			vector2 sd=Actor.RotateVector(level.Vec2Diff(v,foe.pos.xy).unit(),90)*mo.radius*1.8; //its whole width out of sight
-			if(SquadWire.Sees(eye,(v+sd,h.pz[p]+mo.height*0.85),1e9)||SquadWire.Sees(eye,(v-sd,h.pz[p]+mo.height*0.85),1e9))continue;
+			if(SquadWire.Sees(eye,(v+sd,h.FloorOf(p)+mo.height*0.85),1e9)||SquadWire.Sees(eye,(v-sd,h.FloorOf(p)+mo.height*0.85),1e9))continue;
 			spot=v;return true;
 		}
 		return false;
@@ -261,11 +261,11 @@ class SquadPainPlan:Thinker{
 		array<int> op;array<double> od;if(h.ReachAs(mo,mo.pos.xy,15*mt,op,od)<0)return false;
 		int looks=0;
 		for(int i=0;i<op.size();i++){
-			int p=op[i];if(h.psz[p]<32)continue;
+			int p=op[i];if(h.psz[p]<32||h.Shifts(p))continue;
 			vector2 v=(h.px[p],h.py[p]);double d=level.Vec2Diff(v,seen.xy).length();
 			if(d<5*mt||d>20*mt)continue;
 			if(++looks>90)return false;
-			if(SquadWire.Sees((v,h.pz[p]+mo.height*0.85),seen+(0,0,40),1e9)){spot=v;return true;}
+			if(SquadWire.Sees((v,h.FloorOf(p)+mo.height*0.85),seen+(0,0,40),1e9)){spot=v;return true;}
 		}
 		return false;
 	}

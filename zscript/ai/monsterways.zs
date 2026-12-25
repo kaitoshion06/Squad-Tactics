@@ -642,6 +642,18 @@ extend class SquadRouteHandler{
 		}
 		return false,o;
 	}
+	//on a floor that isn't where the map has it: can it step off at the end of its way over it, as high as it is now
+	bool OffLift(SquadWay w,int j,Actor a){
+		let s=level.PointInSector(a.pos.xy);double up=w.ver&1?RT_STEP:24;
+		for(int i=0;i<24&&j>=0;i++){
+			if(j>=lkto.size())return j<ClBase(); //a teleporter; climbs were worked out for the old height
+			if(!WayCross(j))return false;
+			vector2 f=xs,t=xe;
+			if(level.PointInSector(t)!=s){double d=FloorAt(t)-FloorAt(f);return d<=up&&-d<=WayDropMax(w.ver);}
+			j=WayAfter(w,j);
+		}
+		return j!=-1;
+	}
 	//where a monster on this map of ways walks now. 1 found, 0 not worked out yet, -1 no way, 2 the place itself
 	int WaySpot(SquadWay w,Actor a,SquadMobWay m){
 		int p=Near(a.pos.xy);
@@ -653,8 +665,10 @@ extend class SquadRouteHandler{
 				if(hg){m.to=q;m.drop=true;m.open=false;m.none=false;m.crowd=0;m.tail=false;SquadAILog.Every(HDMobBase(a),"wayhang",20,"way round: half over a ledge, goes on until it drops");return 1;}
 			}
 		}
-		if(p<0||abs((sqai_mobwayclimb&&pflag[p]&PF_EDGE?FloorAt(a.pos.xy):pz[p])-a.pos.z)>RT_STEP+8)return -1; //on top of a ledge that runs through its patch: its own side counts
-		int j=WayNext(w,p,a.pos.xy);m.drop=false;m.open=false;m.none=j==-1;
+		if(p<0||abs((sqai_mobwayclimb&&pflag[p]&PF_EDGE?FloorAt(a.pos.xy):FloorOf(p))-a.pos.z)>RT_STEP+8)return -1; //on top of a ledge that runs through its patch: its own side counts
+		int j=WayNext(w,p,a.pos.xy);
+		if(abs(FloorOf(p)-pz[p])>8&&j>=0&&!OffLift(w,j,a)){m.drop=false;m.none=false;return -1;}
+		m.drop=false;m.open=false;m.none=j==-1;
 		if(j==-3){w.need=level.time;return 0;}
 		if(j==-1||j>=0&&!WayCross(j))return -1;
 		if(j==-2){m.to=w.at.xy;return 2;}

@@ -399,7 +399,7 @@ mixin class SquadSearch{
 			if(g.rdone[i]||i==squadsrroom)continue;
 			int lp=g.rlp[i];
 			vector2 v=(h.px[lp],h.py[lp]);
-			if(level.Vec2Diff(pos.xy,v).length()>r||SquadLineFrom(eye,(v,h.pz[lp]+32))==2)continue;
+			if(level.Vec2Diff(pos.xy,v).length()>r||SquadLineFrom(eye,(v,h.FloorOf(lp)+32))==2)continue;
 			g.rdone[i]=true;
 			SquadAILog.Mob(self,String.Format("search: room %d seen empty",g.rooms[i]));
 		}
@@ -454,7 +454,7 @@ mixin class SquadSearch{
 		array<double> sc;sc.resize(op.size());
 		for(int i=0;i<op.size();i++){
 			int p=op[i];vector2 v=(h.px[p],h.py[p]);sc[i]=-1;
-			if(level.Vec2Diff(v,g.spot.xy).length()<2*mt||!h.SameWay(gm,p,false)||SquadWireAvoid((v,h.pz[p])))continue;
+			if(level.Vec2Diff(v,g.spot.xy).length()<2*mt||!h.SameWay(gm,p,false)||SquadWireAvoid((v,h.FloorOf(p))))continue;
 			bool taken=false;
 			for(int k=0;!taken&&k<g.mem.size();k++){let o=g.mem[k];if(o&&o!=self){vector2 s=o.SquadSrGuardAt();taken=s!=(0,0)&&level.Vec2Diff(s,v).length()<2*mt;}}
 			if(!taken)sc[i]=level.Vec2Diff(pos.xy,v).length();
@@ -463,7 +463,7 @@ mixin class SquadSearch{
 			int bi=-1;for(int i=0;i<sc.size();i++)if(sc[i]>=0&&(bi<0||sc[i]<sc[bi]))bi=i;
 			if(bi<0)break;
 			int p=op[bi];sc[bi]=-1;
-			if(SquadLineFrom((h.px[p],h.py[p],h.pz[p]+height*0.85),at)!=2)return (h.px[p],h.py[p]);
+			if(SquadLineFrom((h.px[p],h.py[p],h.FloorOf(p)+height*0.85),at)!=2)return (h.px[p],h.py[p]);
 		}
 		return pos.xy;
 	}
@@ -488,7 +488,7 @@ mixin class SquadSearch{
 			if(sh.parea[p]!=area)continue;
 			double d=level.Vec2Diff((h.px[p],h.py[p]),look).length();
 			if(d<=bd||d<3*HDCONST_ONEMETRE)continue;
-			if(!h.SameWay(gm,p,false)||SquadWireAvoid((h.px[p],h.py[p],h.pz[p])))continue;
+			if(!h.SameWay(gm,p,false)||SquadWireAvoid((h.px[p],h.py[p],h.FloorOf(p))))continue;
 			bd=d;best=p;
 		}
 		return best<0?(0,0):(h.px[best],h.py[best]);
@@ -557,7 +557,7 @@ mixin class SquadSearch{
 				if(squadsrroom<0&&g.AllDone()&&g.ring<3&&sh){g.ring++;sh.Fill(g);squadsrroom=g.Claim(self);if(squadsrroom>=0)SquadAILog.Mob(self,"search: wider ring");}
 				if(squadsrroom<0){SquadSrLookRound(TICRATE*2);SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //nothing left it can reach: looks round where it is
 				int lr=g.rlp[squadsrroom];
-				if(sd&&h)squadsrdark=SquadDarkHandler.SpotBand((h.px[lr],h.py[lr],h.pz[lr]+height*0.5));
+				if(sd&&h)squadsrdark=SquadDarkHandler.SpotBand((h.px[lr],h.py[lr],h.FloorOf(lr)+height*0.5));
 				SquadAILog.Mob(self,String.Format("search: heads for room %d (%.0f m walk from your last spot)",g.rooms[squadsrroom],g.rdist[squadsrroom]/HDCONST_ONEMETRE));
 			}
 			int lp=g.rlp[squadsrroom];
