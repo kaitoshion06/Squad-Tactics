@@ -535,6 +535,7 @@ mixin class SquadSearch{
 		if(squadsrph==SSR_SEARCH){
 			if(!g){SquadSrStop(5);return false;}
 			let sh=SquadSearchHandler.Get();let h=SquadRouteHandler.Get();
+			if(h&&!h.done){SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //a loaded game: the map is still being made
 			bool sd=sqai_dark&&sqai_darksrch; //dark rooms: slower, a walk further in, longer looks (darkness.zs step 3)
 			if(squadsrlook){
 				if(level.time<squadsrlook){
@@ -557,11 +558,11 @@ mixin class SquadSearch{
 				if(squadsrroom<0&&g.AllDone()&&g.ring<3&&sh){g.ring++;sh.Fill(g);squadsrroom=g.Claim(self);if(squadsrroom>=0)SquadAILog.Mob(self,"search: wider ring");}
 				if(squadsrroom<0){SquadSrLookRound(TICRATE*2);SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //nothing left it can reach: looks round where it is
 				int lr=g.rlp[squadsrroom];
-				if(sd&&h)squadsrdark=SquadDarkHandler.SpotBand((h.px[lr],h.py[lr],h.FloorOf(lr)+height*0.5));
+				if(sd&&h&&lr<h.px.size())squadsrdark=SquadDarkHandler.SpotBand((h.px[lr],h.py[lr],h.FloorOf(lr)+height*0.5));
 				SquadAILog.Mob(self,String.Format("search: heads for room %d (%.0f m walk from your last spot)",g.rooms[squadsrroom],g.rdist[squadsrroom]/HDCONST_ONEMETRE));
 			}
 			int lp=g.rlp[squadsrroom];
-			if(!h){g.rdone[squadsrroom]=true;squadsrroom=-1;squadsrdeep=0;return false;}
+			if(!h||lp>=h.px.size()){g.rdone[squadsrroom]=true;squadsrroom=-1;squadsrdeep=0;return false;}
 			bool dark=sd&&squadsrdark>1;
 			vector2 st=(h.px[lp],h.py[lp]);
 			if(!squadsrdeep&&SquadCrushSpot(st)){g.rdone[squadsrroom]=true;squadsrroom=-1;SquadAILog.Mob(self,"search: that room is under a crusher, leaves it out");return false;}
