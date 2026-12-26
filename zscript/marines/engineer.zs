@@ -11,7 +11,8 @@ class SquadEngiProbe:Actor{ //does a body fit here
 		let a=actor.Spawn("SquadEngiProbe",p,NO_REPLACE);
 		if(!a)return false;
 		a.A_SetSize(rad,hgt);
-		bool ok=a.TestMobjLocation()&&abs(a.floorz-p.z)<1&&a.ceilingz-a.floorz>=hgt;
+		FCheckPosition tm; //floor and ceiling under the whole body: a fresh actor's own are those under its middle only, a crate under its edge went unseen
+		bool ok=a.CheckPosition(p.xy,false,tm)&&abs(tm.floorz-p.z)<1&&tm.ceilingz-tm.floorz>=hgt;
 		a.Destroy();
 		return ok;
 	}

@@ -604,6 +604,20 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	void CellThunder(){PileMarines(cellx,celly,cellz,cellmarines,"ThunderMarine",sqai_cellthunder,sqai_cellpile,sqai_cellpilerange,sqai_cellmax,sqai_cellarea);}
 	void BoxRocket(){PileMarines(boxx,boxy,boxz,boxmarines,"RocketMarine",sqai_boxrocket,sqai_boxpile,sqai_boxpilerange,sqai_boxmax,sqai_boxarea);}
+	vector3 openat; //what OpenSpot found
+	//room for one of cls at p, or (round) within 2 m of it: nearest first, in plain view of p, at most a step higher or lower
+	bool OpenSpot(vector3 p,class<actor> cls,bool round){
+		let d=GetDefaultByType(cls);
+		if(!round){openat=p;return SquadEngiProbe.Fits(p,d.radius,d.height);}
+		double a0=frandom(0,360);
+		for(int i=0;i<48;i++){
+			vector2 v=level.Vec2Offset(p.xy,Actor.AngleToVector(a0+i%12*30,(1+i/12)*0.5*HDCONST_ONEMETRE));
+			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
+			if(abs(z-p.z)>24||!level.IsPointInLevel((v,z))||!SquadWire.Sees(p+(0,0,28),(v,z+28),1e9)||!SquadEngiProbe.Fits((v,z),d.radius,d.height))continue;
+			openat=(v,z);return true;
+		}
+		return false;
+	}
 	void PileMarines(array<double> px,array<double> py,array<double> pz,array<actor> made,class<actor> cls,double chance,int least,double range,int most,double area){
 		int n=px.size();
 		array<bool> used;used.resize(n);
@@ -619,15 +633,22 @@ class SquadMarineCapHandler:EventHandler{
 			int close=0;
 			for(int j=0;j<made.size();j++)if(made[j]&&level.Vec3Diff(c,made[j].pos).length()<=area*HDCONST_ONEMETRE)close++;
 			if(close>=most)continue;
+			array<int> left;left.copy(pile);
+			for(int ring=0;ring<2;ring++){ //on the pile itself, else an open spot beside it
+			if(ring)pile.copy(left);
+			bool got=false;
 			while(pile.size()){
 				int k=random(0,pile.size()-1);int j=pile[k];pile.delete(k);
-				let m=actor.Spawn(cls,(px[j],py[j],pz[j]),NO_REPLACE);
+				if(!OpenSpot((px[j],py[j],pz[j]),cls,ring))continue; //blocked: try the next spot in the pile
+				let m=actor.Spawn(cls,openat,NO_REPLACE);
 				if(!m)break;
-				if(!m.TestMobjLocation()){m.ClearCounters();m.Destroy();continue;} //blocked: try the next spot in the pile
+				got=true;
 				m.angle=frandom(0,360);
 				made.push(m);
 				if(SquadAILog.LogOn())SquadAILog.Mob(m,String.Format("spawned on a pile of %d %s",held,cls=="RocketMarine"?"rocket boxes":"cells"));
 				break;
+			}
+			if(got)break;
 			}
 		}
 		px.clear();py.clear();pz.clear();
