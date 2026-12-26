@@ -132,12 +132,55 @@ class SquadPainPlan:Thinker{
 	virtual bool KeepOff(vector2 to){return false;} //not straight there
 	virtual int Chase(){
 		if(!mo)return 0;
+		if(nade)return 7;
 		switch(kind){
 		case PN_PANIC:return 7;
 		case PN_CHARGE:return ph?5:0;
 		case PN_BACK:return ph==1&&random(0,5)?5:4; //throws now and then on the way
 		}
 		return 4;
+	}
+	//a live frag on the floor within HD's own scare distance, in view: gets away from it first, the plan goes on after the blast. HD itself forgets a cold frag within a few tics.
+	//A charge goes through; Imps' and Ninja Pirates' own plans look after themselves
+	Actor nade;vector2 nadeto;int nadechk;
+	bool Danger(){
+		if(kind==PN_CHARGE||kind>=PN_OWN||mo.bnofear)return false;
+		if(!nade&&level.time>=nadechk){
+			nadechk=level.time+5;
+			let it=BlockThingsIterator.Create(mo,512);double best=512;
+			while(it.Next()){
+				let g=HDFragGrenadeRoller(it.thing);if(!g||g.bnointeraction)continue;
+				double d=mo.Distance3D(g);if(d<best&&mo.CheckSight(g)){best=d;nade=g;}
+			}
+			if(nade){NadeSpot();SquadAILog.Mob(mo,String.Format("plan waits: runs from a grenade %.1f m off",best/HDCONST_ONEMETRE));}
+		}
+		if(nade&&nade.bnointeraction)nade=null;
+		return !!nade;
+	}
+	//nearest spot in walking reach out of the frag's sight or 13 m off, not past the frag; none = the farthest
+	void NadeSpot(){
+		nadeto=mo.pos.xy;
+		let h=SquadRouteHandler.Get();if(!h||!h.done)return;
+		double mt=HDCONST_ONEMETRE,far=-1;
+		array<int> op;array<double> od;if(h.ReachAs(mo,mo.pos.xy,13*mt,op,od)<0)return;
+		vector2 tg=level.Vec2Diff(mo.pos.xy,nade.pos.xy);double gl=tg.length();
+		int looks=0;
+		for(int i=0;i<op.size();i++){
+			int p=op[i];if(h.psz[p]<32||h.Shifts(p))continue;
+			vector2 v=(h.px[p],h.py[p]),d=level.Vec2Diff(mo.pos.xy,v);double l=d.length(),gd=level.Vec2Diff(nade.pos.xy,v).length();
+			if(l<mo.radius||gd<gl||gl>1&&(d dot tg)>l*gl*0.5)continue;
+			if(gd>=13*mt||looks<150&&++looks&&!SquadWire.Sees(nade.pos+(0,0,4),(v,h.FloorOf(p)+mo.height*0.6),1e9)){nadeto=v;return;}
+			if(gd>far){far=gd;nadeto=v;}
+		}
+	}
+	void NadeRun(){
+		if(!Ready())return;
+		if(Seq("spawn")||!(mo is "Babuin")&&Seq("roam"))mo.SetStateLabel("see");
+		if(!mo||mo.health<1||!Chasing())return;
+		double was=mps;mps=max(mps,5.5);
+		int r=level.Vec2Diff(mo.pos.xy,nadeto).length()>mo.radius?Move(nadeto):2;
+		mps=was;
+		if(r!=1)mo.vel.xy*=0.6;
 	}
 	bool Seq(statelabel s){let st=mo.FindState(s);return st&&mo.InStateSequence(mo.curstate,st);}
 	bool Chasing(){return Seq("see")&&(mo is "Babuin"||!Seq("roam"));}
@@ -272,6 +315,10 @@ class SquadPainPlan:Thinker{
 	override void Tick(){
 		if(!mo||mo.health<1||mo.bdormant){Finish("");return;}
 		if(mo.isFrozen()||level.isFrozen()){til++;return;}
+		if(Danger()){
+			til++;mo.squadpncorner=0;NadeRun();
+			return;
+		}
 		switch(kind){
 		case PN_PANIC:Panic();break;
 		case PN_CHARGE:Charge();break;
