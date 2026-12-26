@@ -12,7 +12,7 @@ import ailog  # AI log ZScript (ailog.py)
 DOOM = os.environ.get("DOOM_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Doom"))  # folder holding "Hideous Destructor"
 RELEASE = "--release" in sys.argv  # releases target HD's latest release, the main branch targets HD's main
 HD_ZIP = os.path.join(DOOM, "Hideous Destructor", "HideousDestructor-release.zip" if RELEASE else "HideousDestructor-main.zip")
-VERSION = "5.0.2"  # = the HD release it targets; own fixes bump the last number
+VERSION = "5.0.3"  # = the HD release it targets; own fixes bump the last number
 NAME = f"Squad_Tactics_v{VERSION}.pk3"  # underscores: GitHub turns spaces in release files into dots
 OUT = os.path.join(HERE, "build", *(["release"] if RELEASE else []), NAME)
 INSTALL = os.path.join(DOOM, r"Hideous Destructor\MODS", NAME)
