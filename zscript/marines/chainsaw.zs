@@ -76,8 +76,8 @@ class ChainsawMarine:HDHumanoid{
 	array<actor> sawhitby;array<int> sawhit;
 	void SquadSawMain(){
 		if(health<1)return;
-		if(sawmain&&(sawmain.health<1||level.time-sawseen>10*TICRATE)){let lost=sawmain;sawmain=null;SquadToNearestPlayer(lost);} //lost: nearest player in view, else HD's own targeting
-		if(!sawmain&&target&&target.health>0&&checksight(target))sawmain=target;
+		if(sawmain&&(sawmain.health<1||IsFriend(sawmain)||level.time-sawseen>10*TICRATE)){let lost=sawmain;sawmain=null;if(!bfriendly)SquadToNearestPlayer(lost);} //lost: nearest player in view, else HD's own targeting
+		if(!sawmain&&target&&target.health>0&&!IsFriend(target)&&checksight(target))sawmain=target;
 		if(sawmain){
 			if(SquadSees(sawmain))sawseen=level.time;
 			if(target!=sawmain){target=sawmain;lasttargetpos=sawmainpos;} //HD's chase or a hit turned it: back on its main
@@ -152,7 +152,7 @@ class ChainsawMarine:HDHumanoid{
 		if(health<1||squadraised||!SquadFoe(p)||p.health<1)return;
 		if(sawmain&&sawmain!=p&&sawmain.health>0)return;
 		if(target&&target!=p&&target.health>0&&checksight(target))return;
-		lastheard=p;squadhearok=true;target=p;lasttargetpos=p.pos;
+		SquadHeardIt(p);target=p;lasttargetpos=p.pos;
 		sawmain=p;sawmainpos=p.pos;sawseen=level.time;
 		SquadAILog.Mob(self,String.Format("heard you %s at %.0f m, goes for you",what,distance3d(p)/HDCONST_ONEMETRE));
 		if(SquadAsleep()||SquadInIdle("roam"))setstatelabel("see"); //mid-leap, mid-rev, hurt or down: that finishes first
@@ -176,6 +176,7 @@ class ChainsawMarine:HDHumanoid{
 				&&!leaprolled
 				&&floorz>=pos.z
 				&&SquadSees(target)
+				&&!SquadCrushHandler.LandEarly(self,pos.xy+AngleToVector(AngleTo(target),clamp(distance2d(target)-HDCONST_ONEMETRE,HDCONST_ONEMETRE,5*HDCONST_ONEMETRE)),AngleToVector(AngleTo(target))) //never under a running crusher
 				&&(abs(target.floorz-floorz)<=maxstepheight||!SquadWalkFirst()) //off or up a ledge at it: only with no walking route there (marineroute.zs)
 			){
 				leaprolled=true;
@@ -203,9 +204,10 @@ class ChainsawMarine:HDHumanoid{
 	actor sawfleefrag;
 	override actor SquadFragFleeing(){return sawfleefrag;}
 	override void SquadFragScan(){
-		if(health<1||squadgapfly)return;
+		if(health<1||squadgapfly||!inpainablesequence(self))return; //down or being raised: stays down
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		if(!h)return;
+		if(sawfleefrag&&SquadRushHandler.FragLive(sawfleefrag))return; //running already, from every frag in reach (SquadFragDir)
 		let best=h.NearestFrag(pos,radius);
 		if(best)SquadFragFlee(best);
 	}
@@ -232,6 +234,7 @@ class ChainsawMarine:HDHumanoid{
 		}
 		vector2 to=level.Vec2Diff(c.xy,pos.xy);double l=to.length();
 		to=l>0?to/l:AngleToVector(angle);
+		if(SquadFragDir(512+HDCONST_ONEMETRE*2,speed*0.5)&&squadfrgdirsc>0)to=squadfrgdir; //another frag in reach
 		for(int k=0;k<=3;k++)for(int sg=-1;sg<=1;sg+=2){
 			if(k==0&&sg>0)break; //k = 0: straight away
 			double a=VectorAngle(to.x,to.y)+(k?sg*k*40:0);
@@ -261,6 +264,7 @@ class ChainsawMarine:HDHumanoid{
 				sawup=0;squadladbad=sawfoot;squadladbadtil=level.time+60*TICRATE;sawscan=level.time+TICRATE;
 				return false;
 			}
+			if(SquadCrushHandler.LandEarly(self,sawland,level.Vec2Diff(pos.xy,sawland).unit())){sawup=0;sawscan=level.time+TICRATE;return false;} //a crusher over the ledge: not now
 			sawup=0;
 			SawJump(sawland,sawtop,sawapex);
 			return true;

@@ -208,6 +208,8 @@ class SquadDroneShot play{
 }"""
 
 DERP = [
+    # its target is gone (a missile that blew up): scans on
+    ("\t\tDERP A 0 A_JumpIf(cmd==DERP_IDLE,\"spawn\");\n", "\t\tDERP A 0 A_JumpIf(cmd==DERP_IDLE||!target,\"spawn\"); //Squad Tactics\n"),
     ("\t\tflinetracedata dlt;\n\t\tlinetrace(\n\t\t\tangle,DERP_RANGE,pitch,",
      "\t\tSquadDroneShot.Aim(self,2);\n\t\tflinetracedata dlt;\n\t\tlinetrace(\n\t\t\tangle,DERP_RANGE,pitch,"),
     ("\t\tHDBulletActor.FireBullet(self,\"HDB_9\",zofs:2,spread:2.,speedfactor:frandom(0.97,1.03));\n",
@@ -261,7 +263,7 @@ HERP = [
      "\t\t\tmessage(Stringtable.Localize(\"$HERP_ENEMY\"));\n\t\t\treturn;\n\t\t}\n"),
     # engineers' HERPs hold their fire while an engineer is in the way (engineer.zs)
     ("\t\t\t&&absangle(angle,angleto(target))<1.\n\t\t,\"shoot\");\n",
-     "\t\t\t&&absangle(angle,angleto(target))<1.\n\t\t\t&&!SquadEngiInLine() //Squad Tactics: an engineer in the way (engineer.zs)\n\t\t,\"shoot\");\n\t\tHERP A 0 A_JumpIf(SquadHoldOver(),\"idle\"); //Squad Tactics\n"),
+     "\t\t\t&&absangle(angle,angleto(target))<1.\n\t\t\t&&!SquadEngiInLine() //Squad Tactics: an engineer in the way (engineer.zs)\n\t\t,\"shoot\");\n\t\tHERP A 0 A_JumpIf(SquadHoldOver()||!target,\"idle\"); //Squad Tactics: also when the target is gone (a missile)\n"),
     ("\t\t\t\t}else setstatelabel(\"shoot\");\n", "\t\t\t\t}else if(SquadEngiInLine())setstatelabel(\"aim\"); //Squad Tactics: an engineer in the way (engineer.zs)\n\t\t\t\telse setstatelabel(\"shoot\");\n"),
     # no half-second spin-up for missiles
     ("\t\tHERP A 12 A_StartSound(\"weapons/vulcanup\",CHAN_BODY,CHANF_OVERLAP);\n",
@@ -346,7 +348,7 @@ PACK = [
 	void SquadPace(){
 		int i=weaponstatus[SISTAT_SELINDEX];
 		string s=i>=0&&selectableitems.size()>i?selectableitems[i]:"";
-		if(level.maptime-squadlast>2)squadstart=level.maptime; //key was let go: back to normal speed
+		if(level.maptime<squadlast||level.maptime-squadlast>2)squadstart=level.maptime; //key was let go, or a new map: back to normal speed
 		double spd=1.;
 		if(sqai_packfast&&((class<HDRoundAmmo>)(s)||(class<FourMilAmmo>)(s)))spd+=min(level.maptime-squadstart,70)/35.;
 		squadwait=max(1,int(10/spd+0.5)-2);
@@ -845,7 +847,7 @@ SCAV_FIELDS = """
 				||(self is "HDOperator"&&!(self is "BotBot"))
 			)
 		){
-			squadraised=true;
+			squadhvmoving=false;squadraised=true;
 			squaddried=false; //a marine that ran dry and died: plain scavenger now (ranked picks, AMMO_FIELDS)
 			squadhurry=false;
 			squadgoal=null;
@@ -975,7 +977,10 @@ SCAV_DAMAGE = [
 # The player drops the gun in hand on death (HD keeps it on the corpse); same rules as HD's Disarm. OnDrop below marks it for scavengers.
 DEATH_DROP = [("\t\t\tif(www)www.OnPlayerDeathOrIncap();\n\t\t\tif(player.attacker is \"HDFire\")",
                "\t\t\tif(www)www.OnPlayerDeathOrIncap();\n"
-               "\t\t\tif(sqai_deathdrop&&www&&www.owner==self&&!www.bdontdisarm)DropInventory(www); //Squad Tactics\n"
+               "\t\t\tif(sqai_deathdrop&&www&&www.owner==self&&!www.bdontdisarm){ //Squad Tactics\n"
+               "\t\t\t\tif(www is \"Vulcanette\")www.weaponstatus[0]&=~VULCF_STRAPPED; //a strapped gun would only start to unstrap\n"
+               "\t\t\t\telse if(www is \"BFG9K\")www.weaponstatus[0]&=~BFGF_STRAPPED;\n"
+               "\t\t\t\tDropInventory(www);\n\t\t\t}\n"
                "\t\t\tif(player.attacker is \"HDFire\")")]
 
 # Any gun a player drops (knocked loose, incapacitated, fumbled, fall, or dropped by hand): every raised scavenger
@@ -1107,6 +1112,8 @@ OPERATOR += [
 
 # Vulcanette marine (vulcmarine.zs, packed as zscript/squad_vulcmarine.zs): VulcanetteZombie subclass, these hooks only touch it
 VULC_MARINE = [
+    # raised without his gun: a punch ends here, and cover fire would shoot with empty hands
+    ("\tconsidercover:\n\t\tCPOS E 1;\n", "\tconsidercover:\n\t\t#### A 0{if(squadraised){squadlook=0;setstatelabel(\"squadsee\");}} //Squad Tactics\n\t\tCPOS E 1;\n"),
     # noticed you by sound while scanning: HD goes straight to the attack and fires into the wall between; ours starts its hunt instead
     ("\t\tCPOS EEEEEE 4 A_HDLook(label:\"missile\");\n",
      "\t\tCPOS EEEEEE 4{if(self is \"VulcanetteMarine\")A_HDLook();else A_HDLook(label:\"missile\");} //Squad Tactics: our marine never opens fire on a noise\n"),
@@ -1977,7 +1984,7 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 	}
 	//every gun dry, no fitting ammo within 30 m: the empties stay slung (dropped on death), it scavenges like a raised zombie
 	void SquadScavenge(){
-		squadraised=true;
+		squadhvmoving=false;squadraised=true;
 		squaddried=true;
 		SquadDriedUp();
 		squadhurry=false;
@@ -2000,7 +2007,7 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 			setstatelabel("see");
 			return;
 		}
-		if(squadgoal&&!SquadIsAmmo(squadgoal)){
+		if(squadgoal&&!SquadIsAmmo(squadgoal)&&!(squadhurry&&SquadWantsGun(HDWeapon(squadgoal)))){ //a gun it runs for stays the goal, else it never gives up on one it can't reach
 			squadgoal=null;
 			squadlook=0;
 		}
@@ -2023,7 +2030,7 @@ AMMO_FIELDS = """	//Squad Tactics: pockets, one entry per mag (rounds in it) or 
 			}
 		}
 		if(squadgoal&&SquadLadderWalk(squadgoal))return; //goal up on a platform: the marine ladder beats punching (marinegap.zs)
-		if(alldry&&target&&target.health>0&&distance3d(target)<5*HDCONST_ONEMETRE){
+		if(alldry&&target&&target.health>0&&distance3d(target)<5*HDCONST_ONEMETRE&&SquadSees(target)&&(!squadgoal||distance3d(squadgoal)>=distance3d(target))){ //as in A_SquadChase: seen, and no nearer ammo
 			A_HDChase("melee",null);
 			return;
 		}
@@ -2187,6 +2194,7 @@ AMMO_NAZI = [
      "\t\t\t\twp.weaponstatus[SMGS_MAG]=max(gunloaded-1,0); //Squad Tactics: the rounds it really has\n"
      "\t\t\t\twp.weaponstatus[SMGS_CHAMBER]=gunloaded>0?2:0;\n"),
 ]
+RELOAD_DROP = '\t\t\tint loaded=wep<0?pistolloaded:gunloaded;\n\t\t\tif(\n\t\t\t\tloaded>=0\n\t\t\t\t&&oldthing!=""\n\t\t\t){\n\t\t\t\tHDMagAmmo.SpawnMag(self,oldthing,max(0,loaded));\n\t\t\t\tA_StartSound("weapons/rifleclick",8);\n\t\t\t\tA_StartSound("weapons/rifleunload",8,CHANF_OVERLAP);\n\t\t\t}\n\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n'
 AMMO_OPERATOR = [
     ("\t\t\t\t\twep==HDMW_SMG\n\t\t\t\t\t&&gunloaded>0\n",
      "\t\t\t\t\t(wep==HDMW_SMG||(wep==HDMW_ZM66&&!jammed)) //Squad Tactics: a part-used ZM66 mag (tactical reload) is pocketed too\n\t\t\t\t\t&&gunloaded>0\n"),
@@ -2217,7 +2225,9 @@ AMMO_OPERATOR = [
      "\t\t#### A 0 A_JumpIf(gunloaded<gunmax&&SquadHas(\"HDRocketAmmo\")>0,\"reloadsgloop\");\n"),
     ("\t\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n\t\t\t\treturn;\n",
      "\t\t\t\tif(wep<0)SquadPocket(\"HD9mMag15\",pistolloaded); //Squad Tactics: the part-used mag goes back in the pockets\n"
-     "\t\t\t\telse SquadPocket(SquadMainAmmo(),gunloaded);\n\t\t\t\tif(wep<0)pistolloaded=-1;else gunloaded=-1;\n\t\t\t\treturn;\n"),
+     "\t\t\t\telse SquadPocket(SquadMainAmmo(),gunloaded);\n\t\t\t\tif(wep<0)pistolloaded=-1; else gunloaded=-1;\n\t\t\t\treturn;\n"),
+    # old mag dropped: only the gun being reloaded is emptied (HD's release always empties the main gun, see RELEASE_TEXT)
+    (RELOAD_DROP, RELOAD_DROP.replace("int loaded=wep<0?pistolloaded:gunloaded;", "int loaded=(wep<0?pistolloaded:gunloaded);").replace("=-1;else ", "=-1; else ")),
     ("\t\t\tif(wep<0)pistolloaded=15;\n\t\t\telse gunloaded=gunmax;\n",
      "\t\t\tif(wep<0)pistolloaded=max(SquadTakeMag(\"HD9mMag15\",15),0); //Squad Tactics: fullest pocket mag\n"
      "\t\t\telse gunloaded=max(SquadTakeMag(SquadMainAmmo(),gunmax),0);\n"),
@@ -2273,6 +2283,7 @@ RELEASE_TEXT = {
     "zscript/herp.zs": [("\t\t\t\t\t&&!squaddrm //Squad Tactics: an engineer's HERP is never there at the start (engineer.zs)\n", ""), ("\t\t\t\t\t&&level.time<(TICRATE<<3)\n", "\t\t\t\ttarget=hitactor;\n")],
     "zscript/derp.zs": [("\t\tif(\n\t\t\tflags&LOF_NOJUMP\n\t\t\t&&target\n", "\t\tif(flags&LOF_NOJUMP&&target")],
     "zscript/mob_operator.zs": [("gunmax=randompick(6,1,1,1,1);", "gunmax=6;"),
+                                (RELOAD_DROP, '\t\t\tif(\n\t\t\t\tgunloaded>=0\n\t\t\t\t&&oldthing!=""\n\t\t\t){\n\t\t\t\tHDMagAmmo.SpawnMag(self,oldthing,max(0,gunloaded));\n\t\t\t\tA_StartSound("weapons/rifleclick",8);\n\t\t\t\tA_StartSound("weapons/rifleunload",8,CHANF_OVERLAP);\n\t\t\t}\n\t\t\tgunloaded=-1;\n'),
                                 # no sidearm check by distance in the release: nothing to change, a rocket marine's begun shot is let through by SquadNoBoom alone
                                 ("\t\t\t\t&&!rlcommit&&lasttargetdist<random(100,200) //Squad Tactics: a rocket marine that began this shot from far enough finishes it\n", "\t\t\tif(!A_CheckBlast(target)){\n"),
                                 ("\t\t\t\t&&lasttargetdist<random(100,200)\n", "\t\t\tif(!A_CheckBlast(target)){\n"),
@@ -4545,7 +4556,7 @@ _TIPS = {
     "sqai_spimp": "Chance each one on a map spawns as a marine instead.",
     "sqai_spchain": "Chance each one on a map spawns as a marine from the Chaingunner mix below.",
     "sqai_sppinky sqai_spspectre": "Chance each one on a map spawns as a chainsaw marine instead.",
-    "sqai_sparach sqai_spmanc sqai_spbig sqai_spvile": "Chance each one on a map gets a BFG marine near it. The marine takes the place of an enemy no bigger than a Ninja Pirate.",
+    "sqai_sparach sqai_spmanc sqai_spbig sqai_spvile": "Chance each one on a map gets a BFG marine near it. The marine takes the place of an enemy no bigger than a Ninja Pirate. When a big enemy arrives later in the map, only an enemy you can't see is replaced.",
     "sqai_bigapart": "The replaced enemy is at least this far from every other BFG marine spawned for a big enemy, near its own big enemy if possible, else anywhere on the map. BFG marines by a map BFG don't count. 0 = no distance, only near the big enemy.",
     "sqai_bigapartmin": "Used when no enemy on the map is far enough for the distance above. With none this far either, no BFG marine spawns.",
     "sqai_bigrange": "How far from the big enemy the replaced one can be. With no fitting enemy that close, one anywhere on the map is replaced instead.",
@@ -4558,11 +4569,11 @@ _TIPS = {
     "sqai_capsaw": "10 per 100 enemies = 10 on a 100-enemy map, 40 on a 400-enemy map.",
     "sqai_capper": "The BFG, chainsaw, sniper and engineer limits are per this many enemies.",
     "sqai_topup": "If a map starts with fewer, random zombies and imps turn into marines. Never on MAP07. 0 = off.",
-    "sqai_nearbfg": "Chance a monster near a BFG on the map turns into a BFG marine.",
+    "sqai_nearbfg": "Chance a monster near a BFG on the map turns into a BFG marine. Flying ones never do.",
     "sqai_nearbfgrange": "Distance from the monster to the BFG.",
     "sqai_nearbfgmax": "The size of an area is set below. BFG marines spawned for big enemies don't count.",
     "sqai_nearbfgarea": "Used by the limit above.",
-    "sqai_nearsaw": "Chance a monster near a chainsaw on the map turns into a chainsaw marine.",
+    "sqai_nearsaw": "Chance a monster near a chainsaw on the map turns into a chainsaw marine. Flying ones never do.",
     "sqai_nearsawrange": "Distance from the monster to the chainsaw.",
     "sqai_cellthunder": "Chance a Thunder Buster marine spawns at a pile of cells on the map.",
     "sqai_cellpile": "Smaller piles don't count.",

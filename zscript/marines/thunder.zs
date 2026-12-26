@@ -31,10 +31,12 @@ class ThunderMarine:HDOperator{
 		super.Tick();
 		if(isfrozen())return;
 		if(tbheat>0)tbheat--;
+		if(tbkamikaze&&!SquadTBLeft())tbkamikaze=false; //gun gone or spent: the pistol again
 		if(!tbpistol&&SquadExecuting()&&target&&distance3d(target)<3.3*HDCONST_ONEMETRE&&SquadPistolOK())SquadPistolOut(); //finishing off a downed foe: pistol, not its own blast
 		//10% kamikaze roll every 4 s while the player is within 6 m and in sight
 		if(
 			!tbkamikaze
+			&&SquadTBLeft()
 			&&!SquadNoKami()
 			&&!squadraised
 			&&!squadzerkend //last stand berserk: guns gone
@@ -79,6 +81,7 @@ class ThunderMarine:HDOperator{
 			&&!SquadBusy() //let the shot or reload finish: a shove here cancelled it
 		)setstatelabel("squadshove");
 	}
+	bool SquadTBLeft(){return !SquadNoMain()&&(gunloaded>0||SquadHas("HDBattery")>0);} //the Thunder Buster in hand with charge or a battery for it
 	bool SquadPistolOK(){return !tbkamikaze&&(pistolloaded>0||SquadHas("HD9mMag15")>0);}
 	//pistol spent (or won the kamikaze roll) and the target within 6 m (sqai_tbkamirange after the roll): detonator at it, own blast or not
 	virtual bool SquadNoKami(){return false;} //engineers: never a suicide run or a detonator shot into its own blast

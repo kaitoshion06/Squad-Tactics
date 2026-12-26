@@ -14,7 +14,9 @@ class SquadHearMap{ //walking distance from one place outward over the walkable 
 }
 extend class SquadRouteHandler{
 	const HEAR_NEAR=296; //a place this close to the remembered one uses it (8 m)
-	const HEAR_KEEP=6;
+	const HEAR_KEEP=6; //above this many, one nobody asked for lately makes room
+	const HEAR_IDLE=70; //that long not asked for
+	const HEAR_MAX=64; //never more: a long fight on the move asks for one per place it was fought from, and they must not push each other out
 	const HEAR_MS=1.; //most ms per tic
 	transient array<SquadHearMap> hears;
 	//the map knows a floor that moves at one height only: whoever is on one counts as on the map, wherever it is by now
@@ -35,21 +37,24 @@ extend class SquadRouteHandler{
 		}
 		if(best)best.used=now;
 		if(fresh){fresh.used=now;return best;} //an older one serves till the new one is done
-		let w=HearNew(at);if(!w)return best;
-		if(hears.size()>=HEAR_KEEP&&old)hears.Delete(hears.Find(old));
+		let w=HearNew(at,0,true);if(!w)return best;
+		if(hears.size()>=HEAR_KEEP&&old&&(now-old.used>=HEAR_IDLE||hears.size()>=HEAR_MAX))hears.Delete(hears.Find(old));
 		hears.push(w);
 		return best?best:w;
 	}
-	SquadHearMap HearNew(vector3 at,double lim=0){
+	SquadHearMap HearNew(vector3 at,double lim=0,bool later=false){ //later: its lists are only filled when its turn comes (HearTick), till then nothing is known
 		at.z=HearZ(at.xy,at.z);int now=level.time,g=PatchAt(at.x,at.y);if(g<0||!lknum[g]||abs(pz[g]-at.z)>64)g=Near(at.xy);
 		if(g<0||abs(pz[g]-at.z)>96)return null;
 		let w=new("SquadHearMap");w.at=at;w.lim=lim;w.strict=sqai_nsstrict;w.goalp=g;w.made=w.used=now;
-		int np=px.size(),nl=lkto.size();w.nl=nl;w.bp.resize(np);w.dp.resize(np);w.ls.resize(nl);w.sr.resize(nl);w.dl.resize(nl);w.pj.resize(nl);
+		if(!later)HearFill(w);
+		return w;
+	}
+	void HearFill(SquadHearMap w){
+		int g=w.goalp,np=px.size(),nl=lkto.size();w.nl=nl;w.bp.resize(np);w.dp.resize(np);w.ls.resize(nl);w.sr.resize(nl);w.dl.resize(nl);w.pj.resize(nl);
 		for(int i=0;i<np;i++)w.bp[i]=-1;
 		for(int i=0;i<nl;i++)w.ls[i]=0;
 		w.bp[g]=-2;w.dp[g]=0;
 		double st=rstep;bool tf=tfree;rstep=RT_STEP;tfree=false;rfall=true;HearOn(w,g,-1,0);rfall=false;rstep=st;tfree=tf;
-		return w;
 	}
 	int HearTo(SquadHearMap w,int j){return j<w.nl?lkto[j]:w.vt[j-w.nl];}
 	bool HearCross(SquadHearMap w,int j){if(j<w.nl)return Crossing(w.sr[j],lkto[j]);xe=(w.vx[j-w.nl],w.vy[j-w.nl]);return true;}
@@ -109,7 +114,9 @@ extend class SquadRouteHandler{
 		HearRooms();
 		double n0=MSTimeF(),end=multiplayer?min(work+HEAR_MS*1000,RT_BUDGET*1000):n0+min(HEAR_MS,RT_BUDGET-(n0-t0));
 		for(int i=0;i<hears.size();i++){
-			let w=hears[i];if(!w.state&&!HearRun(w,end))return;
+			let w=hears[i];if(w.state)continue;
+			if(!w.bp.size()){HearFill(w);if(WayOver(end,lkto.size()*0.01))return;} //filled first: on a huge map that alone is a whole tic's share
+			if(!HearRun(w,end))return;
 		}
 		for(int i=0;i<MAXPLAYERS;i++)if(hroom[i]&&!hroom[i].state&&!HearRun(hroom[i],end))return;
 	}
@@ -188,14 +195,41 @@ extend class SquadRouteHandler{
 	double HearAtP(SquadHearMap w,vector2 v,double z){
 		int p=PatchAt(v.x,v.y);
 		if(p<0||!lknum[p]||abs(pz[p]-HearZ(v,z))>RT_STEP&&!(pflag[p]&PF_EDGE))return -2;
+		if(!w.bp.size())return -1;
 		int j=w.bp[p];if(j==-1)return w.state?-2:-1;
+		hearj=j;
 		if(pflag[p]&PF_EDGE){
-			vector2 a=w.at.xy;bool tf=tfree;tfree=false;rfall=true;
-			if(j>=0){if(!HearCross(w,j)){tfree=tf;rfall=false;return -2;}a=xe;}
-			int r=Walk(p,p,a,v,0);tfree=tf;rfall=false;
-			if(r<0||r&HearNo())return -2;
+			bool tf=tfree;tfree=false;rfall=true;double d=HearSide(w,p,v,j);tfree=tf;rfall=false;
+			return d>=0?d+(v.x-px[p],v.y-py[p]).length():w.state?-2:-1;
 		}
 		return w.dp[p]+(v.x-px[p],v.y-py[p]).length();
+	}
+	//a patch with a wall or ledge through it: the shortest way in that leads to v's side of it, first the one the patch was reached by (first). -1 = none
+	transient int hearj; //the way in the last HearAtP went by
+	double HearSide(SquadHearMap w,int p,vector2 v,int first){
+		if(HearInto(w,p,v,first))return w.dp[p];
+		double best=-1;int n=w.vt.size();
+		if(wstage==4&&wrfirst.size()==px.size())for(int i=wrfirst[p],e=wrfirst[p]+wrnum[p];i<e;i++)best=HearBest(w,p,v,wrlk[i],first,best);
+		else for(int k=lkfirst[p],e=lkfirst[p]+lknum[p];k<e;k++){int j=LinkIdx(lkto[k],p);if(j>=0)best=HearBest(w,p,v,j,first,best);}
+		for(int i=0;i<n;i++)if(w.vt[i]==p)best=HearBest(w,p,v,w.nl+i,first,best);
+		if(best<0)for(int k=lkfirst[p],e=lkfirst[p]+lknum[p];k<e;k++){ //in a nook none of them sees into: a straight walk to where the squares next to it are reached
+			int q=lkto[k],j=w.bp[q];if(j==-1)continue;
+			for(int i=pflag[q]&PF_EDGE?1:0;i<2;i++){
+				vector2 u=(px[q],py[q]);if(i){u=w.at.xy;if(j>=0){if(!HearCross(w,j))break;u=xe;}}
+				int r=Walk(-1,-1,v,u,0,true);if(r<0||r&HearNo())continue;
+				double d=w.dp[q]+(u-v).length();if(best<0||d<best){best=d;hearj=j;}
+				break;
+			}
+		}
+		return best;
+	}
+	double HearBest(SquadHearMap w,int p,vector2 v,int j,int first,double best){
+		if(j==first||w.ls[j]!=2||best>=0&&w.dl[j]>=best||!HearInto(w,p,v,j))return best;
+		hearj=j;return w.dl[j];
+	}
+	bool HearInto(SquadHearMap w,int p,vector2 v,int j){ //from way in j (-2 = the place itself) to v
+		vector2 a=w.at.xy;if(j>=0){if(!HearCross(w,j))return false;a=xe;}
+		int r=Walk(p,p,a,v,0);return r>=0&&!(r&HearNo());
 	}
 	//the same way pulled tight round the corners: the rough distance goes from middle to middle of the map's squares and reads up to half too long
 	//where they are big. Only worked out where the rough one is too far for r and the straight line is not. -1 this tic's share is used up
@@ -225,7 +259,7 @@ extend class SquadRouteHandler{
 	}
 	bool HearPath(SquadHearMap w,vector2 v){ //from v back to the place
 		twx.clear();twy.clear();hhop.clear();hlook=0;
-		int j=w.bp[PatchAt(v.x,v.y)];HearPt(v);
+		int j=hearj;HearPt(v);
 		for(int g=0;j>=0;g++){
 			if(g>4000)return false;
 			vector2 a,b;bool hop=false;
@@ -297,6 +331,7 @@ class SquadNoise:EventHandler{
 	static double Made(actor who,int k,double was=0){
 		let p=By(who);let h=Get();
 		if(!p||!h)return was;
+		if(k==NS_VOICE)SquadBustHandler.Noise(p); //taunts, yells: heard through a door too
 		h.Note(who,p,k);return 0;
 	}
 	//a BFG ball going off: HD tells nobody
@@ -513,16 +548,26 @@ extend class HDMobBase{
 		let h=SquadRouteHandler.Get();
 		return !h||!h.done||h.HearStep(p,self,r);
 	}
-	bool squadhearok,squadnsno;int squadnsw; //lastheard is a noise that reached it; turned one down; waiting for one to be noted since
+	actor squadhearby;int squadhearat; //the player whose noise reached it; when
+	bool squadnsno;int squadnsw; //turned one down; waiting for one to be noted since
+	void SquadHeardIt(actor p){lastheard=p;squadhearby=p;squadhearat=level.time;} //idle ones wake to it (HD's look)
+	//lastheard still stands for a noise that reached it: none of that player's since, or it is not forgotten yet. A later one may be far off: that one is checked by itself
+	bool SquadHearOk(actor a,SquadNoise n){
+		if(!a||squadhearby!=a)return false;
+		int pl=a.PlayerNumber();
+		if(!n||pl<0||n.noted[pl]<=squadhearat||sqai_soundfade<=0||level.time-squadhearat<=max(sqai_soundfade,30)*TICRATE)return true;
+		squadhearby=null;squadnsno=true; //that noise is accounted for, not one nobody noted
+		return false;
+	}
 	//who it heard, for HD's look: lastheard or the sector's mark, a player only if the noise carries this far
 	actor SquadHeardWho(){
 		actor a=lastheard;bool mark=!a;
-		if(mark){squadhearok=false;a=SquadRushHandler.SoundMark(cursector);}
-		if(!a||!a.player||squadhearok||bfriendly)return a;
-		let n=SquadNoise.Get();if(!n)return a;
+		if(mark){squadhearby=null;a=SquadRushHandler.SoundMark(cursector);}
+		let n=SquadNoise.Get();
+		if(!a||!a.player||bfriendly||!n||SquadHearOk(a,n))return a;
 		int r=n.Hears(self,a,mark);
 		if(r==1){
-			squadhearok=true;squadnsno=false;
+			squadhearby=a;squadhearat=level.time;squadnsno=false;
 			if(SquadAILog.LogOn())SquadAILog.Every(self,"heard",30,n.HeardWhat(self));
 			return a;
 		}

@@ -185,7 +185,7 @@ mixin class SquadSmokeUse{
 		squadsmokefriendly=null;return false;
 	}
 	//where the can is when its two-second fuze runs out: at the aimed spot after landing, or still in the air on a
-	//longer throw (it then drops straight down there). The planner forecasts the plume there, not at the far aim point.
+	//longer throw (it then drops straight down there, SquadSmokeGrenade.tick). The planner forecasts the plume there, not at the far aim point.
 	vector2 SquadSmokePopPoint(vector2 xy,vector3 at,double ang){
 		vector3 lv=SquadLobAt(at,ang);if(lv==(0,0,0))return xy;
 		double g=GetDefaultByType("HDFragGrenade").gravity*level.gravity*0.00125;if(g<=0)return xy;
@@ -272,6 +272,14 @@ mixin class SquadSmokeUse{
 		if(!missilestate||squadforcehp)return false;
 		return SquadReactFirst(missilestate);
 	}
+	//a screen for its own rush or sniper move is off once it is shot, wounded or wants to fall back: those come first
+	bool SquadSmokePlanOff(){
+		let sp=squadsmokeplan;if(!sp||sp.why!=3&&sp.why!=4||sp.mover!=HDMobBase(self))return false;
+		string why=squadhurtat>sp.start?"shot at":squadwndstate||squadpanicrun?"wounded":squadfb||squadfbwantat&&level.time-squadfbwantat<TICRATE*3&&level.time>=squadfbnext&&SquadFbOk()?"falls back":"";
+		if(why=="")return false;
+		SquadSmokePlanDrop(why);
+		return true;
+	}
 	//The committed screen's own ticks. Escape screens ride the existing flee movement and only verify that the real
 	//cloud covers it. Rush and sniper screens wait at a safe spot, then walk only while the real cloud still covers.
 	bool SquadSmokePlanStep(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
@@ -281,11 +289,19 @@ mixin class SquadSmokeUse{
 			if(!mover||mover.health<1||mover.squadsmokeplan!=sp)squadsmokeplan=null;
 			return false;
 		}
+		if(SquadSmokePlanOff())return false;
 		if(!sp.cloud){
 			if(level.time>sp.giveup){SquadSmokePlanDrop("no cloud appeared");return false;}
 			if(!owner||owner.health<1){SquadSmokePlanDrop("thrower died");return false;}
 			SquadSmokeCloud c=SquadSmokePlanCloud(owner,sp.start);
-			if(!c)return false;
+			if(!c){
+				if(sp.why!=3&&sp.why!=4)return false;
+				if(level.time>squadsmokethrew+4*TICRATE){SquadSmokePlanDrop("the can never popped");return false;} //2 s fuze: lost
+				vel.xy=(0,0);state before=curstate; //the throw was planned from here: waits for the cloud where it stands, may shoot
+				super.A_HDChase(meleestate,missilestate,flags|CHF_DONTMOVE,speedmult);
+				SquadHoldPose(before);
+				return true;
+			}
 			sp.cloud=c;sp.lastp=pos.xy;sp.giveup=level.time+16*TICRATE;
 			owner.squadsmokefriendly=c;mover.squadsmokefriendly=c;
 		}
@@ -408,7 +424,10 @@ mixin class SquadSmokeUse{
 	}
 	//hurt mid wind-up: the can drops at its feet, spoon off, still pops (SquadNadeHurt)
 	void SquadSmokeHurt(){
-		if(!squadsmokeat)return;
+		if(!squadsmokeat){ //can thrown: its own rush or sniper move under it is off
+			let sp=squadsmokeplan;if(sp&&(sp.why==3||sp.why==4)&&sp.mover==HDMobBase(self))SquadSmokePlanDrop("hurt");
+			return;
+		}
 		squadsmokeat=0;
 		SquadSmokePlanDrop("hurt mid-throw");
 		vector3 at=squadsmokeshown?squadsmokeshown.pos:pos+(0,0,height*0.6);
@@ -619,7 +638,7 @@ mixin class SquadSmokeUse{
 		return SquadSmkWalkTic(meleestate,missilestate,flags,speedmult);
 	}
 	bool SquadSmkWalkTic(statelabel meleestate,statelabel missilestate,int flags,double speedmult){ //HD's chase at walking speed toward your last spot (as a rush steers, no sprint)
-		if(!(level.time%20))movepos.xy=lasttargetpos.xy;
+		if(level.time>=squadrushaim){squadrushaim=level.time+20;movepos.xy=lasttargetpos.xy;}
 		vector3 was=lasttargetpos;
 		super.A_HDChase(meleestate,missilestate,flags,speedmult);
 		if(!targetinsight&&squadsmkwalk!=2)lasttargetpos=was; //HD lets the guess of an unseen spot drift each step: it would look beside it

@@ -105,7 +105,7 @@ class SquadHerpLaser:Actor{
 		if(cam){
 			eye=SquadSnBeam.CamEye(cam,true);
 			let nv=PortableLiteAmp(cam.FindInventory("PortableLiteAmp"));
-			if(nv&&nv.worn&&nv.squadthermal)al=0;
+			if(nv&&nv.worn&&nv.squadthermon)al=0;
 		}
 		//piece layout as for the sniper marine's beam: same on every co-op machine
 		let lc=SquadSnBeam.LayoutCam(g,herp.target);

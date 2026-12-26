@@ -27,7 +27,7 @@ class SquadZapHandler:EventHandler{
 		}
 		if(level.time%TICRATE)return;
 		for(int i=zones.size()-1;i>=0;i--)if(!zones[i]||level.time-born[i]>TICRATE*30){zones.delete(i);born.delete(i);}
-		for(int i=te.size()-1;i>=0;i--)if(!tz[i]||!tm[i]||level.time>te[i]){tz.delete(i);tm.delete(i);te.delete(i);tl.delete(i);}
+		for(int i=te.size()-1;i>=0;i--)if(!tz[i]||!tm[i]){tz.delete(i);tm.delete(i);te.delete(i);tl.delete(i);}
 	}
 	//this marine's timer for zone i (rolled on first ask); -1 = it no longer cares
 	int Slot(int i,Actor m){

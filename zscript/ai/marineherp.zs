@@ -28,7 +28,7 @@ mixin class SquadHerp{
 		return SquadPointSeen(eye,pt,h);
 	}
 	void SquadHerpLearn(){
-		if(!sqai_herp){squadherp=null;squadherpat=0;return;}
+		if(!sqai_herp){if(squadherp)squadherpat=0;squadherp=null;squadherpheard=false;return;} //a wind-up for a DERP goes on
 		if(squadherp&&(squadherp.health<1||squadherp.bfriendly==bfriendly)){squadherp=null;squadherpheard=false;squadherpat=0;}
 		//heard: HD's HERP alert (AMF_TARGETEMITTER) marks the HERP as the sound
 		let h=HERPBot(lastheard);

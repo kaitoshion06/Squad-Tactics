@@ -6,7 +6,7 @@ mixin class SquadTeabag{
 		super.Tick();
 		if(isfrozen()||health<1||bfriendly)return;
 		if(squadtbph>=2&&!InStateSequence(curstate,ResolveState("squadteabag"))){squadtbph=4;SquadRwEnd(SRW_TBAG);} //something else took over
-		if(squadtbph==4&&(!squadtbbody||squadtbbody.health>0)){squadtbph=0;squadtbbody=null;} //body gone or back up
+		if(squadtbph==4&&(!squadtbbody||squadtbbody.health>0||!squadtbbody.player)){squadtbph=0;squadtbbody=null;} //body gone or back up
 		if(!squadtbph){
 			for(int i=0;i<MAXPLAYERS;i++){
 				let pm=playeringame[i]?players[i].mo:null;
@@ -18,6 +18,7 @@ mixin class SquadTeabag{
 			}
 		}
 		if(squadtbph==1&&level.time>=squadtbat){
+			if(squadtbbody&&target&&target!=squadtbbody&&target.health>0&&SquadFoe(target)&&(targetinsight||level.time-squadsrclue<TICRATE*10)){squadtbat=level.time+TICRATE;return;} //co-op: the fight with a living player comes first
 			if(!squadtbbody||SquadCrushSpot(squadtbbody.pos.xy)||SquadIsDown(self)||InStateSequence(curstate,ResolveState("pain"))){squadtbph=4;return;}
 			squadtbspr=sprite;squadtbph=2;squadtbstuck=0;squadtblastd=0;target=null;
 			if(SquadRwPlan(squadtbbody.pos.xy))SquadRwGo(SRW_TBAG,squadrwto,1);

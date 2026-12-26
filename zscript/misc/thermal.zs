@@ -42,6 +42,7 @@ extend class PortableLiteAmp{
 	// Zoom + use the goggles (Use key not held: Use + Zoom is HD's dimmer): switch modes. True = handled (HD's other use keys skipped).
 	bool SquadThermalUse(int cmd){
 		if(!sqai_thermal||!(cmd&BT_ZOOM)||(cmd&BT_USE)||!owner)return false;
+		if(!squadthermset&&owner.player){squadthermset=true;squadthermal=SquadOpt('sqai_thermstart');} //never worn yet: switch from the mode it starts in
 		squadthermal=!squadthermal;
 		owner.A_StartSound("lightamp/adjust",CHAN_AUTO);
 		owner.A_Log(squadthermal?"Goggles: thermal mode.":"Goggles: night vision mode.",true);
@@ -101,7 +102,7 @@ extend class PortableLiteAmp{
 		SquadThermalTurn();
 		SquadThermalNuc();
 		if(SquadOpt('sqai_thermsmear'))SquadTrails();
-		spent+=int(SQTH_DRAIN*sqai_thermdrain);
+		spent+=min(int(SQTH_DRAIN*sqai_thermdrain),mags[0]/NITEVIS_CYCLEUNIT); //never below empty: HD can't pick up a negative charge
 		return true;
 	}
 
@@ -180,7 +181,7 @@ extend class PortableLiteAmp{
 		for(int i=0;i<squadwarm.size()&&n<96;i++){
 			let a=squadwarm[i];
 			if(!a||squadheatlv[i]<3)continue;
-			if(!(a.bismonster&&a.health>0)&&squaddied[i]!=-2)continue;
+			if(!((a.bismonster||a.player)&&a.health>0)&&squaddied[i]!=-2)continue;
 			vector3 mv=a.pos-a.prev;
 			if(mv dot mv<9.||mv dot mv>250000.)continue;
 			if(owner.Distance3D(a)>50*HDCONST_ONEMETRE)continue;
@@ -195,6 +196,7 @@ extend class PortableLiteAmp{
 	// Warm: living monsters, unexploded barrels, and batteries plus anything with one loaded lying in the world
 	// (HD's own items by their battery slot, -1 = none; add-on battery items always). Blur spheres and keys too.
 	static bool SquadIsWarm(actor a){
+		if(a.player)return a.health>0; //co-op: the other players
 		if(a.bismonster||a is "HDBarrel")return a.health>0&&!a.bcorpse&&!(a is "BarrelGibs");
 		if(a is "HDRedKey")return true;
 		let inv=Inventory(a);
@@ -241,14 +243,14 @@ extend class PortableLiteAmp{
 	// Warm things: living monsters and barrels full heat; blur spheres and skull keys medium; a loaded battery,
 	// a gun holding one or a keycard only a little warm (HD's keys all come from HDRedKey).
 	static bool SquadIsSkullKey(actor a){return a is "HDRedSkull"||a is "HDBlueSkull"||a is "HDYellowSkull";}
-	static int SquadWarmLevel(actor a){return a.bismonster||a is "HDBarrel"?8:a is "HDBlurSphere"||SquadIsSkullKey(a)?5:3;}
+	static int SquadWarmLevel(actor a){return a.bismonster||a.player||a is "HDBarrel"?8:a is "HDBlurSphere"||SquadIsSkullKey(a)?5:3;}
 
 	// Heat level now: 8 = alive/hot, a body drops a level per 1/8 of sqai_thermcool, 0 = cold.
 	int SquadHeatLevel(int i){
 		let a=squadwarm[i];
 		if(!a)return 0;
 		if(SquadIsWarm(a)){squaddied[i]=-1;return SquadWarmLevel(a);}
-		if(a.bismonster&&a.health<1){
+		if((a.bismonster||a.player||squaddied[i]>=0)&&a.health<1){ //a player's body stays one after the respawn
 			if(a.damagetypereceived=='spawndead')return 0;  // placed on the map as a corpse: already cold
 			if(squaddied[i]<0)squaddied[i]=level.maptime;
 			double cool=max(1,sqai_thermcool)*TICRATE;
@@ -301,6 +303,7 @@ extend class PortableLiteAmp{
 	bool SquadHeatTracked(actor a){return squadwarm.find(a)<squadwarm.size();}
 	// New actor while thermal is on (SquadThermalHandler.WorldThingSpawned).
 	void SquadHeatSpawned(actor a){
+		if(a==owner||SquadHeatTracked(a))return; //the scan of this tic can have it already
 		if(SquadIsWarm(a))SquadHeatAdd(a,-1);
 		else if(SquadIsHot(a))SquadHeatAdd(a,-2);
 	}
@@ -323,9 +326,13 @@ extend class PortableLiteAmp{
 						died=h.deadtic[k];
 					}else continue;
 				}
-				if(SquadHeatTracked(a))continue;
+				if(a==owner||SquadHeatTracked(a))continue;
 				if(died>=0&&level.maptime-died>=max(1,sqai_thermcool)*TICRATE)continue;
 				SquadHeatAdd(a,died);
+			}
+			for(int i=0;i<MAXPLAYERS;i++){ //players tick in a list of their own
+				actor pm=playeringame[i]?players[i].mo:null;
+				if(pm&&pm!=owner&&SquadIsWarm(pm)&&!SquadHeatTracked(pm))SquadHeatAdd(pm,-1);
 			}
 		}else if(level.maptime&3)return;
 		int mode=SquadOpt('sqai_thermsensor');
@@ -340,7 +347,7 @@ extend class PortableLiteAmp{
 				if(lv!=squadheatlv[i]||bd!=squadheatbd[i]||remode){squadheatbd[i]=bd;SquadHeatSet(i,lv);}
 				else if(IsConsolePlayer()&&a.translation!=squadheatid[i]){squadwarmset[i]=a.translation;SquadHeatSet(i,lv);}
 				SquadHeatBright(i);
-				if(!squadghost[i]&&a.bismonster&&a.health>0&&SquadThermalGhost.Hidden(a)){
+				if(!squadghost[i]&&(a.bismonster||a.player)&&a.health>0&&SquadThermalGhost.Hidden(a)){
 					let g=SquadThermalGhost(Spawn("SquadThermalGhost",a.pos,ALLOW_REPLACE));
 					if(g){g.master=a;g.amp=self;g.Copy();}
 					squadghost[i]=g;

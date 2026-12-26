@@ -142,19 +142,24 @@ class SquadPainPlan:Thinker{
 	}
 	//a live frag on the floor within HD's own scare distance, in view: gets away from it first, the plan goes on after the blast. HD itself forgets a cold frag within a few tics.
 	//A charge goes through; Imps' and Ninja Pirates' own plans look after themselves
-	Actor nade;vector2 nadeto;int nadechk;
+	Actor nade;vector2 nadeto;vector3 nadec;int nadechk; //nadec: where it will blow, as last worked out
 	bool Danger(){
 		if(kind==PN_CHARGE||kind>=PN_OWN||mo.bnofear)return false;
 		if(!nade&&level.time>=nadechk){
 			nadechk=level.time+5;
 			let it=BlockThingsIterator.Create(mo,512);double best=512;
 			while(it.Next()){
-				let g=HDFragGrenadeRoller(it.thing);if(!g||g.bnointeraction)continue;
+				let g=HDFragGrenadeRoller(it.thing);if(!g||g.bnointeraction||SquadSmoke.IsCan(g))continue; //smoke cans are harmless, tear gas has its own scare
 				double d=mo.Distance3D(g);if(d<best&&mo.CheckSight(g)){best=d;nade=g;}
 			}
-			if(nade){NadeSpot();SquadAILog.Mob(mo,String.Format("plan waits: runs from a grenade %.1f m off",best/HDCONST_ONEMETRE));}
+			if(nade){nadec=SquadRushHandler.FragCentre(nade);NadeSpot();SquadAILog.Mob(mo,String.Format("plan waits: runs from a grenade %.1f m off",best/HDCONST_ONEMETRE));}
 		}
 		if(nade&&nade.bnointeraction)nade=null;
+		if(nade&&level.time>=nadechk){ //bounced or kicked since: another spot
+			nadechk=level.time+5;
+			vector3 c=SquadRushHandler.FragCentre(nade);
+			if(level.Vec3Diff(nadec,c).length()>HDCONST_ONEMETRE){nadec=c;NadeSpot();}
+		}
 		return !!nade;
 	}
 	//nearest spot in walking reach out of the frag's sight or 13 m off, not past the frag; none = the farthest
@@ -163,13 +168,13 @@ class SquadPainPlan:Thinker{
 		let h=SquadRouteHandler.Get();if(!h||!h.done)return;
 		double mt=HDCONST_ONEMETRE,far=-1;
 		array<int> op;array<double> od;if(h.ReachAs(mo,mo.pos.xy,13*mt,op,od)<0)return;
-		vector2 tg=level.Vec2Diff(mo.pos.xy,nade.pos.xy);double gl=tg.length();
+		vector2 tg=level.Vec2Diff(mo.pos.xy,nadec.xy);double gl=tg.length();
 		int looks=0;
 		for(int i=0;i<op.size();i++){
 			int p=op[i];if(h.psz[p]<32||h.Shifts(p))continue;
-			vector2 v=(h.px[p],h.py[p]),d=level.Vec2Diff(mo.pos.xy,v);double l=d.length(),gd=level.Vec2Diff(nade.pos.xy,v).length();
+			vector2 v=(h.px[p],h.py[p]),d=level.Vec2Diff(mo.pos.xy,v);double l=d.length(),gd=level.Vec2Diff(nadec.xy,v).length();
 			if(l<mo.radius||gd<gl||gl>1&&(d dot tg)>l*gl*0.5)continue;
-			if(gd>=13*mt||looks<150&&++looks&&!SquadWire.Sees(nade.pos+(0,0,4),(v,h.FloorOf(p)+mo.height*0.6),1e9)){nadeto=v;return;}
+			if(gd>=13*mt||looks<150&&++looks&&!SquadWire.Sees(nadec+(0,0,4),(v,h.FloorOf(p)+mo.height*0.6),1e9)){nadeto=v;return;}
 			if(gd>far){far=gd;nadeto=v;}
 		}
 	}

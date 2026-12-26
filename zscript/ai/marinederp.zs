@@ -8,11 +8,17 @@ mixin class SquadDerp{
 	actor squadkickfrom; //who passed it
 	int squadkickat; //catch: level.time to start the wind-up
 	//SquadRushHandler checks every 4 tics for marines within 1.5 m of each DERP: works from any state but these
+	//in a state it finishes first: one of these, or the sniper's rifle reload (not in the list: its order and length are counted on)
+	override bool SquadKickBusy(){return SquadBusyState();}
+	bool SquadBusyState(){
+		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return true;
+		return InStateSequence(curstate,ResolveState("reloadboss"));
+	}
 	static const statelabel SQUADNOKICK[]={"reload","reloadmag","reloadgl","reloadrl","reloadrlloop","reloadsg","reloadsgloop","reloadsg2","reloadsgend","reloadssg","reloadzm66","reloadthunder","reloadbfg","chamber","chambersg","loadamag","pain","falldown","death","raise","ungib","squadkick","squadkickwait","squadshove","squadgrab","squadmshove","squadmshoveshot","squadshoveshot","squadnadekick","squadwild","squadwildf"};
 	override void SquadDerpNear(actor d){
 		if(squadselfish||health<1||d.health<1||SquadAI.DerpDry(d)||d.bfriendly==bfriendly||distance3d(d)>sqai_kickr*HDCONST_ONEMETRE||!checksight(d))return;
 		if(SquadDerpShoot(d))return; //adaptation: bullets or explosives for this one, no kick
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return;
+		if(SquadBusyState())return;
 		squadkickd=d;squadkickstep=0;squadkickfrom=null;
 		setstatelabel("squadkick");
 	}
@@ -57,7 +63,7 @@ mixin class SquadDerp{
 		if(squadxfrun){ //run decided: attacks (HD's refire, back to aiming after pain) get cut short till it is there
 			if(squadtc!=1){squadxfrun=false;return;}
 			if(InStateSequence(curstate,ResolveState("see")))return;
-			for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return;
+			if(SquadBusyState())return;
 			setstatelabel("see");
 			return;
 		}
@@ -71,7 +77,7 @@ mixin class SquadDerp{
 		squadtcgive=level.time+int(sqai_xfsecs*TICRATE)+TICRATE; //+1 s: shots on the way
 		squadtcforget=SquadCoverHold();
 		squadxfrun=true;
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads, pain, falls finish first
+		if(SquadBusyState())return; //reloads, pain, falls finish first
 		setstatelabel("see"); //break off the burst: the run starts now
 	}
 	override void SquadDerpScan(){
@@ -118,7 +124,7 @@ mixin class SquadDerp{
 		squadderpgo=d;squadderpgotil=level.time+int(sqai_derprushtime*TICRATE);
 		if(squadholdtil>0)squadholdtil=-1;
 		if(!target||target.health<1)target=d; //idle: HD's chase drops a targetless mob back to spawn
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
+		if(SquadBusyState())return; //reloads etc. finish first
 		setstatelabel("see"); //wake / break off an attack now
 	}
 	bool SquadDerpRunAt(int flags,double speedmult){
@@ -131,7 +137,9 @@ mixin class SquadDerp{
 		vector2 to=level.Vec2Diff(pos.xy,d.pos.xy);
 		double l=max(to.length(),1.);
 		to/=l;
-		bool straight=CheckMove(pos.xy+to*min(l,radius+8));
+		double e=min(l,radius+8),hs=max(1,speed*sm*0.085);
+		bool straight=CheckMove(pos.xy+to)&&CheckMove(pos.xy+to*e);
+		for(double k=hs;straight&&k<e;k+=hs)straight=CheckMove(pos.xy+to*k); //every half step: a corner can sit between two free spots
 		movepos.xy=d.pos.xy;
 		actor tg=target;vector3 lp=lasttargetpos;
 		target=d; //HD's path check only lets a mob push into its target: else the DERP itself blocks wide marines at about 2.4 m
@@ -151,6 +159,7 @@ mixin class SquadDerp{
 		while(it.Next()){
 			let a=it.thing;
 			if(a==self||a.health<1||a.bfriendly!=bfriendly||!a.FindState("squadkick")||(a is "HDMobBase"&&HDMobBase(a).squadselfish))continue;
+			let hm=HDMobBase(a);if(!hm||hm.SquadKickBusy())continue; //down, in pain or reloading
 			double dd=distance3d(a);
 			if(dd>sqai_passr*HDCONST_ONEMETRE||dd<=bd||!checksight(a))continue;
 			best=a;bd=dd;

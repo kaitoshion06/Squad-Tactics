@@ -2,6 +2,7 @@
 mixin class SquadCover{
 	//straight push away from a: HD's CHF_FLEE barely turns (wounded flee, pin flee, BFG backing off)
 	void SquadPushAway(actor a,double minspeed=5){
+		if(!a)return; //lost its target on the way
 		vector2 away=pos.xy-a.pos.xy;
 		if(away==(0,0))return;
 		away=away.unit();
@@ -20,7 +21,7 @@ mixin class SquadCover{
 	int squadwndbleedchk; //next quiet-wait bleed-out check (level.time)
 	int squadwndsaw; //last tic it saw the player (0 = never: SquadAgo)
 	int SquadAgo(int t){return t?level.time-t:1<<30;} //tics since t; 0 = never (a map's first seconds must not count as just seen/heard)
-	int squadwndheard; //last tic it saw the player or heard them closer than its last known spot
+	int squadwndheard; //last tic it saw the player (not through smoke) or heard them closer than its last known spot
 	vector3 squadwndknown; //lasttargetpos last tic, to spot a hearing that moved it closer (moves under 8 units = HD's search drift)
 	int squadwndtil; //flee give-up / next step time (level.time)
 	int squadwndseen; //fleeing: last tic the player saw it
@@ -470,6 +471,7 @@ mixin class SquadCover{
 			if(!squadtc){if(SquadTcFind())squadtcforget=SquadCoverHold();}
 			else if(SquadAnySees(SquadEyeOf(target),(squadtcspot,getzat(squadtcspot.x,squadtcspot.y,0,GZF_ABSOLUTEPOS)+height*0.85)))SquadTcFind(); //flanked
 		}
+		if(!squadtc)return false; //blocked or flanked with no new spot: fights on, no walking to the old one
 		if(squadtc==2){ //at cover: HD's AI (leashed to the spot) while the player is in view
 			if(SquadNadeStay(squadnadesafeg)){SquadTcMove(squadtcspot,missilestate,flags,speedmult);return true;} //frag about to blow: on the spot, no wandering or peeks
 			if(seen){squadtcnext=max(squadtcnext,level.time+SquadAI.Secs(sqai_peek0,sqai_peek1));return false;}
@@ -690,7 +692,7 @@ mixin class SquadCover{
 	int SquadWndBackTics(){return target?SquadRunTics(max(squadwndfar-distance2d(target),0))*2+TICRATE*3:TICRATE*3;} //back-off leg: twice the straight sprint left (the way out is never straight away from you) + 3 s
 	//turn-and-fire while fleeing in your view: one normal shot/burst, only if no other marine is fighting you and its line is clear
 	bool SquadWndTurnFire(){
-		if(!target||!target.player||SquadLoaded()<1||!SquadGunClear())return false;
+		if(!target||!target.player||SquadLoaded()<1||!SquadSeesBlurred(target)||!SquadGunClear())return false; //gassed eyes, the dark: it can't tell where you are
 		state s=FindState("aiming"); //operators, shotgun marines
 		if(!s)s=FindState("shoot"); //Vulcanette
 		if(!s)return false; //no gun (chainsaw)
@@ -743,7 +745,8 @@ mixin class SquadCover{
 		SquadAILog.Mob(self,String.Format("wounded flee: no cover close, runs %.0f m round corners to a hidden spot (%.0f m straight)",elen/HDCONST_ONEMETRE,level.Vec2Diff(pos.xy,esc).length()/HDCONST_ONEMETRE));
 		return true;
 	}
-	void SquadWndStim(){
+	void SquadWndStim(int back=0){ //back: the state it returns to afterwards (0 = fight); set every time, a stim cut short leaves nothing behind
+		squadwndback=back;
 		if(squadwndstims>=sqai_stims){squadwndstate=0;return;}
 		squadwndstate=3;
 		squadwndtil=level.time+30;
@@ -758,7 +761,7 @@ mixin class SquadCover{
 		A_StartSound("medikit/stopper",CHAN_WEAPON);
 		A_StartSound("misc/bulletflesh",CHAN_BODY,CHANF_OVERLAP);
 		A_StartSound("misc/smallslop",CHAN_BODY,CHANF_OVERLAP);
-		let b=spawn("SecondFleshBeast",pos,ALLOW_REPLACE); //HD's crackle + scream; its player-only part ends itself
+		let b=spawn("SquadFleshBeast",pos,ALLOW_REPLACE); //HD's crackle + scream; its player-only part ends itself
 		if(b)b.target=self;
 		if(w){w.depth=0;w.patched=0;} //sealed
 		for(int i=0;i<5;i++)if(inj>0&&random(0,2))inj--; //like the player's tissue damage: 5 tries, 2 in 3 each
@@ -777,7 +780,7 @@ mixin class SquadCover{
 	}
 	//Help downed teammates: a marine that can't see the player runs to a downed teammate (HD's falldown) within sqai_helprange m,
 	//seals its wounds with Second Flesh one by one (about 1.4 s each), then gives it one of its own stims so it gets up.
-	HDMobBase squadhelp,squadhelpdone; int squadhelptil,squadhelplook,squadhelpgive; double squadhelpbest; //helper side
+	HDMobBase squadhelp;array<HDMobBase> squadhelpdone; int squadhelptil,squadhelplook,squadhelpgive; double squadhelpbest; //helper side
 	int squadhelpplan,squadhelpend,squadhelpck;bool squadhelpstraight; //next route check (level.time), gives this patient up then (walks and waits), next "straight now?" check and its answer
 	actor squadhelpby; int squadhelpbyat; //patient side: who helps it; the claim lapses then (level.time)
 	override bool SquadDownedFor(actor by){
@@ -855,12 +858,13 @@ mixin class SquadCover{
 		if(squadhelp&&!squadhelp.SquadDownedFor(self)){SquadHelpWalkEnd("patient up or taken");squadhelp=null;} //got up, died or someone else has it
 		if(!squadhelp&&level.time>=squadhelplook){
 			squadhelplook=level.time+10;
+			for(int i=squadhelpdone.size()-1;i>=0;i--)if(!squadhelpdone[i]||squadhelpdone[i].health<1||!SquadIsDown(squadhelpdone[i]))squadhelpdone.Delete(i); //up or dead: a new fall is a new roll
 			double r=sqai_helprange*HDCONST_ONEMETRE;
 			let it=BlockThingsIterator.Create(self,r);
 			while(it.next()){
 				let m=HDMobBase(it.thing);
-				if(!m||m==self||m==squadhelpdone||m.bfriendly!=bfriendly||distance3d(m)>r||!m.SquadDownedFor(self))continue;
-				if(!SquadAI.Roll(SquadMoodV(sqai_helpchance,"sqai_mrhelp"))){squadhelpdone=m;continue;} //rolled once per downed teammate, chance by morale
+				if(!m||m==self||squadhelpdone.find(m)<squadhelpdone.size()||m.bfriendly!=bfriendly||distance3d(m)>r||!m.SquadDownedFor(self))continue;
+				if(!SquadAI.Roll(SquadMoodV(sqai_helpchance,"sqai_mrhelp"))){squadhelpdone.push(m);continue;} //rolled once per downed teammate, chance by morale
 				squadhelp=m;squadhelptil=0;squadhelpplan=0;squadhelpck=0;squadhelpspoton=false;squadhelpend=level.time+TICRATE*30;
 				squadhelpgive=level.time+int(sqai_helpgiveup*TICRATE);squadhelpbest=distance2d(m);
 				break;
@@ -872,7 +876,7 @@ mixin class SquadCover{
 		if(hd>reach+radius&&!(hd<=reach+radius*3&&vel.xy.length()<0.5&&checksight(squadhelp))){ //SquadRunTo stops within its radius of the spot; stopped short beside it (its body or a corner in the way) counts too
 			double dd=distance2d(squadhelp);
 			if(dd<squadhelpbest-8){squadhelpbest=dd;squadhelpgive=level.time+int(sqai_helpgiveup*TICRATE);}
-			if(level.time>=squadhelpgive){SquadHelpWalkEnd("no closer");squadhelpdone=squadhelp;squadhelp=null;return false;} //sqai_helpgiveup s without getting closer: can't get there
+			if(level.time>=squadhelpgive){SquadHelpWalkEnd("no closer");squadhelpdone.push(squadhelp);squadhelp=null;return false;} //sqai_helpgiveup s without getting closer: can't get there
 			vector2 d=level.Vec2Diff(squadhelp.pos.xy,pos.xy);
 			d=d.length()>1?d.unit():AngleToVector(angle);
 			squadcover=level.Vec2Offset(squadhelp.pos.xy,d*reach);squadhascover=false;
@@ -883,7 +887,7 @@ mixin class SquadCover{
 			}
 			int hr=SquadHelpRoute(flags,speedmult);
 			if(hr>0)return true;
-			if(hr<0){squadhelpdone=squadhelp;squadhelp=null;return false;}
+			if(hr<0){squadhelpdone.push(squadhelp);squadhelp=null;return false;}
 			if(SquadRunTo(flags,speedmult)==0){ //straight line blocked: veer 45 then 90 degrees around it (like the ammo walk)
 				vector2 to=level.Vec2Diff(pos.xy,squadcover).unit();
 				for(int i=1;i<5;i++){
@@ -905,7 +909,7 @@ mixin class SquadCover{
 			let s=spawn("SpentStim",pos+(0,0,height*0.5),ALLOW_REPLACE);
 			if(s){s.target=self;s.angle=angle;s.vel=(RotateVector((2,0),angle+frandom(-60,60)),2);s.A_StartSound("misc/stimdrop",CHAN_VOICE);}
 		}
-		squadhelpdone=squadhelp;squadhelp=null;squadcovert=0;
+		squadhelpdone.push(squadhelp);squadhelp=null;squadcovert=0;
 		return true;
 	}
 	//Wound care, one function a stage. squadwndstate: 0 none, 1 flee, 6 back off farther out of sight,
@@ -937,8 +941,9 @@ mixin class SquadCover{
 		return SquadWndInject();
 	}
 	bool SquadWndNotice(){ //saw or heard the player: kept even with wound care off (cover, flanking use it). True = in its sight now
-		bool seen=SquadFoe(target)&&target.health>0&&checksight(target);
-		if(seen)squadwndsaw=squadwndheard=level.time;
+		bool sight=SquadFoe(target)&&target.health>0&&checksight(target),seen=sight&&!SquadSmoke.Blocks(target,self); //smoke between = out of sight for wound care; cover and flanking go by sight alone
+		if(sight)squadwndsaw=level.time;
+		if(seen)squadwndheard=level.time;
 		squadwndheard=max(squadwndheard,squadhurtat); //shot by the player's side: no quiet moment
 		//heard = the last known spot jumped 2 m+ (a sound or a teammate's tell); HD drifts an unseen spot a few units every tic, that isn't hearing
 		bool jumped=level.Vec3Diff(squadwndknown,lasttargetpos).length()>2*HDCONST_ONEMETRE;
@@ -947,14 +952,14 @@ mixin class SquadCover{
 		squadwndnear=!seen&&(jumped&&known<r||target&&target.player&&distance3d(target)<r&&(squadstepat>=squadwndlook||SquadRushHandler.SoundSince(cursector,target,squadwndlook)));
 		squadwndlook=level.time;
 		if(squadwndnear||!seen&&jumped&&known<level.Vec3Diff(pos,squadwndknown).length())squadwndheard=level.time;
-		if(seen||jumped)squadtcknew=level.time; //cover: saw or heard the player
+		if(sight||jumped)squadtcknew=level.time; //cover: saw or heard the player
 		squadwndknown=lasttargetpos;
 		return seen;
 	}
 	bool SquadWndBleedCheck(bool seen){
 		if(!squadwndstate&&!seen&&level.time>=squadwndbleedchk&&!squadpanicrun){ //waiting for a quiet moment: would it bleed out first?
 			squadwndbleedchk=level.time+TICRATE;
-			int left=int(sqai_wndwait*TICRATE)-min(SquadAgo(squadwndheard),SquadAgo(squadwndsaw));
+			int left=int(sqai_wndwait*TICRATE)-SquadAgo(squadwndheard);
 			if(left>0&&HDBleedingWound.findbiggest(self)&&SquadBleedsOut(left)){
 				SquadDropPlans(DRP_HEAL,"wounded");
 				if(squadwndstims<sqai_stims&&!squadwndregen){SquadWndStim();return true;} //stim, then back to waiting
@@ -968,7 +973,7 @@ mixin class SquadCover{
 			!squadwndstate&&!seen
 			&&!(squadwndpend&&level.time>=squadwndnext) //a hit to answer first
 			&&(level.time>=squadholdtil||HDBleedingWound.findbiggest(self)) //an ambush hold runs its course unless it's bleeding
-			&&min(SquadAgo(squadwndheard),SquadAgo(squadwndsaw))>=int(sqai_wndwait*TICRATE)
+			&&SquadAgo(squadwndheard)>=int(sqai_wndwait*TICRATE)
 			&&(HDBleedingWound.findbiggest(self)||(health<spawnhealth()*sqai_quiethp/10&&HDBleedingWound.findbiggest(self,HDBW_FINDPATCHED))) //closed wounds only when badly hurt
 		){
 			if(target&&distance2d(target)<sqai_quietfar*HDCONST_ONEMETRE&&!SquadWndTooBad()){squadwndquiet=true;SquadWndBackOff(sqai_quietfar*HDCONST_ONEMETRE);} //too close: back off first, unless it would bleed to death on the way
@@ -1054,7 +1059,7 @@ mixin class SquadCover{
 			squadpickfrom=target.pos.xy;
 			if(!SquadFindAway()&&!SquadBackRoute()){SquadWndHoldOff();return true;} //nowhere farther out of sight, near or round corners: heals here
 			if(SquadBleedsOut(SquadRunTics(squadwndfar-distance2d(target)))){ //would bleed out before getting there
-				if(squadwndstims<sqai_stims&&!squadwndregen){squadwndback=6;SquadWndStim();return true;} //stim now, then carry on
+				if(squadwndstims<sqai_stims&&!squadwndregen){SquadWndStim(6);return true;} //stim now, then carry on
 				SquadWndHeal(2);return true; //no stim to help: seal the wounds here
 			}
 		}
@@ -1476,7 +1481,7 @@ mixin class SquadCover{
 	override bool SquadNeedsCover(actor by){
 		if(squadselfish||health<1||SquadZed())return false;
 		bool need=squadwndstate||squadhelp||squadfb||squadfpon==1||SquadLadWaiting()||InStateSequence(curstate,ResolveState("squadreloadrun")); //waiting to get on a ladder (marinegap.zs)
-		for(int i=0;!need&&i<16;i++)need=InStateSequence(curstate,ResolveState(SQUADNOKICK[i])); //reload + chamber states
+		if(!need)need=SquadInReload(16); //reload + chamber states
 		if(!need)return false;
 		if(squadcfby==by||!squadcfby||squadcfby.health<1||level.time>=squadcfbyat){squadcfby=by;squadcfbyat=level.time+TICRATE;return true;}
 		if(SquadMoodV(1,"sqai_mrcfn")<2)return false;
@@ -1748,10 +1753,15 @@ mixin class SquadCover{
 		setstatelabel("squadreloadrun");
 		return true;
 	}
+	//in one of the first n SQUADNOKICK states, or the sniper's rifle reload (not in that list: its order and length are counted on)
+	bool SquadInReload(int n){
+		for(int i=0;i<n;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return true;
+		return InStateSequence(curstate,ResolveState("reloadboss"));
+	}
 	//top of every marine's A_HDChase: the first chase call of a reload (HD's reload states start with a plain chase call, before any ammo moves)
 	bool SquadReloadChase(){
 		if(target&&checksight(target))squadtacsaw=level.time; //tactical reload: last tic it saw its target (top of every chase)
-		for(int i=0;i<13;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i]))){ //reload .. reloadbfg
+		if(SquadInReload(13)){ //reload .. reloadbfg
 			if(squadrlin)return false;
 			squadrlin=true;
 			return !SquadExecSafe()&&SquadReloadDuck(); //you are down and it feels safe: reloads where it stands
@@ -1840,7 +1850,7 @@ mixin class SquadCover{
 	HDMobBase squadflpin;
 	double squadflroute;
 	int squadflend; //why the last one ended (tests): 1 there, 2 late, 3 teammate down, 4 saw the player (last-known flank), 5 route walk gave up
-	void SquadFlStop(){squadfl=0;SquadRwEnd(SRW_FLANK);}
+	void SquadFlStop(){squadfl=squadflburst=0;SquadRwEnd(SRW_FLANK);}
 	bool squadflblind; //flanking the last known spot
 	int squadflroll,squadflburst; //next shoot roll on the run; when its last burst on the way began (0 = none: its give-up time waits it out)
 	vector3 squadflknown;int squadflheard; //lasttargetpos last call, last time it jumped 2 m+
@@ -1944,7 +1954,7 @@ mixin class SquadCover{
 	}
 	//a flank picked (squadflspot/squadflroute/squadfl set): give-up time, route walk, AI log
 	void SquadFlBegin(double speedmult){
-		squadtc=0;squadholdtil=-1;squadflend=0;
+		squadtc=0;squadholdtil=-1;squadflend=squadflburst=0;
 		squadflgive=level.time+SquadRunTics(squadflroute)*2+TICRATE*2; //route: corners, doors and teammates in the way take longer than a straight run
 		if(squadfl==3)SquadRwGo(SRW_FLANK,squadflspot,clamp(speedmult,0.5,3));
 		SquadAILog.Mob(self,String.Format("flank: %s %.0f m %s(%.0f m straight)%s%s",squadflmate?"pincer with "..SquadAILog.Name(squadflmate)..",":"alone,",squadflroute/HDCONST_ONEMETRE,
@@ -2096,7 +2106,7 @@ mixin class SquadCover{
 		bsolid=true; //the shotgunner's deathdrop starts with A_NoBlocking
 		if(self is "ShotgunMarine")squadskinspr=GetSpriteIndex("ALY1");
 		squadselfish=true; //no cover, helping, ladders, DERP kicks or rushes (the ShellShade gates)
-		health=spawnhealth();bloodloss=0;stunned=0;bnopain=true;bfrightened=false;
+		health=spawnhealth();bodydamage=0;bloodloss=0;stunned=0;bnopain=true;bfrightened=false;
 		squadzerkgo=level.time+random(39,49); //stands still 1.1-1.4 s injecting
 		squadzerkend=squadzerkgo+SquadAI.Secs(sqai_zerktime0,sqai_zerktime1);
 		let z=new("SquadZerkTimer");z.mob=self;
@@ -2287,9 +2297,7 @@ mixin class SquadCover{
 		squadbevhas=false;squadbevgoal=(0,0);squadbevgoalz=0;squadbevgot=level.time;
 		squadbevneed=SquadBlastSep(th)+15*HDCONST_ONEMETRE;
 		SquadAILog.Mob(self,String.Format("blast evacuation: %s, %.1f m from the threat, needs %.1f m%s",squadblastwhy==2?"saw a teammate killed in view":squadblastwhy==1?"close to the blast":"from a blast",(squadbevneed-15*HDCONST_ONEMETRE)/HDCONST_ONEMETRE,squadbevneed/HDCONST_ONEMETRE,again?" again":""));
-		bool busy=squadgapfly||SquadLadBusy()||squadwph;
-		for(int i=0;i<SQUADNOKICK.size()&&!busy;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))busy=true;
-		if(!busy)setstatelabel("see");
+		if(!squadgapfly&&!SquadLadBusy()&&!squadwph&&!SquadBusyState())setstatelabel("see");
 	}
 	//running from a blast with somewhere to go (2 s to pick the next spot)
 	bool SquadBlastAway(){return squadbev&&level.time<squadbevgot+TICRATE*2;}
@@ -2462,7 +2470,7 @@ extend class HDMobBase{
 		bool ledge=level.time<squadledgetil||squadchledge&&SquadRwOf(SRW_CHASE); //walking round instead of a jump/ladder: its target in view doesn't end it
 		if(ledge&&seen&&level.time>=squadchck){ //a straight walk to it now (round the gap, down the stairs): the normal chase from here
 			squadchck=level.time+10;
-			let h=SquadRouteHandler.Get();int sw=h?h.Walk(-1,-1,pos.xy,target.pos.xy,radius,true):0;
+			let h=SquadRouteHandler.Get();int sw=h&&h.done?h.Walk(-1,-1,pos.xy,target.pos.xy,radius,true):-1;
 			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)){ledge=false;squadledgetil=0;}
 		}
 		bool zap=target&&SquadAvoid.OnLine(self,pos.xy,target.pos.xy); //a Thunder Buster blast or harmful fire between: round it by route, in view or not
@@ -2647,7 +2655,7 @@ extend class HDMobBase{
 	int SquadDownWind(int lag){
 		squaddownlock=0;
 		let p=HDPlayerPawn(target);
-		if(!sqai_downaim||!SquadTeammate()||!p||p.incapacitated<1||p.health<1||!checksight(p))return lag;
+		if(!sqai_downaim||!SquadTeammate()||!p||p.incapacitated<1||p.health<1||!SquadSees(p))return lag;
 		if(!SquadExecuting())lag=max(lag,int(SquadLatComp.Downwind(p)*TICRATE)); //finishing you off: HD's own aim time, its sprint does the rest
 		squaddownlock=level.time+lag+3*TICRATE;
 		return lag;
@@ -2655,6 +2663,7 @@ extend class HDMobBase{
 	void SquadDownShot(actor shot,vector2 t){
 		let p=HDPlayerPawn(target);
 		if(!p||p.incapacitated<1||p.health<1){squaddownlock=0;return;}
+		if(!SquadSees(p))return; //behind a corner, smoke or the dark: the shot goes where the marine aims, and the lock runs out
 		squaddownlock=level.time+3*TICRATE; //held while it keeps shooting (hose bursts)
 		vector3 d=level.Vec3Diff(shot.pos,p.pos+(0,0,p.height*0.5));
 		double dist=max(1,d.xy.length()),wp=-VectorAngle(dist,d.z);
@@ -2668,3 +2677,5 @@ extend class HDMobBase{
 
 
 }
+//HD's Second Flesh crackle and scream on a marine: ends itself when that marine is gone (HD's own stops the game then)
+class SquadFleshBeast:SecondFleshBeast{override void Tick(){if(!target){Destroy();return;}super.Tick();}}

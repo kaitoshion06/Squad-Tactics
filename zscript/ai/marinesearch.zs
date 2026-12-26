@@ -412,7 +412,8 @@ mixin class SquadSearch{
 		if(squadsrg&&squadsrg!=g)squadsrg.Release(self);
 		bool back=squadsrpst&&level.Vec3Diff(g.spot,squadsrpsp).length()<4*HDCONST_ONEMETRE; //back to a search it put off for another plan: same clock
 		squadsrg=g;squadsrph=role;squadsrguard=role==SSR_GUARD;squadsrend=0;squadsrstart=back?squadsrpst:level.time;if(!back)squadsrf=frandom(0,1);squadsrpst=0;
-		squadsrgasadd=0;squadsgmode=0;squadsrband=clamp(SquadMood(),0,2);squadsrtil=squadsrstart+SquadSrSecs(squadsrband);
+		if(!back)squadsrgasadd=0; //the gas it waited for still doesn't count
+		squadsgmode=0;squadsrband=clamp(SquadMood(),0,2);squadsrtil=squadsrstart+SquadSrSecs(squadsrband)+squadsrgasadd;
 		squadsrroom=-1;squadsrlook=0;squadsrgok=false;squadsrfails=0;squadsrfailr.clear();squadsrtrail=pos.xy;squadsrlast=lasttargetpos;squadsrshot=0;squadsrsec=level.time+random(0,TICRATE);squadsrdark=0;squadsrdeep=0;
 		if(squadsrhome==(0,0))squadsrhome=pos.xy;
 		squadsrsmkst=0;squadsrsmkgo=0;squadsrsmkok=false;squadsrsmkr.clear();
@@ -435,7 +436,7 @@ mixin class SquadSearch{
 		SquadAILog.Mob(self,stay?"search over: stays put":"search over: walks back to where it lost you");
 	}
 	override bool SquadSrRecruitOk(){
-		if(health<1||bfriendly||SquadZed()||squadraised||SquadIsDown(self)||SquadStaysPut())return false;
+		if(health<1||bdormant||bfriendly||SquadZed()||squadraised||SquadIsDown(self)||SquadStaysPut())return false;
 		if(SquadSrOther())return false; //busy with another enemy: left to it
 		if(squadsrph==SSR_STAY||squadsrph==SSR_WAIT)return true;
 		if(squadsrph||SquadSrFoe())return false;
@@ -553,6 +554,7 @@ mixin class SquadSearch{
 	void SquadSrBodyLook(){
 		if(sqai_srchbody<=0||level.time<squadsrbodychk)return;
 		squadsrbodychk=level.time+TICRATE/2+random(0,2);
+		if(bdormant||SquadIsDown(self)||SquadSrOther())return; //asleep till a script wakes it, down, or fighting something else
 		bool slept=SquadAsleep();
 		if(!slept&&squadsrph!=SSR_STAY&&squadsrph!=SSR_WAIT&&SquadSrFoe())return; //busy with you already
 		let sh=SquadSearchHandler.Get();if(!sh)return;

@@ -68,6 +68,7 @@ class SquadRouteHandler:EventHandler{
 	transient array<int> banl,banto; //lines a marine failed to use: skipped till banto
 	const RT_CACHESZ=131072; //open-addressed cache capacity (power of 2; ZScript 4.5 has no Map)
 	transient array<int> ckk;transient array<double> ckv; //walk length from a switch (line ti) to the patch p before its door, key ti*patches+p (-1 = not in time)
+	transient array<int> ckp,ckl,passl; //ckp: where in ckl the doors start that only happened to be open on that walk (0 = none), -1 ends each list; passl: those of the walk being measured
 	transient array<int> jfrom,jto,jkind,jhead,jnext,gj;transient array<double> jmx,jmy,jax,jay,jbx,jby,jaz,jbz,jw;transient int jline0;
 	//jumps: from/to patch, kind, per patch first jump + next (jhead/jnext), the ledge line spot, take-off spot + floor, landing spot + floor, gap width;
 	//gj: per walking group, its group once jumps join groups (different = no route even with jumps)
@@ -90,7 +91,7 @@ class SquadRouteHandler:EventHandler{
 		lkfirst.clear();lknum.clear();lkto.clear();lkflag.clear();uf.clear();gsize.clear();glive.clear();
 		tfirst.clear();tpline.clear();tpnext.clear();tlfrom.clear();tlto.clear();tlline.clear();tlx.clear();tly.clear();tdx.clear();tdy.clear();
 		hears.clear();hstep=null;for(int i=0;i<MAXPLAYERS;i++)hroom[i]=null; //walking distances over the old map
-		ways.clear();wstage=0;clit=0;banl.clear();banto.clear();ckk.clear();ckv.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikx.clear();dynm.clear();dxl.clear();ikr.clear();ikw.clear();
+		ways.clear();wstage=0;clit=0;banl.clear();banto.clear();ckk.clear();ckv.clear();ckl.clear();svia.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikx.clear();dynm.clear();dxl.clear();ikr.clear();ikw.clear();
 		jln.clear();jfrom.clear();jto.clear();jkind.clear();jhead.clear();jnext.clear();gj.clear();jmx.clear();jmy.clear();jax.clear();jay.clear();jbx.clear();jby.clear();jaz.clear();jbz.clear();jw.clear();
 		for(int i=0;i<level.sectors.size();i++)tfirst.push(-1);
 		double x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -1100,14 +1101,22 @@ class SquadRouteHandler:EventHandler{
 		dynline=fl;xtrig=ft;return c;
 	}
 	int DynOne(int li,vector2 v,vector2 e,int p){
-		xtrig=-1;if(LineOpen(li,v))return 0;
-		let ln=level.lines[li];
+		xtrig=-1;let ln=level.lines[li];
+		if(noskip){PassNote(ln.frontsector,li,v,e,p);PassNote(ln.backsector,li,v,e,p);}
+		if(LineOpen(li,v))return 0;
 		Sector s0=Moves(ln.frontsector)?ln.frontsector:null,s1=ln.backsector&&Moves(ln.backsector)?ln.backsector:null;
 		if(s0&&Jam(s0))s0=null;if(s1&&Jam(s1))s1=null;if(!s0&&!s1)return -1; //blown open and still no room: it never moves again
 		if(s0&&Skipped(s0)||s1&&Skipped(s1))return -1;
 		if(s0&&Busy(s0)||s1&&Busy(s1))return RT_WAITCOST;
 		int t=TrigBest(s0,s1,li,v,e,p);xtrig=t;return t<0?-1:tbcost;
 	}
+	//a door/lift moving or waiting now that nothing here opens for a marine (a key door someone else opened): a kept walk length through it only counts until it rests
+	void PassNote(Sector s,int li,vector2 v,vector2 e,int p){
+		if(!s||!Moves(s)||!Busy(s)||passl.Find(s.Index())<passl.size())return;
+		if(TrigBest(s,null,li,v,e,p)<0)passl.push(s.Index());
+	}
+	int PassKeep(){if(!passl.size())return 0;if(!ckl.size())ckl.push(-1);int k=ckl.size();for(int i=0;i<passl.size();i++)ckl.push(passl[i]);ckl.push(-1);return k;}
+	bool PassHolds(int k){if(k)for(;ckl[k]>=0;k++)if(!Busy(level.sectors[ckl[k]]))return false;return true;}
 	//the stored crossing from patch p into n (same pick as LinksOf): xe = spot 8 inside n, xfl = link flags; sets dynline
 	transient vector2 xe,xs;transient int xfl; //xs: the same crossing's spot 8 inside p
 	int LinkIdx(int p,int n){for(int j=lkfirst[p],e=lkfirst[p]+lknum[p];j<e;j++)if(lkto[j]==n)return j;return -1;}
@@ -1153,7 +1162,7 @@ class SquadRouteHandler:EventHandler{
 		if(!Crossing(p,n))return -1;
 		vector2 e=xe,v=xs; //v: the crossing's start spot (a patch centre can lie on the far side of the door/lift line)
 		if(dynline>=0)return DynAll(v,e,p);
-		let sn=level.PointInSector(e);if(sn.ceilingplane.ZatPoint(e)-sn.floorplane.ZatPoint(e)>=RT_H)return 0;
+		let sn=level.PointInSector(e);if(noskip)PassNote(sn,-1,v,e,p);if(sn.ceilingplane.ZatPoint(e)-sn.floorplane.ZatPoint(e)>=RT_H)return 0;
 		if(Jam(sn)||Skipped(sn))return -1;
 		if(Busy(sn))return RT_WAITCOST;
 		int t=TrigBest(sn,null,-1,v,e,p);
@@ -1232,12 +1241,14 @@ class SquadRouteHandler:EventHandler{
 		int win=OpenTics(t,kind,s,at);
 		double need=-2;
 		int key=ti*px.size()+p,slot=-1,hit=key>=0?CacheSlot(ckk,key,slot):-1;
+		if(hit>=0&&!PassHolds(ckp[hit])){slot=hit;hit=-1;} //a door on that way has shut or settled since: measured again
 		if(hit>=0)need=ckv[hit];
 		else{
-			bool ns=noskip;noskip=true;need=WalkLen(sp,p,win<0?RT_TRIPMAX:min(RT_TRIPMAX,win*RT_RUNPT));noskip=ns;
+			bool ns=noskip;noskip=true;passl.clear();need=WalkLen(sp,p,win<0?RT_TRIPMAX:min(RT_TRIPMAX,win*RT_RUNPT));noskip=ns;
 			if(key>=0){
 				if(ckv.size()!=RT_CACHESZ)ckv.resize(RT_CACHESZ);
-				ckk[slot]=key;ckv[slot]=need;
+				if(ckp.size()!=RT_CACHESZ)ckp.resize(RT_CACHESZ);
+				ckk[slot]=key;ckv[slot]=need;ckp[slot]=need>=0?PassKeep():0;
 			}
 		}
 		return need>=0&&(win<0||need/RT_RUNPT+TICRATE<=win);
@@ -1249,7 +1260,7 @@ class SquadRouteHandler:EventHandler{
 		for(int k=0;k<2;k++){
 			Sector s=k?s1:s0;if(!s)continue;
 			for(int q=tfirst[s.Index()];q>=0;q=tpnext[q]){
-				int ti=tpline[q];if(Banned(ti))continue;
+				int ti=tpline[q];if(!noskip&&Banned(ti))continue; //kept walk lengths don't count a one minute ban
 				let t=level.lines[ti];int kind=TrigKind(t);if(!kind)continue; //a one-shot line is spent once used
 				if(!(t.activation&TRIG_USE)&&t.frontsector!=s&&t.backsector!=s)continue;
 				if(!TrigLets(t,kind,s,li,v))continue;
@@ -1503,9 +1514,9 @@ class SquadRouteQ play{
 		if(!fidx.size())return;
 		int b0=Box((ax[fidx[0]],ay[fidx[0]]));
 		int best=0,bn=-1;
-		for(int c=0;c<5;c++){ //most of them on it, then the most room left for latecomers (the rest walking up while it waits)
+		for(int c=0;c<5;c++){ //most of them on it, then the most room left for a few latecomers (the rest walking up while it waits; filling a very big lift froze the game)
 			int n=Place(s,c)*16;
-			if(n)for(int k=n/16;k<cap;k++){bool ok;vector2 v;[ok,v]=Spot(s,(pb[b0],pb[b0+1]),mo[fidx[0]].radius);if(!ok)break;vx.push(v.x);vy.push(v.y);n++;}
+			if(n)for(int k=n/16;k<min(cap,fidx.size()+4);k++){bool ok;vector2 v;[ok,v]=Spot(s,(pb[b0],pb[b0+1]),mo[fidx[0]].radius);if(!ok)break;vx.push(v.x);vy.push(v.y);n++;}
 			vx.clear();vy.clear();
 			for(int k=0;k<fidx.size();k++)st[fidx[k]]=0;
 			if(n>bn){bn=n;best=c;}
@@ -1795,6 +1806,35 @@ class SquadRouteWalker:Thinker{
 		SquadAILog.Mob(mo,"route: door or lift never let it through, another way for 60 s");
 		return true;
 	}
+	//in on one side of the door, lift or crusher it waited at and out on another: it let him through, the time spent there starts over
+	int thsec[2],thin[2];bool thon[2];vector2 thp;
+	void Through(){
+		vector2 p=mo.pos.xy;
+		for(int k=0;k<2;k++){
+			int s=k?mo.squadcrwsec:mo.squaddwsec;bool on=s>0&&mo.cursector.Index()+1==s;
+			if(s!=thsec[k]){thsec[k]=s;thin[k]=-1;thon[k]=on;continue;}
+			if(on==thon[k])continue;
+			thon[k]=on;int l=EdgeOver(level.sectors[s-1],thp,p);
+			if(on){thin[k]=l;continue;}
+			if(l>=0&&thin[k]>=0&&!SameEdge(l,thin[k])){if(k)mo.squadcrwn=0;else mo.squaddwn=0;}
+			thin[k]=-1;
+		}
+		thp=p;
+	}
+	static int EdgeOver(Sector s,vector2 a,vector2 b){ //the line of s crossed from a to b
+		vector2 d=b-a;
+		for(int i=0;i<s.lines.size();i++){
+			let l=s.lines[i];if(!l.backsector||l.frontsector==l.backsector||level.PointOnLineSide(a,l)==level.PointOnLineSide(b,l))continue;
+			vector2 u=l.v1.p-a,v=l.v2.p-a;
+			if((d.x*u.y-d.y*u.x)*(d.x*v.y-d.y*v.x)<=0)return l.Index();
+		}
+		return -1;
+	}
+	static bool SameEdge(int a,int b){ //one straight edge, cut into several lines
+		if(a==b)return true;
+		let l=level.lines[a];let m=level.lines[b];vector2 n=m.delta.unit(),u=l.v1.p-m.v1.p,v=l.v2.p-m.v1.p;
+		return abs(n.x*u.y-n.y*u.x)<1&&abs(n.x*v.y-n.y*v.x)<1;
+	}
 	void StartTrip(SquadRouteHandler h,int u,int li,int key){
 		if(key>=0&&DoorSpent(h,key,TICRATE*13)){doorwait=0;Replan();replans=0;return;} //the fourth walk to a switch for the same door
 		trip=true;tripli=u;tripkey=key;maingoal=goal;trips++;doorwait=0;
@@ -2022,6 +2062,7 @@ class SquadRouteWalker:Thinker{
 	}
 	override void Tick(){
 		let h=SquadRouteHandler.Get();if(h){h.rstep=h.StepOf(mo);h.tfree=!h.TeleMay(mo);}
+		if(mo&&mo.health>0)Through();
 		TickWalk();
 		if(h){h.rstep=SquadRouteHandler.RT_STEP;h.tfree=!sqai_rttele;}
 	}
@@ -2270,9 +2311,9 @@ extend class HDMobBase{
 		squadrw=w;squadrwby=by;squadrwping=level.time;squadrwcheck=level.time+TICRATE*2;squadrwspot=to;
 		return w;
 	}
-	SquadRouteWalker SquadRwAgain(){ //a fresh route from here, same goal and pace (spot asked for kept)
+	SquadRouteWalker SquadRwAgain(){ //a fresh route from here, same goal (on a switch trip: the real one) and pace (spot asked for kept)
 		let w=squadrw;if(!w)return null;
-		int by=squadrwby,id=w.idle;vector2 g=w.goal,sp=squadrwspot;double m=w.mult;bool f=w.face;
+		int by=squadrwby,id=w.idle;vector2 g=w.trip?w.maingoal:w.goal,sp=squadrwspot;double m=w.mult;bool f=w.face;
 		w=SquadRwGo(by,g,m,f,id);squadrwspot=sp;
 		return w;
 	}

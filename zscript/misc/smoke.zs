@@ -164,15 +164,16 @@ class SquadSmokeGrenade:HDFragGrenade{
 			tint=SquadSmokeGrenades.ColourOf(colmode,target);
 		}
 		if(!isfrozen()&&bmissile&&fuze>=140&&inthesky){destroy();return;} //lost in the sky: no blast
-		color t=tint;int cm=colmode;Actor sn=sniper;vector3 p=pos;
+		color t=tint;int cm=colmode;Actor sn=sniper;vector3 p=pos;bool drop=target&&!target.player&&!(self is "SquadGasGrenade");
 		if(bmissile&&!isfrozen())SquadSmoke.Sink(self);
 		super.tick();
 		//HD's tick/death state spawns the roller right here: hand it the colour (only once it landed or its fuze ran out)
+		//a marine's that pops in the air drops straight down: its screen is planned there (SquadSmokePopPoint)
 		if(bmissile&&fuze<140)return;
 		let it=ThinkerIterator.Create("SquadSmokeRoller");
 		SquadSmokeRoller r;
 		while(r=SquadSmokeRoller(it.Next())){
-			if(!r.tinted&&level.Vec3Diff(p,r.pos).length()<64){r.tint=t;r.colmode=cm;r.sniper=sn;r.tinted=true;SquadSmoke.Unscare(r);} //HD's landing Frighten
+			if(!r.tinted&&level.Vec3Diff(p,r.pos).length()<64){r.tint=t;r.colmode=cm;r.sniper=sn;r.tinted=true;if(drop)r.vel.xy=(0,0);SquadSmoke.Unscare(r);} //HD's landing Frighten
 		}
 	}
 	states{
@@ -460,11 +461,11 @@ class SquadSmokeCloud:Thinker{
 	//the gas at u went past every gate nearer the can while that gate was open (gas already past a door when it shut stays)
 	bool GatesLet(double u){
 		if(both){ //out from the can to u0 while it burnt, waiting at each shut gate; then downwind to u
-			double d=Gone(),u0=u-d,sg=u0<0?-1:1,sp=u0<0?spu:speed,at0=0,t=0;
+			double d=Gone(),u0=u-d,sg=u0<0?-1:1,sp=u0<0?spu:speed,at0=0,t=0,col=u0<0?r0*0.5:0; //col: the column at the can fills this much of the upwind side at once (Back)
 			for(;;){
 				int nx=-1;double nd=abs(u0); //the next gate on the way
 				for(int i=0;i<gline.size();i++){double gd=GateU(i)*sg;if(gd>at0&&gd<nd){nd=gd;nx=i;}}
-				if(sp>0)t+=(nd-at0)/sp;
+				if(sp>0&&nd>col)t+=nd/sp-(at0>col?at0/sp:0);
 				at0=nd;
 				if(nx<0)break;
 				for(int j=0;j<sgate.size();j++){ //a gate's shut periods are in order of time

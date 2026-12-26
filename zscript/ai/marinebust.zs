@@ -325,7 +325,7 @@ extend class HDMobBase{
 	//it can reach; out of sight: 5, 4 or 3 m straight in past the door
 	bool SquadGasDoorPick(){
 		double m=HDCONST_ONEMETRE;squadgdyou=false;
-		if(checksight(target)){
+		if(SquadSees(target)){
 			vector3 p=target.pos;
 			if(SquadGasDoorArc(p)){squadgdspot=p;squadgdyou=true;return true;}
 			array<double> nx;array<double> ny;array<double> nz;SquadBustByYou(nx,ny,nz);
@@ -517,7 +517,7 @@ extend class HDMobBase{
 		if(squadbustph>=2&&squadbustph<=3&&(!squadbustdb||!squadbustdb.stuckline)){SquadBustEnd("buster knocked off the door");return false;}
 		if(!squadbusthit||level.time-squadbusthit>=TICRATE*60)seen=checksight(target);
 		if(seen&&squadbustph!=5&&squadbustph!=7&&squadbustph!=12&&squadbustph!=13&&!(squadbustph==6&&SquadBustOwnFrag()>=0)){ //door gas: the can in hand still goes (at you), then the door shuts //a frag it meant to throw goes on (at you, if it sees you); one in the air or rolling: it waits it out where it is
-			if(squadbustph>=2&&squadbustph<=3&&target.Distance3D(squadbustdb)<4*m&&Distance3D(squadbustdb)>=sqai_bustsafe*m){SquadBustBoom();squadbusthold=true;return true;} //you right at it: now
+			if(squadbustph>=2&&squadbustph<=3&&SquadSees(target)&&target.Distance3D(squadbustdb)<4*m&&Distance3D(squadbustdb)>=sqai_bustsafe*m){SquadBustBoom();squadbusthold=true;return true;} //you right at it: now
 			SquadBustEnd(String.Format("sees its target (phase %d)",squadbustph));return false;
 		}
 		let h=SquadRouteHandler.Get();
@@ -543,7 +543,7 @@ extend class HDMobBase{
 				squadbustback=squadbustback2;SquadRwGo(SRW_BUST,squadbustback,max(speedmult,1.));
 				SquadAILog.Mob(self,"door buster: walk back led through the door, backs off straight instead");return true;
 			}
-			if(!(t%4)&&!squadbustheardf&&SquadBustHeard()){squadbustheardf=true;SquadAILog.Mob(self,String.Format("door buster: hears you at the door (%.1f m off it)",d/m));}
+			if(!squadbustheardf&&SquadBustHeard()){squadbustheardf=true;SquadAILog.Mob(self,String.Format("door buster: hears you at the door (%.1f m off it)",d/m));}
 			if(squadbustheardf&&d>=sqai_bustsafe*m&&SquadBustMates(sqai_bustsafe*m)&&!squadbustheardw){squadbustheardw=true;SquadAILog.Mob(self,"door buster: heard you, but a teammate is near it: waits");}
 			if(squadbustheardf&&d>=sqai_bustsafe*m&&!SquadBustMates(sqai_bustsafe*m)){SquadRwEnd(SRW_BUST);vel.xy*=0.3;SquadBustBoom();return true;} //heard you: now, once far enough
 			bool there=r==2||r<=0||t>TICRATE*12||d>=sqai_bustsafe*m&&!(t%8)&&!SquadBustView(pos.xy,pos.z);
@@ -554,7 +554,7 @@ extend class HDMobBase{
 		}
 		if(squadbustph==3){ //teammates clear: set it off
 			SquadBustFace(squadbustdoor,10);
-			if(!(t%4)&&!squadbustheardf&&SquadBustHeard()){squadbustheardf=true;SquadAILog.Mob(self,"door buster: hears you at the door");}
+			if(!squadbustheardf&&SquadBustHeard()){squadbustheardf=true;SquadAILog.Mob(self,"door buster: hears you at the door");}
 			if(t<15&&!squadbustheardf)return true;
 			if(squadbustheardf&&!squadbustheardw&&SquadBustMates(sqai_bustsafe*m)){squadbustheardw=true;SquadAILog.Mob(self,"door buster: heard you, but a teammate is near it: waits");}
 			if(!SquadBustMates(sqai_bustsafe*m)){SquadBustBoom();return true;}
@@ -753,7 +753,7 @@ extend class HDMobBase{
 	}
 	//---- other monsters (sqai_bustmonsters; never Babuins, too dumb) at a marine's planted buster they noticed (SquadBustMark): inside sqai_bustsafe m = walks off,
 	//out of its view if a short walk allows, waits there till it went off (15 s at most); just outside heading toward it = holds there ----
-	int squadbmph,squadbmt0,squadbmw0,squadbmchk,squadbmhold;vector2 squadbmto;SquadBustMark squadbmk,squadbmdone; //1 walking off, 2 waiting, 3 held at the edge
+	int squadbmph,squadbmt0,squadbmw0,squadbmchk,squadbmhold;vector2 squadbmto;SquadBustMark squadbmk; //1 walking off, 2 waiting, 3 held at the edge
 	bool SquadBustMonOn(){return !(self is "Babuin")&&sqai_bustmonsters&&sqai_bust&&health>0&&bismonster&&!player&&!SquadTeammate();}
 	//chase hook (HAZ_CHASE -> SquadMonHaz): 2 = its own walk (chase skipped), 1 = stays put (still turns and attacks), 0 = usual chase
 	int SquadBustMon(double speedmult){
@@ -772,12 +772,12 @@ extend class HDMobBase{
 		double m=HDCONST_ONEMETRE,safe=sqai_bustsafe*m;
 		if(squadbmk&&(!squadbmk.Live()||level.time-squadbmt0>TICRATE*15)){
 			if(squadbmph==2)SquadAILog.Mob(self,squadbmk.Live()?"door buster: waited 15 s, back to its chase":"door buster: went off, back to its chase");
-			if(squadbmk.Live())squadbmdone=squadbmk;
+			if(squadbmk.Live())squadbmk.tired.push(self);
 			squadbmk=null;squadbmph=0;
 		}
 		SquadBustMark bk=null;double bd=1e9;
 		let it=ThinkerIterator.Create("SquadBustMark",SquadBustMark.STATNUM);SquadBustMark k;
-		while(k=SquadBustMark(it.Next())){if(k==squadbmdone||!k.Live()||!k.Knows(self))continue;double d=Distance2D(k.db);if(d<bd){bd=d;bk=k;}}
+		while(k=SquadBustMark(it.Next())){if(k.tired.Find(self)<k.tired.size()||!k.Live()||!k.Knows(self))continue;double d=Distance2D(k.db);if(d<bd){bd=d;bk=k;}}
 		if(!bk){if(squadbmph==3)SquadAILog.Mob(self,"door buster: gone, back to its chase");squadbmph=0;return 0;}
 		if(bk!=squadbmk){squadbmk=bk;squadbmt0=level.time;squadbmph=0;}
 		if(bd<safe+radius){ //inside: walks off
@@ -903,7 +903,7 @@ extend class DoorBusterPlanted{
 //sqai_tripmissmon in 10 miss it (flyers too: the blast reaches them)
 class SquadBustMark:Thinker{
 	const STATNUM=Thinker.STAT_USER+9;
-	DoorBusterPlanted db;HDMobBase by;array<HDMobBase> known,inview;int seeat;
+	DoorBusterPlanted db;HDMobBase by;array<HDMobBase> known,inview,tired;int seeat; //tired: waited it out already
 	static void Make(DoorBusterPlanted d,HDMobBase by){let k=new("SquadBustMark");k.ChangeStatNum(STATNUM);k.db=d;k.by=by;}
 	bool Live(){return db&&db.stuckline&&!db.bnointeraction;}
 	bool Knows(HDMobBase m){return m&&known.Find(m)<known.size();}
@@ -928,8 +928,8 @@ class SquadBustMark:Thinker{
 		inview.Move(now);
 	}
 }
-//player noises a marine at its door buster hears through the door (SquadBustHeard): gunfire (PlayerShot), pain grunts and other voice
-//sounds, a grenade pin pulled or the grenade leaving the hand
+//player noises a marine at its door buster hears through the door (SquadBustHeard): gunfire (PlayerShot), pain grunts, taunts and
+//yells (SquadNoise.Made), a grenade pin pulled or the grenade leaving the hand
 class SquadBustHandler:EventHandler{
 	int noiseat[MAXPLAYERS],pin[MAXPLAYERS];
 	static SquadBustHandler Get(){return SquadBustHandler(EventHandler.Find("SquadBustHandler"));}
@@ -940,7 +940,7 @@ class SquadBustHandler:EventHandler{
 			let pm=players[i].mo;
 			let w=HDGrenadeThrower(players[i].readyweapon);int ps=w?w.weaponstatus[0]&FRAGF_PINOUT:0;
 			if(ps!=pin[i]){pin[i]=ps;noiseat[i]=level.time;}
-			if(!(level.time%4)&&pm.IsActorPlayingSound(CHAN_VOICE))noiseat[i]=level.time;
+			if(pm.InStateSequence(pm.curstate,pm.FindState("pain"))||pm.InStateSequence(pm.curstate,pm.FindStateByString("pain.slime")))noiseat[i]=level.time; //never the sounds playing: those differ per computer
 		}
 	}
 }

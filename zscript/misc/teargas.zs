@@ -154,6 +154,22 @@ class SquadGasDose:Inventory{
 		let h=SquadGasHandler.Get();
 		if(h&&h.doses.find(self)==h.doses.size())h.doses.push(self);
 	}
+	override void Travelled(){ //next map: its clock starts again and the cloud stayed behind, so the dose fades as if you had just walked out
+		super.Travelled();
+		lastin=level.time-100;trailat=logat=chaseat=stumble=0;cloud=null;wa=wp=0;
+		nextcough=level.time+random(50,120);
+	}
+	//what its body does while it breathes the gas and takes no chase step: busy = shooting on its feet (shuffles out), idle = nobody to
+	//fight (starts walking, SquadGas.Chase does the rest). Down, getting up, hurt, on a ladder or in the air: neither
+	bool,bool Stance(){
+		let m=HDMobBase(owner);
+		if(!m||m.bdormant||m.bnointeraction||m.bnogravity||m.pos.z>m.floorz+1&&!m.bonmobj||!HDMobBase.inpainablesequence(m)||m.SquadDownPose())return false,false;
+		let ps=m.FindState("pain");
+		if(ps&&m.InStateSequence(m.curstate,ps))return false,false;
+		let id=m.FindState("idle");
+		bool idle=!m.target&&(m.InStateSequence(m.curstate,m.SpawnState)||id&&m.InStateSequence(m.curstate,id));
+		return m.target&&m.target.health>0,idle;
+	}
 	override void DoEffect(){
 		super.DoEffect();
 		if(!owner){Destroy();return;}
@@ -191,7 +207,11 @@ class SquadGasDose:Inventory{
 			if(hdp&&dose>60&&!(level.time%10)&&hdp.fatigue<HDCONST_SPRINTFATIGUE+int(10*(dose-60)/40))hdp.fatigue++;
 		}else if(!SquadGas.Big(owner)){
 			//busy shooting (no chase step for a while): shuffles out of the cloud while it fights
-			if(Inside()&&dose>=5&&level.time-chaseat>4&&!owner.bnointeraction&&!owner.TryMove(owner.pos.xy+SquadGas.ExitDir(self,owner)*max(1,owner.speed)*0.25,false))pick++;
+			if(Inside()&&dose>=5&&level.time-chaseat>4){
+				bool busy,idle;[busy,idle]=Stance();
+				if(idle&&owner.FindState("see")){chaseat=level.time;owner.SetStateLabel("see");}
+				else if(busy&&!owner.TryMove(owner.pos.xy+SquadGas.ExitDir(self,owner)*max(1,owner.speed)*0.25,false))pick++;
+			}
 			if(dose>=60&&Inside()&&!stumbled){
 				stumbled=true;stumble=level.time+random(70,140); //hands at face, stumbles out 2-4 s
 				SquadAILog.Mob(owner,"tear gas: blinded, stumbles out");

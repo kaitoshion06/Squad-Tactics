@@ -29,6 +29,7 @@ class SquadAllyWhiteRocketeer:WhiteRocketeer{mixin SquadQuickReact;mixin SquadRo
 class SquadAllyRRocketeer:RRocketeer{mixin SquadQuickReact;mixin SquadRocketRules;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
 class SquadAllyBFuglyteer:BFuglyteer{mixin SquadQuickReact;mixin SquadRocketRules;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
 class SquadAllyPlasmateer:Plasmateer{mixin SquadQuickReact;mixin SquadRocketRules;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
+class SquadAllyRailgunteer:Railgunteer{mixin SquadQuickReact;mixin SquadRocketRules;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
 class SquadAllyBotBot:BotBot{mixin SquadQuickReact;mixin SquadRocketRules;mixin SquadNades;mixin SquadSmokeUse;mixin SquadCover;mixin SquadSearch;mixin SquadHerp;mixin SquadDerp;mixin SquadGap;mixin SquadQuickChase;mixin SquadMeleeState; override void beginplay(){squadally=true;super.beginplay();}}
 
 
@@ -77,7 +78,8 @@ extend class HDOperator{
 		int w=squadtype==SHG_ZM66?HDMW_ZM66:squadtype==SHG_SMG?HDMW_SMG:squadtype==SHG_HUNTER?HDMW_HUNTER:0;
 		if(!w)return false;
 		wep=w;gunmax=w==HDMW_ZM66?50:w==HDMW_SMG?30:8;
-		gunloaded=min(squadmag,gunmax);gunspent=0;glloaded=false;
+		gunloaded=min(squadmag,gunmax);gunspent=0;jammed=false;squadsmggl=false;
+		squadnogl=w!=HDMW_ZM66||(squadws[0]&ZM66F_NOLAUNCHER);glloaded=!squadnogl&&(squadws[0]&ZM66F_GRENADELOADED); //the gun it holds now, not its first one
 		return true;
 	}
 }

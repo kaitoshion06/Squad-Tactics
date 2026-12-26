@@ -23,9 +23,9 @@ class BFGMarine:HDOperator{
 	int bfgfleetil,bfgfleeend; //2+ marines in the ball's line: running for cover till then (0 = not), never past bfgfleeend
 	//marines (own side) in the ball's path: HD's BFGBalle (radius 6, rips through everything, straight once SquadStraighten has it) from the gun past the target to the first wall
 	int SquadBfgLineMarines(){
-		if(!target||target.health<1)return 0;
 		vector3 from=pos+(0,0,height*0.8); //ShootBall's spawn height
-		vector3 dd=level.Vec3Diff(from,target.pos+(0,0,target.height*0.5));
+		bool seen=target&&target.health>0&&!SquadBlurred(target)&&SquadSees(target);
+		vector3 dd=level.Vec3Diff(from,seen?target.pos+(0,0,target.height*0.5):lasttargetpos+(0,0,lasttargetheight*0.5)); //out of sight: the ball goes to its last spot (SquadBfgTrack)
 		double l=dd.length();
 		if(l<1)return 0;
 		dd/=l;
@@ -44,11 +44,12 @@ class BFGMarine:HDOperator{
 		}
 		return n;
 	}
-	//2+ marines in the line: no shot, run to the nearest spot the target can't see (SquadFindCover, marinecover.zs), then back to normal
+	bool SquadBfgBlocked(){return sqai_bfgcrowd>0&&SquadBfgLineMarines()>=sqai_bfgcrowd;} //0 = always fires
+	//2+ marines (sqai_bfgcrowd) in the line: no shot, run to the nearest spot the target can't see (SquadFindCover, marinecover.zs), then back to normal
 	bool SquadBfgCrowd(int flags,double speedmult){
 		if(!target||target.health<1){bfgfleetil=0;return false;}
 		if(!bfgfleetil){
-			if(abs(wep)!=HDMW_BFG||gunloaded<1||!SquadSees(target)||sqai_bfgcrowd<1||SquadBfgLineMarines()<sqai_bfgcrowd)return false;
+			if(abs(wep)!=HDMW_BFG||gunloaded<1||!SquadSees(target)||!SquadBfgBlocked())return false;
 			bfgfleetil=level.time+TICRATE*2;bfgfleeend=level.time+TICRATE*5;squadcovert=0;squadhascover=false;
 		}
 		if(level.time>=bfgfleetil||!checksight(target)){bfgfleetil=0;return false;} //hidden (or gave up): HD's AI again, the line is checked again before any shot
@@ -80,7 +81,7 @@ class BFGMarine:HDOperator{
 		)setstatelabel("squadshove");
 	}
 	void SquadLaugh(){
-		if(nolaugh)return;
+		if(nolaugh||bdormant)return; //asleep till a script wakes it: silent
 		if(health<spawnhealth()*0.8||squadraised){
 			nolaugh=true;
 			A_StopSound(CHAN_7);
@@ -95,7 +96,7 @@ class BFGMarine:HDOperator{
 		laughtil=level.time+LEN[i]+(alerted?random(140,280):105); //4-8 s once alerted, else 3 s
 	}
 	bool SquadBusy(){
-		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootbfg","reload","reloadmag","reloadbfg","squadshoveshot","squadreloadrun"};
+		static const statelabel S[]={"missile","aiming","shoot","shootpistol","firepistol","shootbfg","shootbfgcharge","shootbfgball","reload","reloadmag","reloadbfg","squadshoveshot","squadreloadrun"};
 		for(int i=0;i<S.size();i++)if(InStateSequence(curstate,ResolveState(S[i])))return true;
 		return false;
 	}
@@ -149,6 +150,7 @@ class BFGMarine:HDOperator{
 	//charge as long as the player's gun with both batteries full (wep_bfg.zs): chargeend 15 pulses, 6 tics down to 2 = 65 tics,
 	//then shoot 14 pulses = 34 tics; with the 8 tics before the ball 107 = 3.1 s
 	void SquadBfgCharge(){
+		if(squadfumbled){setstatelabel("see");return;} //gun knocked out of its hands
 		if(bfgcharge>=bfgpulseat){
 			if(bfgpulse>=29){setstatelabel("shootbfgball");return;}
 			if(bfgpulse==15){A_StartSound("weapons/bfgf",CHAN_WEAPON);hdmobai.frighten(self,512);}
@@ -171,7 +173,7 @@ class BFGMarine:HDOperator{
 	}
 	//own BFG rhythm: HD's shot check needs him facing the target (or a 22% roll) and he often faces away while backing off
 	override bool SquadOwnShot(out statelabel missilestate,bool early){
-		if(abs(wep)!=HDMW_BFG||gunloaded<1||level.time<bfgnext||!target||target.health<1||!SquadSeesBlurred(target))return false;
+		if(abs(wep)!=HDMW_BFG||gunloaded<1||squadfumbled||level.time<bfgnext||!target||target.health<1||!SquadSeesBlurred(target))return false;
 		if(early&&!CanDoMissile(true,distance3d(target),missilestate))return false;
 		lasttargetpos=target.pos;
 		wep=HDMW_BFG;
@@ -231,6 +233,7 @@ class BFGMarine:HDOperator{
 			}
 		}
 		#### E 3;
+		#### E 0 A_JumpIf(squadfumbled,"see"); //gun on the floor: goes to get it
 		#### E 0 A_JumpIf(squadmshot&&level.time-lastshove<11,"squadshoveshot");
 		#### E 0 A_JumpIf(level.time-lastshove<11&&(gunloaded>0||pistolloaded>0),"missile"); //<11 tics = this shove landed: shoot now
 		goto see;
@@ -265,8 +268,8 @@ class BFGMarine:HDOperator{
 		}
 		goto shoot;
 	shootbfg:
-		#### E 0 A_JumpIf(SquadBlastAway(),"see");
-		#### E 0 A_JumpIf(SquadBfgLineMarines()>=2,"see"); //chase sends him to cover
+		#### E 0 A_JumpIf(SquadBlastAway()||squadfumbled,"see");
+		#### E 0 A_JumpIf(SquadBfgBlocked(),"see"); //chase sends him to cover
 		#### E 0{bfgcharge=bfgpulse=bfgpulseat=0;SquadAILog.Mob(self,"charges its BFG");}
 	shootbfgcharge:
 		#### E 1 SquadBfgCharge();
@@ -277,7 +280,7 @@ class BFGMarine:HDOperator{
 			A_AlertMonsters();
 			hdmobai.frighten(self,1024);
 		}
-		#### E 0 A_JumpIf(SquadBfgLineMarines()>=2,"see"); //walked into the line while charging: hold the shot (not spent)
+		#### E 0 A_JumpIf(squadfumbled||SquadBfgBlocked(),"see"); //walked into the line while charging: hold the shot (not spent)
 		#### F 2 bright{
 			A_FaceLastTargetPos(2);
 			let g=BFG9K(spawn("BFG9K",pos)); //HD's own ShootBall (instance method): borrow a gun for it
@@ -337,7 +340,7 @@ class BFGMarine:HDOperator{
 	}
 }
 
-//Cap: at most sqai_capbfg BFG marines, sqai_capsaw chainsaw marines and sqai_capsniper sniper marines each per sqai_capper monsters on a map (rounded; menu, default 15 / 15 / 15 / 100). Map-start extras
+//Cap: at most sqai_capbfg BFG marines, sqai_capsaw chainsaw marines and sqai_capsniper sniper marines each per sqai_capper monsters on a map (rounded; menu, default 10 / 10 / 10 / 100). Map-start extras
 //are swapped back to a fresh roll of the monster they replaced; later spawns over the cap stay the monster.
 class SquadMarineCapHandler:EventHandler{
 	int snkept; //snipers that passed the map-start spot check (sniper.zs), counts toward SnCap
@@ -422,7 +425,7 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	//Arch-Vile, Mancubus, Arachnotron, Baron: never replaced; each one the map spawns has its menu chance to get a BFG marine near it,
 	//in place of a random enemy no bigger than a Ninja Pirate within sqai_bigrange metres, at least sqai_bigapart metres from every other one placed this way (those by a map BFG don't count);
-	//none there: any such enemy on the map that far from them, then both again with sqai_bigapartmin; still none, or over the cap: no BFG marine
+	//none there: any such enemy on the map that far from them, then both again with sqai_bigapartmin; still none, or over the cap: no BFG marine; after map start only enemies no player can see
 	array<actor> escorts; //the BFG marines placed for big enemies
 	int bignat[4]; //map spawns seen by CheckReplacement whose monster has not appeared yet (summoned ones never roll)
 	array<actor> bigs;
@@ -443,13 +446,19 @@ class SquadMarineCapHandler:EventHandler{
 			if(b&&b.health>0&&!b.bfriendly)BigEscort(b);
 		}
 	}
+	static bool PlayerSees(actor a){ //any player, whichever way they face
+		for(int i=0;i<MAXPLAYERS;i++){let p=playeringame[i]?players[i].mo:null;if(p&&(p.CheckSight(a)||a.CheckSight(p)))return true;}
+		return false;
+	}
 	actor BigEscort(actor b){
 		if(alive("BFGMarine")>=cap("BFGMarine"))return null;
 		array<actor> all,cand;array<double> gap;int small=GetDefaultByType("NinjaPirate").health; //up to a Ninja Pirate: zombies, marines, imps, Babuins; no Revenants or Hell Knights
+		bool late=level.maptime>10; //brought in by a script: nobody turns into a marine before a player's eyes
 		let it=ThinkerIterator.Create("HDMobBase");actor a;
 		while(a=actor(it.Next())){
 			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1||a.bfloat||BigKind(a)>=0||a.default.health>small)continue;
 			if(capped(a.GetClass())||a is "SniperMarine"||a is "EngineerMarine"||a is "EngineerHunterMarine"||a is "EngineerThunderMarine")continue; //special marines keep their job
+			if(late&&PlayerSees(a))continue;
 			double g=1e9; //metres to the closest other escort
 			for(int i=0;i<escorts.size();i++)if(escorts[i]&&escorts[i].health>0)g=min(g,a.Distance3D(escorts[i])/HDCONST_ONEMETRE);
 			all.push(a);gap.push(g);
@@ -471,7 +480,7 @@ class SquadMarineCapHandler:EventHandler{
 			return n;
 		}
 		}
-		SquadAILog.Mob(b,"no BFG marine for it: no small enemy far enough from the others");
+		SquadAILog.Mob(b,late?"no BFG marine for it: no small enemy out of sight and far enough from the others":"no BFG marine for it: no small enemy far enough from the others");
 		return null;
 	}
 	array<double> cellx,celly,cellz;
@@ -486,10 +495,19 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	override void WorldLoaded(WorldEvent e){
 		loaded=true;
-		if(e.issavegame)return;
+		if(e.issavegame||e.isreopen)return; //back on a hub map: its monsters had their rolls
+		if(sv_nomonsters)return; //no marines on cell and rocket piles either
+		nearwep=true;
+		EngiGuns();
+	}
+	//map start: marines over their limit go back to a fresh roll of the monster they replaced. On the second tic: before it neither these
+	//marines (WorldThingSpawned) nor the monster count the limit goes by (HD's random spawners) are complete. True = swapped some, they need a tic
+	bool TrimCaps(){
+		bool any=false;
 		for(int k=0;k<2;k++){
 			class<actor> c=k?"ChainsawMarine":"BFGMarine";
-			while(alive(c)>cap(c)){
+			int most=cap(c); //fixed: the count dips while the swapped ones are still spawners
+			while(alive(c)>most){
 				array<int> idx;
 				for(int i=0;i<marines.size();i++)if(marines[i]&&marines[i].GetClass()==c&&marines[i].health>0&&originclass[i])idx.push(i);
 				if(!idx.size())break;
@@ -497,15 +515,15 @@ class SquadMarineCapHandler:EventHandler{
 				let m=marines[i];
 				let o=originclass[i];
 				marines[i]=null;
-				Swap(m,o,ALLOW_REPLACE);
+				Swap(m,o,ALLOW_REPLACE);any=true;
 			}
 		}
-		nearwep=true;
-		if(!e.isreopen)EngiGuns();
+		return any;
 	}
-	bool nearwep;
+	bool nearwep,trimmed;
 	override void WorldTick(){
 		while(pendtic.size()&&level.time-pendtic[0]>2){pending.delete(0);pendcls.delete(0);pendtic.delete(0);} //a replacement that never spawned stops counting
+		if(nearwep&&!trimmed&&level.maptime>=2){trimmed=true;if(TrimCaps())return;}
 		if(level.maptime>=2)BigEscorts();
 		if(nearwep&&level.maptime>=2){nearwep=false;NearWeapons();EngiSpawn();CellThunder();BoxRocket();TopUp();snguarwait=true;} //HD's random spawners (imps, BFG, chainsaw) only turn into the real thing on the first tic
 		if(snguarwait&&level.maptime>=5){snguarwait=false;SnGuarantee();} //after every map-start sniper's own spot check (top-up ones check at tic 3)
@@ -555,7 +573,8 @@ class SquadMarineCapHandler:EventHandler{
 		m.ClearCounters();
 		let n=actor.Spawn(c,m.pos,flags);
 		if(n){
-			n.angle=m.angle;n.bambush=m.bambush;n.bdormant=m.bdormant;
+			n.angle=m.angle;n.bambush=m.bambush;if(m.bdormant)n.Deactivate(null); //asleep till a script wakes it: the flag alone would leave it walking and unhurtable
+			if(m.bfriendly&&!n.bfriendly){n.ClearCounters();n.bfriendly=true;} //a map can place friendly ones, they don't count as kills
 			n.special=m.special;for(int a=0;a<5;a++)n.args[a]=m.args[a];
 			n.ChangeTid(m.tid);n.spawnpoint=m.spawnpoint;n.spawnangle=m.spawnangle;n.spawnflags=m.spawnflags;
 			let hn=HDMobBase(n);let hm=HDMobBase(m);if(hn&&hm)hn.squadorigin=hm.squadorigin; //still stands in for a custom enemy (customs.zs)
@@ -577,7 +596,13 @@ class SquadMarineCapHandler:EventHandler{
 		}
 		for(int need=int(ceil(total*(sqai_topup+SquadAdapt.TopUp())/100.))-mar;need>0&&cand.size();){
 			int i=random(0,cand.size()-1);
-			if(Swap(cand[i],Marine(from[i],true),NO_REPLACE))need--;
+			class<actor> c=Marine(from[i],true);
+			if(c&&capped(c)&&alive(c)>=cap(c)){name n=MixPick(1,true,false);if(n=='')c=null;else c=n;if(n=='SniperMarine')snmix=1;} //over its limit: another type (only the any-type Chaingunner list has these two)
+			let n=Swap(cand[i],c,NO_REPLACE);
+			if(n){
+				need--;
+				if(capped(c)&&marines.Find(n)==marines.size()){marines.push(n);originclass.push(null);}
+			}
 			cand.delete(i);from.delete(i);
 		}
 	}
@@ -593,13 +618,19 @@ class SquadMarineCapHandler:EventHandler{
 		for(int i=0;i<gunners.size();i++)if(gunners[i]&&gunners[i].health>0&&m.Distance3D(gunners[i])<=sqai_nearbfgarea*HDCONST_ONEMETRE&&GunsBy(gunners[i])+1>=sqai_nearbfgmax)return false; //nor one too many for him
 		return true;
 	}
-	//map-placed BFG / chainsaw: each monster within sqai_near*range metres of one has a sqai_near* in 10 chance (menu, default 25 m, 0.5) to become that marine at map start, cap still counts
+	static bool RoomFor(actor m,class<actor> c){ //would c fit where m stands (low crawl rooms)
+		let d=GetDefaultByType(c);double r=m.radius,h=m.height;bool th=m.bthruactors,ok;
+		m.bthruactors=true;ok=m.A_SetSize(d.radius,d.height,true);m.bthruactors=th; //walls and ceiling only: a neighbour it touches is no reason
+		if(ok)m.A_SetSize(r,h);
+		return ok;
+	}
+	//map-placed BFG / chainsaw: each monster on foot (flying ones never) within sqai_near*range metres of one has a sqai_near* in 10 chance (menu, default 25 m, 0.5) to become that marine at map start, cap still counts
 	void NearWeapons(){
 		array<actor> bfgs,saws,mobs;
 		let it=ThinkerIterator.Create("Actor");actor a;
 		while(a=actor(it.Next())){
 			if(a is "Inventory"&&!Inventory(a).owner){if(a is "BFG9K")bfgs.push(a);else if(a is "Lumberjack")saws.push(a);}
-			else if(a.bismonster&&a.bcountkill&&!a.bfriendly&&!a.player&&a.health>0&&!capped(a.GetClass())
+			else if(a.bismonster&&a.bcountkill&&!a.bfriendly&&!a.player&&a.health>0&&!a.bfloat&&!capped(a.GetClass())
 				&&!(a is "SatanRobo")&&!(a is "Necromancer")&&!(a is "Spiderdemon")
 			)mobs.push(a);
 		}
@@ -609,7 +640,7 @@ class SquadMarineCapHandler:EventHandler{
 			class<actor> c=null;
 			if(BigKind(m)<0&&Near(m,bfgs,sqai_nearbfgrange)&&SquadAI.Roll(sqai_nearbfg)&&alive("BFGMarine")<cap("BFGMarine")&&GunRoom(m))c="BFGMarine";
 			else if(!(m is "Baron")&&!(m is "Knave")&&Near(m,saws,sqai_nearsawrange)&&SquadAI.Roll(sqai_nearsaw)&&alive("ChainsawMarine")<cap("ChainsawMarine"))c="ChainsawMarine";
-			if(!c)continue;
+			if(!c||!RoomFor(m,c))continue;
 			let n=Swap(m,c,NO_REPLACE);
 			if(n&&marines.Find(n)==marines.size()){marines.push(n);originclass.push(null);}
 			if(n&&c=="BFGMarine"){gunners.push(n);SquadAILog.Mob(n,"spawned near a map BFG");}

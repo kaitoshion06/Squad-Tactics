@@ -257,6 +257,7 @@ class SquadLaserDot:Actor{
 		}
 		vector2 gx=gp.xy;
 		p.LineTrace(a,16384,pt,0,gp.z,gx dot (cos(a),sin(a)),gx dot (sin(a),-cos(a)),data:t);
+		if(SquadMidTex.Stops(p.player.readyweapon))SquadMidTex.Beam(t); //on the bars of a grate where this gun's shots stop there
 		vector3 g=p.pos+gp;
 		vector3 d=level.Vec3Diff(g,t.HitLocation);
 		double l=d.length();
@@ -272,7 +273,7 @@ class SquadLaserDot:Actor{
 		if(cam){
 			eye=SquadSnBeam.CamEye(cam,true); //HD moves the camera with pitch and crouch (SetViewPos, world offset)
 			let nv=PortableLiteAmp(cam.FindInventory("PortableLiteAmp"));
-			if(nv&&nv.worn)boost=nv.squadthermal?0.:2.5;
+			if(nv&&nv.worn)boost=nv.squadthermon?0.:2.5;
 		}
 		if(hide)boost=0;
 		//colour, drawing only (nothing below branches on it): own laser = owner's pick; others = the viewer's fixed pick, or
@@ -305,7 +306,7 @@ class SquadLaserDot:Actor{
 			segs.push(sl);sum+=sl;
 		}
 		double fit=sum>s0?(bl-s0)/(sum-s0):1.;
-		int n=own&&!multiplayer?0:segs.size();
+		int n=own&&!multiplayer&&!sqai_laserseen?0:segs.size(); //alone: only so that marines can notice the beam
 		if(!smk)smk=new("SquadSmokeSpans");
 		if(!own&&boost>0)smk.Find(g,u,l);else smk.Clear(); //others' view: pieces in smoke brighter + glow //own view: particle beam instead (OwnBeam), the pieces are made for side views (co-op: kept, unseen)
 		while(beam.size()>n){int k=beam.size()-1;if(beam[k])beam[k].destroy();beam.delete(k);}
@@ -351,7 +352,7 @@ class SquadLaserDot:Actor{
 		}else hadown=false;
 		if(sky||hide){haddot=false;if(lit){A_RemoveLight('sqlaser');lit=false;}return;}
 		//dot's light on walls/floor: viewer's own choice per laser kind (sqai_laserlight / sqai_laserotherlight), drawing only
-		if(!CVar.GetCVar(own?'sqai_laserlight':'sqai_laserotherlight',players[consoleplayer]).GetBool()){if(lit){A_RemoveLight('sqlaser');lit=false;}}
+		if(boost<=0||!CVar.GetCVar(own?'sqai_laserlight':'sqai_laserotherlight',players[consoleplayer]).GetBool()){if(lit){A_RemoveLight('sqlaser');lit=false;}}
 		else if(!lit||litcol!=cg){A_AttachLight('sqlaser',DynamicLight.PointLight,cg,4,4);lit=true;litcol=cg;}
 		if(boost<=0){haddot=false;return;}
 		double da=min(1.,boost);
@@ -681,7 +682,10 @@ class SquadLaserHandler:EventHandler{
 			if(m.SquadAsleep()){m.SquadWake(p,p.pos,"saw your laser");continue;}
 			if(!m.target||m.target.health<1||m.target==p){
 				m.target=p;
-				if(m.SquadTold(p,p.pos))SquadAILog.Every(m,"laser",10,"saw your laser");
+				bool told=m.SquadTold(p,p.pos);
+				let hu=HDHumanoid(m);bool zed=hu&&hu.squadraised&&!hu.squaddried;
+				if(!told&&m.squadselfish&&!zed){if(!m.targetinsight)m.lasttargetpos=p.pos;told=true;} //its own eyes, not a teammate's call
+				if(told)SquadAILog.Every(m,"laser",10,"saw your laser");
 			}
 		}
 	}

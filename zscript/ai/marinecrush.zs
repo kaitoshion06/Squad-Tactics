@@ -89,6 +89,21 @@ class SquadCrushHandler:EventHandler{
 		}
 		return false;
 	}
+	//a jump or climb along u that ends at p: a crusher there comes down before it has landed and walked on out from under it
+	static bool LandEarly(HDMobBase m,vector2 p,vector2 u){
+		let h=Get();if(!h||!h.cs.size()||m.SquadCrushReckless()||h.Clear(p,m.radius))return false;
+		array<double> far;for(int i=0;i<h.cs.size();i++)far.push(-1);
+		for(double d=0;d<1024;d+=16){
+			bool any=false;
+			for(int i=0;i<h.cs.size();i++)if(h.cm[i]&&h.Touch(i,p+u*d,m.radius)){any=true;far[i]=d+16;}
+			if(!any)break;
+		}
+		for(int i=0;i<h.cs.size();i++){
+			if(far[i]<0)continue;
+			double t=h.Left(i,m.height);if(t>=0&&t<30+far[i]/(max(m.speed,1)*0.29)*1.3+8)return true; //30: about a second in the air
+		}
+		return false;
+	}
 	//sector s is too low before need tics are over (planned routes, marineroute.zs)
 	static bool Early(Sector s,double tall,double need){
 		let h=Get();if(!h)return false;
@@ -137,6 +152,7 @@ class SquadCrushHandler:EventHandler{
 		}
 		if(!Ready(m))return; //hurt, down or getting up
 		if(!m.squadcrushgo){m.squadcrushgo=true;SquadAILog.Mob(m,m.squadcrushsoon?"crusher: about to come down on it, runs out":"crusher: hit by it, runs out from under it");m.SquadCrushOut();}
+		if(m.squadcrushw&&(m.squadcrushw.status<0||m.squadcrushw.status==2)){m.squadcrushw.Destroy();m.squadcrushpick=level.time+TICRATE;} //gave up: tries again in 1 s
 		if(level.time>=m.squadcrushpick){
 			m.squadcrushpick=level.time+10;m.squadcrushhas=PickOut(m);
 			if(m.squadcrushhas){if(m.squadcrushw)m.squadcrushw.Destroy();}
@@ -151,12 +167,13 @@ class SquadCrushHandler:EventHandler{
 	override void WorldTick(){
 		if(!(level.time%8)){
 			Scan();
+			if(!cs.size())for(int i=0;i<ms.size();i++)if(ms[i]&&ms[i].squadcrushat)Done(ms[i]); //the last one stopped for good: free again
 			ms.clear();
 			if(cs.size()){let it=ThinkerIterator.Create("HDMobBase");HDMobBase m;while(m=HDMobBase(it.Next()))if(m.health>0&&m.SquadTough())ms.push(m);}
 		}
 		if(!cs.size())return;
 		for(int i=0;i<ms.size();i++){
-			let m=ms[i];if(!m||m.health<1||m.bdormant)continue;
+			let m=ms[i];if(!m)continue;if(m.health<1){if(m.squadcrushat)Done(m);continue;}if(m.bdormant)continue;
 			bool near=false;
 			for(int k=0;k<cs.size()&&!near;k++)near=cm[k]&&m.pos.x>bx0[k]-64&&m.pos.x<bx1[k]+64&&m.pos.y>by0[k]-64&&m.pos.y<by1[k]+64;
 			if(!near){if(m.squadcrushat)Done(m);continue;}

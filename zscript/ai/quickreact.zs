@@ -144,6 +144,7 @@ mixin class SquadQuickReact{
 	}
 	int squadhitat; //level.time one of its bullets last reached the player, 0 = none pending
 	int squadrushtil; //rush end (level.time), 0 = not rushing
+	int squadrushaim; //rush and smoke walk: heads for the last seen spot again from then on (level.time)
 	int squadrushcool; //no cover thoughts till then (level.time): sqai_rushnocover s after a rush ends
 	bool squadhitboom; //that hit was an explosion (frag, blast, Thunder Buster)
 	int squadboomat; //explosive follow-up due (level.time), 0 = none
@@ -170,7 +171,7 @@ mixin class SquadQuickReact{
 		if(!squadrushtil)return speedmult;
 		if(level.time>=squadrushtil||!target||target.health<1||checksight(target)&&!SquadSmoke.Blocks(self,target)){squadrushtil=0;squadrushcool=level.time+int(sqai_rushnocover*TICRATE);return speedmult;}
 		//head for the last seen spot; refreshed only every 20 tics so HD's own sidestep around walls gets time to work
-		if(!(level.time%20)&&(lasttargetpos.xy-pos.xy).length()>2*HDCONST_ONEMETRE)movepos.xy=lasttargetpos.xy;
+		if(level.time>=squadrushaim&&(lasttargetpos.xy-pos.xy).length()>2*HDCONST_ONEMETRE){squadrushaim=level.time+20;movepos.xy=lasttargetpos.xy;}
 		return (self is "VulcanetteMarine")?speedmult:speedmult*sqai_rushspeed;
 	}
 //hurt-player hunt (marinebust.zs): latched when a target seen hurt or just hit is lost; it walks the route to the last known spot
@@ -292,7 +293,7 @@ mixin class SquadQuickReact{
 	}
 	override void SquadShotMade(){
 		squadlogshot=level.time;
-		if(SquadFoe(target)&&checksight(target))squadwndheard=level.time; //its chase doesn't run mid-attack: wound care's quiet time starts after it
+		if(SquadFoe(target)&&checksight(target)&&!SquadSmoke.Blocks(target,self))squadwndheard=level.time; //its chase doesn't run mid-attack: wound care's quiet time starts after it
 		if(squadaimat){squadaimfired=level.time;squadaimtook=level.time-squadaimat;squadaimat=0;}
 	}
 	override bool SquadTold(actor p,vector3 spot){
@@ -303,7 +304,7 @@ mixin class SquadQuickReact{
 	//heard the player use Second Flesh (SquadRushHandler.Heard: within 15 m, sound reaches): 1 in 2 rush the spot like after a hit
 	override void SquadHeardFlesh(actor p){
 		if(squadraised||squadselfish||health<1||!SquadAI.Roll(sqai_fleshchance))return;
-		lastheard=p;squadhearok=true; //idle ones wake to it (HD's look)
+		SquadHeardIt(p);
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
@@ -338,6 +339,7 @@ mixin class SquadQuickReact{
 			if(SquadNadeScared())threat=null; //HD's Frighten
 			return;
 		}
+		if(squadfleefrag&&SquadRushHandler.FragLive(squadfleefrag))return; //running already: the run minds every frag in reach (SquadFragDir), no new start for each
 		let best=h.NearestFrag(pos,radius,squadderpgo,squadnadekickg); //the throw-back/kick pick for it is exempt
 		if(best)SquadFragFlee(best);
 	}
@@ -352,7 +354,7 @@ mixin class SquadQuickReact{
 		SquadAILog.Mob(self,String.Format("frag flee: %.1f m from a frag, runs",level.Vec3Diff(pos,SquadRushHandler.FragCentre(g)).length()/HDCONST_ONEMETRE));
 		threat=null;squadholdtil=-1;squadrushtil=0;
 		if(squadderpgo)squadderpgo=null; //a DERP kick or another frag's run gives way
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
+		if(SquadBusyState())return; //reloads etc. finish first
 		setstatelabel("see");
 	}
 	void SquadFragFleeEnd(){
@@ -432,12 +434,18 @@ mixin class SquadQuickReact{
 	}
 	//walking-map spot clear of the blast: the one nearest the release distance (far) that is past it, else the farthest past 13 m,
 	//else one at least a metre farther; never a path passing nearer the frag than the marine is now minus 2 m. True = squadfrggoal set
-	bool SquadFragRouteGoal(vector3 c,double far){
+	//With more than one frag in reach (two): clear of all of them, in time, and a metre better than the best straight run (SquadFragDir)
+	bool SquadFragRouteGoal(vector3 c,double far,bool two,double step){
 		let h=SquadRouteHandler.Get();
 		if(!h||!h.done)return false;
 		array<int> ps;array<double> ds;
 		if(h.Reach(pos.xy,45*HDCONST_ONEMETRE,ps,ds)<0)return false;
 		double my=level.Vec2Diff(pos.xy,c.xy).length(),keep=my-2*HDCONST_ONEMETRE;
+		array<double> fx,fy,fl;double reach=1e9;
+		if(two){
+			let rh=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(rh)rh.FragsNear(pos,far,fx,fy,fl);
+			for(int k=0;k<fx.size();k++){my=min(my,level.Vec2Diff(pos.xy,(fx[k],fy[k])).length());reach=min(reach,fl[k]*step);}
+		}
 		double bestfar=0,bestsafe=0,bestany=0;vector2 vfar=(0,0),vsafe=(0,0),vany=(0,0);
 		for(int i=0;i<ps.size();i++){
 			int p=ps[i];
@@ -445,6 +453,11 @@ mixin class SquadQuickReact{
 			if(keep>0&&h.ReachNear(p,c.xy,keep))continue; //the walk there never passes nearer the frag than now minus 2 m
 			vector2 v=(h.px[p],h.py[p]);
 			double td=level.Vec2Diff(v,c.xy).length();
+			if(two){
+				if(ds[i]>reach)continue;
+				for(int k=0;k<fx.size();k++)td=min(td,level.Vec2Diff(v,(fx[k],fy[k])).length());
+				if(td<squadfrgdirsc+HDCONST_ONEMETRE)continue;
+			}
 			if(td>=far){if(bestfar==0||td<bestfar){bestfar=td;vfar=v;}continue;}
 			if(td<13*HDCONST_ONEMETRE&&td<my+HDCONST_ONEMETRE)continue;
 			if(td>=13*HDCONST_ONEMETRE){if(td>bestsafe){bestsafe=td;vsafe=v;}}
@@ -474,13 +487,19 @@ mixin class SquadQuickReact{
 		double sm=sqai_pinfleespeed; //full run whatever pace the chase state asks (shotgun roam2 asks 0.6)
 		vector2 to=level.Vec2Diff(c.xy,pos.xy);double l=to.length();
 		to=l>0?to/l:AngleToVector(angle);
-		bool straight=CheckMove(pos.xy+to)&&CheckMove(pos.xy+to*(radius+8))||l<=radius+HDCONST_ONEMETRE*0.5; //the first unit too: touching a corner, it has room farther on but can't make the small moves
+		bool straight=SquadRunClear(to,speed*sm*0.17)||l<=radius+HDCONST_ONEMETRE*0.5;
+		bool two=SquadFragDir(far,speed*sm*0.17); //another frag in reach: away from this one alone may lead right to it
+		if(two){
+			if(squadfrgdirsc>0)to=squadfrgdir;
+			straight=squadfrgdirsc>=13*HDCONST_ONEMETRE&&!squadfrgrt; //no straight run gets clear: looks for a way round
+		}
 		if(!straight){
-			if(!squadfrghas||level.time>=squadfrgnext){squadfrghas=SquadFragRouteGoal(c,far);squadfrgnext=level.time+TICRATE;}
+			if(!squadfrghas||level.time>=squadfrgnext){squadfrghas=SquadFragRouteGoal(c,far,two,speed*sm*0.17);squadfrgnext=level.time+TICRATE;}
 			if(squadfrghas){
 				int r=SquadRwStep(SRW_COVER,squadfrggoal);
 				if(r==0){SquadRwGo(SRW_COVER,squadfrggoal,1.,true);r=1;} //starts the walk (same run speed as the straight run, 0.29*speed)
 				else if(r==3){let w=SquadRwAgain();r=w?1:-1;}
+				else if(r==4){SquadRwGo(SRW_COVER,squadfrggoal,1.,true);r=1;} //its look found a better spot: there now
 				if(r==1){
 					squadfrgrt=true;
 					super.A_HDChase("squadnomelee",null,flags|CHF_FLEE|CHF_DONTMOVE,sm);
@@ -489,10 +508,10 @@ mixin class SquadQuickReact{
 				}
 				if(r==2||r<0){SquadRwEnd(SRW_COVER);squadfrgrt=false;squadfrghas=false;if(r==2)squadfrgnext=0;}
 			}
-			bool veer=false;
+			bool veer=two&&squadfrgdirsc>0;
 			for(int k=1;k<=3&&!veer;k++)for(int sg=-1;sg<=1&&!veer;sg+=2){
 				vector2 v=AngleToVector(VectorAngle(to.x,to.y)+sg*k*40,1);
-				if(CheckMove(pos.xy+v)&&CheckMove(pos.xy+v*(radius+8))&&level.Vec2Diff(c.xy,pos.xy+v*(radius+8)).length()>l){to=v;veer=true;}
+				if(SquadRunClear(v,speed*sm*0.17)&&level.Vec2Diff(c.xy,pos.xy+v*(radius+8)).length()>l){to=v;veer=true;}
 			}
 			if(!veer){super.A_HDChase("squadnomelee",null,flags|CHF_FLEE,sm);threat=null;return true;}
 		}else{
@@ -508,7 +527,8 @@ mixin class SquadQuickReact{
 	override void SquadHeardNade(actor p,bool thrown){
 		if(SquadZed()||squadzerkend||health<1||squadheld||(squadderpgo&&!SquadRushee(squadderpgo)))return; //busy with a DERP or a frag
 		if(squadfleefrag)return; //running from a live frag: another pin changes nothing (no rush kept for after)
-		lastheard=p;squadhearok=true;
+		SquadHeardIt(p);
+		if(SquadOnBarrel()&&squadbarrelp==p)SquadBarrelDrop(); //your pin comes before the barrel by you
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		lasttargetpos=p.pos;
@@ -518,12 +538,12 @@ mixin class SquadQuickReact{
 		bool dying=SquadWndMustHeal(); //heals first
 		bool go=!squadselfish&&!dying&&!SquadStaysPut()&&(sure||near&&SquadAI.Roll(SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush")));
 		if(SquadAILog.LogOn()&&!(go&&level.time<squadpingo))SquadAILog.Every(self,"pin",near?2:15,String.Format("your pin at %.0f m: %s",distance3d(p)/HDCONST_ONEMETRE,
-			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):dying?"no rush (bleeding to death)":squadselfish||SquadStaysPut()?"runs (never rushes a pin)":!near?"too far to rush, runs"
+			go&&sure?(bNOFEAR?"rushes you (fearless)":"rushes you"):dying?"no rush (bleeding to death)":squadselfish||SquadStaysPut()?(bNOFEAR?"no rush, no running (never rushes a pin, fearless)":"runs (never rushes a pin)"):!near?"too far to rush, runs"
 			:String.Format("%s (%.1f in 10, %s morale)",go?"rushes you":"rolled no rush, runs",SquadMoodV(sqai_pinrushchance,"sqai_mrpinrush"),SquadAILog.MoodName(SquadMood()))));
 		if(go){squadpinfleetil=0;SquadDerpRush(p);squadderpgotil=level.time+int(sqai_pinrushtime*TICRATE);squadpingo=squadderpgotil;squadpingosaw=false;return;}
 		if(bNOFEAR)return; //fearless: rushes at any range, never runs from a pin
 		squadpinfleetil=level.time+140;
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
+		if(SquadBusyState())return; //reloads etc. finish first
 		setstatelabel("see");
 	}
 	bool SquadPinFlee(int flags,double speedmult){
@@ -545,20 +565,20 @@ mixin class SquadQuickReact{
 	override bool SquadExecuting(){return squadexecgo>0&&target&&SquadIsDown(target);} //HD's A_ThrowOffAim skips its random throw-off
 	override void SquadHeardDown(actor p){
 		if(SquadZed()||squadselfish||health<1||!sqai_exec)return;
-		lastheard=p;squadhearok=true;
+		SquadHeardIt(p);
 		if(!target||!targetinsight)target=p;
 		if(target!=p)return; //busy fighting something it can see
 		squadexecat=level.time;lasttargetpos=p.pos;
 		if(squadholdtil>0)squadholdtil=-1;
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reloads etc. finish first
+		if(SquadBusyState())return; //reloads etc. finish first
 		setstatelabel("see");
 	}
 	bool SquadExecSafe(){
 		let p=target;
-		if(!SquadFoe(p)||!SquadIsDown(p)||p.health<1||!sqai_exec||SquadZed()||squadselfish||squadzerkend||health<1||self is "BFGMarine"){squadexecat=0;squadexecgo=0;return false;}
+		if(!SquadFoe(p)||!SquadIsDown(p)||p.health<1||!sqai_exec||SquadZed()||squadselfish||squadzerkend||health<1||SquadSkips(SKP_EXEC)){squadexecat=0;squadexecgo=0;return false;}
 		if(SquadSees(p))squadexecat=level.time;
 		if(!squadexecat)return false;
-		if(sqai_mrexec&&SquadMood()>1)return false; //shaken or broken: no sprint in, fights from where it is (frags come from the camping rule)
+		if(sqai_mrexec&&SquadMood()>1){squadexecgo=0;return false;} //shaken or broken: no sprint in, fights from where it is (frags come from the camping rule)
 		bool safe=true;
 		if(bfriendly){ //ally: another foe up within 20 m in its view
 			let it=BlockThingsIterator.Create(self,20*HDCONST_ONEMETRE);
@@ -596,6 +616,7 @@ mixin class SquadQuickReact{
 	}
 	//you down out of its sight with walls between (sqai_rtexec): it walks a real route to you, the rest of the way the straight sprint
 	int squadexfnext; //in view of the foe: no second walk round a prop before then, it shoots from where it is stuck (SquadExecStuck)
+	int squadexsawt;double squadexsawd; //a route ended because it saw the foe: when, and how far off
 	int squadexnext,squadexend,squadexck,squadexforce;double squadexlastd; //squadexforce: walk started because the straight sprint got stuck (a prop), no straight check till then; distance at the last route check //next route check (level.time), the walk gives up then, next "straight now?" check
 	void SquadExecWalkEnd(string why,int wait=0){
 		let w=SquadRwOf(SRW_EXEC);
@@ -603,13 +624,25 @@ mixin class SquadQuickReact{
 		SquadRwEnd(SRW_EXEC);squadexlastd=0;
 		if(wait)squadexnext=level.time+wait;
 	}
+	bool SquadExecFire(actor p){ //p lies in heat that hurts it, and that heat starts within its next 1.5 m
+		actor s;
+		if(!SquadFire.At(self,p.pos,s)||SquadFire.Holds(s,pos,self))return false;
+		vector2 to=level.Vec2Diff(pos.xy,p.pos.xy);double l=to.length();
+		return l>1&&SquadFire.Cut(self,pos.xy,pos.xy+to/l*min(l,1.5*HDCONST_ONEMETRE),s);
+	}
 	bool SquadExecRoute(actor p,int flags,bool sight){
 		if(!sqai_rtexec||bfloat){SquadExecWalkEnd("other plan");return false;}
 		if(SquadRwOf(SRW_EXEC)&&distance3d(p)<=2.5*HDCONST_ONEMETRE){SquadExecWalkEnd("close");return false;}
-		if(sight&&SquadRwOf(SRW_EXEC)&&level.time>=squadexck&&level.time>=squadexforce){ //sees you: the straight sprint once nothing (a ledge, a railing) is in the way
+		if(sight&&SquadExecFire(p)&&SquadSees(p)){ //at the edge of a fire you lie in: no way in, shoots from here (SquadExecStuck keeps it)
+			SquadExecWalkEnd("fire round you");
+			if(!squadexhere)SquadAILog.Mob(self,String.Format("downed rush: fire round you, shoots from %.1f m",distance3d(p)/HDCONST_ONEMETRE));
+			squadexhere=true;squadexstd=distance3d(p);squadexstlast=level.time;
+			return false;
+		}
+		if(sight&&SquadRwOf(SRW_EXEC)&&level.time>=squadexck&&level.time>=squadexforce){ //sees you: the straight sprint once nothing (a ledge, a railing, a tripwire, fire: as SquadRwPlan asks) is in the way
 			squadexck=level.time+10;
-			let h=SquadRouteHandler.Get();int sw=h?h.Walk(-1,-1,pos.xy,p.pos.xy,radius,true):0;
-			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)){SquadExecWalkEnd("sees you");return false;}
+			let h=SquadRouteHandler.Get();int sw=h&&h.done?h.Walk(-1,-1,pos.xy,p.pos.xy,radius,true):-1;
+			if(sw>=0&&!(sw&SquadRouteHandler.LK_DYN)&&!SquadRouteHandler.WireOnLine(pos.xy,p.pos.xy,bfriendly,self)&&!SquadAvoid.OnLine(self,pos.xy,p.pos.xy)){SquadExecWalkEnd("sees you");squadexsawt=level.time;squadexsawd=distance2d(p);return false;}
 		}
 		double mult=self is "VulcanetteMarine"?1/1.7:1.; //the DERP-rush sprint pace (Vulcanette marines don't sprint)
 		int r=SquadRwStep(SRW_EXEC,p.pos.xy,mult);
@@ -629,6 +662,7 @@ mixin class SquadQuickReact{
 				if(go){squadexforce=level.time+TICRATE*3;squadexfnext=level.time+TICRATE*13;}
 			}
 			if(!go)return false; //close, or a straight walk there that works: the straight sprint
+			if(squadexsawt&&level.time-squadexsawt<=TICRATE*3&&dd>squadexsawd-HDCONST_ONEMETRE*0.5)squadexforce=max(squadexforce,level.time+TICRATE*3); //the last route ended for a sprint that got nowhere: keeps this one
 			SquadRwGo(SRW_EXEC,squadrwto,mult);squadrwspot=p.pos.xy;squadexend=level.time+TICRATE*40;squadexck=level.time+10;
 			SquadAILog.Mob(self,String.Format("downed rush: route to you, %.0f m straight",squadrwd/HDCONST_ONEMETRE));
 		}
@@ -754,17 +788,20 @@ mixin class SquadQuickReact{
 	//always reaches 7 m, its fire 3.5 m). Not while it or a teammate stands that close to the barrel. Picks every 0.5 s, nearest barrel to you;
 	//back on you once the barrel blows or you are out of range. Not BFG, berserk, zombies, DERP runners, allies, door busters (their plan ends on sight anyway, a frag phase would be lost)
 	actor squadbarrel,squadbarrelp;int squadbarrellook;
+	vector3 squadbarrelsaw; //where it last saw you while it is on the barrel
 	bool SquadOnBarrel(){return squadbarrel&&target==squadbarrel;} //shooting a barrel by you: cover, firing position and lone hiding keep their plans for after
 	void SquadBarrelDrop(){
-		if(target==squadbarrel&&squadbarrelp&&squadbarrelp.health>0){target=squadbarrelp;lasttargetpos=squadbarrelp.pos;}
+		if(target==squadbarrel&&squadbarrelp&&squadbarrelp.health>0){target=squadbarrelp;lasttargetpos=SquadSees(squadbarrelp)?squadbarrelp.pos:squadbarrelsaw;} //gone out of its sight meanwhile: it doesn't know where to
+		else if(squadbarrel&&target==squadbarrel)A_ClearTarget(); //you died or left: the barrel alone is no enemy
 		squadbarrel=null;squadbarrelp=null;
 	}
 	override void SquadBarrelScan(){
 		if(squadbarrel&&target==squadbarrelp&&squadbarrel.health>0)target=squadbarrel; //HD's chase / other picks put it back on you: the barrel stays first till the next pick
 		if(squadbarrel&&(target!=squadbarrel||squadbarrel.health<1||!squadbarrelp||squadbarrelp.health<1))SquadBarrelDrop(); //blown, or something other than you took over
+		if(squadbarrel&&SquadSees(squadbarrelp))squadbarrelsaw=squadbarrelp.pos;
 		if(level.time<squadbarrellook)return;
 		squadbarrellook=level.time+TICRATE/2;
-		if(bfriendly||!sqai_barrel||squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||squadbustph||self is "BFGMarine"||InStateSequence(curstate,ResolveState("spawn"))){if(squadbarrel)SquadBarrelDrop();return;}
+		if(bfriendly||!sqai_barrel||squadzerkend||squadraised||SquadZed()||health<1||squadderpgo||level.time<squadpinfleetil||squadbustph||self is "BFGMarine"||InStateSequence(curstate,ResolveState("spawn"))){if(squadbarrel)SquadBarrelDrop();return;}
 		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));
 		actor p=squadbarrel?squadbarrelp:SquadIsPlayer(target)?target:null;
 		if(!h||!p)return;
@@ -780,6 +817,7 @@ mixin class SquadQuickReact{
 		}
 		if(best==squadbarrel)return;
 		if(!best){SquadBarrelDrop();return;}
+		if(!squadbarrel)squadbarrelsaw=p.pos;
 		squadbarrel=best;squadbarrelp=p;lastenemy=p; //HD's look falls back on you if it loses the barrel
 		target=best;lasttargetpos=best.pos;
 	}
@@ -915,7 +953,7 @@ mixin class SquadQuickReact{
 		squadrlzonein=0;squadrlpistol=false;
 		if(!insight)squadrlaimfrom=0; //aim kept past 6 m till it fires or loses sight
 		bool aimed=squadrlaimfrom&&squadrlupat&&level.time-max(squadrlaimfrom,squadrlupat)>=TICRATE*0.3; //HD's turn + aim
-		if(HDOperator(self).gunloaded<1||level.time-squadrlclose>TICRATE*10||!insight)return false;
+		if(HDOperator(self).gunloaded<1||!squadrlclose||level.time-squadrlclose>TICRATE*10||!insight)return false; //0 = not been within 6 m
 		lasttargetpos=target.pos;
 		lasttargetdist=d;
 		reactiontime=0;
@@ -1044,7 +1082,7 @@ mixin class SquadQuickReact{
 	override bool SquadBusyMove(){return super.SquadBusyMove()||squadgapfly||SquadLadBusy()||squadladfly||squadderpgo||squadhvmoving;} //jumps, ladders, DERP/grenade runs, heavy spacing walk (walks facing where it goes)
 	override void SquadAimedAt(actor p,bool on){
 		if(squadzerkend||self is "BFGMarine"||self is "VulcanetteMarine")return;
-		if(on&&(target!=p||!checksight(p)||SquadExecSafe()))on=false; //doesn't know it's being aimed at / you are down and it feels safe
+		if(on&&(target!=p||!SquadSees(p)||SquadExecSafe()))on=false; //doesn't know it's being aimed at / you are down and it feels safe
 		if(!on){if(level.time-squadaimlast>TICRATE){squadaimt=0;squadaimfirst=false;}return;} //off it a second: the next aim is a fresh one
 		squadaimlast=level.time;
 		squadaimt+=2;
@@ -1118,7 +1156,7 @@ class SquadFaceGuard:Thinker{
 				if(abs(off)<=90)continue; //front or side
 				vector3 d=level.Vec3Diff(eye,m.pos+(0,0,m.height*0.5));
 				double l=d.length();
-				if(l<1||acos(clamp((d/l) dot ad,-1,1))>sqai_noback+atan(m.radius/l)||!pm.CheckSight(m)&&!SquadSmoke.Blocks(pm,m))continue; //not looked at (smoke hides it)
+				if(l<1||acos(clamp((d/l) dot ad,-1,1))>sqai_noback+atan(m.radius/l)||!pm.CheckSight(m)||SquadSmoke.Blocks(pm,m))continue; //not looked at (smoke hides it)
 				m.angle+=clamp(Actor.deltaangle(m.angle,to+(off>0?90:-90)),-30,30); //nearer side view, 30 degrees a tic
 				m.squadnobackat=level.time;
 			}
@@ -1128,7 +1166,7 @@ class SquadFaceGuard:Thinker{
 			if(!m||m.health<1||!m.bfriendly||!m.SquadFoe(m.target)||m.target.health<1||m.SquadBusyMove()||m.InStateSequence(m.curstate,m.ResolveState("falldown")))continue;
 			let f=m.target;
 			double to=m.AngleTo(f),off=Actor.deltaangle(to,m.angle);
-			if(abs(off)<=90||!HDMobBase.SquadLooksAt(f,m,sqai_noback)||!f.CheckSight(m)&&!SquadSmoke.Blocks(f,m))continue;
+			if(abs(off)<=90||!HDMobBase.SquadLooksAt(f,m,sqai_noback)||!f.CheckSight(m)||SquadSmoke.Blocks(f,m))continue;
 			m.angle+=clamp(Actor.deltaangle(m.angle,to+(off>0?90:-90)),-30,30);
 			m.squadnobackat=level.time;
 		}
@@ -1363,7 +1401,7 @@ mixin class SquadQuickChase{
 					SquadHeavyRelease(3*TICRATE);
 					SquadAILog.Mob(self,String.Format("heavy-weapon stance: spacing move cancelled, %s",SquadHeavy.LossReason(self)));
 				}
-			}
+			}else SquadRwEnd(SRW_HEAVY); //a loaded game keeps the walk, not its owner
 			return false;
 		}
 		actor pl=target;let hh=SquadHeavyHandler.Get();let th=hh.FindRecord(pl);
@@ -1430,7 +1468,7 @@ mixin class SquadQuickChase{
 	override void SquadCrushOut(){
 		SquadDropPlans(DRP_BLAST,"crusher");
 		if(squadheld)return; //a live frag in hand: throws it on the way
-		for(int i=0;i<16;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //mid-reload: goes on with it, running
+		if(SquadInReload(16))return; //mid-reload: goes on with it, running
 		setstatelabel("see");
 	}
 	override void A_HDChase(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
@@ -1477,7 +1515,7 @@ mixin class SquadQuickChase{
 		if(squadwph){super.A_HDChase("squadnomelee",null,flags|CHF_DONTMOVE,speedmult);return;} //setting a tripwire (marinewire.zs): it moves itself
 		if(SquadGas.Chase(self,speedmult)>1)return; //tear gas: walking out of it / stumbling out blinded (misc/teargas.zs)
 		if(missilestate&&SquadWndMustHeal()&&SquadWounded(flags,speedmult))return; //about to bleed to death: only a frag, gas or the player in sight stops its healing
-		if(!target)for(int i=0;i<16;i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return; //reload states (first 16): no target = HD's chase goes idle mid-reload
+		if(!target&&SquadInReload(16))return; //reload states: no target = HD's chase goes idle mid-reload
 		SquadMoodYell(); //shaken/broken morale tell (marinecover.zs)
 		SquadSeeMates(); //teammates in view, for regroup (marinecover.zs)
 		SquadSelfishShove(); //selfish: teammates in its way get shoved aside (marinecover.zs)
@@ -1852,6 +1890,21 @@ class SquadRushHandler:EventHandler{
 		}
 		return best;
 	}
+	static bool FragLive(actor g){
+		let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
+		return (a||b)&&!g.bnointeraction&&(a?a.fuze:b.fuze)<140;
+	}
+	//every live frag that blows within r of at: where, and the tics left
+	void FragsNear(vector3 at,double r,out array<double> x,out array<double> y,out array<double> left){
+		for(int i=0;i<frags.size();i++){
+			let g=frags[i];
+			if(!g||SquadSmoke.IsCan(g)||!FragLive(g))continue;
+			vector3 c=i<fragcx.size()?(fragcx[i],fragcy[i],fragcz[i]):FragCentre(g);
+			if(level.Vec3Diff(at,c).length()>r)continue;
+			let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
+			x.push(c.x);y.push(c.y);left.push(140-(a?a.fuze:b.fuze));
+		}
+	}
 	//where a live frag blows: here or rolled out along its path (flying and rolling frags keep their speed till a wall bounce),
 	//walls stop it (same estimate as SquadNadeSafe in marinecover.zs)
 	static vector3 FragCentre(actor g){
@@ -2084,6 +2137,40 @@ extend class HDMobBase{
 	//a shot at lasttargetpos without seeing anyone there, already facing it. false = holds fire
 	virtual bool SquadBlindShot(statelabel missilestate){
 		if(FindState("shoot"))setstatelabel("shoot");else setstatelabel(missilestate);
+		return true;
+	}
+}
+//Two or more live frags in reach (squadfrgdirsc = how far off the nearest blast that leaves it, 0 = no way out): the heading that ends
+//farthest from every one of them by the time each blows; walls end a run. Looked up again every 9 tics, keeps its heading unless another is 1 m better
+extend class HDMobBase{
+	vector2 squadfrgdir;double squadfrgdirsc;int squadfrgdirat;
+	//room to run that way, up to a body width on: every half step too (step: map units a tic). Touching a corner it can have room 1 unit
+	//and a body width on, while the step it really makes hits the corner
+	bool SquadRunClear(vector2 v,double step){
+		double e=radius+8;step=max(1,step*0.5);
+		if(!SquadRunSpot(pos.xy+v))return false;
+		for(double d=step;d<e;d+=step)if(!SquadRunSpot(pos.xy+v*d))return false;
+		return SquadRunSpot(pos.xy+v*e);
+	}
+	bool SquadRunSpot(vector2 q){return bnodropoff?SquadFirm(q):CheckMove(q);} //a drop it won't walk off counts as no room
+	virtual bool SquadKickBusy(){return false;} //can't take a passed DERP now (marinederp.zs)
+	bool SquadFragDir(double r,double step){ //step: map units it runs a tic
+		let h=SquadRushHandler(EventHandler.Find("SquadRushHandler"));if(!h)return false;
+		array<double> fx,fy,fl;h.FragsNear(pos,r,fx,fy,fl);
+		if(fx.size()<2)return false;
+		if(level.time<squadfrgdirat)return true;
+		vector2 was=level.time<squadfrgdirat+9?squadfrgdir:(0,0);
+		squadfrgdirat=level.time+9;squadfrgdirsc=0;
+		double best=0;
+		for(int k=0;k<24;k++){
+			vector2 v=AngleToVector(k*15,1);
+			if(!SquadRunClear(v,step))continue;
+			FLineTraceData t;LineTrace(k*15,560,0,TRF_THRUACTORS,height*0.5,data:t);
+			double room=max(0,t.Distance-radius-4),sc=1e9;
+			for(int i=0;i<fx.size();i++)sc=min(sc,(level.Vec2Diff((fx[i],fy[i]),pos.xy)+v*min(room,fl[i]*step)).length());
+			double w=sc+((v dot was)>0.99?HDCONST_ONEMETRE:0);
+			if(w>best){best=w;squadfrgdir=v;squadfrgdirsc=sc;}
+		}
 		return true;
 	}
 }

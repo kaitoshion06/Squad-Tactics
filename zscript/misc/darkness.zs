@@ -109,7 +109,7 @@ class SquadDarkHandler:EventHandler{
 	// The aim point is the one HD's A_FaceLastTargetPos aims at: lasttargetpos with the target 0.7 of its height
 	// up, seen from the gun (pos + gunheight). Works for every HD monster; anything else is left alone.
 	static void AimWiden(Actor t){
-		if(!t||t is "SquadSmokeGrenade"&&!(t is "SquadGasGrenade"))return; //a smoke can is lobbed at a spot, not aimed at you
+		if(!t||t is "SquadSmokeGrenade"||t is "HDFragGrenade")return; //cans and frags are lobbed: their arc is no aim error
 		let sh=HDMobBase(t.target);
 		if(!sh||sh.player)return;
 		Actor vic=sh.target;

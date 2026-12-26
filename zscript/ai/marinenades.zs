@@ -412,16 +412,17 @@ mixin class SquadNades{
 		if(lv==(0,0,0))lv=SquadLobAt(spot,SquadLobTh(spot));
 		return lv;
 	}
-	//th: arc angle picked at the wind-up (0 = the one SquadArcClear last picked for this spot, else the usual)
-	void SquadThrowFrag(vector3 spot,bool burst=false,double th=0,double miss=1,vector3 bank=(0,0,0)){ //burst: goes off as it lands (a HERP doesn't move); miss: scatter (m); bank: wall point of a bank throw (SquadBankFind)
+	//th: arc angle picked at the wind-up (LOBANY = the one SquadArcClear last picked for this spot, else the usual); 0 and below are real, flat throws
+	const LOBANY=-999.;
+	void SquadThrowFrag(vector3 spot,bool burst=false,double th=LOBANY,double miss=1,vector3 bank=(0,0,0)){ //burst: goes off as it lands (a HERP doesn't move); miss: scatter (m); bank: wall point of a bank throw (SquadBankFind)
 		if(bank!=(0,0,0)){
 			SquadAILog.Mob(self,String.Format("banks a frag off a wall %.1f m from its target spot, should stop %.1f m from it",level.Vec2Diff(bank.xy,spot.xy).length()/HDCONST_ONEMETRE,level.Vec2Diff(squadbankrest.xy,spot.xy).length()/HDCONST_ONEMETRE));
 			spot=bank;miss=min(miss,0.25);squadbankthrew=level.time;
 		}
 		vector3 aimed=spot;
 		spot.xy+=(frandom(-1,1),frandom(-1,1))*HDCONST_ONEMETRE*(burst?0.3:miss); //not a perfect throw
-		vector3 lv=th>0?SquadLobAt(spot,th):SquadLob(spot,aimed);
-		if(lv==(0,0,0)){spot=aimed;lv=th>0?SquadLobAt(spot,th):SquadLob(spot);} //the miss put it out of reach: the spot itself
+		vector3 lv=th>LOBANY?SquadLobAt(spot,th):SquadLob(spot,aimed);
+		if(lv==(0,0,0)){spot=aimed;lv=th>LOBANY?SquadLobAt(spot,th):SquadLob(spot);} //the miss put it out of reach: the spot itself
 		if(lv==(0,0,0))lv=SquadLob(spot);
 		if(lv==(0,0,0)||SquadTakeRounds("HDFragGrenadeAmmo",1)<1)return;
 		angle=VectorAngle(lv.x,lv.y);
@@ -447,7 +448,7 @@ mixin class SquadNades{
 	bool squadkickwant; //rolled at the start of the run: kicks it instead of picking it up
 	override int SquadNadeGo(actor g,int left){ //0 busy, 1 judged no time, 2 going
 		if(SquadZed()||squadzerkend||(squadderpgo&&!SquadRushee(squadderpgo))||squadheld||squadkami||SquadWndMustHeal())return 0; //a player rush gives way to a throw-back; bleeding to death: not now
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return 0;
+		if(SquadBusyState())return 0;
 		if(InStateSequence(curstate,ResolveState("squadgrab")))return 0;
 		if(SquadCrushHandler.Under(g))return 1;
 		int need=SquadRunTics(max(distance2d(g)-SQUADGRABR,0.))+4+SQUADGRABT; //4 = getting going
@@ -478,7 +479,7 @@ mixin class SquadNades{
 		squadderpgo=g; //landed: the handler swapped in HD's roller
 		threat=null; //HD's Frighten made the frag its threat: no fleeing from it
 		if(distance3d(g)>SQUADGRABR)return true;
-		for(int i=0;i<SQUADNOKICK.size();i++)if(InStateSequence(curstate,ResolveState(SQUADNOKICK[i])))return true;
+		if(SquadBusyState())return true;
 		let a=HDFragGrenade(g);let b=HDFragGrenadeRoller(g);
 		squadheldby=g.target; //thrower: SquadBackSpot + the kick's aim need it
 		vector3 bs=SquadBackSpot();

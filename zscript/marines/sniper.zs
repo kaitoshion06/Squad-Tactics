@@ -170,11 +170,11 @@ class SniperMarine:HDOperator{
 			name n=SnMixPick();
 			let f=actor.Spawn(n,home,NO_REPLACE);
 			if(f){
-				f.angle=spawnangle;f.bambush=bambush;f.bdormant=bdormant;f.special=special;for(int k=0;k<5;k++)f.args[k]=args[k];
+				f.angle=spawnangle;f.bambush=bambush;if(bdormant)f.Deactivate(null);f.special=special;for(int k=0;k<5;k++)f.args[k]=args[k];
 				f.ChangeTid(tid);f.spawnpoint=spawnpoint;f.spawnangle=spawnangle;f.spawnflags=spawnflags;
 			}
 			snmix=SquadMarineCapHandler.MixOf(a);
-			bambush=a.bambush;bdormant=a.bdormant;special=a.special;for(int k=0;k<5;k++)args[k]=a.args[k];
+			bambush=a.bambush;if(a.bdormant)Deactivate(null);else Activate(null);special=a.special;for(int k=0;k<5;k++)args[k]=a.args[k];
 			ChangeTid(a.tid);spawnpoint=moved?pos:a.spawnpoint;spawnangle=a.spawnangle;spawnflags=a.spawnflags;
 			string an=a.GetClassName();
 			a.ClearCounters();a.Destroy();
@@ -195,9 +195,29 @@ class SniperMarine:HDOperator{
 		class<actor> c=n;
 		SquadMarineCapHandler.Swap(self,c,NO_REPLACE);
 	}
-	//angle + pitch from eye height to the target's chest
+	//where on its target it aims: chest, or the first of head, either side and legs its gun line reaches when cover hides the chest
+	int snaimk,snsettle,snwait; //which one; tics spent settling on; tics the shot has waited for a clear line
+	vector3 SnAimOff(int k){
+		double h=target.height;
+		if(k==1)return (0,0,h*0.9);
+		if(k==4)return (0,0,h*0.2);
+		if(k<1)return (0,0,h*0.6);
+		vector2 d=level.Vec2Diff(pos.xy,target.pos.xy);
+		if(d==(0,0))return (0,0,h*0.6);
+		d=d.unit()*target.radius*(k==2?0.6:-0.6);
+		return (d.y,-d.x,h*0.6);
+	}
+	int SnLineTo(int k){return SquadLineFrom(pos+SquadGunPos(),target.pos+SnAimOff(k),target,0.25*HDCONST_ONEMETRE);}
+	//0 its gun line is clear (snaimk may have moved to a spot that is), 1 a teammate in it, 2 only wall
+	int SnLine(){
+		int r=SnLineTo(snaimk);
+		if(r<2)return r;
+		for(int k=0;k<5;k++)if(k!=snaimk&&!SnLineTo(k)){snaimk=k;return 0;}
+		return 2;
+	}
+	//angle + pitch from eye height to where it aims
 	vector2 SnWant(){
-		vector3 d=level.Vec3Diff(pos+(0,0,gunheight),snspot+(0,0,target.height*0.6));
+		vector3 d=level.Vec3Diff(pos+(0,0,gunheight),snspot+SnAimOff(snaimk));
 		return (VectorAngle(d.x,d.y),-VectorAngle(d.xy.length(),d.z));
 	}
 	bool SnCanSnipe(){
@@ -229,7 +249,7 @@ class SniperMarine:HDOperator{
 		if(cam){
 			eye=SquadSnBeam.CamEye(cam);
 			let nv=PortableLiteAmp(cam.FindInventory("PortableLiteAmp"));
-			if(nv&&nv.worn)boost=nv.squadthermal?0.:2.5;
+			if(nv&&nv.worn)boost=nv.squadthermon?0.:2.5;
 		}
 		let lc=SquadSnBeam.LayoutCam(g,target); //piece layout: same on every co-op machine
 		//colour: the viewer's sqai_sncolor (drawing only; Custom/Rainbow = canvas skin SQLCAN16, painted by SquadLaserHandler)
@@ -299,7 +319,7 @@ class SniperMarine:HDOperator{
 		return absangle(AngleTo(target),VectorAngle(v.x,v.y))<=SNTHRUDEG;
 	}
 	void SnStart(){
-		snblind=false;snthru=false;
+		snthru=false;snaimk=0;snsettle=0;snwait=0;
 		if(!target||target.health<1){setstatelabel("see");return;}
 		snspot=SquadBlurred(target)?lasttargetpos:target.pos;
 		if(sqai_snclose>0&&distance3d(target)<sqai_snclose*HDCONST_ONEMETRE){setstatelabel("snipehip");return;}
@@ -335,10 +355,22 @@ class SniperMarine:HDOperator{
 		vector2 w=SnWant();
 		double da=deltaangle(snang,w.x),dp=w.y-snpitch;
 		if(snlocked){snang+=da*0.35;snpitch+=dp*0.35;} //follows a moving target a little behind
-		else{snang+=da*0.12+clamp(da,-0.15,0.15);snpitch+=dp*0.12+clamp(dp,-0.1,0.1);} //settles on in about half a second
+		else{ //settles on in about half a second; the longer it takes the faster it catches up, so running across only buys time
+			double more=0.01*max(0,++snsettle-10);
+			snang+=da*0.12+clamp(da,-0.15-more,0.15+more);snpitch+=dp*0.12+clamp(dp,-0.1-more,0.1+more);
+		}
 		if(!snlocked&&abs(deltaangle(snang,w.x))<0.4&&abs(w.y-snpitch)<0.4){snlocked=true;snlocktics=0;SquadAILog.Every(self,"snlock",5,String.Format("sniper: locked on at %.0f m, fires in %.1f s",distance3d(target)/HDCONST_ONEMETRE,SnLockTime()));}
 		angle=snang;
-		if(snlocked&&++snlocktics>=int(SnLockTime()*TICRATE))setstatelabel("snipefire");
+		int need=int(SnLockTime()*TICRATE);
+		if(snlocked)snlocktics++;
+		bool due=snlocked&&snlocktics>=need;
+		if(!due&&level.time%5)return;
+		int was=snaimk,r=SnLine();
+		if(!due)return;
+		if(snaimk!=was){snlocktics=need-6;return;} //swings to it first
+		if(!r){setstatelabel("snipefire");return;}
+		SquadAILog.Every(self,"snwait",5,r==1?"sniper: a teammate is in its line, waits":"sniper: only cover in its line, holds fire");
+		if(++snwait>TICRATE){snlaser=false;setstatelabel("see");} //still blocked after 1 s: looks for another spot, then aims anew
 	}
 	//close: swings the laser onto the target fast (up to turn degrees a tic), with the hip-shot spread already in it
 	double snhipa,snhipp; //hip-shot spread, picked when the swing starts
@@ -351,7 +383,7 @@ class SniperMarine:HDOperator{
 	}
 	void SnHipAim(double turn){
 		if(!target)return;
-		if(SquadSeesBlurred(target)||!snblind&&!SquadBlurred(target)&&!SquadSmoke.Blocks(self,target))snspot=target.pos; //blurred or hidden by smoke, gas or darkness: swings to the last glimpse only
+		if(SquadSeesBlurred(target))snspot=target.pos; //out of sight (wall, smoke, gas, darkness, blurred): swings to the last glimpse only
 		vector2 w=SnWant();
 		snang+=clamp(deltaangle(snang,w.x+snhipa),-turn,turn);
 		snpitch+=clamp(w.y+snhipp-snpitch,-turn,turn);
@@ -410,7 +442,6 @@ class SniperMarine:HDOperator{
 		pitch=snpitch;
 		double inj=(spawnhealth()-health)*0.02+(lastinginjury>0?min(lastinginjury,10)*0.1:0); //hurt = shakier
 		angle+=frandom(-inj,inj);pitch+=frandom(-inj,inj);
-		snblind=false;
 		gunloaded--;
 		A_StartSound("weapons/bigrifle2",CHAN_WEAPON,CHANF_OVERLAP,pitch:1.1);
 		A_AlertMonsters();
@@ -584,11 +615,11 @@ class SniperMarine:HDOperator{
 		return false;
 	}
 	override void SquadOwnHunt(){SquadReanchor();}
-	bool snblind; //hip shot at a spot it can't see (covering fire): never swings onto you behind the wall
+	//hip shot at a spot it can't see (covering fire)
 	override bool SquadBlindShot(statelabel missilestate){
 		if(abs(wep)!=HDMW_BOSS||SquadNoMain())return super.SquadBlindShot(missilestate); //pistol
 		if(!SnCanSnipe())return false;
-		snspot=lasttargetpos;snblind=true;
+		snspot=lasttargetpos;snaimk=0;
 		wep=HDMW_BOSS;
 		setstatelabel("snipehip");
 		return true;

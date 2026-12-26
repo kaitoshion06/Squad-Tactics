@@ -88,10 +88,10 @@ extend class SquadRouteHandler{
 			for(int p=pfirst[c],e=pfirst[c]+pnum[c];p<e;p++)for(int k=lkfirst[p],f=lkfirst[p]+lknum[p];k<f;k++)lkflag[k]|=LK_DYN;
 			if(wstage==4){wcbm[c]=true;wbmany=true;}
 		}
-		ShForget();for(int i=0;i<ways.size();i++)ways[i].stale=true;
+		ShForget();for(int i=0;i<ways.size();i++){ways[i].stale=true;ways[i].nxt=null;} //a half-made replacement holds the old floors too
 	}
 	void ShForget(){ //everything worked out from heights
-		ckk.clear();ckv.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikx.clear();ikr.clear();ikw.clear();dynm.clear();dxl.clear();tkk.clear();tkf.clear();wturny.clear();
+		ckk.clear();ckv.clear();ckl.clear();xcst.clear();ikk.clear();ikf.clear();ikd.clear();ikx.clear();ikr.clear();ikw.clear();dynm.clear();dxl.clear();tkk.clear();tkf.clear();wturny.clear();wthin.clear();
 	}
 	//cells sector s lies in or borders, and those up to r cells round them
 	void ShMark(int s,array<bool> m,int r){
@@ -118,10 +118,35 @@ extend class SquadRouteHandler{
 		n.shsrc=self;n.shn0=c.size()+n.shln.size();shn=n;shms=0;shworst=0;shtics=0;
 		n.ccount.Copy(ccount);n.cstart.Copy(cstart);n.clines.Copy(clines);n.pfirst.Copy(pfirst);n.pnum.Copy(pnum);
 		n.px.Copy(px);n.py.Copy(py);n.pz.Copy(pz);n.pc.Copy(pc);n.psz.Copy(psz);n.psec.Copy(psec);n.pflag.Copy(pflag);
+		n.ShLines();
 		int nc=gw*gh;n.shdc.resize(nc);n.shdj.resize(nc);for(int i=0;i<nc;i++){n.shdc[i]=false;n.shdj[i]=false;}
 		int r=int(max(sqai_gap,max(sqai_gaplight,sqai_gapheavy))*HDCONST_ONEMETRE/RT_CELL)+4; //as far as a jump or drop reaches
 		n.shr=r;n.shl.Move(c);n.shchg.resize(level.sectors.size());for(int i=0;i<n.shchg.size();i++)n.shchg[i]=false;
 		n.shpi=0;n.shpp=0;n.shlk=-1;
+	}
+	//a line with the same flat floor on both sides is not in the cell lists: one that blocks now goes in (runs in the update). Patches keep their
+	//size, so those it runs through get two sides
+	void ShLines(){
+		array<int> hd,nx,al;int nc=gw*gh;
+		for(int i=0;i<shln.size();i++){
+			int li=shln[i];let ln=level.lines[li];if(!ShBlocks(ln)||shln.Find(li)<i)continue;
+			vector2 a=ln.v1.p,b=ln.v2.p;
+			int cx0=max(0,int((min(a.x,b.x)-1-ox)/RT_CELL)),cx1=min(gw-1,int((max(a.x,b.x)+1-ox)/RT_CELL));
+			int cy0=max(0,int((min(a.y,b.y)-1-oy)/RT_CELL)),cy1=min(gh-1,int((max(a.y,b.y)+1-oy)/RT_CELL));
+			for(int cy=cy0;cy<=cy1;cy++)for(int cx=cx0;cx<=cx1;cx++){
+				double x0=ox+cx*RT_CELL,y0=oy+cy*RT_CELL;
+				if(!SegBox(a,b,x0-1,y0-1,x0+RT_CELL+1,y0+RT_CELL+1))continue;
+				int c=cy*gw+cx,k=cstart[c],e=cstart[c]+ccount[c];
+				while(k<e&&clines[k]!=li)k++;
+				if(k<e)continue; //in it already
+				if(!hd.size()){hd.resize(nc);for(int q=0;q<nc;q++)hd[q]=-1;}
+				al.push(li);nx.push(hd[c]);hd[c]=al.size()-1;
+				for(int p=pfirst[c],pe=pfirst[c]+pnum[c];p<pe;p++){double h=psz[p]*0.5;if(SegBox(a,b,px[p]-h,py[p]-h,px[p]+h,py[p]+h))pflag[p]|=PF_EDGE;}
+			}
+		}
+		if(!al.size())return;
+		for(int c=nc-1;c>=0;c--)for(int k=hd[c];k>=0;k=nx[k]){clines.Insert(cstart[c],al[k]);ccount[c]++;} //from the back: the places before stay right
+		int s=0;for(int c=0;c<nc;c++){cstart[c]=s;s+=ccount[c];}
 	}
 	transient array<int> shl;transient array<bool> shchg;transient int shr,shpi,shpp,shlk; //the update's changed sectors, and how far its setup is
 	bool ShPrep(){ //what has to be made anew, over several tics: true = done
@@ -236,7 +261,7 @@ extend class SquadRouteHandler{
 			if(m.squadladclaim&&m.squadladclaimj>=0){int q=ShJump(n,m.squadladclaimj);if(q<0)drop.push(m);else m.squadladclaimj=q;}
 		}
 		if(cur){cur.state=0;queue.Insert(0,cur);cur=null;}
-		lflag.Move(n.lflag);smove.Move(n.smove);pz.Move(n.pz);pc.Move(n.pc);pflag.Move(n.pflag);pgrp.Move(n.pgrp);garea.Move(n.garea);
+		ccount.Move(n.ccount);cstart.Move(n.cstart);clines.Move(n.clines);lflag.Move(n.lflag);smove.Move(n.smove);pz.Move(n.pz);pc.Move(n.pc);pflag.Move(n.pflag);pgrp.Move(n.pgrp);garea.Move(n.garea);
 		lkfirst.Move(n.lkfirst);lknum.Move(n.lknum);lkto.Move(n.lkto);lkflag.Move(n.lkflag);gsize.Move(n.gsize);glive.Move(n.glive);
 		tfirst.Move(n.tfirst);tpline.Move(n.tpline);tpnext.Move(n.tpnext);
 		tlfrom.Move(n.tlfrom);tlto.Move(n.tlto);tlline.Move(n.tlline);tlx.Move(n.tlx);tly.Move(n.tly);tdx.Move(n.tdx);tdy.Move(n.tdy);
@@ -250,7 +275,7 @@ extend class SquadRouteHandler{
 		shlast=level.time;shfirst=level.time;
 		ShForget();ways.clear();hears.clear();hstep=null;for(int i=0;i<MAXPLAYERS;i++)hroom[i]=null;ladct=-1;ladcs.clear();
 		tgx.clear();tgy.clear();tgr.clear();tgs.clear();tgt.clear();tghard.clear();
-		for(int i=banl.size()-1;i>=0;i--)if(banl[i]<0){banl.Delete(i);banto.Delete(i);}
+		for(int i=banl.size()-1;i>=0;i--)if(banl[i]<0&&banl[i]>RT_SKIPSEC){banl.Delete(i);banto.Delete(i);}
 		if(n.wstage==4){
 			wrfirst.Move(n.wrfirst);wrnum.Move(n.wrnum);wrlk.Move(n.wrlk);wsrc.Move(n.wsrc);wcbm.Move(n.wcbm);wclow.Move(n.wclow);wlfirst.Move(n.wlfirst);wlline.Move(n.wlline);wlnext.Move(n.wlnext);
 			wbmany=n.wbmany;wzero.Move(n.wzero);wnone.Move(n.wnone);wfalse.Move(n.wfalse);

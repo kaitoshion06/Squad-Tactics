@@ -4,7 +4,8 @@
 // encumbrance and gear; the hearing radius follows the current speed and never drops below 9 / 5 / 1 m.
 // On liquid floors (HD's own check, the one that picks its wet step sound) they carry farther: 18 / 12 / 5 m, never below 12 / 8 / 3 m.
 // A working Blur Sphere halves the final radius, minimums included (SQUAD_FOOT_BLUR).
-// Crouched and stationary steps make no sound. Only hostile Squad marines receive the noise; stock monsters do not.
+// Real walking stays under 2 units a tic (about 1.6), which counts as standing still below: walking is silent, on purpose.
+// The walking radii only matter if something makes a walker faster. Crouched and stationary steps make no sound. Only hostile Squad marines receive the noise; stock monsters do not.
 const SQUAD_FOOT_SPRINT=13.;
 const SQUAD_FOOT_JOG=7.;
 const SQUAD_FOOT_WALK=2.;
@@ -55,7 +56,7 @@ extend class HDPlayerPawn{
 		for(int i=0;i<rh.alertheard.size();i++){
 			let a=rh.alertheard[i];let m=HDMobBase(a);
 			if(!m||m.health<=0||!m.SquadTough()||!m.SquadFoe(self)||!m.SquadHearsQuiet(self,r))continue;
-			a.lastheard=self;m.squadhearok=true;m.squadstepat=level.time;
+			m.SquadHeardIt(self);m.squadstepat=level.time;
 			if(SquadAILog.LogOn()&&!(m.target==self&&m.targetinsight))SquadAILog.Every(m,"foot",10,String.Format("heard your footsteps at %.0f m (%s, heard up to %.0f m%s%s)",m.distance3d(self)/HDCONST_ONEMETRE,
 				runwalksprint>0?"sprinting":runwalksprint==0?"jogging":"walking",r/HDCONST_ONEMETRE,bshadow?", blurred":"",HDMath.CheckLiquidTexture(self)?", on liquid":""));
 			m.squadhvcue=level.time; //contact for the heavy weapon stance (marineheavy.zs); the step does not identify a weapon

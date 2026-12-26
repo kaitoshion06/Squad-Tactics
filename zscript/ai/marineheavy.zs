@@ -142,6 +142,7 @@ class SquadHeavyHandler:EventHandler{
 			else {t.havepoint=false;}
 			if(!t.havepoint)continue;
 			if(level.time<t.sampleAt+8)continue;
+			if(level.time-t.sampleAt>2*TICRATE){t.sx.clear();t.sy.clear();t.sd.clear();t.sseen.clear();} //nobody knew where you were for a while: starts over
 			t.sampleAt=level.time;
 			vector2 gc=GroupCentre(t.p);
 			t.sx.push(t.kx);t.sy.push(t.ky);t.sd.push(Level.Vec2Diff((t.kx,t.ky),gc).length()/HDCONST_ONEMETRE);t.sseen.push(seen);

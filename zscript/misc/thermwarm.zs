@@ -13,6 +13,7 @@ class SquadWarmHandler:EventHandler{
 	array<double> pendx,pendy;
 	array<int> pendtic;
 	array<SquadWarmPatch> pats;
+	bool wason;  // sqai_thermal was on last time (switched on during a map: the map's fires are looked for again)
 	bool show;  // this PC's own goggles are on thermal with the flat look (drawing only)
 
 	const HEATUP=20*TICRATE;
@@ -38,7 +39,11 @@ class SquadWarmHandler:EventHandler{
 
 	// Map fires (in case some spawned before this handler): burning since before the map, warm from the start.
 	override void WorldLoaded(WorldEvent e){
-		if(e.IsSaveGame||e.IsReopen||!sqai_thermal)return;
+		if(e.IsSaveGame||e.IsReopen)return;
+		wason=sqai_thermal;
+		if(wason)MapFires();
+	}
+	void MapFires(){
 		let it=ThinkerIterator.Create("Actor",Thinker.STAT_DEFAULT);
 		actor a;
 		while(a=actor(it.Next()))if(PortableLiteAmp.SquadIsFire(a)&&!(a is "HDFire")||a is "HDFireCan")AddSource(a,true);
@@ -57,6 +62,8 @@ class SquadWarmHandler:EventHandler{
 			show=amp&&amp.squadthermon&&!amp.SquadOpt('sqai_thermglow');
 		}
 		if(!(level.maptime%35)){
+			if(sqai_thermal&&!wason)MapFires();
+			wason=sqai_thermal;
 			for(int i=pend.size()-1;i>=0;i--){
 				let a=pend[i];
 				bool moved=a&&(abs(a.pos.x-pendx[i])>8||abs(a.pos.y-pendy[i])>8);
@@ -70,9 +77,12 @@ class SquadWarmHandler:EventHandler{
 			for(int i=0;i<srcs.size();i++){
 				let a=srcs[i];
 				if(!Burning(a))continue;
-				if((a.pos.xy-(srcx[i],srcy[i])).length()>16||abs(a.pos.z-srcz[i])>16){
+				if((a.pos.xy-(srcx[i],srcy[i])).length()>16||abs(a.pos.z-srcz[i])>(a is "HDFloatingSkull"?64:16)){ //the floating skull rock bobs up and down
+					double w=0; //the rock also drifts by itself: the floor beside it is warm already (not after a shove)
+					if(a is "HDFloatingSkull"&&(a.pos.xy-(srcx[i],srcy[i])).length()<32)
+						for(int k=0;k<pats.size();k++)if(pats[k]&&pats[k].src==i&&pats[k].set==srcset[i])w=max(w,pats[k].warm);
 					srcx[i]=a.pos.x;srcy[i]=a.pos.y;srcz[i]=a.pos.z;srcset[i]++;
-					Build(i,0.);
+					Build(i,w);
 				}
 			}
 		}

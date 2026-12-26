@@ -5,7 +5,7 @@
 // Called from A_HDChase right before its attack check (build.py MOB_LEDGE). Off (sqai_mobledge) = HD's own chase.
 extend class HDMobBase{
 	vector2 squadmlspot; //spot it is walking to
-	int squadmltil,squadmlno; //walking there until / no clear spot: HD's own chase until (level.time)
+	int squadmltil,squadmlno,squadmlat; //walking there until / no clear spot: HD's own chase until / its last step there (level.time)
 	double squadmlhit; //how far from the gun the last blocked line was stopped (map units)
 	bool SquadMobLineClear(vector3 from){ //nothing solid but actors between a gun there and the target's chest
 		let tr=SquadAllyTracer(new("SquadAllyTracer"));
@@ -55,6 +55,7 @@ extend class HDMobBase{
 		if(SquadMobLineClear(pos+SquadMobGun())){squadmltil=0;return 0;}
 		int hold=squadmlhit<1024; //the range of HD's own clear-shot check, which aims too high for tall guns; read before the spot search traces again
 		if(level.time<squadmlno)return hold;
+		if(level.time-squadmlat>TICRATE)squadmltil=0; //lost sight, got hurt or did something else on the way: that walk is over, looks for a spot from here
 		vector2 to=level.Vec2Diff(pos.xy,squadmlspot);
 		if(squadmltil&&level.time>=squadmltil||(!squadmltil||to.length()<4)&&!SquadMobLedgeSpot()){ //stuck on the way, or no spot clears it
 			SquadAILog.Every(self,"ledge",20,squadmltil?"ledge: stuck on the way to a clear spot":hold?"ledge: no spot clears its gun line, holds fire":"ledge: no spot clears its gun line, goes on with its chase");
@@ -65,6 +66,7 @@ extend class HDMobBase{
 			squadmltil=level.time+TICRATE*4;
 			SquadAILog.Every(self,"ledgego",10,String.Format("ledge: steps %.1f m to clear its gun line",level.Vec2Diff(pos.xy,squadmlspot).length()/HDCONST_ONEMETRE));
 		}
+		squadmlat=level.time;
 		to=level.Vec2Diff(pos.xy,squadmlspot);
 		double l=to.length();
 		if(l>0)vel.xy=to/l*min(vel.xy.length()+speed*speedmult*0.16,l*0.09); //HD's own push per chase call, eased in so it stops at the spot

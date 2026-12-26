@@ -456,6 +456,8 @@ class SquadMidTex:EventHandler{
 		flt.HitSector=flt.LineSide?flt.HitLine.backsector:flt.HitLine.frontsector;
 		flt.HitTexture=flt.HitLine.sidedef[flt.LineSide].GetTexture(side.mid);
 	}
+	//guns whose shots the bars stop (pistol rounds, buckshot, the Thunder Buster); rifle rounds go through
+	static bool Stops(Weapon w){return w&&(w is "HDHandgun"||w is "HDSMG"||w is "HDShotgun"||w is "ThunderBuster");}
 }
 
 extend class HDBulletActor{

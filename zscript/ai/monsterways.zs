@@ -104,7 +104,7 @@ extend class SquadRouteHandler{
 			if(!m)continue;
 			vector2 p=c+n*l0,q=c-n*l1;
 			pba.push(pr);pbm.push(m);pbx.push(p.x);pby.push(p.y);pbu.push(q.x);pbv.push(q.y);
-			for(int i=0;i<ways.size();i++)ways[i].stale=true;
+			for(int i=0;i<ways.size();i++){ways[i].stale=true;ways[i].nxt=null;}
 		}
 	}
 	//from the prop along n to the wall: true + how far that is if a body finds no room anywhere on the way
@@ -535,6 +535,7 @@ class SquadMobWay play{
 	int lost,lostchk; //when it was found to have lost track of you (0 = it hasn't), next check for a noise
 	bool on,have; //follows it; has a spot to walk to
 	bool drop; //the spot is down a drop its own chase would refuse
+	vector2 gat; //where it was when it last got closer
 	vector2 prev; //where it was the last time: a jump = it came out of a teleporter
 	vector2 to,wasat,last,rolled;vector3 been; //spot; where it was at the last progress check; the place it hunted then; place it already got to
 	double best;int gain,seen,chk,off,look,upd,heal,calls,fails; //closest it got; since when; last sight of its target; next checks (level.time)
@@ -762,7 +763,7 @@ extend class HDMobBase{
 		)return v;
 		if(!squadmwno){squadmwno=bfloat||radius>20&&!(self is "Mancubus")&&!(self is "SatanRobo")||self is "HDOperator"||SquadLadder.IsMarine(self)?2:1;if(squadmwno>1)return v;}
 		int t=level.time;let m=squadmw;
-		if(!m){m=new("SquadMobWay");squadmw=m;m.best=1e9;m.gain=t;m.seen=t-18;m.wait=-1;m.lane=frandom[sqway](-92,92);m.alt=SquadAI.Roll(sqai_mobwayaltn);m.clyes=sqai_mobwayclimb&&SquadAI.Roll(sqai_mobwayclimbn);m.wasat=pos.xy;m.last=lasttargetpos.xy;m.rolled=m.last;}
+		if(!m){m=new("SquadMobWay");squadmw=m;m.best=1e9;m.gain=t;m.gat=pos.xy;m.seen=t-18;m.wait=-1;m.lane=frandom[sqway](-92,92);m.alt=SquadAI.Roll(sqai_mobwayaltn);m.clyes=sqai_mobwayclimb&&SquadAI.Roll(sqai_mobwayclimbn);m.wasat=pos.xy;m.last=lasttargetpos.xy;m.rolled=m.last;}
 		if(targetinsight){m.seen=t;m.wait=-1;}
 		else if(m.wait<0)m.wait=sqai_mobwaywait?random[sqway](0,TICRATE*4):0;
 		if(t<m.off)return v;
@@ -778,14 +779,16 @@ extend class HDMobBase{
 			double d=level.Vec2Diff(pos.xy,lasttargetpos.xy).length();
 			if(level.Vec2Diff(m.last,lasttargetpos.xy).length()>111){
 				if(level.Vec2Diff(m.rolled,lasttargetpos.xy).length()>555){m.rolled=lasttargetpos.xy;m.alt=SquadAI.Roll(sqai_mobwayaltn);m.clyes=sqai_mobwayclimb&&SquadAI.Roll(sqai_mobwayclimbn);m.clneed=0;m.clno=0;m.clfail=0;} //you are somewhere else (15 m): it chooses again
-				m.last=lasttargetpos.xy;m.best=d;
+				m.last=lasttargetpos.xy;
+				if(d<m.best-32){if(level.Vec2Diff(m.gat,m.last).length()-d>16){m.gain=t;m.gat=pos.xy;}m.best=d;} //you moved, but it is gaining on you, by steps of its own
+				else m.best=max(m.best,d);
 			}
-			else if(d<m.best-32){m.best=d;m.gain=t;}
+			else if(d<m.best-32){m.best=d;m.gain=t;m.gat=pos.xy;}
 			if(m.arrived&&level.Vec3Diff(m.been,lasttargetpos).length()>111)m.arrived=false;
 			bool was=m.on;
 			m.on=!m.arrived&&(m.on||(t-m.seen>18?t-m.seen>18+max(0,m.wait):t-m.gain>=TICRATE*2))&&(d>640||t<squaddsalt||!h.WayStraight(self,lasttargetpos.xy));
 			if(m.on&&!was){m.have=false;m.w=null;m.upd=0;m.calls=0;m.wasat=pos.xy;m.fails=0;SquadAILog.Every(self,"way",20,String.Format("way round: heads for where it knows you, %.0f m off",d/HDCONST_ONEMETRE));}
-			if(!m.on&&was){m.best=d;m.gain=t;}
+			if(!m.on&&was){m.best=d;m.gain=t;m.gat=pos.xy;}
 		}
 		if(!m.on){if(m.climb)SquadClimbEnd();return v;}
 		if(t>=m.heal&&!targetinsight&&findstate("heal")){ //something to raise goes first, as in HD's chase

@@ -177,6 +177,9 @@ extend class SquadRouteWalker{
 		for(int i=0;i<rt.firewho.size();i++)if(rt.firewho[i]==s){
 			//A route whose destination is in this fire approaches until FireOwnStep stops it at the edge.
 			if(SquadFire.Holds(s,(rt.to.x,rt.to.y,mo.pos.z),mo))return false;
+			//already planned round, not grown or moved since, and the way to the next point stays clear of it: keeps this route
+			double rr=SquadFire.Reach(mo,s);vector2 nx=wi<rt.wx.size()?(rt.wx[wi],rt.wy[wi]):rt.to;
+			if(rr<=rt.firerr[i]+1&&(s.pos.xy-(rt.firexx[i],rt.fireyy[i])).length()<8&&SquadZap.SegDist(s.pos.xy,mo.pos.xy,nx)>=rr-8)return false;
 		}
 		SquadAILog.Every(mo,"fireroute",10,String.Format("fire: a burning thing on its route, plans round it (heat %.0f, %s)",Heat.GetAmount(s),s.GetClassName()));
 		return true;
