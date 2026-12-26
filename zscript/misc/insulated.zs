@@ -3,8 +3,7 @@
 // electricity (imp balls too) cut to a thirtieth; nukage goes through. Everything else = HD's armour code at
 // Garrison thickness. Packed as zscript/squad_insulated.zs, included from armour.zs. Looks = garrison sprite ARMSA0
 // tinted dark orange tan (translation SquadInsulated; HUD icons ARMFA0/ARMFB0 = the same tint in TEXTURES, build.py).
-// Loadout ari / awi. Map Garrison armour is this instead 2 in 10 (sqai_insulated); 2 in 10 map Battle armours get
-// one beside them (sqai_insbattle).
+// Loadout ari / awi. Map Garrison and Battle armour are this instead 2 in 10 (sqai_insulated, sqai_insbattle).
 const SQUADCONST_INSULATED=80;
 
 class SquadInsulatedArmour:HDArmour{
@@ -112,8 +111,7 @@ class SquadInsulatedHandler:EventHandler{
 		for(int i=0;i<armours.size();i++){
 			let a=Inventory(armours[i]);
 			if(!a||a.owner)continue; //loadout ones have an owner by now
-			if(a.getclassname()=='BattleArmour'){if(SquadAI.Roll(sqai_insbattle))SpawnBeside(a);}
-			else if(SquadAI.Roll(sqai_insulated))Swap(a);
+			if(SquadAI.Roll(a.getclassname()=='BattleArmour'?sqai_insbattle:sqai_insulated))Swap(a);
 		}
 		armours.clear();
 		for(int i=adapting.size()-1;i>=0;i--){
@@ -133,19 +131,5 @@ class SquadInsulatedHandler:EventHandler{
 		a.ChangeTid(0);
 		it.ChangeTid(t);
 		a.destroy();
-	}
-	//both sprites are ~36 wide and centred: 37 apart just clears them. Random side, else the other, else none.
-	static actor SpawnBeside(actor a){
-		int side=randompick(-1,1);
-		for(int t=0;t<2;t++){
-			double ang=a.angle+90*side;
-			vector2 p=a.pos.xy+actor.AngleToVector(ang,37);
-			side=-side;
-			if(a.LineTrace(ang,37,0,TRF_THRUACTORS,16))continue; //wall or high step between
-			let it=actor.Spawn("SquadInsulatedArmour",(p,level.PointInSector(p).floorplane.ZatPoint(p)));
-			if(it.TestMobjLocation())return it;
-			it.destroy();
-		}
-		return null;
 	}
 }

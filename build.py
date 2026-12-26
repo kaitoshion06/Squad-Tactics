@@ -3394,7 +3394,7 @@ AI_MENU = [
         "Items",
         ("sqai_shorty", 2.5, 0, 10, 0.1, "Slayers that spawn as Super Shorties (in 10)"),
         ("sqai_insulated", 2.0, 0, 10, 0.1, "Map Garrison armour as insulated (in 10)"),
-        ("sqai_insbattle", 2.0, 0, 10, 0.1, "Insulated armour beside map Battle (in 10)"),
+        ("sqai_insbattle", 2.0, 0, 10, 0.1, "Map Battle armour as insulated (in 10)"),
         "Map",
         ("sqai_midtex", True, "Shots hit the solid parts of grates and bars"),
         "Blood",

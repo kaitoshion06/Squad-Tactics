@@ -149,7 +149,7 @@ Squad Tactics is a mod for [Hideous Destructor](https://doomwiki.org/wiki/Hideou
 - Robots are much better at shooting down Revenant missiles, nearby explosions detonate them, and they blow up on their own if they hover the same spot for too long
 - Ninja Pirates vary in how cowardly or aggressive they get once hurt, instead of always running away
 - The Vulcanette has a harness like the BFG
-- New insulant armor that resists fire and some electricity, it spawns alongside the normal ones
+- New insulant armor that resists fire and some electricity, it sometimes replaces the normal ones
 - A key to toggle your scope on and off
 - Bind any key to any weapon or item, add-on ones too
 - Marines notice your laser dot or beam, it can wake them and tells them where you are
