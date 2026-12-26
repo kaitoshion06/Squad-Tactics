@@ -1,18 +1,24 @@
-//HERP laser sight (sqai_herplaser): on along the gun, without its recoil, while a HERP has a target. Hostile ones show it for a player only, in red,
-//an engineer's in orange; a player's HERP has the colour of that player's own laser. Solid beam, on in FADEIN tics, gone FADEOUT tics after
-//the HERP lets go of its target. Nothing in the game reads it.
+//HERP laser sight (sqai_herplaser): along the gun, without its recoil. On as long as the HERP is switched on (sqai_herplaseralways), else only
+//while it has a target, hostile ones then for a player only. Hostile ones red, an engineer's orange; a player's HERP has the colour of that
+//player's own laser. Solid beam, on in FADEIN tics, gone in FADEOUT tics. Nothing in the game reads it.
 extend class HERPBot{
 	SquadHerpLaser squadlaser;
 	//called every tic from Tick (build.py HERP)
 	void SquadLaserTick(){
-		if(squadlaser||!target||!SquadLaserAims())return;
+		if(squadlaser||!SquadLaserShows())return;
 		squadlaser=SquadHerpLaser(Spawn("SquadHerpLaser",pos,ALLOW_REPLACE));
 		if(squadlaser){squadlaser.herp=self;squadlaser.la=squadlaser.guna=angle;squadlaser.lp=pitch;}
 	}
 	//by its states: one that ran dry or was switched off can keep its last target
-	bool SquadLaserAims(){
-		return sqai_herplaser&&health>0&&target&&(bfriendly||target.player)
+	bool SquadLaserFights(){
+		return health>0&&target
 			&&(InStateSequence(curstate,ResolveState("ready"))||InStateSequence(curstate,ResolveState("shoot"))||InStateSequence(curstate,ResolveState("swapmag")));
+	}
+	bool SquadLaserShows(){
+		if(!sqai_herplaser||health<1)return false;
+		if(sqai_herplaseralways&&bnobouncesound&&battery>0 //+nobouncesound = switched on
+			&&!InStateSequence(curstate,ResolveState("off"))&&!InStateSequence(curstate,ResolveState("nopower")))return true;
+		return target&&(bfriendly||target.player)&&SquadLaserFights();
 	}
 }
 //sits on the dot, owns the beam pieces
@@ -38,21 +44,25 @@ class SquadHerpLaser:Actor{
 		super.Tick();
 		if(bdestroyed)return;
 		if(!herp){destroy();return;} //picked up or gone
-		glow=herp.SquadLaserAims()?min(1.,glow+1./FADEIN):glow-1./FADEOUT;
+		glow=herp.SquadLaserShows()?min(1.,glow+1./FADEIN):glow-1./FADEOUT;
 		if(glow<=0.001){destroy();return;}
 		Steady();
 		Draw();
 	}
 	//stays put while the gun fires and kicks, turns to the target as fast as the gun does (HD's A_FaceTarget in "aim"), turns along with the
-	//gun once that looks elsewhere
+	//gun once that looks elsewhere. Without a target it follows the gun: that scans 3 degrees every other tic, half the gap a tic makes it smooth
 	void Steady(){
 		let t=herp.target;
-		if(herp.SquadLaserAims()){
+		if(herp.SquadLaserFights()){
 			if(herp.InStateSequence(herp.curstate,herp.ResolveState("aim"))){
 				vector2 d=herp.Vec2To(t);
 				la+=clamp(deltaangle(la,atan2(d.y,d.x)),-TURN,TURN);
 				lp+=clamp(-atan2(t.pos.z+t.height-4-herp.pos.z-herp.height*0.5,d.length())-lp,-TURN,TURN);
 			}
+		}else if(herp.SquadLaserShows()){
+			double da=deltaangle(la,herp.angle),dp=herp.pitch-lp;
+			double ma=max(TURN,abs(da)*0.5),mp=max(TURN,abs(dp)*0.5);
+			la+=clamp(da,-ma,ma);lp+=clamp(dp,-mp,mp);
 		}else la+=deltaangle(guna,herp.angle);
 		guna=herp.angle;
 	}
@@ -123,12 +133,13 @@ class SquadHerpLaser:Actor{
 			double sl=segs[i]*fit;
 			vector3 q=level.Vec3Offset(g,u*(s0+sl*0.5));
 			s0+=sl;
-			let b=i<beam.size()?beam[i]:null;
+			let b=i<beam.size()?beam[i]:null;bool fresh=!b;
 			if(!b){
 				b=SquadSnBeam(Spawn("SquadSnBeam",q,ALLOW_REPLACE));
 				if(i<beam.size())beam[i]=b;else beam.push(b);
 			}else b.SetOrigin(q,true);
 			b.angle=ba;b.pitch=bp;b.frame=fr;
+			b.bInterpolateAngles=true;if(fresh)b.ClearInterpolation(); //pieces turn along with the beam between tics
 			b.scale=(sl,sl)/SquadSnBeam.MODELLEN;
 			b.alpha=al;
 		}

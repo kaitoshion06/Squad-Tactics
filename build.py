@@ -3449,6 +3449,7 @@ AI_MENU = [
     ("Robots", [
         ("sqai_dronemissile", True, "DERPs and HERPs shoot down Revenant missiles"),
         ("sqai_herplaser", True, "HERPs have laser sights"),
+        ("sqai_herplaseralways", True, "HERP lasers always on"),
         ("sqai_hacksecret", True, "Hacked DERPs/HERPs hidden until they fire"),
         ("sqai_derphum", True, "Active DERPs always whir"),
     ]),
@@ -4730,7 +4731,8 @@ _TIPS = {
     "sqai_insbattle": "Rolled for each Battle armour on the map.",
     "sqai_armgoggles": "Rolled for each Garrison, Battle and insulated armour on the map.",
     "sqai_dronemissile": "They shoot at missiles that come near them.",
-    "sqai_herplaser": "On while a HERP has a target. Enemy HERPs aim a red one at you, engineers' HERPs an orange one. Yours use your laser sight colour.",
+    "sqai_herplaser": "Red on enemy HERPs, orange on engineers' HERPs. Yours use your laser sight colour.",
+    "sqai_herplaseralways": "On = the laser shows as long as the HERP is switched on. Off = only while it has a target, and enemy HERPs only show it when they aim at you.",
     "sqai_hacksecret": "DERPs and HERPs hacked to fight you stay hidden until they open fire.",
     "sqai_derphum": "The noise can draw monsters to them. Off = HD's sounds.",
     "sqai_bonerloiter": "A Revenant missile that hovers in one spot blows up.",
