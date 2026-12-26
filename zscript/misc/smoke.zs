@@ -903,6 +903,20 @@ class SquadSmoke play{
 		if(!h||!h.clouds.size())return false;
 		return Through(h,a,b,1.5*HDCONST_ONEMETRE)>=1.5*HDCONST_ONEMETRE;
 	}
+	//p is within r of a smoke can whose cloud lies between a and b
+	static bool CanNear(vector3 p,double r,vector3 a,vector3 b){
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));if(!h)return false;
+		vector3 d=level.Vec3Diff(a,b);
+		for(int i=0;i<h.clouds.size();i++){let c=h.clouds[i];if(c&&!c.gas&&level.Vec2Diff(p.xy,c.at.xy).length()<=r&&c.Through(a,d,16)>0)return true;}
+		return false;
+	}
+	static bool GasOnLine(vector3 a,vector3 b){ //any tear gas between the two
+		if(!sqai_gas)return false;
+		let h=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));if(!h)return false;
+		vector3 d=level.Vec3Diff(a,b);
+		for(int i=0;i<h.clouds.size();i++){let c=h.clouds[i];if(c&&c.gas&&c.Through(a,d,16)>=16)return true;}
+		return false;
+	}
 	static double Through(SquadSmokeHandler h,vector3 a,vector3 b,double need=0,Actor own=null){ //need>0 = stop once that much is found; own = leaves out this sniper's clouds
 		vector3 d=level.Vec3Diff(a,b);
 		double inside=0;

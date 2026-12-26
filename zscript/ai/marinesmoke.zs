@@ -538,20 +538,21 @@ mixin class SquadSmokeUse{
 	//bursts at it. You wounded (open wound or under half health) = every marine that knows it walks through after you (sqai_smokehunt)
 	int squadsmksaw,squadsmkwsaw; //last saw you / last saw you while wounded (level.time)
 	int squadsmkroll,squadsmkboom,squadsmkshot; //next walk / explosive / burst roll
-	int squadsmkwalk; //0 none, 1 morale roll, 2 you are wounded
+	int squadsmkwalk; //0 none, 1 morale roll, 2 you are wounded, 3 the one marine that checks your last spot (marinesearch.zs)
 	int squadsmkwalktil,squadsmkwalkend; //walk gives up then; why the last one ended (1 sees you, 2 at your last spot, 3 time up, 4 interrupted)
 	bool squadsmkshy; //shaken/broken: holding at the edge of a cloud
 	bool squadsmkblk; //smoke hid you from it last check (AI log: "loses you in the smoke" once per contact)
 	void SquadSmkWalkStop(int why){if(squadsmkwalk){squadsmkwalk=0;squadsmkwalkend=why;}}
 	bool SquadSmokeFace(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
 		if(target&&targetinsight){squadsmksaw=level.time;if(SquadSmoke.Wounded(target))squadsmkwsaw=level.time;}
-		if(SquadSmokeKnown()&&target&&!targetinsight&&SquadSmoke.Blocks(self,target))return false; //our own screen: not a mystery cloud to charge or bomb
+		if(squadsmkwalk!=3&&SquadSmokeKnown()&&target&&!targetinsight&&SquadSmoke.Blocks(self,target))return false; //our own screen: not a mystery cloud to charge or bomb
 		if(!squadsmkwalk&&!SquadSmoke.Any())return false;
 		if(SquadZed()||!SquadFoe(target)||target.health<1||squadwndstate||squadfb){SquadSmkWalkStop(4);return false;}
 		double m=HDCONST_ONEMETRE;
 		if(squadsmkwalk){
 			if(targetinsight){SquadSmkWalkStop(1);return false;}
-			if(level.Vec2Diff(pos.xy,lasttargetpos.xy).length()<2*m){SquadSmkWalkStop(2);return false;}
+			let sh=sqai_search&&squadsmkwalk!=2?SquadSearchHandler.Get():null;
+			if(sh?sh.IsChecked(target,lasttargetpos,squadsrclue):level.Vec2Diff(pos.xy,lasttargetpos.xy).length()<2*m){SquadSmkWalkStop(2);return false;} //a searching one goes on till it stands on the spot
 			if(level.time>=squadsmkwalktil){SquadSmkWalkStop(3);return false;}
 			return SquadSmkWalkTic(meleestate,missilestate,flags,speedmult);
 		}
@@ -567,9 +568,10 @@ mixin class SquadSmokeUse{
 		bool walker=!(self is "SniperMarine"||self is "BFGMarine"||SquadStaysPut()); //these hold their ground
 		if(hunt&&walker)return SquadSmkWalkGo(2,meleestate,missilestate,flags,speedmult);
 		int mood=SquadMood();
-		if(!late&&mood<=1&&walker&&level.time>=squadsmkroll){
+		let ssh=sqai_search?SquadSearchHandler.Get():null;let ssp=ssh?ssh.SmokeSpot(target,lasttargetpos):null; //one at a time into the smoke
+		if(!late&&mood<=1&&walker&&level.time>=squadsmkroll&&!(ssp&&ssp.Busy(self))&&SquadSmkNear(target.pos+(0,0,target.height*0.5))){
 			squadsmkroll=level.time+TICRATE*5;
-			if(SquadAI.Roll(mood?sqai_smokewalk1:sqai_smokewalk0))return SquadSmkWalkGo(1,meleestate,missilestate,flags,speedmult);
+			if(SquadAI.Roll(mood?sqai_smokewalk1:sqai_smokewalk0)){if(ssp)ssp.walker=self;return SquadSmkWalkGo(1,meleestate,missilestate,flags,speedmult);}
 			SquadAILog.Mob(self,String.Format("won't walk into the smoke: rolled no (%.1f in 10, again in 5 s)",mood?sqai_smokewalk1:sqai_smokewalk0));
 		}
 		if(!late&&mood>=2&&level.time>=squadsmkboom){
@@ -607,9 +609,10 @@ mixin class SquadSmokeUse{
 		}
 		return squadsmkheard>0&&level.time-squadsmkheard<=TICRATE*2;
 	}
+	bool SquadSmkNear(vector3 at){return SquadSmoke.CanNear(pos,sqai_smokewalkm*HDCONST_ONEMETRE,(pos.xy,pos.z+height*0.85),at);} //close enough to the can hiding that spot to roll for walking in
 	bool SquadSmokeWoundHit(){let h=SquadMoraleHandler.Get();return h&&h.pwoundmar&&level.time-h.pwoundmar<=TICRATE*20;} //a marine's hit wounded you lately
 	bool SquadSmkWalkGo(int why,statelabel meleestate,statelabel missilestate,int flags,double speedmult){
-		squadsmkwalk=why;squadsmkwalkend=0;squadsmkwalktil=level.time+TICRATE*20;
+		squadsrsmkp=lasttargetpos;squadsmkwalk=why;squadsmkwalkend=0;squadsmkwalktil=level.time+TICRATE*20;
 		SquadAILog.Mob(self,String.Format("walks into the smoke to your last spot %d,%d,%d (%.1f m)",int(lasttargetpos.x),int(lasttargetpos.y),int(lasttargetpos.z),level.Vec2Diff(pos.xy,lasttargetpos.xy).length()/HDCONST_ONEMETRE));
 		squadholdtil=-1;squadtc=0;SquadFlStop();
 		movepos.xy=lasttargetpos.xy;
@@ -617,7 +620,9 @@ mixin class SquadSmokeUse{
 	}
 	bool SquadSmkWalkTic(statelabel meleestate,statelabel missilestate,int flags,double speedmult){ //HD's chase at walking speed toward your last spot (as a rush steers, no sprint)
 		if(!(level.time%20))movepos.xy=lasttargetpos.xy;
+		vector3 was=lasttargetpos;
 		super.A_HDChase(meleestate,missilestate,flags,speedmult);
+		if(!targetinsight&&squadsmkwalk!=2)lasttargetpos=was; //HD lets the guess of an unseen spot drift each step: it would look beside it
 		squadwndknown=lasttargetpos;
 		return true;
 	}
@@ -648,7 +653,7 @@ mixin class SquadSmokeUse{
 		for(int i=0;i<2;i++){
 			vector2 dv=i?level.Vec2Diff(pos.xy,targetinsight&&target?target.pos.xy:lasttargetpos.xy):vel.xy;
 			double l=dv.length();
-			if(l<(i?m:0.3))continue;
+			if(l<(i?m:0.3)||i&&squadsrph)continue; //searching or done with it: not on its way to your last spot
 			vector2 xy=pos.xy+dv/l*1.5*m;
 			if(SquadSmoke.InCloud((xy,pos.z+m))){squadsmkshy=true;return true;}
 		}

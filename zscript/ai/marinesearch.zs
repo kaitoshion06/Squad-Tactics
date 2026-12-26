@@ -37,7 +37,7 @@ class SquadSearchGroup play{
 		bool jp=sqai_rtjump&&m.SquadRtJumps();double mt=HDCONST_ONEMETRE;
 		int best=-1;double bs=0;
 		for(int i=0;i<rooms.size();i++){
-			if(rdone[i]||GasOn(i))continue; //gas in it: left alone till it's gone
+			if(rdone[i]||GasOn(i)||m.SquadSrAsk(HDMobBase.SRA_SKIPS,i))continue; //gas in it: left alone till it's gone
 			let o=rown[i];if(o&&o!=m&&o.health>0&&o.SquadSrGroupOf()==self&&o.SquadSrPhase()==2)continue;
 			int lp=rlp[i];if(!h.SameWay(gm,lp,jp))continue;
 			vector2 at=(h.px[lp],h.py[lp]);
@@ -52,7 +52,38 @@ class SquadSearchGroup play{
 	bool AllDone(){for(int i=0;i<rooms.size();i++)if(!rdone[i]&&!GasOn(i))return false;return true;}
 }
 
+//a last known spot of you with smoke on it: who waits outside for it, and the one marine that walks in to look
+class SquadSmokeSpot play{
+	actor pl;vector3 at;HDMobBase walker;int next,seen; //next: earliest next roll; seen: last time a marine waited for it
+	array<HDMobBase> mem;
+	bool Busy(HDMobBase m){return walker&&walker!=m&&walker.health>0&&walker.SquadSrAsk(HDMobBase.SRA_CHECKING);}
+}
+
 class SquadSearchHandler:EventHandler{
+	array<SquadSmokeSpot> smks;
+	SquadSmokeSpot SmokeSpot(actor pl,vector3 p){
+		for(int i=0;i<smks.size();i++){let s=smks[i];if(s&&s.pl==pl&&level.Vec2Diff(s.at.xy,p.xy).length()<8*HDCONST_ONEMETRE)return s;}
+		let s=new("SquadSmokeSpot");s.pl=pl;s.at=p;s.seen=level.time;s.next=level.time+TICRATE*5;smks.push(s); //the first 5 s: each rolls by itself (SquadSmokeFace)
+		return s;
+	}
+	//every 5 s without a marine in there: the nearest willing one of those waiting goes in (high and normal morale only)
+	void SmokeTick(){
+		for(int i=smks.size()-1;i>=0;i--){
+			let s=smks[i];
+			if(s.walker&&!s.Busy(null)){s.walker=null;s.next=max(s.next,level.time+TICRATE*5);} //dead, back out or there
+			for(int k=s.mem.size()-1;k>=0;k--){let m=s.mem[k];if(!m||m.health<1||m.target!=s.pl||!m.SquadSrAsk(HDMobBase.SRA_WAITS))s.mem.delete(k);}
+			if(!s.pl||s.pl.health<1||!s.walker&&!s.mem.size()&&level.time-s.seen>TICRATE*5){smks.delete(i);continue;}
+			if(s.walker||level.time<s.next||!s.mem.size())continue;
+			s.next=level.time+TICRATE*5;
+			array<HDMobBase> o;array<double> od;
+			for(int k=0;k<s.mem.size();k++){
+				let m=s.mem[k];if(!m.SquadSrAsk(HDMobBase.SRA_CHECKOK))continue;
+				double d=level.Vec2Diff(m.pos.xy,m.lasttargetpos.xy).length();int j=0;while(j<od.size()&&od[j]<=d)j++;
+				o.insert(j,m);od.insert(j,d);
+			}
+			for(int k=0;k<o.size();k++)if(o[k].SquadSrAsk(HDMobBase.SRA_ROLL)){s.walker=o[k];o[k].SquadSrAsk(HDMobBase.SRA_GO);break;}
+		}
+	}
 	array<SquadSearchGroup> groups;
 	array<actor> cpl;array<double> cx,cy,cz;array<int> cat; //last known spots checked empty: whose, where (floor height), when
 	array<actor> bodies,killers; //marines you killed (a body seen later starts or joins a search)
@@ -205,6 +236,7 @@ class SquadSearchHandler:EventHandler{
 	override void WorldTick(){
 		if(!roomsok&&!(level.time&7)){let h=SquadRouteHandler.Get();if(h&&h.done)BuildRooms(h);}
 		if(level.time&7)return;
+		SmokeTick();
 		for(int i=groups.size()-1;i>=0;i--){
 			let g=groups[i];
 			if(!g){groups.delete(i);continue;}
@@ -222,8 +254,8 @@ class SquadSearchHandler:EventHandler{
 	//whole group's time up: sqai_srchstay in 10 stay where they are (guards first, odd numbers round up), the rest walk back; lone: a roll
 	void After(SquadSearchGroup g){
 		array<HDMobBase> o;
-		for(int k=0;k<g.mem.size();k++)if(g.mem[k].SquadSrWasGuard())o.push(g.mem[k]);
-		for(int k=0;k<g.mem.size();k++)if(!g.mem[k].SquadSrWasGuard())o.push(g.mem[k]);
+		for(int k=0;k<g.mem.size();k++)if(g.mem[k].SquadSrAsk(HDMobBase.SRA_GUARD))o.push(g.mem[k]);
+		for(int k=0;k<g.mem.size();k++)if(!g.mem[k].SquadSrAsk(HDMobBase.SRA_GUARD))o.push(g.mem[k]);
 		int n=o.size(),stay=n==1?(frandom(0,10)<sqai_srchstay?1:0):clamp(int(ceil(n*sqai_srchstay/10.-0.001)),0,n);
 		for(int k=0;k<n;k++)o[k].SquadSrAfter(k<stay);
 	}
@@ -253,7 +285,10 @@ extend class HDMobBase{
 	virtual void SquadSrAfter(bool stay){}
 	virtual void SquadSrLeft(){}
 	virtual void SquadSrHit(actor by){}
-	virtual bool SquadSrWasGuard(){return false;}
+	enum SquadSrQuestion{SRA_GUARD,SRA_WAITS,SRA_CHECKING,SRA_CHECKOK,SRA_ROLL,SRA_GO,SRA_SKIPS}
+	//one for all: a class has room for about 255 virtual functions and the Thunder marine is at the limit. Was a guard / waits outside smoke
+	//on your last spot / on its way in to look / may go / rolls for it / sent in / didn't want to go into the smoke of room i
+	virtual bool SquadSrAsk(int what,int i=0){return false;}
 	virtual vector2 SquadSrSeenVel(){return (0,0);}
 	virtual vector3 SquadSrCampAt(){return (0,0,0);}
 	virtual vector2 SquadSrGuardAt(){return (0,0);}
@@ -293,9 +328,65 @@ mixin class SquadSearch{
 			return;
 		}
 	}
+	//Smoke on your last spot: not checked by looking at it. It waits outside, one marine walks in (SquadSmokeSpot); the search time runs
+	//from the start of the wait, up before the spot is checked = the end of a search that found nothing
+	int squadsrsmkat,squadsrsmkst,squadsrsmkgo;vector3 squadsrsmkp;int squadsrhidat;bool squadsrsmkgas; //last found the spot behind smoke / since when / sent in (level.time); tear gas is part of it: nobody goes in; squadsrhidat = last saw smoke over the spot, squadsrsmkp = the spot then
+	bool squadsrsmkok;array<int> squadsrsmkr;int squadsrsmkrt; //goes into the smoke of the room it picked; rooms it didn't want to go into, till when
+	bool SquadSrHid(vector3 eye,vector3 at){return SquadSmoke.BlocksPt(eye,at)||SquadSmoke.InCloud(at)||SquadGas.CloudAt(at);} //at is behind or in smoke or gas: not seen empty from eye
+	bool SquadSmkWaits(){return !squadsrph&&squadsrsmkat&&level.time-squadsrsmkat<=TICRATE;}
+	bool SquadSmkChecking(){return squadsmkwalk==1||squadsmkwalk==3||squadsrsmkgo&&level.time-squadsrsmkgo<=TICRATE;}
+	bool SquadSmkCheckRoll(string what){
+		double c=SquadMood()?sqai_smokewalk1:sqai_smokewalk0;bool r=SquadAI.Roll(c);
+		SquadAILog.Mob(self,String.Format("smoke on %s: %s (%.1f in 10)",what,r?"goes in to look":"won't go in",c));
+		return r;
+	}
+	void SquadSrSmokeSeen(SquadSearchHandler sh,vector3 eye,vector3 at){
+		if(SquadSrBusy()||squadbustph||SquadMood()>=3)return;
+		if(squadsrgat&&squadsrclue<squadsrgat&&level.Vec2Diff(lasttargetpos.xy,squadsrgsp.xy).length()<=sqai_srchgroup*HDCONST_ONEMETRE)return; //gave up on this spot already
+		let s=sh.SmokeSpot(target,lasttargetpos);
+		s.seen=level.time;if(s.mem.find(self)>=s.mem.size())s.mem.push(self);
+		squadsrsmkgas=SquadSmoke.GasOnLine(eye,at)||SquadGasOn((lasttargetpos.xy,at.z-32));
+		if(!squadsrsmkst){
+			squadsrsmkst=level.time;squadsrsmkp=lasttargetpos;
+			if(!squadsrpst||level.Vec3Diff(lasttargetpos,squadsrpsp).length()>=4*HDCONST_ONEMETRE){squadsrpst=level.time;squadsrf=frandom(0,1);squadsrgasadd=0;} //SquadSrJoin goes on with this clock
+			if(!squadsmkwalk)SquadAILog.Mob(self,String.Format("search: %s hides your last spot, waits outside",squadsrsmkgas?"tear gas":"smoke"));
+		}
+		squadsrpsp=lasttargetpos;squadsrsmkat=level.time;
+	}
+	void SquadSrSmokeTick(){ //before the search: the wait is over
+		if(squadsrclue>squadsrsmkst||level.time-squadsrsmkat>TICRATE*10&&!squadsmkwalk){squadsrsmkst=0;squadsrpst=0;return;} //knows more of you now, or long gone from there
+		lasttargetpos=squadsrsmkp;squadsrlast=squadsrsmkp; //HD lets the guess of an unseen spot drift: not out of the smoke
+		if(!SquadSmkWaits()||SquadSmkChecking()||SquadSrBusy()||squadbustph||level.time<squadsrpst+SquadSrSecs(clamp(SquadMood(),0,2)))return;
+		let sh=SquadSearchHandler.Get();if(!sh)return;
+		squadsrsmkst=0;
+		let g=sh.Near(target,lasttargetpos);
+		if(!g){g=new("SquadSearchGroup");g.mapok=true;g.pl=target;g.spot=lasttargetpos;g.began=level.time;g.spotroom=sh.RoomAt(g.spot.xy);sh.groups.push(g);sh.Fill(g);}
+		g.Add(self,SSR_GUARD);squadsrsec=level.time; //its time is up: ends this tic
+	}
+	bool SquadSrSmokeHold(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
+		if(!squadsrsmkat||level.time-squadsrsmkat>8||squadsmkwalk||targetinsight||SquadSrBusy()||squadbustph)return false;
+		if(squadsrsmkgo){
+			bool go=level.time-squadsrsmkgo<=TICRATE;squadsrsmkgo=0;
+			if(go)return SquadSmkWalkGo(3,meleestate,missilestate,flags,speedmult);
+		}
+		vector2 d=level.Vec2Diff(pos.xy,lasttargetpos.xy);
+		SquadSrHold(meleestate,missilestate,flags,speedmult,d==(0,0)?angle:VectorAngle(d.x,d.y));
+		return true;
+	}
 	override int SquadSrPhase(){return squadsrph;}
 	override SquadSearchGroup SquadSrGroupOf(){return squadsrg;}
-	override bool SquadSrWasGuard(){return squadsrguard;}
+	override bool SquadSrAsk(int what,int i){
+		switch(what){
+			case SRA_GUARD:return squadsrguard;
+			case SRA_WAITS:return SquadSmkWaits();
+			case SRA_CHECKING:return SquadSmkChecking();
+			case SRA_CHECKOK:return SquadSmkNear((lasttargetpos.xy,getzat(lasttargetpos.x,lasttargetpos.y,0,GZF_ABSOLUTEPOS)+32))&&!squadsrsmkgas&&!squadsmkwalk&&!SquadSrBusy()&&!squadbustph&&SquadMood()<=1&&!SquadStaysPut()&&!(self is "SniperMarine"||self is "BFGMarine");
+			case SRA_ROLL:return SquadSmkCheckRoll("your last spot");
+			case SRA_GO:squadsrsmkgo=level.time;return true;
+			case SRA_SKIPS:return level.time<squadsrsmkrt&&squadsrsmkr.find(i)<squadsrsmkr.size();
+		}
+		return false;
+	}
 	override vector2 SquadSrSeenVel(){return squadsrvel;}
 	override vector2 SquadSrGuardAt(){return squadsrph==SSR_GUARD&&squadsrgok?squadsrgspot:(0,0);}
 	override vector3 SquadSrCampAt(){return squadnadeknew?squadcampspot:(0,0,0);} //a camp spot of yours it knew of
@@ -324,8 +415,9 @@ mixin class SquadSearch{
 		squadsrgasadd=0;squadsgmode=0;squadsrband=clamp(SquadMood(),0,2);squadsrtil=squadsrstart+SquadSrSecs(squadsrband);
 		squadsrroom=-1;squadsrlook=0;squadsrgok=false;squadsrfails=0;squadsrfailr.clear();squadsrtrail=pos.xy;squadsrlast=lasttargetpos;squadsrshot=0;squadsrsec=level.time+random(0,TICRATE);squadsrdark=0;squadsrdeep=0;
 		if(squadsrhome==(0,0))squadsrhome=pos.xy;
+		squadsrsmkst=0;squadsrsmkgo=0;squadsrsmkok=false;squadsrsmkr.clear();
 		SquadChStop(0,"search");
-		SquadAILog.Mob(self,String.Format("search: %s, gives up after %.0f s",role==SSR_GUARD?"guards your last spot":"searches rooms",(squadsrtil-level.time)/double(TICRATE)));
+		if(squadsrtil>level.time)SquadAILog.Mob(self,String.Format("search: %s, gives up after %.0f s",role==SSR_GUARD?"guards your last spot":"searches rooms",(squadsrtil-level.time)/double(TICRATE)));
 	}
 	void SquadSrStop(int why){
 		if(squadsrg)squadsrg.Release(self);
@@ -368,6 +460,9 @@ mixin class SquadSearch{
 			if(level.Vec3Diff(lasttargetpos,squadsrlast).length()>HDCONST_ONEMETRE*1.5){ //heard, told or hit: a new spot (HD's own drift of an unseen spot is a few units a tic)
 				let sh=SquadSearchHandler.Get();if(!sh||!sh.IsChecked(target,lasttargetpos,squadsrclue)&&!(squadblurat>=level.time-1&&sh.blindat>=level.time-1)){squadsrclue=level.time;squadbldat=level.time;} //a teammate's older spot of you, found empty or shouted blind, is no news
 			}
+			if(squadsmkwalk==1||squadsmkwalk==3||squadsrhidat&&level.time-squadsrhidat<=TICRATE*10){ //smoke hides the spot, or it is on its way in: the spot stays put unless it learns more (HD's guess drifts, out of the smoke in time)
+				if(targetinsight||squadsrclue==level.time)squadsrsmkp=lasttargetpos;else lasttargetpos=squadsrsmkp;
+			}
 			squadsrlast=lasttargetpos;
 			if(targetinsight){squadsrclue=level.time;squadsrhome=pos.xy;squadsrvel=target.vel.xy;squadbldat=level.time;}
 			else if(level.time>=squadblchk)SquadBloodLook();
@@ -380,6 +475,7 @@ mixin class SquadSearch{
 			if(squadsrclue>squadsrstart){SquadSrStop(CheckSight(target)?1:2);return;} //HD moves its spot of you a tic before it counts you as seen
 			if(SquadSrBusy()){SquadSrStop(5);return;}
 		}else if(foe&&!targetinsight&&level.time>=squadsrchk)SquadSrCheckSpot();
+		if(squadsrsmkst&&!squadsrph&&foe)SquadSrSmokeTick();
 		SquadSrBodyLook();
 		if(level.time<squadsrsec)return;
 		squadsrsec=level.time+TICRATE;
@@ -410,7 +506,20 @@ mixin class SquadSearch{
 			if(!on&&level.Vec2Diff(pos.xy,squadblpos.xy).length()>=1.5*mt)return;
 			on=true;
 		}
-		if(!on&&(absangle(angle,VectorAngle(d.x,d.y))>60||SquadLineFrom((pos.xy,pos.z+height*0.85),(lasttargetpos.xy,fz+32))==2))return;
+		if(!on){
+			vector3 eye=(pos.xy,pos.z+height*0.85),at=(lasttargetpos.xy,fz+32);
+			if(absangle(angle,VectorAngle(d.x,d.y))>60||SquadLineFrom(eye,at)==2)return;
+			if(SquadSrHid(eye,at)){
+				if(!squadsrhidat||level.time-squadsrhidat>TICRATE*10)squadsrsmkp=lasttargetpos;
+				squadsrhidat=level.time;SquadSrSmokeSeen(sh,eye,at);return;
+			}
+		}else if(SquadSmoke.Any()){ //in the smoke: right on it, and it would see you there
+			if(!InStateSequence(curstate,FindState("see")))return; //aiming or shooting at it
+			vector3 eye=(pos.xy,pos.z+height*0.8),at=(lasttargetpos.xy,fz+target.height*0.5);
+			if(l>=mt&&SquadSmoke.InCloud(at)||SquadSmoke.BlocksPt(eye,at)){SquadSrSmokeSeen(sh,eye,at);return;}
+		}
+		if(SquadSmoke.Any()&&level.Vec2Diff(pos.xy,target.pos.xy).length()<3*mt&&checksight(target)&&!SquadSmoke.Blocks(self,target))return; //you stand right there: it sees you any moment
+		squadsrhidat=0;
 		sh.Checked(target,lasttargetpos);
 		SquadAILog.Mob(self,String.Format("search: your last spot is empty (%s)",on?"stood on it":"saw it"));
 	}
@@ -423,7 +532,7 @@ mixin class SquadSearch{
 			if(g.rdone[i]||i==squadsrroom||g.GasSt(i)>=3)continue; //a gassed room takes a look inside
 			int lp=g.rlp[i];
 			vector2 v=(h.px[lp],h.py[lp]);
-			if(level.Vec2Diff(pos.xy,v).length()>r||SquadLineFrom(eye,(v,h.FloorOf(lp)+32))==2)continue;
+			if(level.Vec2Diff(pos.xy,v).length()>r||SquadLineFrom(eye,(v,h.FloorOf(lp)+32))==2||SquadSrHid(eye,(v,h.FloorOf(lp)+32)))continue;
 			g.rdone[i]=true;
 			SquadAILog.Mob(self,String.Format("search: room %d seen empty",g.rooms[i]));
 		}
@@ -623,6 +732,7 @@ mixin class SquadSearch{
 	bool SquadSrMoveBody(statelabel meleestate,statelabel missilestate,int flags,double speedmult){
 		squadsrrdy=level.time;
 		if(!squadsrph){
+			if(SquadSrSmokeHold(meleestate,missilestate,flags,speedmult))return true;
 			if(level.time<squadsrno||level.time<squadsrtry)return false;
 			squadsrtry=level.time+8;
 			if(!SquadSrReady())return false;
@@ -664,7 +774,7 @@ mixin class SquadSearch{
 			}
 			if(squadsrroom>=0&&(squadsrroom>=g.rooms.size()||g.rdone[squadsrroom]||g.rown[squadsrroom]!=self)){squadsrroom=-1;squadsrdeep=0;} //seen by a teammate meanwhile
 			if(squadsrroom<0){
-				squadsrroom=g.Claim(self);squadsrdeep=0;squadsrdark=0;
+				squadsrroom=g.Claim(self);squadsrdeep=0;squadsrdark=0;squadsrsmkok=false;
 				if(squadsrroom<0&&g.AllDone()&&g.ring<3&&sh){g.ring++;sh.Fill(g);squadsrroom=g.Claim(self);if(squadsrroom>=0)SquadAILog.Mob(self,"search: wider ring");}
 				if(squadsrroom<0){SquadSrLookRound(TICRATE*2);SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;} //nothing left it can reach: looks round where it is
 				int lr=g.rlp[squadsrroom];
@@ -683,6 +793,18 @@ mixin class SquadSearch{
 				string gw=gr<0||level.Vec2Diff(pos.xy,squadsgfrom).length()>2.5*HDCONST_ONEMETRE?"no way to the throwing spot":SquadGasDoorHas()?SquadGasDoorSkip((st,h.FloorOf(lp)),null,true,true):"no can left";
 				if(gw!=""){g.rgas[squadsrroom]=1;SquadAILog.Mob(self,"search gas: keeps the can, looks round in there as usual: "..gw);return false;}
 				SquadSgStart();SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;
+			}
+			if(!squadsrdeep&&!squadsrsmkok&&SquadSmoke.Any()&&level.Vec2Diff(pos.xy,st).length()<8*HDCONST_ONEMETRE){ //smoke in there: somebody has to go in, or it stays open
+				vector3 at=(st,h.FloorOf(lp)+32);
+				if(SquadSmoke.InCloud(at)&&SquadLineFrom((pos.xy,pos.z+height*0.85),at)!=2){
+					string what=String.Format("room %d",g.rooms[squadsrroom]);
+					squadsrsmkok=SquadMood()<=1&&SquadSmkNear(at)&&SquadSmkCheckRoll(what);
+					if(!squadsrsmkok){
+						if(level.time>=squadsrsmkrt)squadsrsmkr.clear();
+						squadsrsmkr.push(squadsrroom);squadsrsmkrt=level.time+TICRATE*5;g.Release(self);squadsrroom=-1;SquadRwEnd(SRW_SEARCH);
+						SquadSrHold(meleestate,missilestate,flags,speedmult,angle);return true;
+					}
+				}
 			}
 			if(squadsrdeep)st=squadsrdeeppt;
 			int r=SquadSrWalk(SRW_SEARCH,st,dark?0.6*max(0.1,1.-sqai_darksrchslow/100.):0.6);

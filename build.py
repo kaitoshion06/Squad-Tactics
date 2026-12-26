@@ -2757,8 +2757,9 @@ AI_MENU = [
         ("sqai_smokerush", 5.0, 0, 10, 0.1, "Smoke before a rush (in 10)"),
         ("sqai_smokemin", 6.0, 0, 30, 0.1, "No smoke closer to you than (m)"),
         "Smoke hiding you",
-        ("sqai_smokewalk0", 8.0, 0, 10, 0.1, "High morale walks through smoke (in 10)"),
-        ("sqai_smokewalk1", 4.0, 0, 10, 0.1, "Normal morale walks through smoke (in 10)"),
+        ("sqai_smokewalk0", 5.0, 0, 10, 0.1, "High morale walks through smoke (in 10)"),
+        ("sqai_smokewalk1", 2.5, 0, 10, 0.1, "Normal morale walks through smoke (in 10)"),
+        ("sqai_smokewalkm", 15.0, 1, 100, 0.1, "Walks into smoke this close to the can (m)"),
         ("sqai_smokeboom", 6.0, 0, 10, 0.1, "Shaken/broken: explosives into smoke (in 10)"),
         ("sqai_smokeshot", 1.0, 0, 10, 0.1, "Shots at your last spot in smoke (in 10/s)"),
         ("sqai_smokeshothear", 3.5, 0, 10, 0.1, "Same when it just heard you (in 10/s)"),
@@ -3789,7 +3790,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 47
+DEFAULTS_VERSION = 48
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -4007,6 +4008,9 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_engcap': (15.0,),
 }, 47: {
     'sqai_helpchance': (10.0,),
+}, 48: {
+    'sqai_smokewalk0': (8.0,),
+    'sqai_smokewalk1': (4.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4363,7 +4367,8 @@ _TIPS = {
     "sqai_smokecover": "Chance it throws smoke between you and a teammate running away in your view. It must be within covering fire range.",
     "sqai_smokerush": "Chance it throws smoke in front of you and waits 2 s for it before rushing. Only when you are 10 m or more away.",
     "sqai_smokemin": "Marines closer to you than this don't throw smoke.",
-    "sqai_smokewalk0 sqai_smokewalk1": "Chance a marine that lost you in smoke walks through it after you. Rolled every 5 s. Shaken and broken marines never do.",
+    "sqai_smokewalkm": "Marines farther than this from the smoke can hiding you don't roll to walk in. After wounding you they come from any distance.",
+    "sqai_smokewalk0 sqai_smokewalk1": "Chance a marine that lost you in smoke walks through it after you, or goes in to look while searching (one at a time). Rolled every 5 s. Shaken and broken marines never do.",
     "sqai_smokeboom": "Chance shaken and broken marines that lost you in smoke fire a grenade or rocket, or throw a frag, at your last known spot. Rolled every 3 s.",
     "sqai_smokeshot": "Chance per second that a marine fires a blind burst into the smoke at your last known spot.",
     "sqai_smokeshothear": "Same chance for 2 s after a marine heard your footsteps or shots. Used when it is higher than the one above.",
