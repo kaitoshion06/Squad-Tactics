@@ -595,6 +595,7 @@ mixin class SquadQuickReact{
 		return true;
 	}
 	//you down out of its sight with walls between (sqai_rtexec): it walks a real route to you, the rest of the way the straight sprint
+	int squadexfnext; //in view of the foe: no second walk round a prop before then, it shoots from where it is stuck (SquadExecStuck)
 	int squadexnext,squadexend,squadexck,squadexforce;double squadexlastd; //squadexforce: walk started because the straight sprint got stuck (a prop), no straight check till then; distance at the last route check //next route check (level.time), the walk gives up then, next "straight now?" check
 	void SquadExecWalkEnd(string why,int wait=0){
 		let w=SquadRwOf(SRW_EXEC);
@@ -622,10 +623,10 @@ mixin class SquadQuickReact{
 			squadexnext=level.time+TICRATE; //looked over once a second
 			double dd=distance2d(p);bool stuck=squadexlastd>0&&dd>squadexlastd-HDCONST_ONEMETRE*0.5;squadexlastd=dd; //under 0.5 m closer since the last look
 			bool go=SquadRwPlan(p.pos.xy);
-			if(!go&&stuck&&dd>=3*HDCONST_ONEMETRE){ //a clear straight way it still can't run (a prop or a thing the map of walkable ground doesn't hold): the walker steers round it
+			if(!go&&stuck&&dd>=3*HDCONST_ONEMETRE&&(level.time>=squadexfnext||!SquadSees(p))){ //a clear straight way it still can't run (a prop or a thing the map of walkable ground doesn't hold): the walker steers round it
 				let h=SquadRouteHandler.Get();
 				if(h&&h.done){int gm=h.Near(pos.xy),gg=h.Near(p.pos.xy);go=gm>=0&&gg>=0&&h.pgrp[gm]==h.pgrp[gg];squadrwto=p.pos.xy;squadrwd=dd;}
-				if(go)squadexforce=level.time+TICRATE*3;
+				if(go){squadexforce=level.time+TICRATE*3;squadexfnext=level.time+TICRATE*13;}
 			}
 			if(!go)return false; //close, or a straight walk there that works: the straight sprint
 			SquadRwGo(SRW_EXEC,squadrwto,mult);squadrwspot=p.pos.xy;squadexend=level.time+TICRATE*40;squadexck=level.time+10;
@@ -637,6 +638,24 @@ mixin class SquadQuickReact{
 		let rs=FindState("roam");if(rs&&InStateSequence(curstate,rs))SetStateLabel("see"); //HD's unseen-target search stops to look round (no chase calls)
 		return true;
 	}
+	//sprint at a downed foe stuck on something (a tree, a railing) with it in view: 0.6 s of running without gaining 0.25 m (2.5 s from 4 m up,
+	//a route round it gets its try first) = shoots from where it stands, till the foe is 0.5 m farther off or it has no clear shot
+	int squadexblk,squadexpush,squadexstlast;double squadexstd;bool squadexhere; //tics run without a gain, last sprint call, last look, nearest it got, shooting from here
+	void SquadExecPush(double d){ //every sprint call (SquadDerpRunAt); a break (stagger, another state) starts the count over
+		int gap=level.time-squadexpush;squadexpush=level.time;
+		if(gap>12||d<squadexstd-0.25*HDCONST_ONEMETRE){squadexblk=0;squadexstd=d;}
+		else squadexblk+=gap;
+	}
+	bool SquadExecStuck(double d,bool sight){
+		int gap=level.time-squadexstlast;squadexstlast=level.time;
+		if(!sight||d<=2*HDCONST_ONEMETRE){squadexhere=false;squadexblk=0;return false;}
+		if(squadexhere&&(gap>TICRATE*5||d>squadexstd+0.5*HDCONST_ONEMETRE)){squadexhere=false;squadexblk=0;}
+		if(!squadexhere&&level.time-squadexpush<=12&&squadexblk>=(d<4*HDCONST_ONEMETRE?TICRATE*3/5:TICRATE*5/2)){
+			squadexhere=true;squadexstd=d;
+			SquadAILog.Mob(self,String.Format("downed rush: stuck %.1f m from you, shoots from here",d/HDCONST_ONEMETRE));
+		}
+		return squadexhere;
+	}
 	bool SquadExecRun(statelabel missilestate,int flags,double speedmult){
 		if(!SquadExecSafe()){SquadExecWalkEnd("not safe");return false;}
 		let p=target;
@@ -646,14 +665,16 @@ mixin class SquadQuickReact{
 		double d=distance3d(p);
 		bool sight=checksight(p);
 		if(SquadExecRoute(p,flags,sight))return true; //walls or a ledge between: a real route (sight alone doesn't end it)
-		if(!sight||d>2*HDCONST_ONEMETRE&&level.time>=squadsidetil){ //the DERP-rush sprint (no shots on the way), till 2 m; a sidestep under way finishes first
+		bool here=SquadExecStuck(d,sight&&SquadSees(p)); //never from there through smoke, gassed eyes or darkness
+		if(!sight||d>2*HDCONST_ONEMETRE&&!here&&level.time>=squadsidetil){ //the DERP-rush sprint (no shots on the way), till 2 m; a sidestep under way finishes first
 			squadsidetil=0;
 			squadderpgo=p;squadderpgotil=level.time+TICRATE;
 			return SquadDerpRunAt(flags,speedmult);
 		}
+		if(here&&squadderpgo==p)squadderpgo=null;
 		reactiontime=0;threat=null;
 		if(SquadSidestep(missilestate,flags,speedmult))return true; //teammate within 0.5 m of its aim: step clear first (HD's check is one thin line, bursts spread)
-		if(!CanDoMissile(true,d,missilestate))return false; //teammate in the line: HD's chase
+		if(!CanDoMissile(true,d,missilestate)){squadexhere=false;squadexblk=0;return false;} //teammate in the line: HD's chase
 		setstatelabel(missilestate);
 		return true;
 	}
