@@ -4,6 +4,7 @@
 // Garrison thickness. Packed as zscript/squad_insulated.zs, included from armour.zs. Looks = garrison sprite ARMSA0
 // tinted dark orange tan (translation SquadInsulated; HUD icons ARMFA0/ARMFB0 = the same tint in TEXTURES, build.py).
 // Loadout ari / awi. Map Garrison and Battle armour are this instead 2 in 10 (sqai_insulated, sqai_insbattle).
+// Any map armour can also have light amp goggles lying beside it (sqai_armgoggles).
 const SQUADCONST_INSULATED=80;
 
 class SquadInsulatedArmour:HDArmour{
@@ -111,6 +112,7 @@ class SquadInsulatedHandler:EventHandler{
 		for(int i=0;i<armours.size();i++){
 			let a=Inventory(armours[i]);
 			if(!a||a.owner)continue; //loadout ones have an owner by now
+			if(SquadAI.Roll(sqai_armgoggles))Goggles(a);
 			if(SquadAI.Roll(a.getclassname()=='BattleArmour'?sqai_insbattle:sqai_insulated))Swap(a);
 		}
 		armours.clear();
@@ -120,6 +122,13 @@ class SquadInsulatedHandler:EventHandler{
 			adapting.delete(i);
 			adaptat.delete(i);
 		}
+	}
+	//light amp goggles next to the armour: a small hop aside, so walls and other items stop it like any dropped item
+	static void Goggles(inventory a){
+		let g=actor.Spawn("PortableLiteAmp",a.pos);
+		if(!g)return;
+		g.angle=frandom(0,360);
+		g.vel=(actor.AngleToVector(g.angle,1.5),2);
 	}
 	//same spot, angle and specials (a map pickup can trigger a script)
 	static void Swap(inventory a){
