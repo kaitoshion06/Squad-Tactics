@@ -3072,10 +3072,10 @@ AI_MENU = [
         ("sqai_cgasaw", 10, 0, 10, 1, "Chainsaw marine, weight"),
         ("sqai_cgabfg", 10, 0, 10, 1, "BFG marine, weight"),
         "Most per map",
-        ("sqai_capbfg", 15, 0, 1000, 1, "Most BFG marines per enemy count below"),
-        ("sqai_capsaw", 15, 0, 1000, 1, "Most chainsaw marines per enemy count below"),
-        ("sqai_capsniper", 15, 0, 100, 1, "Most sniper marines per enemy count below"),
-        ("sqai_engcap", 15, 0, 100, 1, "Most engineer marines per enemy count below"),
+        ("sqai_capbfg", 10, 0, 1000, 1, "Most BFG marines per enemy count below"),
+        ("sqai_capsaw", 10, 0, 1000, 1, "Most chainsaw marines per enemy count below"),
+        ("sqai_capsniper", 10, 0, 100, 1, "Most sniper marines per enemy count below"),
+        ("sqai_engcap", 10, 0, 100, 1, "Most engineer marines per enemy count below"),
         ("sqai_capper", 100, 50, 2000, 50, "Enemy count for all four marine limits"),
         "Map start",
         ("sqai_topup", 20, 0, 100, 1, "At least this many marines per 100 enemies"),
@@ -3784,7 +3784,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 45
+DEFAULTS_VERSION = 46
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -3995,6 +3995,11 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_cellarea': (50.0,),
     'sqai_cellpilerange': (5.0,),
     'sqai_cellthunder': (1.0,),
+}, 46: {
+    'sqai_capbfg': (15.0,),
+    'sqai_capsaw': (15.0,),
+    'sqai_capsniper': (15.0,),
+    'sqai_engcap': (15.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4518,7 +4523,7 @@ _TIPS = {
     "sqai_snsmokedrop2": "Even if it threw its own. It drops one or two, never three.",
     "sqai_snsmokecd": "Wait between its two smoke grenades.",
     "sqai_snhand": "If a sniper has no good spot near, another Zombieman, Shotgun Guy or Chaingunner with one becomes the sniper instead.",
-    "sqai_capsniper": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
+    "sqai_capsniper": "10 per 100 enemies = 10 on a 100-enemy map, 40 on a 400-enemy map. 0 = none.",
     "sqai_snarc": "How wide the open view from a sniper's spot has to be. 0 = a single open line is enough.",
     # Spawning
     "sqai_ssmarines": "Uses the Zombieman marine mix. Restart the level to apply.",
@@ -4536,8 +4541,8 @@ _TIPS = {
     "sqai_cgall": "Chaingunners can turn into any marine type, using the sliders below. Off = only Vulcanette, Rocket, Thunder Buster and Sniper marines.",
     "sqai_cgazm66 sqai_cgasmg sqai_cgasg sqai_cgavulc sqai_cgarocket sqai_cgathunder sqai_cgasniper sqai_cgasaw sqai_cgabfg":
         "How often this type is picked compared to the others in this list. 0 = never.",
-    "sqai_capbfg": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map.",
-    "sqai_capsaw": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map.",
+    "sqai_capbfg": "10 per 100 enemies = 10 on a 100-enemy map, 40 on a 400-enemy map.",
+    "sqai_capsaw": "10 per 100 enemies = 10 on a 100-enemy map, 40 on a 400-enemy map.",
     "sqai_capper": "The BFG, chainsaw, sniper and engineer limits are per this many enemies.",
     "sqai_topup": "If a map starts with fewer, random zombies and imps turn into marines. Never on MAP07. 0 = off.",
     "sqai_nearbfg": "Chance a monster near a BFG on the map turns into a BFG marine.",
@@ -4557,7 +4562,7 @@ _TIPS = {
     "sqai_engspotmax": "Keeps engineers from piling up where a map puts many weapons, keys or key doors together. Engineers beside HERPs count too, but are never held back by this.",
     "sqai_engspotrange": "Distance from the weapon, key or key door in which its engineers are counted.",
     "sqai_engapart": "Engineers by weapons, keys and key doors keep at least this distance from every other engineer when they spawn. 0 = off.",
-    "sqai_engcap": "15 per 100 enemies = 15 on a 100-enemy map, 60 on a 400-enemy map. 0 = none.",
+    "sqai_engcap": "10 per 100 enemies = 10 on a 100-enemy map, 40 on a 400-enemy map. 0 = none.",
     "sqai_engrepair": "They fix damage, reload empty HERPs and switch them back on, while no player sees them.",
     "sqai_engfix": "For a HERP close to destroyed. Lighter damage takes less.",
     "sqai_engplace": "They replace destroyed HERPs and add more over time.",
