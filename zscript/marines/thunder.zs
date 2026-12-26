@@ -178,6 +178,26 @@ class ThunderMarine:HDOperator{
 		if(tbpistol&&!squadraised)wep=-abs(wep);
 		return super.CanDoMissile(targsight,targdist,missilestate);
 	}
+	//raised or dry: a Thunder Buster with charge, or any while he has a battery for it, is his first pick and makes him a full marine again
+	override bool SquadOwnGun(HDWeapon w){return w is "ThunderBuster"&&(w.weaponstatus[TBS_BATTERY]>0||SquadHas("HDBattery")>0);}
+	override void SquadOwnTake(HDWeapon w){
+		SquadDropGun(); //an empty gun he picked up earlier
+		SquadDropOldGun(); //dry: his own empty one
+		squadkept=w.GetClass();
+		for(int i=0;i<HDWEP_STATUSSLOTS;i++)squadkeptws[i]=w.weaponstatus[i];
+		gunloaded=w.weaponstatus[TBS_BATTERY];gunmax=20;
+		w.Destroy();
+		if(squadpistollost){ //his pistol lies where he died: no shots or reloads for it
+			squadpistollost=false;squadnopistol=true;pistolloaded=0;
+			while(SquadTakeMag("HD9mMag15",0)>=0){}
+		}
+		wep=HDMW_THUNDER;
+		tbpistol=false;tbkamikaze=false;tbclosesince=0;tbheat=0;
+		squadneeds.Clear();
+		SquadMainGone(false);
+		SquadUnraise();
+		SquadAILog.Mob(self,String.Format("has a Thunder Buster again, %d charge: a full marine once more",gunloaded));
+	}
 	override void deathdrop(){
 		if(getage()>=35&&!bhasdropped){ //the Thunder Buster with the charge it has left (-1 = mid-swap, no battery)
 			let tb=DropNewWeapon("ThunderBuster");

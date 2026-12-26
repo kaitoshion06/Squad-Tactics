@@ -1,6 +1,7 @@
 //Squad Tactics: a marine that ran dry and now holds a loaded gun is a full marine again (packed as zscript/squad_marinebecome.zs).
 //His own kind of gun: the same body goes on with it. Another kind: he turns into the marine type that uses it (a new body takes his place,
-//SquadBecomeDone carries over everything that makes him the same man). Engineers stay engineers. Raised enemies stay scavengers.
+//SquadBecomeDone carries over everything that makes him the same man). Engineers stay engineers. Raised enemies stay scavengers,
+//except Thunder Buster marines that get a Thunder Buster (SquadOwnTake, thunder.zs).
 //Pistol: operators have their own pistol, it is loaded again; the others become a rifle marine without a main gun.
 //The swap takes one tic: the new body spawns hidden, gets its spawn setup, then takes over at the next WorldTick.
 class SquadKeep{ //what the marine mixins remember, handed from the old body to the new
@@ -23,6 +24,9 @@ extend class HDHumanoid{
 	virtual void SquadDriedUp(){} //just went dry
 	virtual void SquadDropOldGun(){}
 	virtual void SquadMainGone(bool gone){}
+	virtual bool SquadOwnGun(HDWeapon w){return false;} //a gun only his own gun code fires: first pick, a full marine again with it
+	virtual void SquadOwnTake(HDWeapon w){}
+	bool squadpistollost; //his pistol fell out when he died
 	override void SquadKeptGun(HDWeapon w){
 		if(!squadkept||w.GetClass()!=squadkept)return;
 		for(int i=0;i<HDWEP_STATUSSLOTS;i++)w.weaponstatus[i]=squadkeptws[i];

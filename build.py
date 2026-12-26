@@ -548,6 +548,7 @@ SCAV_FIELDS = """
 	}
 	bool SquadWantsGun(HDWeapon w){
 		if(!w||w.owner)return false;
+		if(SquadOwnGun(w))return true; //Thunder Buster marines (thunder.zs)
 		int type=SquadGunType(w);
 		if(type==SHG_NONE||(type==SHG_ZM66&&(w.weaponstatus[0]&ZM66F_CHAMBERBROKEN)))return false;
 		if((type==SHG_VULC)!=(self is "VulcanetteZombie"))return false;
@@ -602,7 +603,7 @@ SCAV_FIELDS = """
 				ammo=mo;
 				ammod=dd;
 			}else if((!squadgun||dry)&&dd<range&&SquadWantsGun(HDWeapon(mo))&&seen){
-				double sc=SquadRank(SquadGunType(mo))*range+(mo==squadgoal?0.:dd);
+				double sc=(SquadOwnGun(HDWeapon(mo))?-1:SquadRank(SquadGunType(mo)))*range+(mo==squadgoal?0.:dd);
 				if(sc<gunsc){
 					gun=mo;
 					gunsc=sc;
@@ -694,6 +695,7 @@ SCAV_FIELDS = """
 		let w=HDWeapon(inv);
 		if(w){
 			if(!SquadWantsGun(w)||(squadgun&&!SquadDry()))return;
+			if(SquadOwnGun(w)){SquadOwnTake(w);return;}
 			SquadDropGun(); //the empty one in its hands, only now that it has a loaded one
 			squadgun=w.getclass();
 			for(int i=0;i<HDWEP_STATUSSLOTS;i++)squadws[i]=w.weaponstatus[i];
@@ -983,11 +985,11 @@ DROPPED = [("\t\t\tif(hd_encumbrance<1.){\n", "\t\t\tif(hd_encumbrance<1.&&!sqai
              "\t\t\tif(ttt!=\"\")hdp.wephelptext=\"\\cu\"..gettag()..\"\\n\"..ttt..SquadLaserSight.HelpLine(self); //Squad Tactics: laser take-off combo\n"),
             ("\toverride void OnDrop(Actor dropper){\n\t\tif(bjustchucked&&target){\n",
             "\toverride void OnDrop(Actor dropper){\n"
-            "\t\tif(dropper&&dropper.player&&HDHumanoid.SquadGunType(self)){ //Squad Tactics\n"
+            "\t\tif(dropper&&dropper.player&&(HDHumanoid.SquadGunType(self)||self is \"ThunderBuster\")){ //Squad Tactics\n"
             "\t\t\tlet it=BlockThingsIterator.Create(dropper,30*HDCONST_ONEMETRE);\n"
             "\t\t\twhile(it.next()){\n"
             "\t\t\t\tlet zzz=HDHumanoid(it.thing);\n"
-            "\t\t\t\tif(zzz&&zzz.squadraised&&zzz.health>0){\n"
+            "\t\t\t\tif(zzz&&zzz.squadraised&&zzz.health>0&&(HDHumanoid.SquadGunType(self)||zzz.SquadOwnGun(self))){\n"
             "\t\t\t\t\tzzz.squadknocked=self;\n\t\t\t\t\tzzz.squadlook=0;\n\t\t\t\t}\n"
             "\t\t\t}\n\t\t}\n"
             "\t\tif(bjustchucked&&target){\n")]
@@ -1021,7 +1023,7 @@ OPERATOR = [
      "\t\t\t\tdropped=DropNewWeapon(\"HDPistol\");\n\t\t\t\tdropped.vel=vel+(frandom(-1,1),frandom(-1,1),2);\n"
      "\t\t\t\tif(pistolloaded){\n\t\t\t\t\tdropped.weaponstatus[PISS_MAG]=pistolloaded-1;\n\t\t\t\t\tdropped.weaponstatus[PISS_CHAMBER]=2;\n"
      "\t\t\t\t}else{\n\t\t\t\t\tdropped.weaponstatus[PISS_MAG]=0;\n\t\t\t\t\tdropped.weaponstatus[PISS_CHAMBER]=0;\n\t\t\t\t}\n\t\t\t}\n"
-     "\t\t\tif(SquadGunType(squadmain))squadlost=squadmain;\n"),
+     "\t\t\tif(SquadGunType(squadmain)||squadmain is \"ThunderBuster\")squadlost=squadmain;\n"),
 ]
 # Thunderbuster marine (thunder.zs, packed as zscript/squad_thunder.zs): HDMW_THUNDER = 5, gunloaded = battery charge
 OPERATOR += [
@@ -2058,8 +2060,8 @@ AMMO_MOB = [
     # Any dry scavenger: its best usable gun beats ammo that's farther away
     ("\t\tbool dry=SquadDry();\n",
      "\t\tbool dry=SquadDry();\n\t\tbool hurry=(SquadTargetInView()||squadhurry)&&(squadraised?squaddried&&(!squadgun||dry):SquadAllDry());\n"),
-    ("\t\t\t\tdouble sc=SquadRank(SquadGunType(mo))*range+(mo==squadgoal?0.:dd);\n",
-     "\t\t\t\tdouble sc=(hurry?0.:SquadRank(SquadGunType(mo))*range)+(mo==squadgoal?0.:dd);\n"),
+    ("\t\t\t\tdouble sc=(SquadOwnGun(HDWeapon(mo))?-1:SquadRank(SquadGunType(mo)))*range+(mo==squadgoal?0.:dd);\n",
+     "\t\t\t\tdouble sc=(hurry?0.:(SquadOwnGun(HDWeapon(mo))?-1:SquadRank(SquadGunType(mo)))*range)+(mo==squadgoal?0.:dd);\n"),
     ("\t\treturn ammo?ammo:gun;\n", "\t\tif((hurry||dry)&&gun&&ammo&&distance3d(gun)<ammod)return gun;\n\t\treturn ammo?ammo:gun;\n"),
     # a living enemy that takes a gun fights with it from then on (its empties stay slung)
     ("\t\t\tw.destroy();\n\t\t\tSquadDrawGun();\n", "\t\t\tw.destroy();\n\t\t\tif(!squadraised)SquadScavenge();\n\t\t\tSquadDrawGun();\n"),

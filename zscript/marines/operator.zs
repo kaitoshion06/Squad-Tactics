@@ -44,7 +44,9 @@ extend class HDOperator{
 	bool SquadDeathPistolDrop(){
 		if(squadnopistol)return false;
 		if(health>0||!SquadLadder.IsMarine(self))return true;
-		return SquadAI.Roll(3);
+		if(!SquadAI.Roll(3))return false;
+		squadpistollost=true;
+		return true;
 	}
 	SpriteID squadspr[10]; //0 PLAY, Allied Marines 1 fists, 2 pistol, 3 ZM66/SMG, 4 Hunter, 5 rocket, 6 Slayer, 7 Thunder Buster, 8 BFG, 9 boss rifle
 	bool squadnogl; //ZM66/SMG marine without a grenade launcher
