@@ -581,6 +581,18 @@ class SquadMarineCapHandler:EventHandler{
 			cand.delete(i);from.delete(i);
 		}
 	}
+	//BFG marines by a map BFG: at most sqai_nearbfgmax within sqai_nearbfgarea metres of any of them (those placed for big enemies don't count)
+	array<actor> gunners;
+	int GunsBy(actor a){
+		int n=0;
+		for(int i=0;i<gunners.size();i++)if(gunners[i]&&gunners[i]!=a&&gunners[i].health>0&&a.Distance3D(gunners[i])<=sqai_nearbfgarea*HDCONST_ONEMETRE)n++;
+		return n;
+	}
+	bool GunRoom(actor m){
+		if(GunsBy(m)>=sqai_nearbfgmax)return false;
+		for(int i=0;i<gunners.size();i++)if(gunners[i]&&gunners[i].health>0&&m.Distance3D(gunners[i])<=sqai_nearbfgarea*HDCONST_ONEMETRE&&GunsBy(gunners[i])+1>=sqai_nearbfgmax)return false; //nor one too many for him
+		return true;
+	}
 	//map-placed BFG / chainsaw: each monster within sqai_near*range metres of one has a sqai_near* in 10 chance (menu, default 25 m, 0.5) to become that marine at map start, cap still counts
 	void NearWeapons(){
 		array<actor> bfgs,saws,mobs;
@@ -592,14 +604,15 @@ class SquadMarineCapHandler:EventHandler{
 			)mobs.push(a);
 		}
 		if(!bfgs.size()&&!saws.size())return;
-		for(int i=0;i<mobs.size();i++){
-			let m=mobs[i];
+		while(mobs.size()){ //random order, so the limit below favours nobody
+			int i=random(0,mobs.size()-1);let m=mobs[i];mobs.delete(i);
 			class<actor> c=null;
-			if(BigKind(m)<0&&Near(m,bfgs,sqai_nearbfgrange)&&SquadAI.Roll(sqai_nearbfg)&&alive("BFGMarine")<cap("BFGMarine"))c="BFGMarine";
+			if(BigKind(m)<0&&Near(m,bfgs,sqai_nearbfgrange)&&SquadAI.Roll(sqai_nearbfg)&&alive("BFGMarine")<cap("BFGMarine")&&GunRoom(m))c="BFGMarine";
 			else if(!(m is "Baron")&&!(m is "Knave")&&Near(m,saws,sqai_nearsawrange)&&SquadAI.Roll(sqai_nearsaw)&&alive("ChainsawMarine")<cap("ChainsawMarine"))c="ChainsawMarine";
 			if(!c)continue;
 			let n=Swap(m,c,NO_REPLACE);
 			if(n&&marines.Find(n)==marines.size()){marines.push(n);originclass.push(null);}
+			if(n&&c=="BFGMarine"){gunners.push(n);SquadAILog.Mob(n,"spawned near a map BFG");}
 		}
 	}
 	//map cells: a pile of sqai_cellpile+ cell / cell pack spots within sqai_cellpilerange m has a sqai_cellthunder in 10 chance (AI menu, default 5 / 5 m / 1) to get a Thunder marine standing on one,
