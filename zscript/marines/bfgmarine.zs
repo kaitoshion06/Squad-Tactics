@@ -421,7 +421,9 @@ class SquadMarineCapHandler:EventHandler{
 		return cls;
 	}
 	//Arch-Vile, Mancubus, Arachnotron, Baron: never replaced; each one the map spawns has its menu chance to get a BFG marine near it,
-	//in place of a random enemy no bigger than a Ninja Pirate within sqai_bigrange metres (none there, or over the cap: no BFG marine)
+	//in place of a random enemy no bigger than a Ninja Pirate within sqai_bigrange metres, at least sqai_bigapart metres from every other one placed this way (those by a map BFG don't count);
+	//none there: any such enemy on the map that far from them, then both again with sqai_bigapartmin; still none, or over the cap: no BFG marine
+	array<actor> escorts; //the BFG marines placed for big enemies
 	int bignat[4]; //map spawns seen by CheckReplacement whose monster has not appeared yet (summoned ones never roll)
 	array<actor> bigs;
 	array<int> bigtic;
@@ -443,24 +445,33 @@ class SquadMarineCapHandler:EventHandler{
 	}
 	actor BigEscort(actor b){
 		if(alive("BFGMarine")>=cap("BFGMarine"))return null;
-		array<actor> cand;int small=GetDefaultByType("NinjaPirate").health; //up to a Ninja Pirate: zombies, marines, imps, Babuins; no Revenants or Hell Knights
+		array<actor> all,cand;array<double> gap;int small=GetDefaultByType("NinjaPirate").health; //up to a Ninja Pirate: zombies, marines, imps, Babuins; no Revenants or Hell Knights
 		let it=ThinkerIterator.Create("HDMobBase");actor a;
 		while(a=actor(it.Next())){
 			if(!a.bismonster||!a.bcountkill||a.bfriendly||a.player||a.health<1||a.bfloat||BigKind(a)>=0||a.default.health>small)continue;
 			if(capped(a.GetClass())||a is "SniperMarine"||a is "EngineerMarine"||a is "EngineerHunterMarine"||a is "EngineerThunderMarine")continue; //special marines keep their job
-			if(a.Distance3D(b)<=sqai_bigrange*HDCONST_ONEMETRE)cand.push(a);
+			double g=1e9; //metres to the closest other escort
+			for(int i=0;i<escorts.size();i++)if(escorts[i]&&escorts[i].health>0)g=min(g,a.Distance3D(escorts[i])/HDCONST_ONEMETRE);
+			all.push(a);gap.push(g);
 		}
 		let d=GetDefaultByType("BFGMarine");
+		for(int k=0;k<(sqai_bigapart>0?4:1);k++){ //0 near it, 1 anywhere, 2 and 3 the same with the smaller distance; distance off: only near it
+		double need=k<2?sqai_bigapart:min(sqai_bigapart,sqai_bigapartmin);
+		cand.clear();
+		for(int i=0;i<all.size();i++)if(all[i]&&gap[i]>=need&&(k&1||all[i].Distance3D(b)<=sqai_bigrange*HDCONST_ONEMETRE))cand.push(all[i]);
 		while(cand.size()){
 			int i=random(0,cand.size()-1);a=cand[i];cand.delete(i);
 			if(!a.A_SetSize(d.radius,d.height,true))continue; //no room for a marine there
-			string an=a.GetClassName();double m=a.Distance3D(b)/HDCONST_ONEMETRE;
+			string an=a.GetClassName();double m=a.Distance3D(b)/HDCONST_ONEMETRE;double g=gap[all.Find(a)];
 			let n=Swap(a,"BFGMarine",NO_REPLACE);
 			if(!n)continue;
 			if(marines.Find(n)==marines.size()){marines.push(n);originclass.push(null);}
-			SquadAILog.Mob(n,String.Format("spawned alongside a %s, took the place of the %s, %.1f m from it",b.GetClassName(),an,m));
+			escorts.push(n);
+			SquadAILog.Mob(n,String.Format("%s a %s, took the place of the %s, %.1f m from it%s",k&1?"spawned far from":"spawned alongside",b.GetClassName(),an,m,g<1e9?String.Format(", closest other one by a big enemy %.1f m",g):""));
 			return n;
 		}
+		}
+		SquadAILog.Mob(b,"no BFG marine for it: no small enemy far enough from the others");
 		return null;
 	}
 	array<double> cellx,celly,cellz;
