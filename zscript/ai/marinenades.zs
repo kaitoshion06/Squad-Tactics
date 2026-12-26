@@ -40,14 +40,14 @@ mixin class SquadNades{
 	}
 	//camping grenades: sqai_campfragchance in 10 marines (never Chainsaw/BFG) carry grenades. One roll picks what: a smoke
 	//grenade (sqai_smokecarry, SMG sqai_smokecarrysmg; never VulcanetteMarine: no smoke for them), else a tear gas grenade
-	//(sqai_gascarry, Shotgun sqai_gascarrysg, SMG sqai_gascarrysmg; Adaptive Tactics camping: up to x sqai_adcampgas,
-	//taken from the frag share), else frags. Smoke + gas past 10 = gas gets what is left
+	//(sqai_gascarry, Shotgun sqai_gascarrysg, SMG sqai_gascarrysmg),
+	//else frags. Smoke + gas past 10 = gas gets what is left
 	void SquadStockFrags(){
 		if(!SquadAI.Roll(sqai_campfragchance))return;
 		squadnadecarrier=true; //smoke group rule picks from these (smoke.zs SmokeGroups)
 		bool smg=self is "SMGMarine";
 		double sm=sqai_smoke&&!(self is "VulcanetteMarine")?(smg?sqai_smokecarrysmg:sqai_smokecarry):0;
-		double gs=sqai_gas&&sqai_gasmarines?(self is "ShotgunMarine"?sqai_gascarrysg:smg?sqai_gascarrysmg:sqai_gascarry)*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampgas1,sqai_adcampgas2,sqai_adcampgas)):0;
+		double gs=sqai_gas&&sqai_gasmarines?(self is "ShotgunMarine"?sqai_gascarrysg:smg?sqai_gascarrysmg:sqai_gascarry):0;
 		sm=clamp(sm,0,10);gs=clamp(gs,0,10-sm);
 		double r=frandom(0,10);
 		if(r<sm){SquadPocket("SquadSmokeGrenadeAmmo",1,true);squadsmokecarrier=true;return;}
@@ -121,7 +121,7 @@ mixin class SquadNades{
 		squadnaderoll=level.time+int(SquadLatComp.Camproll(target)*TICRATE);
 		vector3 spot=seen?target.pos:level.Vec3Diff(lasttargetpos,target.pos).length()<=sqai_camprad*m?lasttargetpos:squadcampspot; //freshest spot it knows
 		double d=level.Vec2Diff(pos.xy,spot.xy).length();
-		double ch=SquadMoodV(SquadLatComp.Campchance(target),"sqai_mrcamp")*(bfriendly?1:SquadAdapt.X(SquadAdapt.SA_CAMP,sqai_adcampnade1,sqai_adcampnade2,sqai_adcampnade)); //Adaptive Tactics camping: throws more often
+		double ch=SquadMoodV(SquadLatComp.Campchance(target),"sqai_mrcamp");
 		if(!fr){ //tear gas carrier: its can on the same roll
 			if(d<sqai_gasmin*m||d>sqai_gasmax*m||!SquadAI.Roll(ch))return false;
 			string why=SquadGasSkip(spot);
