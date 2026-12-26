@@ -447,6 +447,15 @@ class SquadMidTex:EventHandler{
 		flt.HitLocation=start+(end-start)*f;
 		flt.Distance*=f;
 	}
+
+	//Thunder Buster beam and its rangefinder, laser dot: Shot, with the sector and texture of the bars filled in too
+	static void Beam(out FLineTraceData flt){
+		double was=flt.Distance;
+		Shot(flt);
+		if(flt.Distance>=was||!flt.HitLine)return;
+		flt.HitSector=flt.LineSide?flt.HitLine.backsector:flt.HitLine.frontsector;
+		flt.HitTexture=flt.HitLine.sidedef[flt.LineSide].GetTexture(side.mid);
+	}
 }
 
 extend class HDBulletActor{

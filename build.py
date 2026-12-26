@@ -1645,6 +1645,8 @@ TB_ZOOM = [
     ("\t\tint fm=getloadoutvar(input,\"alt\",1);\n",
      "\t\tint sqz=getloadoutvar(input,\"zoom\",3); //Squad Tactics: scope zoom\n\t\tif(sqz>=0)weaponstatus[SQZOOMSLOT]=clamp(sqz,SQZOOMMIN,SQZOOMMAX);\n\t\tint fm=getloadoutvar(input,\"alt\",1);\n"),
 ]
+MID_THUNDER = [("\t\t\tdata:tlt\n\t\t);\n", "\t\t\tdata:tlt\n\t\t);\n\t\tSquadMidTex.Beam(tlt); //Squad Tactics: midtexture gunfire (midtex.zs)\n"),
+               ("\t\t\t\t\tdata:frt\n\t\t\t\t);\n", "\t\t\t\t\tdata:frt\n\t\t\t\t);\n\t\t\t\tSquadMidTex.Beam(frt); //Squad Tactics: midtexture gunfire (midtex.zs)\n")]
 GUN_THUNDER = [("\t\tvector3 shootpos=(0,0,zoffset);\n",
                 "\t\tvector3 shootpos=(0,0,zoffset);\n\t\tif(hdmobbase(caller)){vector3 sqg=hdmobbase(caller).SquadGunPos();shootpos.xy=sqg.xy;vector2 sqt=SquadMuzzle.Turn(caller,caller.pos+shootpos);shootangle+=sqt.x;shootpitch+=sqt.y;} //Squad Tactics: gun side (marinecover.zs)\n")]
 HEAVY_SHOT_VULC = [("\t\tA_StartSound(\"weapons/vulcanette\",CHAN_WEAPON,CHANF_OVERLAP);\n\t\tA_AlertMonsters();\n", "\t\tA_StartSound(\"weapons/vulcanette\",CHAN_WEAPON,CHANF_OVERLAP);\n\t\tA_AlertMonsters();\n\t\tSquadHeavy.Shot(self,true); //Squad Tactics: hostile marines hear the Vulcanette\n")]
@@ -1819,7 +1821,7 @@ PATCHES = {"zscript/tips.zs": TIPS_SHOW, "zscript/statusbar.zs": TIPS_DRAW + ENG
            "zscript/backpack.zs": PACK + SHORTY_PACK + ENGI_PACK, "zscript/magmanager.zs": MAGS,
            "zscript/wep_rocket.zs": ROCKET + BLAST_SKIP_ROCKET, "zscript/mob_barrel.zs": BLAST_SKIP_BARREL,
            "zscript/weapon.zs": DROPPED + THERM_WEAPON, "zscript/pl_death.zs": DEATH_DROP, "zscript/pl_move.zs": ROLL_FUMBLE, "zscript/pl_respawn.zs": BOT_ALLY, "zscript/pl_incap.zs": MORALE_INCAP,
-           "zscript/mob.zs": OWN_CLIMB + SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
+           "zscript/mob.zs": OWN_CLIMB + SCAV_MOB + GUN_TICK + FOOTSTEP_ATTEN, "zscript/function.zs": GUN_POS, "zscript/wep_thunderbuster.zs": GUN_THUNDER + MID_THUNDER + HEAVY_SHOT_THUNDER + TB_SCOPE + TB_ZOOM + _thermscope("TB") + BLAST_SKIP_THUNDER, "zscript/wep_vulcanette.zs": VULC + HEAVY_SHOT_VULC, "zscript/mob_damage.zs": SCAV_DAMAGE + TOUGH_DAMAGE + RUSH_VIRT, "zscript/bullet.zs": RUSH_HIT + MORALE_BULLET + GUN_BULLET + MID_BULLET + SHOT_HITS, "zscript/pl_damage.zs": MORALE_PDMG, "zscript/wounds.zs": MORALE_WOUND + BLOOD_DROP,
            "zscript/mob_operator.zs": OPERATOR + TOUGH_OPERATOR + WILD_OPERATOR + GUN_OPSHOT, "zscript/mob_squadghost.zs": GHOST_LOOK,
            "zscript/mob_baron.zs": PAIN_LORD, "zscript/mob_ai.zs": PAIN_CHASE + NO_SPRINT + SOUND_FADE + BUST_BUMP + WIRE_BUMP + SMOKE_SIGHT + DARK_LOOK + SMOKE_LOOK + HEAR_FRESH + GAS_CHASE + MOB_LATENCY + MOB_LEDGE + MOB_WAYS + REALITY_MOB, "zscript/mob_spiderdemon.zs": MOB_LEDGE_SPID, "zscript/doorbuster.zs": BUST_UNSTICK, "zscript/wep_tripwires.zs": WIRE_FLY, "zscript/mob_ai_static.zs": WALL_SHOT + MID_SHOT,
            **{f"zscript/mob_zom{z}.zs": SCAV_JUMP + (PISTOL_LOOK if z == "pist" else JACKBOOT_LOOK + SHOTGUN_MARINE + TOUGH_SHOTGUN + WILD_SHOTGUN if z == "shotgun" else VULC_MARINE + WILD_VULC if z == "vulc" else [])
@@ -4642,7 +4644,7 @@ _TIPS = {
     "sqai_adcfrange1 sqai_adcfrange2 sqai_adcfrange": "How much farther away marines give covering fire.",
     "sqai_adcfgap1 sqai_adcfgap2 sqai_adcfgap": "Under 1 = more often.",
     # Squad Tactics Miscellanea
-    "sqai_midtex": "Bullets still pass through the gaps. Off = they fly through all of it.",
+    "sqai_midtex": "Bullets and the Thunder Buster still pass through the gaps. Off = they fly through all of it.",
     "sqai_thermal": "Hold Zoom and press use with the light amp goggles on to switch to thermal.",
     "sqai_thermstart": "Off = new goggles start in night vision.",
     "sqai_thermglow": "On = the map is dark, and fire and lamps light up nearby walls. Off = looks like a real thermal camera.",

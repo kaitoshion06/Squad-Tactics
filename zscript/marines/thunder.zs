@@ -285,17 +285,17 @@ class ThunderMarine:HDOperator{
 				SquadAimFloor(0);
 			}
 			flinetracedata d;
-			linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
+			linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);SquadMidTex.Beam(d);
 			//detonator: no spot within 12 m (the blast reaches 11 m, its lingering lightning killed the marine in a test)
 			if(!tbscatter){
 				if(d.hittype!=TRACE_HitNone&&SquadBlastTeam(d.hitlocation,11*HDCONST_ONEMETRE)){ //teammate near where the beam lands: scattershot till clear
 					tbscatter=true;tbteamscat=true;tbzaps=99;
 					angle=sa;pitch=sp; //back on the body aim, not the floor spot
-					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
+					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);SquadMidTex.Beam(d);
 				}else if(!SquadKamikaze()&&d.hittype!=TRACE_HitNone&&d.distance<12*HDCONST_ONEMETRE){ //spot too close (ledge, step, low cover in the way): scattershot at the body instead
 					tbscatter=true;tbzaps=99;
 					A_FaceLastTargetPos(0,targetheight:tbaimz);
-					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);
+					linetrace(angle,8000,pitch,TRF_NOSKY,offsetz:gunheight,data:d);SquadMidTex.Beam(d);
 				}
 			}
 			if(tbscatter&&d.hittype!=TRACE_HitNone&&(d.hittype!=TRACE_HitActor||SquadAI.Prop(d.hitactor,target))&&d.distance<max(level.Vec3Diff(pos,lasttargetpos).length()-2*HDCONST_ONEMETRE,6*HDCONST_ONEMETRE)){ //scattershot: beam stops at a wall or solid prop 2+ m short of the player (gone behind it) or within 6 m (its lightning arcs back): stop
