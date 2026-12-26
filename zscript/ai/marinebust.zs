@@ -796,7 +796,7 @@ extend class HDMobBase{
 	//its back-off spot: sqai_bustsafe m+ from the buster on its own side of the door, a straight walk of 6 m at most; out of the buster's view first, then the shortest walk
 	bool SquadBustMonSpot(SquadBustMark k,double safe){
 		double m=HDCONST_ONEMETRE;let h=SquadRouteHandler.Get();
-		vector3 b=k.db.pos,p0=pos;double best=1e9;bool bhid=false;vector2 bv;Line ln=k.db.stuckline;int my=ln?level.PointOnLineSide(pos.xy,ln):0;
+		vector3 b=k.db.pos;double best=1e9;bool bhid=false;vector2 bv;Line ln=k.db.stuckline;int my=ln?level.PointOnLineSide(pos.xy,ln):0;
 		for(int i=0;i<16;i++){
 			vector2 dir=AngleToVector(i*22.5);
 			for(double dd=safe+radius+16;dd<=safe+3*m;dd+=24){
@@ -804,7 +804,7 @@ extend class HDMobBase{
 				if(wl>6*m||ln&&level.PointOnLineSide(v,ln)!=my)continue;
 				if(h&&h.done){int sw=h.Walk(-1,-1,pos.xy,v,radius,true);if(sw<0||sw&SquadRouteHandler.LK_DYN)continue;}
 				double fz=level.PointInSector(v).floorplane.ZAtPoint(v);
-				setxyz((v,bnogravity?max(pos.z,fz):fz));bool fits=TestMobjLocation();setxyz(p0);
+				bool fits=SquadFitsAt((v,bnogravity?max(pos.z,fz):fz));
 				if(!fits)continue;
 				bool hid=!SquadWire.Sees((v,fz+height*0.8),b,1e9);
 				if(hid&&!bhid||hid==bhid&&wl<best){best=wl;bv=v;bhid=hid;}

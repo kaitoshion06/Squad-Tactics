@@ -1125,7 +1125,7 @@ mixin class SquadCover{
 			let it=BlockThingsIterator.Create(self,maxw+tr);
 			while(it.next()){let m=HDMobBase(it.thing);if(m&&m!=self&&m.bfriendly==bfriendly&&m.SquadTeammate()&&!m.squadselfish){matex.push(m.pos.x);matey.push(m.pos.y);}}
 		}
-		vector3 p0=pos;squadrtz=height*0.85;
+		squadrtz=height*0.85;
 		for(int tm=matex.size()?1:0;tm>=0;tm--){
 			int checks=0;
 			for(int i=0;i<ps.size()&&checks<maxchecks;i++){
@@ -1140,7 +1140,7 @@ mixin class SquadCover{
 				for(int q=0;q<4&&!vis;q++)vis=SquadAnySees(eye,(v+(q==0?(16,0):q==1?(-16,0):q==2?(0,16):(0,-16)),z+height*0.85),th);
 				if(vis)continue;
 				if(SquadSpotBad((v,z)))continue;
-				setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+				bool fits=SquadFitsAt((v,z));
 				if(!fits)continue;
 				squadrtspot=v;squadrtlen=ds[i];squadrtteam=tm>0;
 				return true;
@@ -1593,7 +1593,7 @@ mixin class SquadCover{
 			if(mt.squadfpon==1&&level.time<mt.squadfpgo+sqai_fpstagger*TICRATE){mw=true;squadfpmw=max(squadfpmw,mt.squadfpgo+int(sqai_fpstagger*TICRATE));} //a teammate set out less than sqai_fpstagger s ago: it goes after (they trickle out, never as a group)
 			if(mt.squadfpon){matex.push(mt.squadfpspot.x);matey.push(mt.squadfpspot.y);}
 		}
-		vector3 p0=pos,gp=SquadGunPos();double gy=gp.z;
+		vector3 gp=SquadGunPos();double gy=gp.z;
 		//darkness: a darker spot counts as a shorter walk to it. fpp/fpscore = best spot yet; walk on only while a darker one could still beat it.
 		double fpct=sqai_dark?clamp(sqai_darkcover,0,80):0,fmin=1.-fpct/100.;
 		for(int pass=chest?0:1;pass<(shown?2:1);pass++){ //first a line to their chest (own spot, then the walk), then to where they showed
@@ -1612,7 +1612,7 @@ mixin class SquadCover{
 			int hit=-1;
 			for(int k=pass?ng:0;k<(pass?ax.size():ng)&&hit<0;k++){vector3 from=(v,z+gy),to=(ax[k],ay[k],az[k]);if(SquadFpLine(from,to))hit=k;}
 			if(hit<0)continue;
-			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+			bool fits=SquadFitsAt((v,z));
 			if(!fits||hidden&&!SquadFpHiddenWay(h,ps[i],v))continue;
 			double fps=ds[i];
 			if(fpct>0)fps*=SquadDarkHandler.PrefBand(SquadDarkHandler.SpotBand((v,z+height*0.5)),int(fpct));
@@ -2201,8 +2201,7 @@ mixin class SquadCover{
 		if(SquadSpotBad((v,z)))return false;
 		actor hot=null;
 		if(SquadFire.At(self,(v,z),hot))return false;
-		vector3 p0=pos;
-		setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+		bool fits=SquadFitsAt((v,z));
 		return fits;
 	}
 	//Farthest suitable straight-line spot found by walking every direction; the caller restores pos.

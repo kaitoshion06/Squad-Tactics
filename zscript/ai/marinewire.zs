@@ -108,7 +108,7 @@ extend class HDMobBase{
 		double maxw=sqai_tripdoorr*HDCONST_ONEMETRE;
 		array<int> ps;array<double> ds;
 		if(h.Reach(pos.xy,maxw+WIRE_DOORPAST,ps,ds)<0)return false;
-		double mydist=distance2d(th),best=1e9;int bl=-1;vector2 bv;vector3 p0=pos;
+		double mydist=distance2d(th),best=1e9;int bl=-1;vector2 bv;
 		for(int i=0;i<level.lines.size();i++){
 			Line ln=level.lines[i];
 			if(!ln.backsector||ln.backsector==ln.frontsector||!SquadDoorShut.Kind(ln))continue; //door sector behind, the room past it in front
@@ -129,7 +129,7 @@ extend class HDMobBase{
 			}
 			double d=ds[k]+level.Vec2Diff((h.px[p],h.py[p]),v).length();
 			if(d>maxw+WIRE_DOORPAST||d>=best||h.ReachNear(p,th.pos.xy,mydist*0.7))continue; //never past you
-			setxyz((v,level.PointInSector(v).floorplane.ZAtPoint(v)));bool fits=TestMobjLocation();setxyz(p0);
+			bool fits=SquadFitsAt((v,level.PointInSector(v).floorplane.ZAtPoint(v)));
 			if(!fits||SquadCrushSpot(v))continue;
 			best=d;bl=i;bv=v;
 		}
@@ -222,7 +222,7 @@ extend class HDMobBase{
 	bool SquadWireStepOut(){
 		if(squadwph||pos.z>floorz+1||!SquadWireMon()&&(SquadWireBusy()||SquadRtBusy()||SquadRwActive())||!SquadWireAvoid(pos))return false;
 		let h=SquadRouteHandler.Get();if(!h||!h.done)return false;
-		double best=1e9;vector2 bv;vector3 p0=pos;double a0=frandom(0,22.5);
+		double best=1e9;vector2 bv;double a0=frandom(0,22.5);
 		for(int i=0;i<16;i++){
 			vector2 dir=AngleToVector(a0+i*22.5,1);
 			for(double k=HDCONST_ONEMETRE;k<=max(sqai_tripclear,sqai_gas?max(4.,sqai_gassize):0)*HDCONST_ONEMETRE+2*HDCONST_ONEMETRE&&k<best;k+=radius*2){
@@ -230,11 +230,11 @@ extend class HDMobBase{
 				if(h.Walk(-1,-1,pos.xy,v,radius,true)<0)break;
 				vector3 sv=(v,level.PointInSector(v).floorplane.ZAtPoint(v));
 				if(SquadSpotBad(sv))continue;
-				setxyz(sv);bool fits=TestMobjLocation();setxyz(p0);
+				bool fits=SquadFitsAt(sv);
 				if(!fits)continue;
 				best=k;bv=v;
 				vector2 v2=pos.xy+dir*(k+24); //a little past the edge: the walk stops a few units short
-				if(h.Walk(-1,-1,pos.xy,v2,radius,true)>=0){setxyz((v2,level.PointInSector(v2).floorplane.ZAtPoint(v2)));if(TestMobjLocation())bv=v2;setxyz(p0);}
+				if(h.Walk(-1,-1,pos.xy,v2,radius,true)>=0){if(SquadFitsAt((v2,level.PointInSector(v2).floorplane.ZAtPoint(v2))))bv=v2;}
 				break;
 			}
 		}
@@ -275,7 +275,7 @@ extend class HDMobBase{
 			if(SquadRouteHandler.PtSeg(w.gum.pos.xy,pos.xy,land)<radius+WIRE_POSTGAP||SquadRouteHandler.PtSeg(w.gum.tracer.pos.xy,pos.xy,land)<radius+WIRE_POSTGAP)return false; //would come down on a post (landing on the frag sets it off): goes round
 			let h=SquadRouteHandler.Get();
 			if(h&&h.done&&h.Walk(-1,-1,pos.xy,land,radius,true)<0)continue;
-			vector3 p0=pos;setxyz((land,level.PointInSector(land).floorplane.ZAtPoint(land)));bool fits=TestMobjLocation()&&abs(pos.z-p0.z)<=maxstepheight;setxyz(p0);
+			double lz=level.PointInSector(land).floorplane.ZAtPoint(land);bool fits=SquadFitsAt((land,lz))&&abs(lz-pos.z)<=maxstepheight;
 			if(!fits)continue;
 			vel=(n*vh,vz);angle=VectorAngle(n.x,n.y);
 			squadwhopw=w;squadwhopt=level.time+tland+6;

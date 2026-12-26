@@ -38,6 +38,14 @@ extend class HDMobBase{
 	//down, dead or being raised: Doomguy-body marines show the weaponless set there (ALY1), no gun in hand
 	bool SquadBarePose(){return health<1||SquadDownPose()||InStateSequence(curstate,ResolveState("raise"))||InStateSequence(curstate,ResolveState("ungib"))||InStateSequence(curstate,ResolveState("raisezombie"));}
 	actor squadaimby;int squadaimtic; //player whose aim was last on it + when (AimScan, any target)
+	//does its body fit standing at p. Never setxyz + TestMobjLocation: that compares with the floor and ceiling where it stands now, so lower spots never fit
+	bool SquadFitsAt(vector3 p){
+		vector3 was=pos;bool pk=bpickup;FCheckPosition tm;
+		setxyz(p);bpickup=false;
+		bool ok=CheckPosition(p.xy,false,tm)&&p.z>=tm.floorz&&p.z+height<=tm.ceilingz;
+		bpickup=pk;setxyz(was);
+		return ok;
+	}
 	//CheckMove past other actors, walls always checked: with PCM_NOACTORS an actor in the way makes the engine skip the wall check
 	bool SquadCheckWalls(vector2 np,int fl=0,FCheckPosition tm=null){
 		bool was=bTHRUACTORS;bTHRUACTORS=true;
@@ -1174,7 +1182,7 @@ mixin class SquadQuickChase{
 						double dpl=level.Vec2Diff(v,pl.pos.xy).length();
 						if(dpl<4*m)continue;
 						double z=h.FloorOf(pp);
-						setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+						bool fits=SquadFitsAt((v,z));
 						if(!fits)continue;
 						if(SquadSpotBad((v,z)))continue;
 						actor hot=null;if(SquadFire.At(self,(v,z),hot))continue;

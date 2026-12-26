@@ -459,7 +459,7 @@ class SniperMarine:HDOperator{
 		array<int> ps;array<double> ds;
 		if(h.Reach(pos.xy,maxw,ps,ds)<0||!ps.size())return false;
 		double m=HDCONST_ONEMETRE;
-		vector3 at=flee?target.pos:lasttargetpos,p0=pos,eye=at+(0,0,target.height*0.85);
+		vector3 at=flee?target.pos:lasttargetpos,eye=at+(0,0,target.height*0.85);
 		double d=level.Vec2Diff(pos.xy,at.xy).length(),best=-1e9;int bp=-1;
 		int step=max(1,ps.size()/150);
 		for(int i=random(0,step-1);i<ps.size();i+=step){
@@ -472,7 +472,8 @@ class SniperMarine:HDOperator{
 			if(sc+12<=best)continue;
 			if(SquadPointSeen(eye,(v,z+height*0.85),target))sc+=12;
 			if(sc<=best||SquadSpotBad((v,z)))continue;
-			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+			if(!flee&&z<pos.z-maxstepheight&&!h.SameWay(h.Near(pos.xy),p,sqai_rtjump&&SquadRtJumps()))continue; //down a ledge with no way back up to its post
+			bool fits=SquadFitsAt((v,z));
 			if(!fits)continue;
 			best=sc;snto=v;bp=p;
 		}

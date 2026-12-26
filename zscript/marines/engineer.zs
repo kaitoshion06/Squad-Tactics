@@ -153,7 +153,7 @@ mixin class SquadEngineer{
 		if(!h||!h.done)return false;
 		array<int> ps,cp;array<double> ds,cs;double m=HDCONST_ONEMETRE;
 		if(h.Reach(pos.xy,40*m,ps,ds)<0||!ps.size())return false;
-		vector3 eye=engsmkeye,p0=pos;
+		vector3 eye=engsmkeye;
 		double d=level.Vec2Diff(pos.xy,eye.xy).length();
 		int step=max(1,ps.size()/200);
 		for(int i=random(0,step-1);i<ps.size();i+=step){
@@ -165,7 +165,7 @@ mixin class SquadEngineer{
 			if(cs.size()>=10&&sc<=cs[9])continue;
 			double z=level.PointInSector(v).floorplane.ZAtPoint(v);
 			if(SquadLineFrom(eye,(v,z+height*0.85),self)==0||SquadSpotBad((v,z)))continue;
-			setxyz((v,z));bool fits=TestMobjLocation();setxyz(p0);
+			bool fits=SquadFitsAt((v,z));
 			if(!fits)continue;
 			int at=cs.size();while(at>0&&cs[at-1]<sc)at--;
 			cs.insert(at,sc);cp.insert(at,p);
