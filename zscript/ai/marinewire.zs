@@ -177,24 +177,19 @@ extend class HDMobBase{
 		SquadAILog.Mob(self,String.Format("tripwire: sets one%s (%s), %.1f m across",squadwgas?" with tear gas":"",ks,(squadwpa-squadwpb).length()/HDCONST_ONEMETRE));
 		return true;
 	}
-	//tear gas wire, the usual marine gas rules: no teammate within 15 m of the can on the far side (where you come from) or in the strip
-	//the wind carries it along, no gas there already. Its own side counts as gone: it walks off
+	//tear gas wire, the usual marine gas rules: no teammate within SQUADGASMATE m of the can on the far side (where you come from),
+	//no gas there already. Its own side counts as gone: it walks off
 	string SquadWireGasSkip(){
-		double m=HDCONST_ONEMETRE,len=max(4.,sqai_gassize)*m*1.3;
+		double m=HDCONST_ONEMETRE;
 		vector3 spot=(squadwpb,squadwz);
 		if(SquadGas.CloudAt(spot+(0,0,m))||SquadGas.CloudAt(((squadwpa+squadwpb)*0.5,squadwz+m)))return "tear gas there already";
 		let gh=SquadGasHandler.Get();if(gh&&gh.Pending(spot.xy,6*m))return "tear gas there already";
-		let sh=SquadSmokeHandler(EventHandler.Find("SquadSmokeHandler"));
-		vector2 wd=AngleToVector(sh?sh.windang:0),wp=(wd.y,-wd.x);
-		double wup=sqai_smokeold?3*m:max(3*m,len*SquadSmokeCloud.UPWIND);if(!sqai_smokeold)len*=1.-SquadSmokeCloud.UPWIND; //the gas spreads both ways
-		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,max(15*m,max(len,wup)+5*m),false);
+		let it=BlockThingsIterator.CreateFromPos(spot.x,spot.y,spot.z,0,(SQUADGASMATE+2)*m,false);
 		while(it.Next()){
 			let a=it.thing;
 			if(a==self||a==target||a.health<1||!(a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)||!SquadGas.Breathes(a))continue;
 			vector2 o=level.Vec2Diff(spot.xy,a.pos.xy);
-			if(o.length()<15*m&&(o dot squadwfwd)<0)return "a teammate is within 15 m on the far side";
-			double u=o dot wd,s=abs(o dot wp);
-			if(u>-wup&&u<len&&s<4*m+abs(u)*0.15)return "the wind would carry it onto a teammate";
+			if(o.length()<SQUADGASMATE*m&&(o dot squadwfwd)<0)return String.Format("a teammate is within %d m on the far side",SQUADGASMATE);
 		}
 		return "";
 	}

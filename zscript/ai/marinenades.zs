@@ -1,4 +1,5 @@
 // Squad Tactics marine grenades: frag kamikaze, camping grenades, lobs, throwing the player's frags back (mixed in by SquadQuickReact)
+const SQUADGASMATE=4; //metres: no tear gas with a teammate this close to the spot. Gas is no frag, those farther off walk out of it (throws and wires)
 extend class HDMobBase{virtual void SquadNadeHurt(){} virtual void SquadNadeKickTick(){}} //hurt (not bleeding), from SquadRushHandler.WorldThingDamaged; per-tic kick-state check
 mixin class SquadNades{
 	//grenade kamikaze: holding a frag, under 25% health, the player within 12 m and in sight = 15% roll every 4 s.
@@ -134,8 +135,8 @@ mixin class SquadNades{
 		return SquadNadeWind(spot);
 	}
 	//tear gas (marines with a gas can, SquadStockFrags): thrown at you camping (same rolls as the camping frag, sqai_gasmin-gasmax m)
-	//and in through a door it opens on you (door gas, marinebust.zs). Never with a teammate within 15 m of the spot or in the strip the
-	//wind carries the gas along, gas already on your spot (or a can on its way), or itself in gas
+	//and in through a door it opens on you (door gas, marinebust.zs). Never with a teammate within SQUADGASMATE m of the spot,
+	//itself in the strip the wind carries the gas along, gas already on your spot (or a can on its way), or itself in gas
 	bool squadnadegas; //the wind-up under way throws its tear gas can, not a frag
 	bool SquadGasOK(){return sqai_gas&&sqai_gasmarines&&SquadHas("SquadGasGrenadeAmmo")>0;}
 	bool SquadGasOn(vector3 spot){
@@ -155,8 +156,8 @@ mixin class SquadNades{
 			if(a==target||a.health<1||noself&&a==self||!(a==self||a.bismonster&&a.bshootable&&a.bfriendly==bfriendly||bfriendly&&a.player)||!SquadGas.Breathes(a))continue;
 			if(door&&level.PointOnLineSide(a.pos.xy,door)!=level.PointOnLineSide(spot.xy,door))continue;
 			vector2 o=level.Vec2Diff(spot.xy,a.pos.xy);
-			if(a!=self&&o.length()<15*m)return "a teammate is within 15 m of the spot";
-			if(!nowind&&SquadGas.Strip(spot.xy,a.pos.xy))return a==self?"the wind would carry it onto itself":"the wind would carry it onto a teammate";
+			if(a!=self&&o.length()<SQUADGASMATE*m)return String.Format("a teammate is within %d m of the spot",SQUADGASMATE);
+			if(a==self&&!nowind&&SquadGas.Strip(spot.xy,a.pos.xy))return "the wind would carry it onto itself";
 		}
 		return "";
 	}
