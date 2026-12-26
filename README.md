@@ -183,6 +183,8 @@ Load the Squad Tactics pk3 after Hideous Destructor.
 
 - Pistol zombieman sprites by Leviathan
 - Shotgun zombieman sprites by Retraux Squid
+- Unarmed chaingunner sprites by DeVloek
 - Allied Marines Pack by DBJ87
+- Poster helmet based on "M1 Helmet" by Melvin Stubbe, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified
 
 <p align="center"><a href="images/poster_helmet.png"><img src="images/poster_helmet.png" width="400" alt="Squad Tactics poster, a helmet over a marching squad"></a></p>
