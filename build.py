@@ -2532,7 +2532,7 @@ AI_MENU = [
         ("sqai_cfgap1", 1.5, 0, 10, 0.1, "Covering fire, bursts every, longest (s)"),
         "Helping downed teammates",
         ("sqai_helprange", 15.0, 0, 100, 0.1, "Helps a downed teammate up, within (m)"),
-        ("sqai_helpchance", 10.0, 0, 10, 0.1, "Helps a downed teammate, chance (in 10)"),
+        ("sqai_helpchance", 8.0, 0, 10, 0.1, "Helps a downed teammate, chance (in 10)"),
         ("sqai_helpwait", 0.5, 0, 5, 0.1, "Waits beside it before treating (s)"),
         ("sqai_helpdose", 1.4, 0.1, 10, 0.1, "Second Flesh on the teammate, per wound (s)"),
         ("sqai_helpstim", True, "Gives the downed teammate a stim"),
@@ -2713,6 +2713,9 @@ AI_MENU = [
         ("sqai_mrrgshout", 20.0, 0, 60, 0.1, "Shouting range, through walls (m)"),
         ("sqai_mrrgsteps", 2, 0, 4, 1, "Passed on by teammates, steps"),
         "Wounds and fear",
+        ("sqai_mrhelp0", 10.0, 0, 10, 0.1, "Helps a downed teammate, high (in 10)"),
+        ("sqai_mrhelp2", 5.0, 0, 10, 0.1, "Helps a downed teammate, shaken (in 10)"),
+        ("sqai_mrhelp3", 3.0, 0, 10, 0.1, "Helps a downed teammate, broken (in 10)"),
         ("sqai_mrstim0", 5.0, 0, 10, 0.1, "Wounded: stims at once, high (in 10)"),
         ("sqai_mrpanic0", 1.5, 0, 10, 0.1, "Panic after 2 quick kills, high (in 10)"),
         ("sqai_mrpanic2", 5.0, 0, 10, 0.1, "Panic after 2 quick kills, shaken (in 10)"),
@@ -3784,7 +3787,7 @@ def latcomp_lump():
 
 # Defaults saved by older configs. Hidden sqai_defaultsver records the newest set a config has been moved to.
 # In each step a value equal to one of the old defaults moves to the current AI_MENU default; anything else is kept.
-DEFAULTS_VERSION = 46
+DEFAULTS_VERSION = 47
 DEFAULT_MIGRATIONS = {1: {
     'sqai_adarmourheavy': (1.3,),
     'sqai_adarmourheavy2': (1.2,),
@@ -4000,6 +4003,8 @@ DEFAULT_MIGRATIONS = {1: {
     'sqai_capsaw': (15.0,),
     'sqai_capsniper': (15.0,),
     'sqai_engcap': (15.0,),
+}, 47: {
+    'sqai_helpchance': (10.0,),
 }}
 # Chances that used to be "1 in N" (or "in 50") and are "in 10" since step 18: name -> (new value from the old v, old defaults).
 # Every saved value is converted once, set by the player or not; saved presets too (SquadPresets.Rescale).
@@ -4203,7 +4208,7 @@ _TIPS = {
     "sqai_cfrange": "When a teammate reloads, heals or flees, one marine this close fires bursts at your last spot. 0 = off.",
     "sqai_cfgap0 sqai_cfgap1": "Pause between covering fire bursts.",
     "sqai_helprange": "A marine out of your sight goes to help a downed teammate this close. 0 = off.",
-    "sqai_helpchance": "Rolled once for each downed teammate.",
+    "sqai_helpchance": "Rolled once for each downed teammate. Other morale levels use the Morale tactics page.",
     "sqai_helpwait": "How long it waits before it starts treating.",
     "sqai_helpdose": "How long it treats each wound.",
     "sqai_helpstim": "After treating, it uses one of its own stims to get the teammate up.",
@@ -4287,6 +4292,7 @@ _TIPS = {
     "sqai_mrrgseen": "It knows where teammates it saw this recently are.",
     "sqai_mrrgshout": "It always knows where teammates this close are.",
     "sqai_mrrgsteps": "Teammates it knows of tell it about the ones they know. 0 = only the ones it saw or heard itself.",
+    "sqai_mrhelp0 sqai_mrhelp2 sqai_mrhelp3": "Rolled once for each downed teammate. Normal morale uses the usual setting.",
     "sqai_mrstim0": "Chance a wounded marine stims and keeps fighting.",
     "sqai_mrpanic0 sqai_mrpanic2 sqai_mrpanic3": "Chance to panic when it sees 2 marines die quickly. Normal morale uses the Wounded marines page.",
     "sqai_mrpstep0 sqai_mrpstep2 sqai_mrpstep3": "Added to the panic chance for each further quick kill.",

@@ -860,7 +860,7 @@ mixin class SquadCover{
 			while(it.next()){
 				let m=HDMobBase(it.thing);
 				if(!m||m==self||m==squadhelpdone||m.bfriendly!=bfriendly||distance3d(m)>r||!m.SquadDownedFor(self))continue;
-				if(!SquadAI.Roll(sqai_helpchance)){squadhelpdone=m;continue;} //rolled once per downed teammate
+				if(!SquadAI.Roll(SquadMoodV(sqai_helpchance,"sqai_mrhelp"))){squadhelpdone=m;continue;} //rolled once per downed teammate, chance by morale
 				squadhelp=m;squadhelptil=0;squadhelpplan=0;squadhelpck=0;squadhelpspoton=false;squadhelpend=level.time+TICRATE*30;
 				squadhelpgive=level.time+int(sqai_helpgiveup*TICRATE);squadhelpbest=distance2d(m);
 				break;
