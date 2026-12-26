@@ -1033,7 +1033,7 @@ OPERATOR += [
     ("\t\t\t\t||(wep<=4&&gunloaded>0)\n", "\t\t\t\t||(wep<=HDMW_BOSS&&gunloaded>0)\n"),
     ("\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n",
      "\t\t\t\telse if(wep==HDMW_ROCKET)setstatelabel(\"shootrl\");\n\t\t\t\telse if(wep==HDMW_THUNDER)setstatelabel(\"shootthunder\");\n\t\t\t\telse if(wep==HDMW_BFG)setstatelabel(\"shootbfg\");\n\t\t\t\telse if(wep==HDMW_BOSS)setstatelabel(\"snipe\");\n"),
-    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_searchgas.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_marinebecome.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_herplaser.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
+    ("class Rifleman:HDOperator{\n", '#include "zscript/squad_quickreact.zs"\n#include "zscript/squad_tbscope.zs"\n#include "zscript/squad_obituary.zs"\n#include "zscript/squad_marineheavy.zs"\n#include "zscript/squad_marinefootsteps.zs"\n#include "zscript/squad_adapt.zs"\n#include "zscript/squad_ailog.zs"\n#include "zscript/squad_moblog.zs"\n#include "zscript/squad_marinemorale.zs"\n#include "zscript/squad_marinewake.zs"\n#include "zscript/squad_marineroute.zs"\n#include "zscript/squad_marinebust.zs"\n#include "zscript/squad_marinedoor.zs"\n#include "zscript/squad_marinewire.zs"\n#include "zscript/squad_marinenades.zs"\n#include "zscript/squad_marinesmoke.zs"\n#include "zscript/squad_marinesearch.zs"\n#include "zscript/squad_searchgas.zs"\n#include "zscript/squad_marinecover.zs"\n#include "zscript/squad_marineherp.zs"\n#include "zscript/squad_marinederp.zs"\n#include "zscript/squad_marinegap.zs"\n#include "zscript/squad_teabag.zs"\n#include "zscript/squad_operator.zs"\n#include "zscript/squad_thunder.zs"\n#include "zscript/squad_bfgmarine.zs"\n#include "zscript/squad_sniper.zs"\n#include "zscript/squad_chainsaw.zs"\n#include "zscript/squad_allies.zs"\n#include "zscript/squad_marinebecome.zs"\n#include "zscript/squad_pickslots.zs"\n#include "zscript/squad_slayertoggle.zs"\n#include "zscript/squad_derphum.zs"\n#include "zscript/squad_bfgnomove.zs"\n#include "zscript/squad_midtex.zs"\n#include "zscript/squad_weaponkeys.zs"\n#include "zscript/squad_thermal.zs"\n#include "zscript/squad_thermwarm.zs"\n#include "zscript/squad_nvscene.zs"\n#include "zscript/squad_lasersight.zs"\n#include "zscript/squad_herplaser.zs"\n#include "zscript/squad_lasergunspr.zs"\n#include "zscript/squad_smoke.zs"\n#include "zscript/squad_teargas.zs"\n#include "zscript/squad_thunderzone.zs"\n#include "zscript/squad_firezone.zs"\n#include "zscript/squad_blood.zs"\n#include "zscript/squad_darkness.zs"\n#include "zscript/squad_customs.zs"\n#include "zscript/squad_tips.zs"\n#include "zscript/squad_known.zs"\n#include "zscript/squad_noise.zs"\nclass Rifleman:HDOperator{\n'),
 ] + SCAV_JUMP
 # Explosives vs teammates (our marines only, SquadBlastTeam is false on HD's): a live monster on its side within sqai_teamgl m
 # of the GL grenade / rocket spot = gun, else pistol, else no shot
@@ -1406,6 +1406,112 @@ LANGUAGE = ('[enu]\nSQUAD_HERPDRM="Its DRM protection is too strong... can\'t us
             'PICKUP_SQUADINSULATED="Picked up the insulated armor.";\n'
             '[en enc eng eni ena enz default]\nTAG_SQUADINSULATED="insulated armour";\nTAG_SQUADINSULATEDWORN="insulated armour (worn)";\n'
             'PICKUP_SQUADINSULATED="Picked up the insulated armour.";\n')
+
+OBITUARIES = {  # killed by a marine: one line of the group at random (zscript/misc/obituary.zs)
+    "ZM66": [
+        "%o hoped it would jam.",
+        "%o caught the whole burst.",
+        "%o was on the wrong end of a barrel.",
+        "%o got two in the chest and one in the head.",
+    ],
+    "SMG": [
+        "%o was perforated by 9mm.",
+        "%o got hosed down.",
+        "%o died of many small problems.",
+        "%o was turned into a colander.",
+        "%o thought 9mm was a sidearm round.",
+    ],
+    "SHOTGUN": [
+        "%o took a dose of buckshot to heart.",
+        "%o ate both barrels.",
+        "%o was too close for comfort.",
+        "%o got the full spread.",
+        "%o chewed on some 12 gauge.",
+    ],
+    "SHELLSHADE": [
+        "%o was consumed by the darkness.",
+        "%o should have listened for the static.",
+        "%o jumped at the wrong shadow.",
+        "%o was likely eaten by a grue.",
+        "%o swears there was nobody there.",
+    ],
+    "SNIPER": [
+        "%o had a head the size of a football field.",
+        "%o never heard the shot.",
+        "%o stood still for too long.",
+        "%o peeked the same corner twice.",
+        "%o saw a glint in the distance.",
+    ],
+    "ROCKET": [
+        "%o had their giblets spread wide by a rocket.",
+        "%o tried to rocket jump.",
+        "%o caught a rocket with their teeth.",
+        "%o is now a matter of cleanup.",
+        "%o didn't dodge the slow one.",
+    ],
+    "THUNDER": [
+        "%o was struck by lightning.",
+        "%o rode the lightning.",
+        "%o was cooked from the inside.",
+        "%o completed the circuit.",
+        "%o smells like burnt flesh.",
+    ],
+    "VULC": [
+        "%o thought they could take on a minigun.",
+        "%o heard the barrels spin.",
+        "%o absorbed most of the ammo budget.",
+        "%o brought a body to a bullet storm.",
+        "%o was put through the shredder.",
+    ],
+    "BFG": [
+        "%o saw the green light.",
+        "%o was reduced to atoms.",
+        "%o found out what the F stands for.",
+        "%o left only a pair of smoking boots.",
+    ],
+    "CHAINSAW": [
+        "%o was sawn apart.",
+        "%o found some meat.",
+        "%o was split down the middle.",
+        "%o heard the engine too late.",
+        "%o is half the player they used to be.",
+    ],
+    "ENGINEER": [
+        "%o failed inspection.",
+        "%o was not up to code.",
+        "%o has been decommissioned.",
+        "%o needed a little more gun.",
+        "%o voided their warranty.",
+    ],
+    "PISTOL": [
+        "%o wasn't worth the good ammo.",
+        "%o lost to the starting weapon.",
+        "%o was finished off with the backup gun.",
+        "%o brought a big gun to a pistol fight.",
+    ],
+    "FRAG": [
+        "%o didn't throw it back in time.",
+        "%o went to pick up a pineapple.",
+        "%o heard something roll by.",
+        "%o counted to five. It was a three.",
+        "%o jumped on the grenade for nobody.",
+    ],
+    "MELEE": [
+        "%o lost a fistfight with a marine.",
+        "%o brought a face to a fistfight.",
+        "%o was beaten to a pulp.",
+        "%o led with their chin.",
+        "%o got knocked out cold.",
+    ],
+    "HERP": [
+        "%o picked up an engineer's HERP.",
+        "%o ignored the beeping.",
+        "%o should have left it where it was.",
+        "%o violated the license agreement.",
+        "%o stole a ticking turret.",
+    ],
+}
+LANGUAGE += "[enu default]\n" + "".join(f'SQOB_{k}_{i}="{x}";\n' for k, v in OBITUARIES.items() for i, x in enumerate(v, 1))
 
 BFGZAP = [  # BFG ball zaps read their shooter: a removed shooter (marine) = VM abort
     ("\tvoid A_BFGBallZap(){\n", "\tvoid A_BFGBallZap(){\n\t\tif(!target)return; //Squad Tactics: shooter gone\n"),
@@ -5053,7 +5159,7 @@ def main():
         lt = os.path.join(here, "laser_textures_fd.txt")  # the same on FreeDoom for guns with other art there (loaded after the root TEXTURES)
         if os.path.exists(lt):
             out.writestr("filter/doom.freedoom/textures.squadlaser", open(lt).read())
-        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadImpHandler","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadNoise","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadCrushHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadMobLog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadDefaultsHandler"\n}\n')
+        out.writestr("MAPINFO", reality_skills(hd, root) + 'GameInfo{\n\tAddEventHandlers="SquadInsulatedHandler","SquadBabTip","SquadImpHandler","SquadCustomTip","SquadCustomHandler","SquadMarineCapHandler","SquadNoise","SquadRushHandler","SquadHuntHandler","SquadLadderHandler","SquadAdaptHandler","SquadMoraleHandler","SquadCrushHandler","SquadBlastHandler","SquadHeavyHandler","SquadRouteHandler","SquadSearchHandler","SquadAILog","SquadMobLog","SquadGasHandler","SquadZapHandler","SquadFireHandler","SquadBustHandler","SquadDarkHandler","SquadPickSlotHandler","SquadMidTex","SquadThermalHandler","SquadWarmHandler","SquadLaserHandler","SquadSmokeHandler","SquadBloodHandler","SquadObitHandler","SquadDefaultsHandler"\n}\n')
         out.writestr("SNDINFO", "squad/coughoof dsoof\nsquad/coughnoway dsnoway\nsquad/coughpain dsplpain\n" + "".join(f"$rolloff squad/cough{s} 100 1000\n" for s in ("oof", "noway", "pain"))  # tear gas coughs (coughart.py)
                      + "".join(f"squad/{a} sounds/{b}.ogg\n$rolloff squad/{a} {near} 592\n$limit squad/{a} 4\n" for a, b, near in (("shadehum0", "sqshade", 220), ("shadehum1", "sqshade2", 220), ("shadehum2", "sqshade3", 220), ("shadecut", "sqshadec", 220)))  # gone by 16 m
                      + "squad/kamikaze dspdiehi\nsquad/sawidle dssawidl\nsquad/sawfull dssawful\nsquad/sawhit dssawhit\n"

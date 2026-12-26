@@ -24,7 +24,6 @@ class ChainsawMarine:HDHumanoid{
 		seesound "";
 		painsound "operatorn/pain";
 		deathsound "operatorn/death";
-		obituary "%o was sawn apart by a chainsaw marine.";
 		tag "chainsaw marine";
 	}
 	const SAWIDLE=23; //own sound slot for the idle sound
