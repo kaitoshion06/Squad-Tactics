@@ -244,6 +244,7 @@ HERP = [
     # laser sight (herplaser.zs)
     ("\t\t}else bnogravity=pos.z-floorz<=12;\n\t\tif(bnogravity)vel.xy*=getfriction();\n\t\tsuper.tick();\n",
      "\t\t}else bnogravity=pos.z-floorz<=12;\n\t\tif(bnogravity)vel.xy*=getfriction();\n\t\tsuper.tick();\n\t\tif(!bdestroyed)SquadLaserTick(); //Squad Tactics: laser sight (herplaser.zs)\n"),
+    ("\t\tbinvisible=stamina<1;\n", "\t\tSquadDotColour(); //Squad Tactics: the laser's colour (herplaser.zs)\n\t\tbinvisible=stamina<1;\n"),
     # HERPs put down by engineers are locked for the player (engineer.zs)
     ("\t\t\thu.angle=angle;\n", "\t\t\thu.angle=angle;\n\t\t\tif(squaddrm){hu.weaponstatus[0]|=HERPUsable.SQUADDRM;hu.squadtag=squadtag;} //Squad Tactics: an engineer's HERP stays locked (engineer.zs)\n"),
     ("\taction void A_DeployHERP(){\n", "\taction void A_DeployHERP(){\n\t\tif(A_SquadDRM()){setweaponstate(\"nope\");return;} //Squad Tactics: an engineer's HERP (engineer.zs)\n"),

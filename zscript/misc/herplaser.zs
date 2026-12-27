@@ -20,6 +20,38 @@ extend class HERPBot{
 			&&!InStateSequence(curstate,ResolveState("off"))&&!InStateSequence(curstate,ResolveState("nopower")))return true;
 		return target&&(bfriendly||target.player)&&SquadLaserFights();
 	}
+	//colour on this screen: beam frame, dot core/glow/outer, beam; false = this viewer hides other players' lasers
+	bool, int, int, int, int, int SquadLaserLook(){
+		int pick=0,rgb=0,fr=0;bool show=true;
+		if(squaddrm)fr=pick=SquadHerpLaser.ORANGE;
+		else if(bfriendly){
+			PlayerInfo me=players[consoleplayer],ow=master&&master.player?master.player:me;
+			int oc=ow==me?0:CVar.GetCVar('sqai_laserothercol',me).GetInt();
+			show=ow==me||CVar.GetCVar('sqai_laserothers',me).GetBool();
+			if(oc>0){pick=oc-1;rgb=CVar.GetCVar('sqai_laserothercustom',me).GetInt();}
+			else{pick=CVar.GetCVar('sqai_lasercolor',ow).GetInt();rgb=CVar.GetCVar('sqai_lasercustom',ow).GetInt();}
+			pick=clamp(pick,0,SquadLaserDot.RAINBOW);
+			if(pick==SquadLaserDot.RAINBOW)rgb=SquadLaserDot.Hue(level.maptime);
+			fr=pick<SquadLaserDot.CUSTOM?pick:SquadLaserDot.CANVASFRAME+(ow.mo?ow.mo.PlayerNumber():0); //that player's own beam skin
+		}
+		int cc,cg,co,cb;[cc,cg,co,cb]=SquadLaserDot.Cols(pick,rgb);
+		return show,fr,cc,cg,co,cb;
+	}
+}
+//HD's own scan dot is a red blood sprite: with another laser colour a glow of that colour takes its place, on in the same tics
+extend class HERPScanDot{
+	//called every tic from Tick (build.py HERP)
+	void SquadDotColour(){
+		let h=HERPBot(master);if(!h)return;
+		bool show;int fr=0,cc,cg,co,cb;
+		if(sqai_herplaser)[show,fr,cc,cg,co,cb]=h.SquadLaserLook();
+		sprite=GetSpriteIndex(fr?"TNT1":"BLOD");
+		if(!fr||stamina<1)return;
+		vector3 o=level.Vec3Diff(pos,h.pos);
+		double l=o.length();if(l>1)o*=1.5/l; //just off the wall
+		A_SpawnParticle(cc,SPF_FULLBRIGHT,1,3,0,o.x,o.y,o.z);
+		A_SpawnParticle(cg,SPF_FULLBRIGHT,1,6,0,o.x,o.y,o.z,startalphaf:0.5);
+	}
 }
 //sits on the dot, owns the beam pieces
 class SquadHerpLaser:Actor{
@@ -66,23 +98,6 @@ class SquadHerpLaser:Actor{
 		}else la+=deltaangle(guna,herp.angle);
 		guna=herp.angle;
 	}
-	//colour on this screen: beam frame, dot core/glow/outer, beam; false = this viewer hides other players' lasers
-	bool, int, int, int, int, int Look(){
-		int pick=0,rgb=0,fr=0;bool show=true;
-		if(herp.squaddrm)fr=pick=ORANGE;
-		else if(herp.bfriendly){
-			PlayerInfo me=players[consoleplayer],ow=herp.master&&herp.master.player?herp.master.player:me;
-			int oc=ow==me?0:CVar.GetCVar('sqai_laserothercol',me).GetInt();
-			show=ow==me||CVar.GetCVar('sqai_laserothers',me).GetBool();
-			if(oc>0){pick=oc-1;rgb=CVar.GetCVar('sqai_laserothercustom',me).GetInt();}
-			else{pick=CVar.GetCVar('sqai_lasercolor',ow).GetInt();rgb=CVar.GetCVar('sqai_lasercustom',ow).GetInt();}
-			pick=clamp(pick,0,SquadLaserDot.RAINBOW);
-			if(pick==SquadLaserDot.RAINBOW)rgb=SquadLaserDot.Hue(level.maptime);
-			fr=pick<SquadLaserDot.CUSTOM?pick:SquadLaserDot.CANVASFRAME+(ow.mo?ow.mo.PlayerNumber():0); //that player's own beam skin
-		}
-		int cc,cg,co,cb;[cc,cg,co,cb]=SquadLaserDot.Cols(pick,rgb);
-		return show,fr,cc,cg,co,cb;
-	}
 	//the red pixel at the front of its head, where the beam starts. The sprite is a flat picture turned to the viewer, so the spot is taken
 	//from the picture for the side being shown (LENSUP / side: pixels from the sprite's origin); in a netgame every machine needs the same spot
 	vector3 Lens(){
@@ -107,7 +122,7 @@ class SquadHerpLaser:Actor{
 		double l=d.length();
 		if(l<4||t.Distance<=GUNFWD){Cut(0);haddot=false;return;}
 		vector3 u=d/l;
-		bool show;int fr,cc,cg,co,cb;[show,fr,cc,cg,co,cb]=Look();
+		bool show;int fr,cc,cg,co,cb;[show,fr,cc,cg,co,cb]=herp.SquadLaserLook();
 		//viewer: thermal = no laser
 		actor cam=players[consoleplayer].camera;
 		vector3 eye=g;
