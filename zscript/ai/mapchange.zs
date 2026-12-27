@@ -113,7 +113,7 @@ extend class SquadRouteHandler{
 		let n=SquadRouteHandler(new("SquadRouteHandler"));
 		n.shset.Copy(shset);array<int> c;
 		for(int i=0;i<shpend.size();i++)if(!Busy(level.sectors[shpend[i]])){c.push(shpend[i]);n.shset.push(shpend[i]);}
-		n.Start(minsz);
+		n.Start(minsz);n.ox=ox;n.oy=oy;n.gw=gw;n.gh=gh; //the same cells as the map in use: a destroyed polyobject is moved to 32000,32000, far outside the first bounds
 		n.shln.Move(shln);
 		n.shsrc=self;n.shn0=c.size()+n.shln.size();shn=n;shms=0;shworst=0;shtics=0;
 		n.ccount.Copy(ccount);n.cstart.Copy(cstart);n.clines.Copy(clines);n.pfirst.Copy(pfirst);n.pnum.Copy(pnum);
